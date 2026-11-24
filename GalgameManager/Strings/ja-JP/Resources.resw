@@ -4512,7 +4512,7 @@
   <data name="SettingsPage_Other_ConsoleTabVisible.Description" xml:space="preserve">
     <value>サイドバーに「コンソール」入口を表示し、リアルタイムログと診断コマンドを実行できるようにします</value>
   </data>
-  <data name="ConsolePage_MinLevel_Label" xml:space="preserve">
+  <data name="ConsolePage_MinLevel_Label.Text" xml:space="preserve">
     <value>最小レベル</value>
   </data>
   <data name="ConsolePage_MinLevel_Error" xml:space="preserve">

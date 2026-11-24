@@ -5211,7 +5211,7 @@
   <data name="SettingsPage_Other_ConsoleTabVisible.Description" xml:space="preserve">
     <value>在侧边栏显示「控制台」入口，可用于查看实时日志与执行诊断命令</value>
   </data>
-  <data name="ConsolePage_MinLevel_Label" xml:space="preserve">
+  <data name="ConsolePage_MinLevel_Label.Text" xml:space="preserve">
     <value>最小级别</value>
   </data>
   <data name="ConsolePage_MinLevel_Error" xml:space="preserve">

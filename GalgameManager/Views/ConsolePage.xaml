@@ -42,9 +42,19 @@
                 Height="32"
                 MinWidth="110"
                 VerticalAlignment="Center"
-                DisplayMemberPath="Label"
                 ItemsSource="{x:Bind ViewModel.LevelOptions}"
-                SelectedItem="{x:Bind ViewModel.SelectedLevelOption, Mode=TwoWay}" />
+                SelectedItem="{x:Bind ViewModel.SelectedLevelOption, Mode=TwoWay}">
+                <!--
+                    用编译期 x:Bind 的 ItemTemplate 而不是 DisplayMemberPath：
+                    DisplayMemberPath 走的是运行期按名字找属性，PublishTrimmed=true 下
+                    这条路径存在被裁剪退化的风险；x:Bind 在编译期就把成员访问钉死。
+                -->
+                <ComboBox.ItemTemplate>
+                    <DataTemplate x:DataType="viewmodels:ConsoleLevelOption">
+                        <TextBlock Text="{x:Bind Label}" />
+                    </DataTemplate>
+                </ComboBox.ItemTemplate>
+            </ComboBox>
 
             <TextBox
                 Grid.Column="2"
@@ -86,6 +96,7 @@
                 <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="viewmodels:ConsoleTrackingItem">
                         <TextBlock
+                            Margin="0,1"
                             FontFamily="Consolas, Cascadia Mono, Courier New"
                             FontSize="12"
                             Text="{x:Bind Text, Mode=OneWay}"
@@ -105,31 +116,43 @@
             ItemsSource="{x:Bind ViewModel.Entries, Mode=OneWay}"
             SelectionMode="Single">
             <ListView.ItemTemplate>
+                <!--
+                    根容器必须是 Grid 而不是水平 StackPanel：StackPanel 在水平方向上
+                    给子元素无限宽度，TextWrapping="Wrap" 等于失效，长日志和异常堆栈
+                    会被右边界直接裁掉而不是换行。三列固定宽度 + 一个 * 列才能既对齐又换行。
+                -->
                 <DataTemplate x:DataType="viewmodels:ConsoleListItem">
-                    <StackPanel Padding="0,1" Orientation="Horizontal">
+                    <Grid Padding="0,1" ColumnSpacing="6">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="92" />
+                            <ColumnDefinition Width="32" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+
                         <!--
                             时间戳用次级前景色而不是级别色：它属于元信息，不该和 INF/WRN/ERR
                             抢注意力；等宽字体保证多行之间竖向对齐。
                         -->
                         <TextBlock
-                            Width="92"
+                            Grid.Column="0"
                             FontFamily="Consolas, Cascadia Mono, Courier New"
                             FontSize="12"
                             Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                             Text="{x:Bind Timestamp}" />
                         <TextBlock
-                            Width="26"
+                            Grid.Column="1"
                             FontFamily="Consolas, Cascadia Mono, Courier New"
                             FontSize="12"
                             Foreground="{x:Bind Brush}"
                             Text="{x:Bind Tag}" />
                         <TextBlock
+                            Grid.Column="2"
                             FontFamily="Consolas, Cascadia Mono, Courier New"
                             FontSize="12"
                             Foreground="{x:Bind Brush}"
                             Text="{x:Bind Message}"
                             TextWrapping="Wrap" />
-                    </StackPanel>
+                    </Grid>
                 </DataTemplate>
             </ListView.ItemTemplate>
         </ListView>
