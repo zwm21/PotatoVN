@@ -404,6 +404,23 @@ public sealed partial class ShellPage : Page
     {
         Dictionary<string, SidebarButton> buttonMap =
             _sidebarService.GetButtons().ToDictionary(button => button.UniqueId);
+
+        // 先把「即将被隐藏的内置项」收集出来：若当前选中项就在其中（例如停在插件页卸载了
+        // 最后一个插件），必须先真正跳回主页再置 Collapsed。
+        // 只改 NavigationViewControl.SelectedItem 是不够的——它只影响导航视图的选中态，
+        // 不会导航 Frame，结果是左侧高亮在主页、右侧内容还留在插件页的撕裂状态。
+        List<NavigationViewItem> collapsing = [];
+        foreach ((var uniqueId, NavigationViewItem navItem) in _builtInNavItems)
+        {
+            var visible = buttonMap.GetValueOrDefault(uniqueId)?.IsVisible ?? true;
+            if (!visible) collapsing.Add(navItem);
+        }
+        if (collapsing.Count > 0 && NavigationViewControl.SelectedItem is NavigationViewItem selected &&
+            collapsing.Contains(selected))
+        {
+            ViewModel.NavigationService.NavigateTo(typeof(HomeViewModel).FullName!);
+        }
+
         foreach ((var uniqueId, NavigationViewItem navItem) in _builtInNavItems)
         {
             var visible = buttonMap.GetValueOrDefault(uniqueId)?.IsVisible ?? true;

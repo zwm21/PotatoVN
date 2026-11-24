@@ -80,6 +80,24 @@ public interface IPluginService
     public void SavePlugin(PluginX plugin);
 
     /// <summary>
+    /// 当前已安装的插件数量（内存中 <c>_plugins</c> 的条目数）。<br/>
+    /// 装了但被禁用的插件同样计入——用户需要能进插件页去启用或卸载它。<br/>
+    /// 侧边栏「插件」页签的自动显隐规则（有插件才显示）读这个属性，
+    /// 避免订阅方为了拿一个计数去调 <c>GetAllPluginsAsync().Result</c>。
+    /// </summary>
+    public int PluginCount { get; }
+
+    /// <summary>
+    /// 插件集合发生变化（安装 / 加载 / 卸载）时触发。<br/>
+    /// 触发点：<see cref="LoadPluginAsync"/> 与 <see cref="LoadFailedPluginAsync"/> 加入列表之后、
+    /// <see cref="DeletePluginAsync"/> 移出列表之后。<br/>
+    /// <b>触发线程不保证</b>：<c>LoadPluginTask</c> 跑在后台线程，其中
+    /// <see cref="LoadFailedPluginAsync"/> 的列表写入没有包 <c>UiThreadInvokeHelper</c>。
+    /// 订阅方必须自己切 UI 线程，不能在回调里直接碰 XAML。
+    /// </summary>
+    public event Action? PluginsChanged;
+
+    /// <summary>
     /// 直接操作数据库，设置某个插件的版本号
     /// 这个函数只用于升级插件任务：因为升级插件时加载插件时插件不会走正常的加载程序，而是等待后续的加载任务把升级过后的插件加载进来
     /// 这个时候任务列表里还没有插件，但需要修改插件版本号，只能直接编辑数据库

@@ -12,6 +12,7 @@ using GalgameManager.Models.Exceptions;
 using GalgameManager.WinApp.Base.Contracts;
 using LiteDB;
 using Microsoft.UI.Xaml.Controls;
+using Serilog;
 
 namespace GalgameManager.Services;
 
@@ -28,6 +29,32 @@ public partial class PluginService(
     private ILiteCollection<PluginData> _pluginDataDb = null!;
 
     public bool PluginOffloadInProgress { get; private set; }
+
+    /// <summary>
+    /// 当前已安装的插件数量。直接读内存集合的 <see cref="ICollection.Count"/>，
+    /// 不触发任何磁盘 IO 与反序列化。
+    /// </summary>
+    public int PluginCount => _plugins.Count;
+
+    public event Action? PluginsChanged;
+
+    /// <summary>
+    /// 触发插件集合变更通知。<br/>
+    /// 刻意不在这里切 UI 线程：调用方有 UI 线程与后台线程两种语境
+    /// （<c>LoadPluginTask</c> 整体跑在后台线程），统一由订阅方决定如何调度更可靠。
+    /// 异常只进 Serilog——通知失败不该让安装/卸载流程本身失败。
+    /// </summary>
+    private void RaisePluginsChanged()
+    {
+        try
+        {
+            PluginsChanged?.Invoke();
+        }
+        catch (Exception e)
+        {
+            Serilog.Log.Error(e, "PluginService: raise PluginsChanged failed");
+        }
+    }
 
     public void PluginSetData(PluginX plugin, string? data)
     {
@@ -111,6 +138,7 @@ public partial class PluginService(
 
         // 先移除内存中的 Plugin，触发 UI 更新，确保 UI 释放对 Plugin 程序集中类型的引用
         await UiThreadInvokeHelper.InvokeAsync(() => _plugins.Remove(plugin));
+        RaisePluginsChanged();
 
         // 非 UI 操作到后台线程，避免阻塞 UI，同时给予 UI 线程处理可视树更新的时间
         await Task.Run(() =>
@@ -257,6 +285,7 @@ public partial class PluginService(
         plugin.PropertyChanged -= OnPluginOnPropertyChanged;
         plugin.PropertyChanged += OnPluginOnPropertyChanged;
         if (load) bus.Send(new PluginLoadArgs { Plugin = plugin.Plugin! });
+        RaisePluginsChanged();
         return;
 
         async void OnPluginOnPropertyChanged(object? sender, PropertyChangedEventArgs args)
@@ -285,6 +314,7 @@ public partial class PluginService(
     public Task LoadFailedPluginAsync(PluginX pluginX)
     {
         _plugins.Add(pluginX);
+        RaisePluginsChanged();
         return Task.CompletedTask;
     }
 

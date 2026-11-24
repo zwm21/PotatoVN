@@ -25,6 +25,14 @@ public class SidebarButton
     public string? Description { get; init; }
     public SidebarButtonPlacement Placement { get; init; }
     public bool IsVisible { get; init; }
+
+    /// <summary>
+    /// 是否允许用户在 <c>SidebarButtonVisibilityDialog</c> 里改这个按钮的显隐。<br/>
+    /// <c>false</c> 表示该按钮由专门规则或设置页开关托管（如插件页签的自动显隐），
+    /// 对话框里对应行会被禁用，且保存时不写入覆盖表——否则会与设置页开关两头打架。
+    /// </summary>
+    public bool AllowOverride { get; init; } = true;
+
     public bool IsPlugin { get; init; }
     public string? FallbackGlyph { get; init; }
     public string? FluentGlyph { get; init; }

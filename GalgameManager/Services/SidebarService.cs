@@ -12,9 +12,18 @@ public class SidebarService : ISidebarService
 {
     private readonly ILocalSettingsService _localSettingsService;
     private readonly IInfoService _infoService;
+    private readonly IPluginService _pluginService;
     private readonly object _lock = new();
     private readonly Dictionary<string, bool> _visibilityMap;
 
+    /// <summary>
+    /// 内置按钮定义。<br/>
+    /// <see cref="SidebarButtonDefinition.AutoVisible"/> 显式写 <c>true</c> 是为了让
+    /// 「无用户覆盖时的默认显隐」成为一眼可见的契约——插件页签是唯一偏离项（<c>false</c>），
+    /// 不该让读者去猜字段默认值。<br/>
+    /// <see cref="SidebarButtonDefinition.AllowOverride"/> 默认 <c>true</c>，只有插件页签
+    /// 显式设为 <c>false</c>（由「有插件才显示」规则 + 设置页开关托管）。
+    /// </summary>
     private readonly List<SidebarButtonDefinition> _builtInButtons =
     [
         new()
@@ -25,6 +34,7 @@ public class SidebarService : ISidebarService
             Order = 0,
             FallbackGlyph = "&#xE80F;",
             FluentGlyph = "&#xE80F;",
+            AutoVisible = true,
         },
         new()
         {
@@ -34,6 +44,7 @@ public class SidebarService : ISidebarService
             Order = 1,
             FallbackGlyph = "&#xF0E2;",
             FluentGlyph = "&#xF0E2;",
+            AutoVisible = true,
         },
         new()
         {
@@ -43,6 +54,7 @@ public class SidebarService : ISidebarService
             Order = 2,
             FallbackGlyph = "&#xE8B7;",
             FluentGlyph = "&#xE8B7;",
+            AutoVisible = true,
         },
         new()
         {
@@ -52,6 +64,7 @@ public class SidebarService : ISidebarService
             Order = 3,
             FallbackGlyph = "&#xE7C1;",
             FluentGlyph = "&#xE7C1;",
+            AutoVisible = true,
         },
         new()
         {
@@ -61,6 +74,7 @@ public class SidebarService : ISidebarService
             Order = 0,
             FallbackGlyph = "&#xE734;",
             FluentGlyph = "&#xE734;",
+            AutoVisible = true,
         },
         new()
         {
@@ -70,6 +84,7 @@ public class SidebarService : ISidebarService
             Order = 1,
             FallbackGlyph = "&#xE770;",
             FluentGlyph = "&#xE770;",
+            AutoVisible = true,
         },
         new()
         {
@@ -79,6 +94,7 @@ public class SidebarService : ISidebarService
             Order = 3,
             FallbackGlyph = "&#xE77B;",
             FluentGlyph = "&#xE77B;",
+            AutoVisible = true,
         },
         new()
         {
@@ -88,6 +104,12 @@ public class SidebarService : ISidebarService
             Order = 4,
             FallbackGlyph = "\uE710",
             FluentGlyph = "&#xE74C;",
+            // 插件页签：无插件时隐藏，有插件时自动显示；覆盖位只认「强制显示」。
+            // 历史遗留的 builtin:plugin = false 不压制 autoVisible（见
+            // SidebarVisibilityResolver.ResolveVisible 的 allowOverride = false 分支），
+            // 否则老用户升级后装了插件页签也永远出不来。
+            AutoVisible = false,
+            AllowOverride = false,
         },
         new()
         {
@@ -97,6 +119,7 @@ public class SidebarService : ISidebarService
             Order = 100,
             FallbackGlyph = "&#xE713;",
             FluentGlyph = "&#xE713;",
+            AutoVisible = true,
         },
     ];
 
@@ -104,14 +127,21 @@ public class SidebarService : ISidebarService
 
     public event Action? ButtonsChanged;
 
-    public SidebarService(ILocalSettingsService localSettingsService, IInfoService infoService)
+    public SidebarService(ILocalSettingsService localSettingsService, IInfoService infoService,
+        IPluginService pluginService)
     {
         _localSettingsService = localSettingsService;
         _infoService = infoService;
+        _pluginService = pluginService;
         _visibilityMap = _localSettingsService
             .ReadSettingAsync<Dictionary<string, bool>>(KeyValues.SidebarButtonVisibility).Result ?? [];
         _localSettingsService.OnSettingChanged += OnLocalSettingChanged;
+        // 插件集合变化（安装 / 卸载）时重算插件页签的自动显隐。
+        // PluginsChanged 可能在后台线程触发（LoadPluginTask），RaiseButtonsChanged 内部会切 UI 线程。
+        _pluginService.PluginsChanged += OnPluginsChanged;
     }
+
+    private void OnPluginsChanged() => RaiseButtonsChanged();
 
     public IReadOnlyList<SidebarButton> GetButtons()
     {
@@ -131,11 +161,57 @@ public class SidebarService : ISidebarService
         Dictionary<string, bool> map;
         lock (_lock)
         {
-            map = new Dictionary<string, bool>(_visibilityMap);
-            foreach (KeyValuePair<string, bool> pair in visibility)
+            // 只覆写可编辑项；AllowOverride == false 的按钮（插件页签、未来的控制台页签）
+            // 在现有覆盖表里的键值对必须原样保留。少了这一步，在
+            // SidebarButtonVisibilityDialog 点一次「确定」就会把设置页开关刚写进去的
+            // builtin:plugin 覆盖位抹掉，变成「设置里开着、页签却不显示」的双头状态。
+            map = SidebarVisibilityResolver.MergeUserVisibility(_visibilityMap, visibility, LockedButtonIds);
+            _visibilityMap.Clear();
+            foreach (KeyValuePair<string, bool> pair in map)
                 _visibilityMap[pair.Key] = pair.Value;
-            foreach (KeyValuePair<string, bool> pair in visibility)
-                map[pair.Key] = pair.Value;
+        }
+
+        await _localSettingsService.SaveSettingAsync(KeyValues.SidebarButtonVisibility, map);
+        RaiseButtonsChanged();
+    }
+
+    /// <summary>
+    /// 不允许被对话框改写的内置按钮 id 集合（<see cref="SidebarButtonDefinition.AllowOverride"/> 为 false）。
+    /// 锁可重入，因此能在持有 <see cref="_lock"/> 的调用方里安全调用。
+    /// </summary>
+    private IReadOnlySet<string> LockedButtonIds
+    {
+        get
+        {
+            lock (_lock)
+            {
+                HashSet<string> ids = [];
+                foreach (SidebarButtonDefinition button in _builtInButtons)
+                    if (!button.AllowOverride) ids.Add(button.UniqueId);
+                return ids;
+            }
+        }
+    }
+
+    public bool IsForceShown(string uniqueId)
+    {
+        if (string.IsNullOrEmpty(uniqueId)) return false;
+        lock (_lock)
+            return _visibilityMap.TryGetValue(uniqueId, out bool value) && value;
+    }
+
+    public async Task ClearOverrideAsync(string uniqueId)
+    {
+        if (string.IsNullOrEmpty(uniqueId)) return;
+        if (uniqueId == SidebarButtonIds.Settings) return;
+        if (_builtInButtons.All(button => button.UniqueId != uniqueId) && !_pluginButtons.ContainsKey(uniqueId))
+            throw new PvnException($"No button with uniqueId '{uniqueId}' exists.");
+
+        Dictionary<string, bool> map;
+        lock (_lock)
+        {
+            _visibilityMap.Remove(uniqueId);
+            map = new Dictionary<string, bool>(_visibilityMap);
         }
 
         await _localSettingsService.SaveSettingAsync(KeyValues.SidebarButtonVisibility, map);
@@ -147,8 +223,10 @@ public class SidebarService : ISidebarService
         if (uniqueId == SidebarButtonIds.Settings) return;
         if (_builtInButtons.All(button => button.UniqueId != uniqueId) && !_pluginButtons.ContainsKey(uniqueId))
             throw new PvnException($"No button with uniqueId '{uniqueId}' exists.");
-        _visibilityMap[uniqueId] = isVisible;
-        await SaveVisibilityAsync(_visibilityMap);
+        // 只提交这一项：SaveVisibilityAsync 会以现有覆盖表为基底做合并，
+        // 所以不必（也不应该）把整张表再塞回去当更新集——那样 existingMap 与
+        // updatedEditableMap 会是同一个引用，合并逻辑就失去意义了。
+        await SaveVisibilityAsync(new Dictionary<string, bool> { [uniqueId] = isVisible });
     }
 
     public void RegisterPluginButton(Guid pluginId, string pluginName, SidebarButtonInfo button, Func<Task> onClick)
@@ -228,14 +306,23 @@ public class SidebarService : ISidebarService
 
     private SidebarButton ToButton(SidebarButtonDefinition definition)
     {
+        // 插件页签的自动规则依赖运行时插件数，其余按钮用定义里的静态 AutoVisible
+        bool autoVisible = definition.UniqueId == SidebarButtonIds.Plugin
+            ? SidebarVisibilityResolver.ShouldShowPluginTab(_pluginService.PluginCount)
+            : definition.AutoVisible;
         return new SidebarButton
         {
             UniqueId = definition.UniqueId,
             Title = definition.Title,
             Description = definition.Description,
             Placement = definition.Placement,
+            // Settings 恒显是硬约束，排在解析之前；其余走三态判定。
+            // _visibilityMap 的读取已在 GetButtons() 的 lock 内（ToButton 只在那里被调用）。
             IsVisible = definition.UniqueId == SidebarButtonIds.Settings ||
-                        !_visibilityMap.TryGetValue(definition.UniqueId, out var visible) || visible,
+                        SidebarVisibilityResolver.ResolveVisible(
+                            SidebarVisibilityResolver.ToMode(_visibilityMap, definition.UniqueId),
+                            autoVisible, definition.AllowOverride),
+            AllowOverride = definition.AllowOverride,
             IsPlugin = definition.IsPlugin,
             FallbackGlyph = definition.FallbackGlyph,
             FluentGlyph = definition.FluentGlyph,
@@ -304,6 +391,18 @@ public class SidebarService : ISidebarService
         public bool IsPlugin { get; init; }
         public Func<Task>? Callback { get; init; }
         public Guid? PluginId { get; init; }
+
+        /// <summary>
+        /// 无用户覆盖时的默认显隐。插件页签是唯一的内置偏离项（<c>false</c>，
+        /// 由 <see cref="SidebarVisibilityResolver.ShouldShowPluginTab"/> 在运行时覆写）。
+        /// </summary>
+        public bool AutoVisible { get; init; } = true;
+
+        /// <summary>
+        /// 是否允许用户在 <c>SidebarButtonVisibilityDialog</c> 里改写它的覆盖位。
+        /// <c>false</c> 表示由专门规则或设置页开关托管。
+        /// </summary>
+        public bool AllowOverride { get; init; } = true;
         public PluginInfo? PluginInfo { get; init; }
     }
 }
