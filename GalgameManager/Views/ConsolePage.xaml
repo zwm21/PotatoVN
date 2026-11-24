@@ -5,14 +5,9 @@
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:viewmodels="using:GalgameManager.ViewModels"
-    xmlns:converter="using:GalgameManager.Helpers.Converter"
     Loaded="OnLoaded"
     Unloaded="OnUnloaded"
     mc:Ignorable="d">
-
-    <Page.Resources>
-        <converter:LogEventLevelDisplayConverter x:Key="LogEventLevelDisplayConverter" />
-    </Page.Resources>
 
     <Grid Margin="20,10,25,10" RowSpacing="8">
         <Grid.RowDefinitions>
@@ -22,42 +17,63 @@
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <!--  顶部工具栏  -->
-        <Grid Grid.Row="0" ColumnSpacing="8">
+        <!--
+            顶部工具栏。全部控件压在一条 32px 基准线上（显式 Height="32" + VerticalAlignment="Center"）：
+            ComboBox 一旦用 Header 属性，模板会在上方插入一个标题区把整行撑高，
+            同一行里 Height 未固定的 TextBox 会被 Grid 单元格拉成两行高，输入框看起来是扁的长方体。
+            所以标签用独立的 TextBlock，不用 ComboBox.Header。
+        -->
+        <Grid Grid.Row="0" Height="32" ColumnSpacing="8">
             <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
 
-            <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8">
-                <ComboBox
-                    x:Uid="ConsolePage_MinLevel"
-                    MinWidth="110"
-                    ItemsSource="{x:Bind ViewModel.LevelOptions}"
-                    SelectedItem="{x:Bind ViewModel.MinLevel, Mode=TwoWay}">
-                    <ComboBox.ItemTemplate>
-                        <DataTemplate>
-                            <TextBlock Text="{Binding Converter={StaticResource LogEventLevelDisplayConverter}}" />
-                        </DataTemplate>
-                    </ComboBox.ItemTemplate>
-                </ComboBox>
-                <ToggleButton x:Uid="ConsolePage_AutoScroll" IsChecked="{x:Bind ViewModel.AutoScroll, Mode=TwoWay}" />
-            </StackPanel>
+            <TextBlock
+                Grid.Column="0"
+                VerticalAlignment="Center"
+                x:Uid="ConsolePage_MinLevel_Label" />
+
+            <ComboBox
+                Grid.Column="1"
+                Height="32"
+                MinWidth="110"
+                VerticalAlignment="Center"
+                DisplayMemberPath="Label"
+                ItemsSource="{x:Bind ViewModel.LevelOptions}"
+                SelectedItem="{x:Bind ViewModel.SelectedLevelOption, Mode=TwoWay}" />
 
             <TextBox
-                Grid.Column="1"
-                MinWidth="160"
+                Grid.Column="2"
+                Height="32"
+                VerticalAlignment="Center"
+                AcceptsReturn="False"
+                TextWrapping="NoWrap"
                 x:Uid="ConsolePage_Keyword"
                 Text="{x:Bind ViewModel.Keyword, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
 
-            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8">
-                <Button x:Uid="ConsolePage_CopyDiagnostics" Command="{x:Bind ViewModel.CopyDiagnosticsCommand}" />                <Button x:Uid="ConsolePage_OpenLogDirectory" Command="{x:Bind ViewModel.OpenLogDirectoryCommand}" />
-                <Button x:Uid="ConsolePage_Clear" Command="{x:Bind ViewModel.ClearCommand}" />
+            <ToggleButton
+                Grid.Column="3"
+                Height="32"
+                VerticalAlignment="Center"
+                x:Uid="ConsolePage_AutoScroll"
+                IsChecked="{x:Bind ViewModel.AutoScroll, Mode=TwoWay}" />
+
+            <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                <Button Height="32" x:Uid="ConsolePage_CopyDiagnostics" Command="{x:Bind ViewModel.CopyDiagnosticsCommand}" />
+                <Button Height="32" x:Uid="ConsolePage_OpenLogDirectory" Command="{x:Bind ViewModel.OpenLogDirectoryCommand}" />
+                <Button Height="32" x:Uid="ConsolePage_Clear" Command="{x:Bind ViewModel.ClearCommand}" />
             </StackPanel>
         </Grid>
 
-        <!--  游戏运行中单行追踪条（无活跃任务时整行隐藏）  -->
+        <!--
+            游戏运行中追踪区：每个正在追踪的游戏独立一行，无活跃任务时整块隐藏。
+            用 ItemsControl 而不是单条 TextBlock——BgTaskService 允许多个
+            RecordPlayTimeTask 并存（去重键只是游戏 UUID），只显示第一个会漏掉另一款。
+        -->
         <Border
             Grid.Row="1"
             Padding="10,6"
@@ -66,11 +82,17 @@
             BorderThickness="1"
             CornerRadius="4"
             Visibility="{x:Bind ViewModel.TrackingBarVisibility, Mode=OneWay}">
-            <TextBlock
-                FontFamily="Consolas, Cascadia Mono, Courier New"
-                FontSize="12"
-                Text="{x:Bind ViewModel.TrackingText, Mode=OneWay}"
-                TextTrimming="CharacterEllipsis" />
+            <ItemsControl ItemsSource="{x:Bind ViewModel.ActiveTrackings, Mode=OneWay}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="viewmodels:ConsoleTrackingItem">
+                        <TextBlock
+                            FontFamily="Consolas, Cascadia Mono, Courier New"
+                            FontSize="12"
+                            Text="{x:Bind Text, Mode=OneWay}"
+                            TextTrimming="CharacterEllipsis" />
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
         </Border>
 
         <!--
@@ -85,6 +107,16 @@
             <ListView.ItemTemplate>
                 <DataTemplate x:DataType="viewmodels:ConsoleListItem">
                     <StackPanel Padding="0,1" Orientation="Horizontal">
+                        <!--
+                            时间戳用次级前景色而不是级别色：它属于元信息，不该和 INF/WRN/ERR
+                            抢注意力；等宽字体保证多行之间竖向对齐。
+                        -->
+                        <TextBlock
+                            Width="92"
+                            FontFamily="Consolas, Cascadia Mono, Courier New"
+                            FontSize="12"
+                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                            Text="{x:Bind Timestamp}" />
                         <TextBlock
                             Width="26"
                             FontFamily="Consolas, Cascadia Mono, Courier New"
@@ -103,7 +135,7 @@
         </ListView>
 
         <!--  底部 Mini CLI  -->
-        <Grid Grid.Row="3" ColumnSpacing="8">
+        <Grid Grid.Row="3" Height="32" ColumnSpacing="8">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" />
@@ -117,12 +149,17 @@
             <TextBox
                 x:Name="CommandInputBox"
                 Grid.Column="1"
-                x:Uid="ConsolePage_CommandInput"
+                VerticalAlignment="Center"
+                AcceptsReturn="False"
+                TextWrapping="NoWrap"
                 FontFamily="Consolas, Cascadia Mono, Courier New"
                 KeyDown="CommandInputBox_OnKeyDown"
+                x:Uid="ConsolePage_CommandInput"
                 Text="{x:Bind ViewModel.CommandInput, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
             <Button
                 Grid.Column="2"
+                Height="32"
+                VerticalAlignment="Center"
                 x:Uid="ConsolePage_Run"
                 Command="{x:Bind ViewModel.SubmitCommandCommand}" />
         </Grid>

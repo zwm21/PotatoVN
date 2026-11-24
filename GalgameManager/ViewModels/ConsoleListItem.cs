@@ -26,7 +26,7 @@ public enum ConsoleEntryAppearance
 
 /// <summary>
 /// 日志流列表的一行。<br/>
-/// 把 <see cref="ConsoleLogEntry"/> 的展示字段（级别标签、视觉档位）预先算好打平出来：
+/// 把 <see cref="ConsoleLogEntry"/> 的展示字段（时间戳、级别标签、视觉档位）预先算好打平出来：
 /// 一行数据要同时按 <c>Level</c> 和 <c>Kind</c> 决定颜色，而 XAML 的一个绑定只有一个源，
 /// 不预先算就得靠 MultiBinding 或多参数转换器，反而更绕。<br/>
 /// 颜色取一套在明暗主题下都可读的固定色板（与 <c>PlayTypeHelper.ToColor</c> 同一策略），
@@ -40,6 +40,15 @@ public sealed class ConsoleListItem
     public string Message => Entry.Message;
     public string? Exception => Entry.Exception;
 
+    /// <summary>
+    /// 本地时间戳 <c>HH:mm:ss.fff</c>。<br/>
+    /// 之所以在 <see cref="Create"/> 里一次算成字符串而不是让 XAML 绑
+    /// <see cref="ConsoleLogEntry.Timestamp"/> 再套转换器：<see cref="ConsoleLogEntry"/> 是不可变
+    /// record，渲染一次就定型，提前算好还能让虚拟化复用行时零开销。<br/>
+    /// 带毫秒是刻意的——排查「两条日志谁先谁后」时，秒级精度经常分不出来。
+    /// </summary>
+    public string Timestamp { get; }
+
     /// <summary>行首的级别/种类标签，固定 3 字符，保证等宽对齐。</summary>
     public string Tag { get; }
 
@@ -48,9 +57,11 @@ public sealed class ConsoleListItem
     /// <summary>行首标签与整行正文共用的画刷，工厂里一次算好，绑定层只读属性。</summary>
     public SolidColorBrush Brush { get; }
 
-    private ConsoleListItem(ConsoleLogEntry entry, string tag, ConsoleEntryAppearance appearance)
+    private ConsoleListItem(ConsoleLogEntry entry, string timestamp, string tag,
+        ConsoleEntryAppearance appearance)
     {
         Entry = entry;
+        Timestamp = timestamp;
         Tag = tag;
         Appearance = appearance;
         Brush = new SolidColorBrush(appearance switch
@@ -102,6 +113,6 @@ public sealed class ConsoleListItem
             }
         }
 
-        return new ConsoleListItem(entry, tag, appearance);
+        return new ConsoleListItem(entry, entry.Timestamp.ToString("HH:mm:ss.fff"), tag, appearance);
     }
 }

@@ -4512,8 +4512,11 @@
   <data name="SettingsPage_Other_ConsoleTabVisible.Description" xml:space="preserve">
     <value>サイドバーに「コンソール」入口を表示し、リアルタイムログと診断コマンドを実行できるようにします</value>
   </data>
-  <data name="ConsolePage_MinLevel.Header" xml:space="preserve">
+  <data name="ConsolePage_MinLevel_Label" xml:space="preserve">
     <value>最小レベル</value>
+  </data>
+  <data name="ConsolePage_MinLevel_Error" xml:space="preserve">
+    <value>エラー</value>
   </data>
   <data name="ConsolePage_AutoScroll.Content" xml:space="preserve">
     <value>自動スクロール</value>
@@ -4579,7 +4582,7 @@
     <value>ログフォルダー: </value>
   </data>
   <data name="ConsolePage_Env_DataDb" xml:space="preserve">
-    <value>データベース: </value>
+    <value>ゲームデータベース: </value>
   </data>
   <data name="ConsolePage_Env_SettingsDb" xml:space="preserve">
     <value>設定データベース: </value>

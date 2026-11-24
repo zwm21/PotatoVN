@@ -5211,8 +5211,11 @@
   <data name="SettingsPage_Other_ConsoleTabVisible.Description" xml:space="preserve">
     <value>在侧边栏显示「控制台」入口，可用于查看实时日志与执行诊断命令</value>
   </data>
-  <data name="ConsolePage_MinLevel.Header" xml:space="preserve">
+  <data name="ConsolePage_MinLevel_Label" xml:space="preserve">
     <value>最小级别</value>
+  </data>
+  <data name="ConsolePage_MinLevel_Error" xml:space="preserve">
+    <value>错误</value>
   </data>
   <data name="ConsolePage_AutoScroll.Content" xml:space="preserve">
     <value>自动滚底</value>
@@ -5278,7 +5281,7 @@
     <value>日志目录：</value>
   </data>
   <data name="ConsolePage_Env_DataDb" xml:space="preserve">
-    <value>数据数据库：</value>
+    <value>游戏数据库：</value>
   </data>
   <data name="ConsolePage_Env_SettingsDb" xml:space="preserve">
     <value>设置数据库：</value>

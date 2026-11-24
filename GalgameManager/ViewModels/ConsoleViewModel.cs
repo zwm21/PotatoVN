@@ -58,20 +58,31 @@ public partial class ConsoleViewModel : ObservableObject, INavigationAware
 
     public ObservableCollection<ConsoleListItem> Entries { get; } = [];
 
+    /// <summary>正在追踪的游戏，每个占控制台追踪区的一行；空集合时整块容器隐藏。</summary>
+    public ObservableCollection<ConsoleTrackingItem> ActiveTrackings { get; } = [];
+
     [ObservableProperty] private LogEventLevel? _minLevel;
     [ObservableProperty] private string _keyword = string.Empty;
     [ObservableProperty] private bool _autoScroll = true;
 
-    /// <summary>游戏运行中的单行追踪条；无活跃任务时为 <see cref="Visibility.Collapsed"/>。</summary>
-    [ObservableProperty] private Visibility _trackingBarVisibility = Visibility.Collapsed;    [ObservableProperty] private string _trackingText = string.Empty;
+    /// <summary>追踪区容器显隐；无活跃任务时为 <see cref="Visibility.Collapsed"/>。</summary>
+    [ObservableProperty] private Visibility _trackingBarVisibility = Visibility.Collapsed;
+
     [ObservableProperty] private string _commandInput = string.Empty;
 
-    /// <summary>级别下拉的候选项。<c>null</c> 表示不限级别，所以单独放在列表头部。</summary>
-    public IReadOnlyList<LogEventLevel?> LevelOptions { get; } =
-    [
-        null, LogEventLevel.Debug, LogEventLevel.Information,
-        LogEventLevel.Warning, LogEventLevel.Error,
-    ];
+    /// <summary>
+    /// 级别下拉当前选中的项。<br/>
+    /// <b>不能直接把 <see cref="LogEventLevel?""/> 当 ItemsSource</b>：WinUI 的 ComboBox
+    /// 把 <c>null</c> 当成「未选中」而不渲染内容，于是「全部」那一项显示成空白，
+    /// 用户看不出当前筛的是哪个级别。包一层非空选项对象即可绕开。
+    /// </summary>
+    [ObservableProperty] private ConsoleLevelOption _selectedLevelOption;
+
+    /// <summary>
+    /// 级别下拉的 5 个候选项，首项是「全部」（<c>Level == null</c>）。<br/>
+    /// 文案在构造时取本地化——这些项是代码里 new 出来的，没有可挂 <c>x:Uid</c> 的具名元素。
+    /// </summary>
+    public IReadOnlyList<ConsoleLevelOption> LevelOptions { get; }
 
     public ConsoleViewModel(InMemoryLogSink logSink, ILocalSettingsService localSettingsService,
         IGalgameCollectionService galgameCollectionService, IBgTaskService bgTaskService,
@@ -82,6 +93,15 @@ public partial class ConsoleViewModel : ObservableObject, INavigationAware
         _galgameCollectionService = galgameCollectionService;
         _bgTaskService = bgTaskService;
         _infoService = infoService;
+        LevelOptions =
+        [
+            new(null, "ConsolePage_MinLevel_All".GetLocalized()),
+            new(LogEventLevel.Debug, "ConsolePage_MinLevel_Debug".GetLocalized()),
+            new(LogEventLevel.Information, "ConsolePage_MinLevel_Information".GetLocalized()),
+            new(LogEventLevel.Warning, "ConsolePage_MinLevel_Warning".GetLocalized()),
+            new(LogEventLevel.Error, "ConsolePage_MinLevel_Error".GetLocalized()),
+        ];
+        _selectedLevelOption = LevelOptions[0];
     }
 
     public void OnNavigatedTo(object parameter)
@@ -162,6 +182,14 @@ public partial class ConsoleViewModel : ObservableObject, INavigationAware
     partial void OnKeywordChanged(string value) => RebuildAll();
 
     /// <summary>
+    /// 下拉选中项变化时同步到 <see cref="MinLevel"/>。<br/>
+    /// <see cref="MinLevel"/> 是真正的筛选条件，<see cref="SelectedLevelOption"/> 只是它的
+    /// UI 包装——ComboBox 绑后者、筛选器读前者。分开是因为 ComboBox 需要能显示文案的选项对象，
+    /// 而筛选器需要 <see cref="LogEventLevel?"/>。
+    /// </summary>
+    partial void OnSelectedLevelOptionChanged(ConsoleLevelOption value) => MinLevel = value.Level;
+
+    /// <summary>
     /// 从 <see cref="InMemoryLogSink.Snapshot"/> 过一遍筛选器全量重建界面列表。<br/>
     /// 命令回显与日志共用同一个 sink，且命令回显豁免级别筛选，因此切换级别绝不会把
     /// 已执行命令的输出冲掉——这正是「共用缓冲」换来的好处。<br/>
@@ -214,9 +242,13 @@ public partial class ConsoleViewModel : ObservableObject, INavigationAware
     #region 追踪条
 
     /// <summary>
-    /// 刷新「游戏运行中」单行追踪条。<br/>
-    /// 只在存在 <see cref="RecordPlayTimeTask.IsTracking"/> 为真的任务时显示；多个同时追踪时
-    /// 取第一个并附 <c>(+N)</c>，不堆叠多行——这条只是控制台的状态提示，不是游玩管理界面。<br/>
+    /// 刷新「游戏运行中」追踪区。<br/>
+    /// <b>每个正在追踪的游戏各占一行</b>：<c>BgTaskService._bgTasks</c> 是普通 <c>List</c>，
+    /// 去重键只是游戏 UUID（见 <c>GameLaunchService.AddPlayTimeTaskAsync</c>），
+    /// 同时启动不同游戏时多个 <see cref="RecordPlayTimeTask"/> 会并存，
+    /// 只显示第一个会让用户以为另一款没在计时。<br/>
+    /// 行数不变时原地更新各属性，不清空重建集合——每 250ms 全量 Clear + Add 会让
+    /// ItemsControl 重新实例化每一行，肉眼可见地闪。<br/>
     /// <b>必须在 UI 线程调用</b>（<see cref="RecordPlayTimeTask.GetTrackingSnapshot"/> 的约定）。
     /// </summary>
     private void UpdateTrackingBar()
@@ -232,44 +264,29 @@ public partial class ConsoleViewModel : ObservableObject, INavigationAware
         if (tracking.Count == 0)
         {
             TrackingBarVisibility = Visibility.Collapsed;
-            TrackingText = string.Empty;
+            _displayedTasks.Clear();
+            ActiveTrackings.Clear();
             return;
         }
 
-        TrackingSnapshot snapshot = tracking[0].GetTrackingSnapshot();
         TrackingBarVisibility = Visibility.Visible;
-        TrackingText = BuildTrackingText(snapshot, tracking.Count - 1);
+
+        // 行对应的任务集合变了（开了新游戏 / 关了一款 / 顺序变了）才动集合结构
+        if (_displayedTasks.Count != tracking.Count || !_displayedTasks.SequenceEqual(tracking))
+        {
+            _displayedTasks.Clear();
+            _displayedTasks.AddRange(tracking);
+            ActiveTrackings.Clear();
+            for (var i = 0; i < tracking.Count; i++)
+                ActiveTrackings.Add(new ConsoleTrackingItem());
+        }
+
+        for (var i = 0; i < tracking.Count; i++)
+            ActiveTrackings[i].Update(tracking[i].GetTrackingSnapshot());
     }
 
-    private string BuildTrackingText(TrackingSnapshot snapshot, int extraCount)
-    {
-        StringBuilder sb = new();
-        sb.Append("\u25CF ").Append("ConsolePage_Tracking".GetLocalized()).Append("  ");
-        sb.Append(snapshot.GameName);
-        if (snapshot.ProcessId is { } pid) sb.Append(" (PID ").Append(pid).Append(')');
-        sb.Append("  |  ").Append("ConsolePage_Tracking_Run".GetLocalized()).Append(' ')
-            .Append(FormatTimeSpan(snapshot.WallClock));
-        sb.Append("  |  ").Append("ConsolePage_Tracking_Recorded".GetLocalized()).Append(' ')
-            .Append(snapshot.RecordedMinutes).Append('m');
-        if (snapshot.MinutesToBreakReminder is { } remaining)
-            sb.Append("  |  ").Append("ConsolePage_Tracking_Break".GetLocalized()).Append(' ')
-                .Append(remaining).Append('m');
-        if (extraCount > 0) sb.Append("  (+").Append(extraCount).Append(')');
-        return sb.ToString();
-    }
-
-    /// <summary>
-    /// 时长统一走 <see cref="PlayTimeSummaryHelper.FormatDuration"/>，
-    /// 与托盘气泡、追踪条共用同一套 <c>TimeAsHour</c> 口径，避免同一份时间两种写法。<br/>
-    /// <see cref="TimeSpan"/> 由 <see cref="TrackingSnapshot.WallClock"/> 换算成分钟，
-    /// 负值（时钟被回拨）钳到 0。
-    /// </summary>
-    private string FormatTimeSpan(TimeSpan span)
-    {
-        if (span < TimeSpan.Zero) span = TimeSpan.Zero;
-        bool timeAsHour = _localSettingsService.ReadSettingAsync<bool>(KeyValues.TimeAsHour).Result;
-        return PlayTimeSummaryHelper.FormatDuration((int)span.TotalMinutes, timeAsHour, "Minute".GetLocalized());
-    }
+    /// <summary>当前 <see cref="ActiveTrackings"/> 各行分别对应的任务，用于判断是否需要重建集合。</summary>
+    private readonly List<RecordPlayTimeTask> _displayedTasks = [];
 
     #endregion
 
@@ -451,19 +468,25 @@ public partial class ConsoleViewModel : ObservableObject, INavigationAware
         sb.Append("ConsolePage_Env_Version".GetLocalized()).AppendLine(AppVersion.DisplayVersion);
         sb.Append("ConsolePage_Env_Mode".GetLocalized()).AppendLine(ResolveRunMode());
         sb.Append("ConsolePage_Env_LogDir".GetLocalized()).AppendLine(ConsolePaths.GetLogDirectory());
-        sb.Append("ConsolePage_Env_DataDb".GetLocalized()).AppendLine(FormatFileSize(ConsolePaths.GetDataDatabasePath()));
-        sb.Append("ConsolePage_Env_SettingsDb".GetLocalized()).AppendLine(FormatFileSize(ConsolePaths.GetSettingsDatabasePath()));
+        sb.Append("ConsolePage_Env_DataDb".GetLocalized()).AppendLine(DescribeFile(ConsolePaths.GetDataDatabasePath()));
+        sb.Append("ConsolePage_Env_SettingsDb".GetLocalized()).AppendLine(DescribeFile(ConsolePaths.GetSettingsDatabasePath()));
+        // Galgames 是 ObservableCollection，Count 实时反映当前库内游戏数（含刚扫描出来的），
+        // 不需要额外缓存或事件订阅。
         sb.Append("ConsolePage_Env_Games".GetLocalized()).AppendLine(_galgameCollectionService.Galgames.Count.ToString());
         sb.Append("ConsolePage_Env_Memory".GetLocalized())
             .Append(GC.GetTotalMemory(false) / (1024 * 1024)).AppendLine(" MB");
         AppendOutput(sb.ToString().TrimEnd());
     }
 
-    /// <summary>文件不存在时写 <c>N/A</c>，避免为了打个体积去创建空文件。</summary>
-    private static string FormatFileSize(string path)
+    /// <summary>
+    /// 「路径 + 体积」一行；文件不存在时写 <c>N/A</c>，不为了打个体裁去创建空文件。<br/>
+    /// 体积走 <see cref="ConsoleFormatHelper.FormatFileSize"/>——原来用整数除法
+    /// <c>bytes / (1024 * 1024)</c>，几百 KB 的库会被截成 <c>0 MB</c>，看着像没数据。
+    /// </summary>
+    private static string DescribeFile(string path)
     {
         if (!File.Exists(path)) return path + " (N/A)";
-        return path + " (" + new FileInfo(path).Length / (1024 * 1024) + " MB)";
+        return path + " (" + ConsoleFormatHelper.FormatFileSize(new FileInfo(path).Length) + ")";
     }
 
     private static string ResolveRunMode()
@@ -565,7 +588,7 @@ public partial class ConsoleViewModel : ObservableObject, INavigationAware
             TrackingSnapshot s = snapshots[i];
             sb.AppendLine("Game: " + s.GameName);
             sb.AppendLine("ProcessId: " + (s.ProcessId?.ToString() ?? "N/A"));
-            sb.AppendLine("WallClock: " + FormatTimeSpan(s.WallClock));
+            sb.AppendLine("WallClock: " + ConsoleFormatHelper.FormatWallClock(s.WallClock));
             sb.AppendLine("RecordedMinutes: " + s.RecordedMinutes);
             sb.AppendLine("MinutesToBreakReminder: " + (s.MinutesToBreakReminder?.ToString() ?? "N/A"));
             if (i < snapshots.Count - 1) sb.AppendLine();
@@ -704,4 +727,48 @@ public partial class ConsoleViewModel : ObservableObject, INavigationAware
     }
 
     #endregion
+}
+
+/// <summary>
+/// 「最小级别」下拉的一项。<br/>
+/// 存在的唯一理由是绕开 WinUI ComboBox 的一个坑：把 <c>null</c> 直接放进
+/// <c>ItemsSource</c> 会被当成「未选中态」而不渲染内容，于是「全部」那一项
+/// 显示成空白，用户看不出当前筛的是哪个级别。包一层非空对象后
+/// <c>DisplayMemberPath="Label"</c> 就能正常显示。<br/>
+/// <see cref="Level"/> 为 <c>null</c> 表示不限级别。
+/// </summary>
+/// <param name="Level">筛选级别；null 表示不限级别</param>
+/// <param name="Label">下拉里显示的中文/本地化文案</param>
+public sealed record ConsoleLevelOption(LogEventLevel? Level, string Label);
+
+/// <summary>
+/// 追踪区的一行：一个正在追踪的游戏。<br/>
+/// 做成可变更对象而不是每 250ms 重建字符串集合：原地改属性只触发绑定层刷新文字，
+/// 重建集合会让 ItemsControl 重新实例化整行，肉眼看得到闪。
+/// </summary>
+public partial class ConsoleTrackingItem : ObservableObject
+{
+    /// <summary>整行文本，等宽显示；标签与数值的拼接都在这里一次做完。</summary>
+    [ObservableProperty] private string _text = string.Empty;
+
+    /// <summary>
+    /// 用一份新快照刷新本行。<br/>
+    /// 每次都重算整行文本而不是逐段拼：这一行只有十几个字段，重算的成本远低于
+    /// 维护六个独立属性的通知顺序，也不会出现「PID 已更新、墙钟还是旧的」中间态。
+    /// </summary>
+    public void Update(TrackingSnapshot snapshot)
+    {
+        StringBuilder sb = new();
+        sb.Append("\u25CF ").Append("ConsolePage_Tracking".GetLocalized()).Append("  ");
+        sb.Append(snapshot.GameName);
+        if (snapshot.ProcessId is { } pid) sb.Append(" (PID ").Append(pid).Append(')');
+        sb.Append("  |  ").Append("ConsolePage_Tracking_Run".GetLocalized()).Append(' ')
+            .Append(ConsoleFormatHelper.FormatWallClock(snapshot.WallClock));
+        sb.Append("  |  ").Append("ConsolePage_Tracking_Recorded".GetLocalized()).Append(' ')
+            .Append(snapshot.RecordedMinutes).Append('m');
+        if (snapshot.MinutesToBreakReminder is { } remaining)
+            sb.Append("  |  ").Append("ConsolePage_Tracking_Break".GetLocalized()).Append(' ')
+                .Append(remaining).Append('m');
+        Text = sb.ToString();
+    }
 }

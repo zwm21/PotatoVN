@@ -4579,8 +4579,11 @@ Open the log folder now?</value>
   <data name="SettingsPage_Other_ConsoleTabVisible.Description" xml:space="preserve">
     <value>Show the Console entry in the sidebar for live logs and diagnostic commands</value>
   </data>
-  <data name="ConsolePage_MinLevel.Header" xml:space="preserve">
+  <data name="ConsolePage_MinLevel_Label" xml:space="preserve">
     <value>Minimum level</value>
+  </data>
+  <data name="ConsolePage_MinLevel_Error" xml:space="preserve">
+    <value>Error</value>
   </data>
   <data name="ConsolePage_AutoScroll.Content" xml:space="preserve">
     <value>Auto-scroll</value>
@@ -4646,7 +4649,7 @@ Open the log folder now?</value>
     <value>Log folder: </value>
   </data>
   <data name="ConsolePage_Env_DataDb" xml:space="preserve">
-    <value>Data database: </value>
+    <value>Game database: </value>
   </data>
   <data name="ConsolePage_Env_SettingsDb" xml:space="preserve">
     <value>Settings database: </value>
