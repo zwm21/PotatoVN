@@ -43,8 +43,14 @@ public class ProjectTest
         Assert.Multiple(() =>
         {
             Assert.That(viewModel.GetProperty("MagpieHotkeysString"), Is.Not.Null);
+            // 曾经这里断言 SettingsViewModel 完全不依赖 INavigationService——那是
+            // 42b5d172 清掉导出/导入功能后「依赖没人用」的状态。Commit B 为
+            // 「添加插件 → 插件商店」重新引入了它，且这一次有真实消费方，
+            // 因此改成正向断言：命令存在，且导航依赖恰好一个（不多攒死依赖）。
+            Assert.That(viewModel.GetProperty("AddPluginFromStoreCommand"), Is.Not.Null);
             Assert.That(viewModel.GetConstructors().SelectMany(constructor => constructor.GetParameters())
-                .Any(parameter => parameter.ParameterType == typeof(GalgameManager.Contracts.Services.INavigationService)), Is.False);
+                .Count(parameter => parameter.ParameterType == typeof(GalgameManager.Contracts.Services.INavigationService)),
+                Is.EqualTo(1));
             Assert.That(viewModel.GetProperty("MagpieHotkeyKeys")?.PropertyType, Is.EqualTo(typeof(List<int>)));
             Assert.That(parser.GetMethod("GetGalgameCharacterByName"), Is.Null);
             Assert.That(typeof(GalgameManager.Contracts.Phrase.IGalCharacterPhraser).IsAssignableFrom(parser), Is.True);

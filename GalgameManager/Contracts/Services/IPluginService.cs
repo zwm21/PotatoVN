@@ -15,6 +15,20 @@ public interface IPluginService
     public Task AddPluginAsync(string path, bool isDev);
 
     /// <summary>
+    /// 从本地 .zip 安装插件：解压到插件目录下的独立子目录，再走正常的
+    /// <see cref="AddPluginAsync"/> 加载流程。<br/>
+    /// 内部已包含全部既有校验与副作用，调用方不需要再包一层：<br/>
+    /// · 目录名取自压缩包文件名并去掉非法字符，与已安装插件路径去重（追加 <c>_1</c>、<c>_2</c>…）；<br/>
+    /// · 是否以 Dev 模式加载读 <c>KeyValues.DevelopmentMode</c>；<br/>
+    /// · 解压或加载失败时删掉半成品目录（删不掉也不掩盖原始异常）；<br/>
+    /// · 失败时通过 <see cref="IInfoService"/> 弹一次错误提示。<br/>
+    /// <b>因此本方法不向调用方抛异常</b>——设置页与插件页两个入口共用它，
+    /// 由服务层统一提示，避免同一次失败弹两条相同的提示。
+    /// </summary>
+    /// <param name="zipPath">本地 .zip 压缩包路径</param>
+    Task InstallPluginFromZipAsync(string zipPath);
+
+    /// <summary>
     /// 标记一个插件要卸载，下次启动时会卸载插件。 <br/>
     /// 对于开发者的插件不会删除文件，只会取消加载并从插件列表移除 <br/>
     /// （注意，对于以压缩包安装的测试包，也会删除掉其在程序数据目录下的解压目录）

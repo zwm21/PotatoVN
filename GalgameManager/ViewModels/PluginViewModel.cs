@@ -11,9 +11,6 @@ using GalgameManager.WinApp.Base.Contracts.PluginUi;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using GalgameManager.Enums;
-using SharpCompress.Archives;
-using SharpCompress.Common;
-using SharpCompress.Readers;
 
 namespace GalgameManager.ViewModels;
 
@@ -72,80 +69,25 @@ public partial class PluginViewModel(IPluginService pluginService, IInfoService 
     [RelayCommand]
     private async Task AddPluginFromLocalZip()
     {
-        try
+        PvnFilePicker filePicker = new()
         {
-            PvnFilePicker filePicker = new()
-            {
-                AllowMultiSelect = false,
-                Filters =
-                [
-                    new PvnFilePicker.Filter
-                    {
-                        Name = "Zip",
-                        Pattern = "*.zip",
-                    },
-                ],
-            };
-            PickerResult result = filePicker.ShowDialog(App.MainWindow!.GetWindowHandle());
-            if (result != PickerResult.OK || filePicker.SelectedPath is null) return;
-
-            var folderName = FileHelper.RemoveInvalidFileNameChars(Path.GetFileNameWithoutExtension(filePicker.SelectedPath));
-            var pluginFolderPath = await GetPluginFolderPathAsync(folderName);
-            if (Directory.Exists(pluginFolderPath)) Directory.Delete(pluginFolderPath, true);
-            Directory.CreateDirectory(pluginFolderPath);
-
-            try
-            {
-                await ExtractPluginAsync(filePicker.SelectedPath, pluginFolderPath);
-                await pluginService.AddPluginAsync(pluginFolderPath, await settingsService.ReadSettingAsync<bool>(KeyValues.DevelopmentMode));
-            }
-            catch
-            {
-                try
+            AllowMultiSelect = false,
+            Filters =
+            [
+                new PvnFilePicker.Filter
                 {
-                    if (Directory.Exists(pluginFolderPath))
-                        Directory.Delete(pluginFolderPath, true);
-                }
-                catch
-                {
-                    // ignore
-                }
-                throw;
-            }
-        }
-        catch (Exception e)
-        {
-            infoService.Info(InfoBarSeverity.Error, "PluginPage_Add_Failed".GetLocalized(),
-                e is PvnException pvnE ? pvnE.FullMsg : e.ToString());
-        }
-        return;
+                    Name = "Zip",
+                    Pattern = "*.zip",
+                },
+            ],
+        };
+        PickerResult result = filePicker.ShowDialog(App.MainWindow!.GetWindowHandle());
+        if (result != PickerResult.OK || filePicker.SelectedPath is null) return;
 
-        async Task<string> GetPluginFolderPathAsync(string folderName)
-        {
-            if (string.IsNullOrWhiteSpace(folderName))
-                folderName = Guid.NewGuid().ToString();
-            ObservableCollection<PluginX> plugins = await pluginService.GetAllPluginsAsync();
-            for (var i = 0; ; i++)
-            {
-                var currentFolderName = i == 0 ? folderName : $"{folderName}_{i}";
-                var path = Path.Combine(pluginService.PluginDir.FullName, currentFolderName);
-                if (plugins.All(p => !Utils.ArePathsEqual(path, p.Path)))
-                    return path;
-            }
-        }
-
-        static Task ExtractPluginAsync(string zipPath, string targetDirectory)
-        {
-            return Task.Run(() =>
-            {
-                using IArchive archive = ArchiveFactory.OpenArchive(zipPath, ReaderOptions.ForFilePath);
-                archive.WriteToDirectory(targetDirectory, new ExtractionOptions
-                {
-                    ExtractFullPath = true,
-                    Overwrite = true,
-                });
-            });
-        }
+        // 解压、目录去重、失败回滚与错误提示全部在服务层（PluginService.InstallPluginFromZipAsync），
+        // 设置页的「本地导入 (.zip)」入口复用同一条链路，这里不再重复实现。
+        // 该方法内部已弹错误提示且不向调用方抛异常，故此处无需 try/catch。
+        await pluginService.InstallPluginFromZipAsync(filePicker.SelectedPath);
     }
 
     [RelayCommand]

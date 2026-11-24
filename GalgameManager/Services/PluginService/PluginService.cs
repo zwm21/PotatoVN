@@ -13,6 +13,9 @@ using GalgameManager.WinApp.Base.Contracts;
 using LiteDB;
 using Microsoft.UI.Xaml.Controls;
 using Serilog;
+using SharpCompress.Archives;
+using SharpCompress.Common;
+using SharpCompress.Readers;
 
 namespace GalgameManager.Services;
 
@@ -67,6 +70,81 @@ public partial class PluginService(
     }
 
     public void PluginDeleteData(PluginX plugin) => _pluginDataDb.Delete(plugin.Info.Id);
+
+    /// <summary>
+    /// 从本地 .zip 安装插件。<br/>
+    /// 逻辑原在 <c>PluginViewModel.AddPluginFromLocalZip</c> 里，抽取到服务层是为了让设置页的
+    /// 「本地导入 (.zip)」入口复用同一条链路——无插件时侧边栏插件页签是隐藏的，用户根本走不到
+    /// 插件页，设置页是唯一可达的安装入口，两份实现必然漂移。<br/>
+    /// 目录名去重、失败回滚、错误提示全部保留原行为，一处不漏。
+    /// </summary>
+    public async Task InstallPluginFromZipAsync(string zipPath)
+    {
+        try
+        {
+            var folderName = FileHelper.RemoveInvalidFileNameChars(Path.GetFileNameWithoutExtension(zipPath));
+            var pluginFolderPath = await GetPluginFolderPathAsync(folderName);
+            if (Directory.Exists(pluginFolderPath)) Directory.Delete(pluginFolderPath, true);
+            Directory.CreateDirectory(pluginFolderPath);
+
+            try
+            {
+                await ExtractPluginAsync(zipPath, pluginFolderPath);
+                await AddPluginAsync(pluginFolderPath,
+                    await settingService.ReadSettingAsync<bool>(KeyValues.DevelopmentMode));
+            }
+            catch
+            {
+                // 回滚半成品目录；删不掉也要让原始异常抛出去，不能用回滚失败掩盖安装失败
+                try
+                {
+                    if (Directory.Exists(pluginFolderPath))
+                        Directory.Delete(pluginFolderPath, true);
+                }
+                catch
+                {
+                    // ignore
+                }
+                throw;
+            }
+        }
+        catch (Exception e)
+        {
+            // 提示只在这里弹一次：调用方（插件页 / 设置页）都不再重复 catch 弹同样的内容
+            infoService.Info(InfoBarSeverity.Error, "PluginPage_Add_Failed".GetLocalized(),
+                e is PvnException pvnE ? pvnE.FullMsg : e.ToString());
+        }
+    }
+
+    /// <summary>
+    /// 在插件目录下为指定名字找一个不与任何已安装插件冲突的路径，冲突则追加 <c>_1</c>、<c>_2</c>…。
+    /// </summary>
+    private async Task<string> GetPluginFolderPathAsync(string folderName)
+    {
+        if (string.IsNullOrWhiteSpace(folderName))
+            folderName = Guid.NewGuid().ToString();
+        ObservableCollection<PluginX> plugins = await GetAllPluginsAsync();
+        for (var i = 0; ; i++)
+        {
+            var currentFolderName = i == 0 ? folderName : $"{folderName}_{i}";
+            var path = Path.Combine(PluginDir.FullName, currentFolderName);
+            if (plugins.All(p => !Utils.ArePathsEqual(path, p.Path)))
+                return path;
+        }
+    }
+
+    private static Task ExtractPluginAsync(string zipPath, string targetDirectory)
+    {
+        return Task.Run(() =>
+        {
+            using IArchive archive = ArchiveFactory.OpenArchive(zipPath, ReaderOptions.ForFilePath);
+            archive.WriteToDirectory(targetDirectory, new ExtractionOptions
+            {
+                ExtractFullPath = true,
+                Overwrite = true,
+            });
+        });
+    }
 
     public async Task AddPluginAsync(string path, bool isDev)
     {

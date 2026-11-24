@@ -796,6 +796,24 @@
                                 <local:SettingToggleSwitch x:Uid="SettingsPage_Other_FingerprintPlan"
                                                            IsOn="{x:Bind ViewModel.FingerprintPlanEnabled, Mode=TwoWay}"/>
                             </control:Panel>
+                            <!-- 始终显示插件页签 -->
+                            <control:Panel>
+                                <local:SettingToggleSwitch x:Uid="SettingsPage_Other_PluginTabAlwaysVisible"
+                                                           IsOn="{x:Bind ViewModel.PluginTabAlwaysVisible, Mode=TwoWay}"/>
+                            </control:Panel>
+                            <!-- 添加插件：无插件时侧边栏插件页签隐藏，这里是始终可达的安装入口 -->
+                            <control:Panel>
+                                <control:Setting x:Uid="SettingsPage_Other_AddPlugin">
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <Button x:Uid="SettingsPage_Other_AddPluginStore"
+                                                MinWidth="{StaticResource ButtonMinWidth}"
+                                                Command="{x:Bind ViewModel.AddPluginFromStoreCommand}"/>
+                                        <Button x:Uid="SettingsPage_Other_AddPluginZip"
+                                                MinWidth="{StaticResource ButtonMinWidth}"
+                                                Command="{x:Bind ViewModel.AddPluginFromLocalZipCommand}"/>
+                                    </StackPanel>
+                                </control:Setting>
+                            </control:Panel>
                             <!-- 开发者模式 -->
                             <control:Panel>
                                 <RelativePanel HorizontalAlignment="Stretch">

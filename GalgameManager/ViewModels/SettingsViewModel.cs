@@ -39,6 +39,8 @@ public partial class SettingsViewModel : ObservableObject, INavigationAware
     private readonly IInfoService _infoService;
     private readonly IBgTaskService _bgTaskService;
     private readonly ISidebarService _sidebarService;
+    private readonly IPluginService _pluginService;
+    private readonly INavigationService _navigationService;
     private string _versionDescription;
 
     #region UI_STRINGS //历史遗留，不要继续使用这种方式获取字符串
@@ -95,7 +97,7 @@ public partial class SettingsViewModel : ObservableObject, INavigationAware
     public SettingsViewModel(IThemeSelectorService themeSelectorService, ILocalSettingsService localSettingsService,
         IGalgameCollectionService galgameService,
         ICategoryService categoryService, IInfoService infoService, IBgTaskService bgTaskService,
-        ISidebarService sidebarService)
+        ISidebarService sidebarService, IPluginService pluginService, INavigationService navigationService)
     {
         _categoryService = categoryService;
         _themeSelectorService = themeSelectorService;
@@ -104,6 +106,8 @@ public partial class SettingsViewModel : ObservableObject, INavigationAware
         _infoService = infoService;
         _bgTaskService = bgTaskService;
         _sidebarService = sidebarService;
+        _pluginService = pluginService;
+        _navigationService = navigationService;
 
         //THEME
         _elementTheme = themeSelectorService.Theme;
@@ -180,6 +184,9 @@ public partial class SettingsViewModel : ObservableObject, INavigationAware
         WindowModes = new[] { WindowMode.Normal, WindowMode.Close, WindowMode.SystemTray };
         CloseMode = _localSettingsService.ReadSettingAsync<WindowMode>(KeyValues.CloseMode).Result;
         DevelopmentMode = _localSettingsService.ReadSettingAsync<bool>(KeyValues.DevelopmentMode).Result;
+        // 插件页签的「始终显示」不是独立设置项，而是 KeyValues.SidebarButtonVisibility 里
+        // builtin:plugin 的覆盖位；这里只回显它是否被强制显示
+        _pluginTabAlwaysVisible = _sidebarService.IsForceShown(SidebarButtonIds.Plugin);
         List<string> extensionsList = _localSettingsService.ReadSettingAsync<List<string>>(KeyValues.CustomTextFileExtensions).Result ?? [];
         _customTextFileExtensionsString = Join(", ", extensionsList);
 
@@ -1038,6 +1045,7 @@ public partial class SettingsViewModel : ObservableObject, INavigationAware
     [ObservableProperty] private bool _memoryImprove;
     [ObservableProperty] private WindowMode _closeMode;
     [ObservableProperty] private bool _developmentMode;
+    [ObservableProperty] private bool _pluginTabAlwaysVisible;
     public readonly WindowMode[] WindowModes;
 
     async partial void OnFingerprintPlanEnabledChanged(bool value)
@@ -1060,6 +1068,67 @@ public partial class SettingsViewModel : ObservableObject, INavigationAware
     partial void OnCloseModeChanged(WindowMode value) => _localSettingsService.SaveSettingAsync(KeyValues.CloseMode, value);
 
     partial void OnDevelopmentModeChanged(bool value) => _localSettingsService.SaveSettingAsync(KeyValues.DevelopmentMode, value);
+
+    /// <summary>
+    /// 插件页签是否始终显示。<br/>
+    /// 存储上不新增 <c>KeyValues</c> 键，而是复用 <c>KeyValues.SidebarButtonVisibility</c> 里
+    /// <c>builtin:plugin</c> 的覆盖位——与 <c>SidebarButtonVisibilityDialog</c> 共用同一份数据，
+    /// 不会出现「设置里开着、对话框里却另一套」的双头状态。<br/>
+    /// 开：写强制显示覆盖位；关：删掉覆盖位回到自动规则（有插件才显示）。
+    /// </summary>
+    async partial void OnPluginTabAlwaysVisibleChanged(bool value)
+    {
+        try
+        {
+            if (value)
+                await _sidebarService.SetVisibilityAsync(SidebarButtonIds.Plugin, true);
+            else
+                await _sidebarService.ClearOverrideAsync(SidebarButtonIds.Plugin);
+        }
+        catch (Exception e)
+        {
+            // 侧边栏服务抛错（如按钮 id 不存在）时不能静默崩溃，也不能让开关状态与存储不一致
+            _infoService.DeveloperEvent(e: e);
+            _pluginTabAlwaysVisible = _sidebarService.IsForceShown(SidebarButtonIds.Plugin);
+        }
+    }
+
+    /// <summary>
+    /// 跳转到插件商店。无插件时侧边栏插件页签是隐藏的，用户走不到插件页的商店入口，
+    /// 这里是始终可达的一条路。
+    /// </summary>
+    [RelayCommand]
+    private void AddPluginFromStore()
+    {
+        _navigationService.NavigateTo(typeof(PluginStoreViewModel).FullName!);
+    }
+
+    /// <summary>
+    /// 从本地 .zip 安装插件。安装链路（解压、目录去重、失败回滚、错误提示）全部在
+    /// <c>PluginService.InstallPluginFromZipAsync</c> 里，与插件页共用，这里不重复实现。<br/>
+    /// 该方法内部已弹错误提示且不向调用方抛异常，因此这里不做二次 catch——
+    /// 否则同一次失败会弹两条相同的提示。
+    /// </summary>
+    [RelayCommand]
+    private async Task AddPluginFromLocalZip()
+    {
+        PvnFilePicker filePicker = new()
+        {
+            AllowMultiSelect = false,
+            Filters =
+            [
+                new PvnFilePicker.Filter
+                {
+                    Name = "Zip",
+                    Pattern = "*.zip",
+                },
+            ],
+        };
+        PickerResult result = filePicker.ShowDialog(App.MainWindow!.GetWindowHandle());
+        if (result != PickerResult.OK || filePicker.SelectedPath is null) return;
+
+        await _pluginService.InstallPluginFromZipAsync(filePicker.SelectedPath);
+    }
 
     /// <summary>
     /// 完整备份：把 UserData 与 Settings 两个文件夹整体打包。<br/>

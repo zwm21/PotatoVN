@@ -5184,4 +5184,22 @@
   <data name="SettingsPage_Notification_BreakReminder.Description" xml:space="preserve">
     <value>单次连续游玩每满设定分钟数时弹出静音托盘气泡提醒，设为 0 关闭</value>
   </data>
+  <data name="SettingsPage_Other_PluginTabAlwaysVisible.Title" xml:space="preserve">
+    <value>始终显示插件页签</value>
+  </data>
+  <data name="SettingsPage_Other_PluginTabAlwaysVisible.Description" xml:space="preserve">
+    <value>关闭时仅在已安装插件时自动显示侧边栏「插件」页签；开启后无论有无插件均始终显示</value>
+  </data>
+  <data name="SettingsPage_Other_AddPlugin.Title" xml:space="preserve">
+    <value>添加插件</value>
+  </data>
+  <data name="SettingsPage_Other_AddPlugin.Description" xml:space="preserve">
+    <value>从插件商店或本地压缩包（.zip）安装插件</value>
+  </data>
+  <data name="SettingsPage_Other_AddPluginStore.Content" xml:space="preserve">
+    <value>插件商店</value>
+  </data>
+  <data name="SettingsPage_Other_AddPluginZip.Content" xml:space="preserve">
+    <value>本地导入 (.zip)</value>
+  </data>
 </root>
