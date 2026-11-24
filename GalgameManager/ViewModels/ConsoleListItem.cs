@@ -1,34 +1,17 @@
 using GalgameManager.Helpers;
 using Microsoft.UI.Xaml.Media;
-using Serilog.Events;
 using Windows.UI;
 
 namespace GalgameManager.ViewModels;
 
-/// <summary>日志流列表一行的视觉档位，供 XAML 的转换器分色。</summary>
-public enum ConsoleEntryAppearance
-{
-    /// <summary>命令回显（输入 / 输出 / 错误），与日志级别无关。</summary>
-    Command,
-
-    /// <summary>Verbose / Debug。</summary>
-    Debug,
-
-    /// <summary>Information。</summary>
-    Info,
-
-    /// <summary>Warning。</summary>
-    Warning,
-
-    /// <summary>Error / Fatal。</summary>
-    Error,
-}
-
 /// <summary>
 /// 日志流列表的一行。<br/>
-/// 把 <see cref="ConsoleLogEntry"/> 的展示字段（时间戳、级别标签、视觉档位）预先算好打平出来：
+/// 把 <see cref="ConsoleLogEntry"/> 的展示字段（时间戳、行首标签、视觉档位）预先算好打平出来：
 /// 一行数据要同时按 <c>Level</c> 和 <c>Kind</c> 决定颜色，而 XAML 的一个绑定只有一个源，
 /// 不预先算就得靠 MultiBinding 或多参数转换器，反而更绕。<br/>
+/// <b>标签与档位的映射不在这里做</b>，而是委托给
+/// <see cref="ConsoleFormatHelper.ResolveAppearance"/>——那是纯托管、零 WinRT 的，
+/// 可以被单测直接覆盖；本类只负责把档位翻译成画刷（画刷是 WinUI 类型，进不了测试进程）。<br/>
 /// 颜色取一套在明暗主题下都可读的固定色板（与 <c>PlayTypeHelper.ToColor</c> 同一策略），
 /// 不做主题资源查找——控制台是排障页，信息密度优先于跟随主题。
 /// </summary>
@@ -66,7 +49,10 @@ public sealed class ConsoleListItem
         Appearance = appearance;
         Brush = new SolidColorBrush(appearance switch
         {
-            ConsoleEntryAppearance.Command => Color.FromArgb(0xFF, 0x4E, 0xC9, 0xB0),
+            // 命令输入用蓝、输出用青，和日志级别彻底分开：一眼能看出哪行是我敲的、
+            // 哪行是程序回的。命令错误没有独立色——它走 Error 档，与日志报错同为红色。
+            ConsoleEntryAppearance.CommandInput => Color.FromArgb(0xFF, 0x61, 0xAF, 0xEF),
+            ConsoleEntryAppearance.CommandOutput => Color.FromArgb(0xFF, 0x4E, 0xC9, 0xB0),
             ConsoleEntryAppearance.Debug => Color.FromArgb(0xFF, 0x8C, 0x8C, 0x8C),
             ConsoleEntryAppearance.Warning => Color.FromArgb(0xFF, 0xE5, 0xC0, 0x7B),
             ConsoleEntryAppearance.Error => Color.FromArgb(0xFF, 0xE0, 0x6C, 0x75),
@@ -76,43 +62,7 @@ public sealed class ConsoleListItem
 
     public static ConsoleListItem Create(ConsoleLogEntry entry)
     {
-        ConsoleEntryAppearance appearance;
-        string tag;
-        if (entry.Kind != ConsoleEntryKind.Log)
-        {
-            appearance = ConsoleEntryAppearance.Command;
-            tag = entry.Kind switch
-            {
-                ConsoleEntryKind.CommandInput => "IN ",
-                ConsoleEntryKind.CommandOutput => "OUT",
-                _ => "ERR",
-            };
-        }
-        else
-        {
-            switch (entry.Level)
-            {
-                case LogEventLevel.Verbose:
-                case LogEventLevel.Debug:
-                    appearance = ConsoleEntryAppearance.Debug;
-                    tag = "DBG";
-                    break;
-                case LogEventLevel.Warning:
-                    appearance = ConsoleEntryAppearance.Warning;
-                    tag = "WRN";
-                    break;
-                case LogEventLevel.Error:
-                case LogEventLevel.Fatal:
-                    appearance = ConsoleEntryAppearance.Error;
-                    tag = "ERR";
-                    break;
-                default:
-                    appearance = ConsoleEntryAppearance.Info;
-                    tag = "INF";
-                    break;
-            }
-        }
-
+        (string tag, ConsoleEntryAppearance appearance) = ConsoleFormatHelper.ResolveAppearance(entry);
         return new ConsoleListItem(entry, entry.Timestamp.ToString("HH:mm:ss.fff"), tag, appearance);
     }
 }

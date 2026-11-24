@@ -709,20 +709,6 @@
                 <control:SettingExpander x:Uid="SettingsPage_Notification" SettingIcon="&#xEA8F;">
                     <control:SettingExpander.SettingContent>
                         <StackPanel Style="{StaticResource SettingStackPanelStyle}">
-                            <!-- 完成游戏扫描通知 -->
-                            <control:Panel>
-                                <StackPanel Style="{StaticResource SettingStackPanelStyle}">
-                                    <local:SettingToggleSwitch x:Uid="SettingsPage_Notification_GetGalgameFolder"
-                                                               IsOn="{x:Bind ViewModel.NotifyWhenGetGalgameInFolder, Mode=TwoWay}"/>
-                                    <local:SettingToggleSwitch x:Uid="SettingsPage_Notification_GetGalgameFolder_Empty"
-                                                               IsOn="{x:Bind ViewModel.EventWhenGetGalgameInFolderEmpty, Mode=TwoWay}"/>
-                                </StackPanel>
-                            </control:Panel>
-                            <!-- 完成游戏解压通知 -->
-                            <control:Panel>
-                                <local:SettingToggleSwitch x:Uid="SettingsPage_Notification_Unpack"
-                                                           IsOn="{x:Bind ViewModel.NotifyWhenUnpackGame, Mode=TwoWay}"/>
-                            </control:Panel>
                             <!-- 游戏结束后「本次游玩小结」气泡通知 -->
                             <control:Panel>
                                 <local:SettingToggleSwitch x:Uid="SettingsPage_Notification_PlayTimeSummary"
@@ -736,6 +722,20 @@
                                                SmallChange="15" LargeChange="30" Minimum="0" Maximum="1440"
                                                Width="100"/>
                                 </control:Setting>
+                            </control:Panel>
+                            <!-- 完成游戏扫描通知 -->
+                            <control:Panel>
+                                <StackPanel Style="{StaticResource SettingStackPanelStyle}">
+                                    <local:SettingToggleSwitch x:Uid="SettingsPage_Notification_GetGalgameFolder"
+                                                               IsOn="{x:Bind ViewModel.NotifyWhenGetGalgameInFolder, Mode=TwoWay}"/>
+                                    <local:SettingToggleSwitch x:Uid="SettingsPage_Notification_GetGalgameFolder_Empty"
+                                                               IsOn="{x:Bind ViewModel.EventWhenGetGalgameInFolderEmpty, Mode=TwoWay}"/>
+                                </StackPanel>
+                            </control:Panel>
+                            <!-- 完成游戏解压通知 -->
+                            <control:Panel>
+                                <local:SettingToggleSwitch x:Uid="SettingsPage_Notification_Unpack"
+                                                           IsOn="{x:Bind ViewModel.NotifyWhenUnpackGame, Mode=TwoWay}"/>
                             </control:Panel>
                             <!-- Pvn同步事件通知 -->
                             <control:Panel>
@@ -796,11 +796,6 @@
                                 <local:SettingToggleSwitch x:Uid="SettingsPage_Other_FingerprintPlan"
                                                            IsOn="{x:Bind ViewModel.FingerprintPlanEnabled, Mode=TwoWay}"/>
                             </control:Panel>
-                            <!-- 始终显示插件页签 -->
-                            <control:Panel>
-                                <local:SettingToggleSwitch x:Uid="SettingsPage_Other_PluginTabAlwaysVisible"
-                                                           IsOn="{x:Bind ViewModel.PluginTabAlwaysVisible, Mode=TwoWay}"/>
-                            </control:Panel>
                             <!-- 添加插件：无插件时侧边栏插件页签隐藏，这里是始终可达的安装入口 -->
                             <control:Panel>
                                 <control:Setting x:Uid="SettingsPage_Other_AddPlugin">
@@ -813,6 +808,11 @@
                                                 Command="{x:Bind ViewModel.AddPluginFromLocalZipCommand}"/>
                                     </StackPanel>
                                 </control:Setting>
+                            </control:Panel>
+                            <!-- 始终显示插件页签 -->
+                            <control:Panel>
+                                <local:SettingToggleSwitch x:Uid="SettingsPage_Other_PluginTabAlwaysVisible"
+                                                           IsOn="{x:Bind ViewModel.PluginTabAlwaysVisible, Mode=TwoWay}"/>
                             </control:Panel>
                             <!-- 开发者模式 -->
                             <control:Panel>

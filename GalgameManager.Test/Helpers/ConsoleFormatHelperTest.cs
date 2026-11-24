@@ -1,14 +1,18 @@
 using GalgameManager.Helpers;
+using Serilog.Events;
 
 namespace GalgameManager.Test.Helpers;
 
 /// <summary>
 /// <see cref="ConsoleFormatHelper"/> 测试。<br/>
-/// 两个方法都是控制台页现场暴露出来的缺陷的产物，所以用例直接钉死当时的错误输出：
+/// 三个方法都是控制台页现场暴露出来的缺陷的产物，所以用例直接钉死当时的错误输出：
 /// <see cref="ConsoleFormatHelper.FormatWallClock"/> 曾经被整分钟取整的
 /// <c>FormatDuration</c> 复用，秒级计时条钉在同一分钟上看不出在走；
 /// <see cref="ConsoleFormatHelper.FormatFileSize"/> 曾经用整数除法
-/// <c>bytes / (1024 * 1024)</c>，几百 KB 被截成 <c>0 MB</c>。
+/// <c>bytes / (1024 * 1024)</c>，几百 KB 被截成 <c>0 MB</c>；
+/// <see cref="ConsoleFormatHelper.ResolveAppearance"/> 曾经把三种命令回显压成同一档
+/// <c>Command</c>，导致实机上 <c>IN</c>/<c>OUT</c>/<c>ERR</c> 三个标签共用一个青绿色，
+/// 命令打错时用户看不出哪一行是报错。
 /// </summary>
 [TestFixture]
 public class ConsoleFormatHelperTest
@@ -125,6 +129,121 @@ public class ConsoleFormatHelperTest
     public void FormatFileSize_Negative_TreatedAsZero()
     {
         Assert.That(ConsoleFormatHelper.FormatFileSize(-1), Is.EqualTo("0 B"));
+    }
+
+    #endregion
+
+    #region ResolveAppearance
+
+    private static ConsoleLogEntry Log(LogEventLevel level)
+        => new(1, DateTime.Now, level, ConsoleEntryKind.Log, "msg", null);
+
+    private static ConsoleLogEntry Cmd(ConsoleEntryKind kind)
+        => new(1, DateTime.Now, LogEventLevel.Information, kind, "msg", null);
+
+    [Test]
+    public void ResolveAppearance_CommandInput_IsBlueAndTaggedIn()
+    {
+        (string tag, ConsoleEntryAppearance appearance) =
+            ConsoleFormatHelper.ResolveAppearance(Cmd(ConsoleEntryKind.CommandInput));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(tag, Is.EqualTo("IN "));
+            Assert.That(appearance, Is.EqualTo(ConsoleEntryAppearance.CommandInput));
+        });
+    }
+
+    [Test]
+    public void ResolveAppearance_CommandOutput_IsTealAndTaggedOut()
+    {
+        (string tag, ConsoleEntryAppearance appearance) =
+            ConsoleFormatHelper.ResolveAppearance(Cmd(ConsoleEntryKind.CommandOutput));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(tag, Is.EqualTo("OUT"));
+            Assert.That(appearance, Is.EqualTo(ConsoleEntryAppearance.CommandOutput));
+        });
+    }
+
+    [Test]
+    public void ResolveAppearance_CommandError_SharesErrorAppearanceAndErrTagWithLogError()
+    {
+        // 核心约束：命令执行失败与日志报错语义一致，必须同档（Error）同标签（"ERR"）。
+        // 曾经的实现给命令回显单开一档 Command，结果三种命令回显共用一个青绿色，
+        // 用户在深色模式下完全看不出哪一行是报错。
+        (string cmdTag, ConsoleEntryAppearance cmdAppearance) =
+            ConsoleFormatHelper.ResolveAppearance(Cmd(ConsoleEntryKind.CommandError));
+        (string logErrorTag, ConsoleEntryAppearance logErrorAppearance) =
+            ConsoleFormatHelper.ResolveAppearance(Log(LogEventLevel.Error));
+        (string logFatalTag, ConsoleEntryAppearance logFatalAppearance) =
+            ConsoleFormatHelper.ResolveAppearance(Log(LogEventLevel.Fatal));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(cmdAppearance, Is.EqualTo(ConsoleEntryAppearance.Error));
+            Assert.That(cmdTag, Is.EqualTo("ERR"));
+            Assert.That(cmdAppearance, Is.EqualTo(logErrorAppearance),
+                "命令错误与日志 Error 必须是同一档");
+            Assert.That(cmdAppearance, Is.EqualTo(logFatalAppearance),
+                "命令错误与日志 Fatal 必须是同一档");
+            Assert.That(cmdTag, Is.EqualTo(logErrorTag),
+                "命令错误与日志 Error 必须是同一标签");
+            Assert.That(cmdTag, Is.EqualTo(logFatalTag),
+                "命令错误与日志 Fatal 必须是同一标签");
+        });
+    }
+
+    [TestCase(LogEventLevel.Verbose, "DBG", ConsoleEntryAppearance.Debug)]
+    [TestCase(LogEventLevel.Debug, "DBG", ConsoleEntryAppearance.Debug)]
+    [TestCase(LogEventLevel.Information, "INF", ConsoleEntryAppearance.Info)]
+    [TestCase(LogEventLevel.Warning, "WRN", ConsoleEntryAppearance.Warning)]
+    [TestCase(LogEventLevel.Error, "ERR", ConsoleEntryAppearance.Error)]
+    [TestCase(LogEventLevel.Fatal, "ERR", ConsoleEntryAppearance.Error)]
+    public void ResolveAppearance_LogLevels_MapToExpectedTagAndAppearance(
+        LogEventLevel level, string expectedTag, ConsoleEntryAppearance expectedAppearance)
+    {
+        (string tag, ConsoleEntryAppearance appearance) = ConsoleFormatHelper.ResolveAppearance(Log(level));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(tag, Is.EqualTo(expectedTag));
+            Assert.That(appearance, Is.EqualTo(expectedAppearance));
+        });
+    }
+
+    [Test]
+    public void ResolveAppearance_AllTags_AreAtMostThreeChars()
+    {
+        // 行首标签区是固定宽度，超宽的标签会把 Message 列挤歪
+        ConsoleEntryKind[] kinds =
+        [
+            ConsoleEntryKind.CommandInput, ConsoleEntryKind.CommandOutput, ConsoleEntryKind.CommandError,
+        ];
+        LogEventLevel[] levels =
+        [
+            LogEventLevel.Verbose, LogEventLevel.Debug, LogEventLevel.Information,
+            LogEventLevel.Warning, LogEventLevel.Error, LogEventLevel.Fatal,
+        ];
+
+        Assert.Multiple(() =>
+        {
+            foreach (ConsoleEntryKind kind in kinds)
+                Assert.That(ConsoleFormatHelper.ResolveAppearance(Cmd(kind)).Tag.Length,
+                    Is.LessThanOrEqualTo(ConsoleFormatHelper.TagWidth), $"{kind} 标签超宽");
+            foreach (LogEventLevel level in levels)
+                Assert.That(ConsoleFormatHelper.ResolveAppearance(Log(level)).Tag.Length,
+                    Is.LessThanOrEqualTo(ConsoleFormatHelper.TagWidth), $"{level} 标签超宽");
+        });
+    }
+
+    [Test]
+    public void ResolveAppearance_NullEntry_Throws()
+    {
+        // 纯函数也要守住边界：调用方是每 250ms 跑一次的刷新循环，
+        // 静默返回默认值会把 bug 藏成「偶发缺一行」。
+        Assert.Throws<ArgumentNullException>(() => ConsoleFormatHelper.ResolveAppearance(null!));
     }
 
     #endregion
