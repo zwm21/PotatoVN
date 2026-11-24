@@ -88,6 +88,9 @@ public partial class ConsoleViewModel : ObservableObject, INavigationAware
     {
         // 首次进来或上次离开后又积累了一批日志：全量重建一次，避免只有增量造成空洞。
         RebuildAll();
+        // 追踪条不能等第一个 250ms 节拍：游戏运行中切进控制台页时，那 250ms 里
+        // 用户看到的是「没有追踪条」，会以为追踪断了。首帧立刻刷一次。
+        UpdateTrackingBar();
         StartTimer();
     }
 
@@ -95,17 +98,40 @@ public partial class ConsoleViewModel : ObservableObject, INavigationAware
 
     #region 定时器生命周期
 
+    /// <summary>
+    /// 创建并启动刷新定时器。<br/>
+    /// <b>必须显式调用 <see cref="Microsoft.UI.Dispatching.DispatcherQueueTimer.Start"/></b>：
+    /// <c>DispatcherQueue.CreateTimer()</c> 返回的定时器默认处于停止态，
+    /// <see cref="Microsoft.UI.Dispatching.DispatcherQueueTimer.IsRunning"/> 是只读属性
+    /// （没有 setter，编译期就无法用 <c>IsRunning = true</c> 启动），
+    /// 而只设 <see cref="Microsoft.UI.Dispatching.DispatcherQueueTimer.Interval"/> 并不会让它跑起来。<br/>
+    /// 曾经的实现漏了 <c>Start()</c>，且注释里写着「构造即开始跑」——那是凭印象写的错误结论，
+    /// 实际效果是 <see cref="OnRefreshTick"/> 永远不会触发：实时日志不刷新、追踪条永远空白，
+    /// 控制台退化成「只有打开时那一刻的快照」。
+    /// </summary>
     private void StartTimer()
     {
         if (_refreshTimer is not null) return;
-        // DispatcherQueueTimer 构造即开始跑，先建好再设 IsRunning 会出现一次空窗，
-        // 因此先挂 Tick、再把 Interval 设上去——构造时 Interval 还是 0，不会触发。
-        _refreshTimer = Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread().CreateTimer();
-        _refreshTimer.Tick += OnRefreshTick;
-        _refreshTimer.Interval = RefreshInterval;
+        if (Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread() is not { } dispatcherQueue) return;
+
+        Microsoft.UI.Dispatching.DispatcherQueueTimer timer = dispatcherQueue.CreateTimer();
+        timer.Interval = RefreshInterval;
+        timer.IsRepeating = true;
+        timer.Tick += OnRefreshTick;
+        timer.Start();
+        _refreshTimer = timer;
     }
 
-    private void StopTimer()
+    /// <summary>
+    /// 停止并释放刷新定时器。<b>public 且幂等</b>：除了 <see cref="OnNavigatedFrom"/>，
+    /// <c>ConsolePage</c> 的 <c>Unloaded</c> 也会调它——那条路径覆盖窗口内容被卸载、
+    /// 父容器被移除等不经 Frame 导航回调的场景。<br/>
+    /// 必须先解绑 <see cref="OnRefreshTick"/> 再 <c>Stop()</c>：定时器对象在停止后仍可能被
+    /// DispatcherQueue 持有一小会儿，若还挂着事件，那一小段时间里 Tick 仍会进来，
+    /// 而此时 <see cref="_refreshTimer"/> 已被置 null，重入 <see cref="StartTimer"/> 会造出第二个定时器。<br/>
+    /// 重复调用、或与 <see cref="OnNavigatedFrom"/> 连续调用都安全（null 检查 + 解绑幂等）。
+    /// </summary>
+    public void StopTimer()
     {
         if (_refreshTimer is null) return;
         _refreshTimer.Tick -= OnRefreshTick;

@@ -25,7 +25,21 @@ public sealed partial class ConsolePage : Page
     /// </summary>
     private void OnLoaded(object sender, RoutedEventArgs e) => ViewModel.AttachLogList(LogList);
 
-    private void OnUnloaded(object sender, RoutedEventArgs e) => ViewModel.DetachLogList();
+    /// <summary>
+    /// 页面卸载时除摘掉 <c>ListView</c> 引用外，一并停掉刷新定时器。<br/>
+    /// <b>为什么这里也要停</b>：<see cref="ConsoleViewModel.OnNavigatedFrom"/> 只在
+    /// Frame 主动导航离开时被调用，而 <c>Unloaded</c> 覆盖的场景更广——
+    /// 窗口最小化到托盘后内容被卸载、父容器被移除、以及某些导航实现先卸载旧页
+    /// 再触发导航回调。漏掉任一条路径，定时器就会在页面不可见期间继续空转。<br/>
+    /// <see cref="ConsoleViewModel.StopTimer"/> 是幂等的（null 检查 + 解绑 + Stop），
+    /// 与 <see cref="ConsoleViewModel.OnNavigatedFrom"/> 重复调用不会重复解绑或抛异常，
+    /// 因此两条路径并存是安全的。
+    /// </summary>
+    private void OnUnloaded(object sender, RoutedEventArgs e)
+    {
+        ViewModel.DetachLogList();
+        ViewModel.StopTimer();
+    }
 
     /// <summary>
     /// Mini CLI 的键盘处理：Enter 执行，Up/Down 翻命令历史。<br/>
