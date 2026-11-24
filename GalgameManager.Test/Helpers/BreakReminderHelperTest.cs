@@ -177,4 +177,97 @@ public class BreakReminderHelperTest
     }
 
     #endregion
+
+    #region GetMinutesToNextReminder
+
+    [Test]
+    public void GetMinutesToNextReminder_IntervalZeroOrNegative_ReturnsNull()
+    {
+        // 关闭态返回 null 表示「没有下一次」，UI 上应显示为空而不是 0
+        Assert.Multiple(() =>
+        {
+            Assert.That(BreakReminderHelper.GetMinutesToNextReminder(30, 0, 0), Is.Null);
+            Assert.That(BreakReminderHelper.GetMinutesToNextReminder(30, -1, 0), Is.Null);
+            Assert.That(BreakReminderHelper.GetMinutesToNextReminder(0, 0, 0), Is.Null);
+        });
+    }
+
+    [Test]
+    public void GetMinutesToNextReminder_FirstCycle_CountsDownFromInterval()
+    {
+        Assert.Multiple(() =>
+        {
+            Assert.That(BreakReminderHelper.GetMinutesToNextReminder(0, 30, 0), Is.EqualTo(30));
+            Assert.That(BreakReminderHelper.GetMinutesToNextReminder(1, 30, 0), Is.EqualTo(29));
+            Assert.That(BreakReminderHelper.GetMinutesToNextReminder(10, 30, 0), Is.EqualTo(20));
+            Assert.That(BreakReminderHelper.GetMinutesToNextReminder(29, 30, 0), Is.EqualTo(1));
+        });
+    }
+
+    [Test]
+    public void GetMinutesToNextReminder_ExactlyDue_ReturnsZero()
+    {
+        Assert.That(BreakReminderHelper.GetMinutesToNextReminder(30, 30, 0), Is.EqualTo(0));
+    }
+
+    [Test]
+    public void GetMinutesToNextReminder_Overdue_ClampsToZero()
+    {
+        Assert.Multiple(() =>
+        {
+            Assert.That(BreakReminderHelper.GetMinutesToNextReminder(45, 30, 0), Is.EqualTo(0));
+            Assert.That(BreakReminderHelper.GetMinutesToNextReminder(999, 30, 0), Is.EqualTo(0));
+        });
+    }
+
+    [Test]
+    public void GetMinutesToNextReminder_AfterReminder_RestartsFromBaseline()
+    {
+        // 上次在第 30 分钟提醒过，于是从 30 重新起算
+        Assert.Multiple(() =>
+        {
+            Assert.That(BreakReminderHelper.GetMinutesToNextReminder(30, 30, 30), Is.EqualTo(30));
+            Assert.That(BreakReminderHelper.GetMinutesToNextReminder(45, 30, 30), Is.EqualTo(15));
+            Assert.That(BreakReminderHelper.GetMinutesToNextReminder(60, 30, 30), Is.EqualTo(0));
+            Assert.That(BreakReminderHelper.GetMinutesToNextReminder(90, 30, 60), Is.EqualTo(0));
+        });
+    }
+
+    [Test]
+    public void GetMinutesToNextReminder_IntervalShrunkMidPlay_RemainingIsSmaller()
+    {
+        // 玩到 75 分钟时把间隔从 60 调成 30：剩余立刻变小，与 ShouldRemind 口径一致
+        Assert.That(BreakReminderHelper.GetMinutesToNextReminder(75, 30, 0), Is.EqualTo(0));
+    }
+
+    [Test]
+    public void GetMinutesToNextReminder_NegativeInputs_TreatedAsZero()
+    {
+        Assert.Multiple(() =>
+        {
+            Assert.That(BreakReminderHelper.GetMinutesToNextReminder(-5, 30, -10), Is.EqualTo(30));
+            Assert.That(BreakReminderHelper.GetMinutesToNextReminder(0, 30, -10), Is.EqualTo(30));
+        });
+    }
+
+    [Test]
+    public void GetMinutesToNextReminder_AgreesWithShouldRemind()
+    {
+        // 不变式：剩余为 0 的那一刻，ShouldRemind 必须返回 true（两者不能互相矛盾）
+        foreach (int interval in new[] { 15, 30, 60, 120 })
+        {
+            for (var current = 0; current <= 200; current++)
+            {
+                int? remaining = BreakReminderHelper.GetMinutesToNextReminder(current, interval, 0);
+                bool due = BreakReminderHelper.ShouldRemind(current, interval, 0);
+                if (remaining == 0)
+                    Assert.That(due, Is.True, $"interval={interval}, current={current} 时剩余为 0 但未到点");
+                if (!due)
+                    Assert.That(remaining, Is.GreaterThan(0),
+                        $"interval={interval}, current={current} 时未到点但剩余为 0");
+            }
+        }
+    }
+
+    #endregion
 }

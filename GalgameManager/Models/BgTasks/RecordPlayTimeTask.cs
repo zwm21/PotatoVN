@@ -33,6 +33,26 @@ public class RecordPlayTimeTask : BgTaskBase
     private readonly ILocalSettingsService _localSettingsService;
     private readonly IGalgameCollectionService _gameService;
     private int _minPlayTimeRecordThreshold;
+
+    /// <summary>
+    /// 当前生效的定时休息提醒间隔（分钟）。<br/>
+    /// 从 <see cref="RecordPlayTimeAsync"/> 的局部变量提升为字段，是为了让
+    /// <see cref="GetTrackingSnapshot"/> 能读到它。<br/>
+    /// <b>必须是 <c>volatile int</c> 而不能是 <c>volatile int?</c></b>：C# 禁止对可空值类型
+    /// 加 volatile（CS0677），而设置是在 UI 线程的 <c>OnSettingChanged</c> 里写、
+    /// 可能被其他线程的快照读，需要 volatile 保证可见性。
+    /// </summary>
+    private volatile int _breakReminderInterval;
+
+    /// <summary>
+    /// 当前追踪的游戏进程 Id；<c>&lt;= 0</c> 表示未知。<br/>
+    /// 同样因为 CS0677 不能用 <c>volatile int?</c>，所以用 0 作哨兵值，
+    /// 在 <see cref="GetTrackingSnapshot"/> 里映射回 <c>int?</c>。<br/>
+    /// 只在三处更新：构造、从启动字符串恢复、启动器转交替换 <c>_process</c>。
+    /// 刻意不现读 <c>_process.Id</c>——进程可能已退出，读它有抛异常的风险。
+    /// </summary>
+    private volatile int _currentProcessId;
+
     /// <summary>
     /// 上次弹出休息提醒时的本次游玩时长（分钟）。<br/>
     /// 只在计时循环的 UI 线程 Invoke 块内读写（与 <see cref="CurrentPlayTime"/> 同步），
@@ -86,6 +106,7 @@ public class RecordPlayTimeTask : BgTaskBase
         Galgame = game;
         _process = process;
         InstallationId = installationId;
+        _currentProcessId = GameProcessDetector.SafeGetId(process);
         InitDirectoryWatch();
     }
 
@@ -93,6 +114,7 @@ public class RecordPlayTimeTask : BgTaskBase
     {
         _process = Process.GetProcessesByName(ProcessName).FirstOrDefault();
         InitDirectoryWatch();
+        if (_process is not null) _currentProcessId = GameProcessDetector.SafeGetId(_process);
         return Task.CompletedTask;
     }
 
@@ -125,6 +147,7 @@ public class RecordPlayTimeTask : BgTaskBase
                 if (next is null) break;
                 _process = next;
                 ProcessName = next.ProcessName;
+                _currentProcessId = GameProcessDetector.SafeGetId(next);
                 _knownProcessIds?.Add(next.Id);
                 ChangeProgress(0, 1, "RecordPlayTimeTask_ProgressMsg".GetLocalized(Galgame.Name.Value!));
             }
@@ -253,6 +276,32 @@ public class RecordPlayTimeTask : BgTaskBase
         }
     }
 
+    /// <summary>
+    /// 取当前追踪状态的只读快照，供控制台 <c>track</c> 命令与「用时追踪条」使用。<br/>
+    /// <b>调用约定：必须在 UI 线程调用。</b>理由：<see cref="CurrentPlayTime"/> 与
+    /// <see cref="_lastBreakReminderMinute"/> 只在计时循环的 UI 线程 Invoke 块内写，
+    /// 读取方与写入方同线程时才无竞争；控制台页应使用 <c>DispatcherQueueTimer</c>
+    /// 而非后台定时器。<br/>
+    /// <see cref="_currentProcessId"/> 与 <see cref="_breakReminderInterval"/> 是
+    /// <c>volatile int</c>（跨线程写），单独读是安全的；三者打包进一个不可变 record，
+    /// 避免 UI 层分别读时拿到不同时刻的组合。
+    /// </summary>
+    public TrackingSnapshot GetTrackingSnapshot()
+    {
+        if (Galgame is null || _stopped)
+            return new TrackingSnapshot(string.Empty, null, TimeSpan.Zero, 0, null, false);
+
+        TimeSpan wallClock = DateTime.Now - StartTime;
+        return new TrackingSnapshot(
+            Galgame.Name.Value ?? string.Empty,
+            _currentProcessId > 0 ? _currentProcessId : null,
+            wallClock,
+            CurrentPlayTime,
+            BreakReminderHelper.GetMinutesToNextReminder(CurrentPlayTime, _breakReminderInterval,
+                _lastBreakReminderMinute),
+            true);
+    }
+
     private Task RecordPlayTimeAsync()
     {
         return Task.Run(async () =>
@@ -263,7 +312,8 @@ public class RecordPlayTimeTask : BgTaskBase
             // 休息提醒的间隔与时长展示习惯也在这里一次性读掉，之后完全靠 OnSettingChanged
             // 同步，不再每分钟读一次设置——非 MSIX 小值路径的 ReadSettingAsync 虽然没有 await
             // （不会死锁），但每分次要付一次 LiteDB FindById + JsonConvert 反序列化，没必要。
-            var breakReminderInterval =
+            // 存到字段上是为了让 GetTrackingSnapshot 能读到当前生效值。
+            _breakReminderInterval =
                 await _localSettingsService.ReadSettingAsync<int>(KeyValues.BreakReminderInterval);
             var timeAsHour = await _localSettingsService.ReadSettingAsync<bool>(KeyValues.TimeAsHour);
             try
@@ -285,7 +335,7 @@ public class RecordPlayTimeTask : BgTaskBase
                         // 休息提醒刻意放在这个块内、CurrentPlayTime++ 之后：CurrentPlayTime、
                         // _lastBreakReminderMinute 与 ShowNotification 三者收敛在同一 UI 线程
                         // 上下文，不存在跨线程竞争；提醒失败也不影响上面的时长累计。
-                        if (BreakReminderHelper.ShouldRemind(CurrentPlayTime, breakReminderInterval,
+                        if (BreakReminderHelper.ShouldRemind(CurrentPlayTime, _breakReminderInterval,
                                 _lastBreakReminderMinute))
                         {
                             _lastBreakReminderMinute = CurrentPlayTime;
@@ -311,7 +361,7 @@ public class RecordPlayTimeTask : BgTaskBase
                 if(key == KeyValues.MinPlayTimeRecordThreshold && value is int i)
                     _minPlayTimeRecordThreshold = i;
                 if(key == KeyValues.BreakReminderInterval && value is int iv)
-                    breakReminderInterval = iv;
+                    _breakReminderInterval = iv;
                 if(key == KeyValues.TimeAsHour && value is bool th)
                     timeAsHour = th;
             }

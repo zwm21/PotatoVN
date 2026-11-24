@@ -48,4 +48,21 @@ public static class BreakReminderHelper
         if (string.IsNullOrEmpty(template)) return string.Empty;
         return template.Replace("{0}", arg0);
     }
+
+    /// <summary>
+    /// 距下次休息提醒还剩多少分钟。<br/>
+    /// 与 <see cref="ShouldRemind"/> 用的是同一套相对周期口径
+    /// （<c>currentMinutes - baseline &gt;= intervalMinutes</c>），因此剩余量就是
+    /// <c>interval - (current - last)</c>，负值钳到 0——刚到点的那一分钟剩余是 0，
+    /// 下一秒 <see cref="ShouldRemind"/> 就会返回 true，两者不会互相矛盾。<br/>
+    /// <paramref name="intervalMinutes"/> <c>&lt;= 0</c>（提醒关闭）时返回 <c>null</c>，
+    /// 表示「没有下一次」，UI 上应显示为空而不是 0。
+    /// </summary>
+    public static int? GetMinutesToNextReminder(int currentMinutes, int intervalMinutes, int lastRemindedAt)
+    {
+        if (intervalMinutes <= 0) return null;
+        int baseline = Math.Max(lastRemindedAt, 0);
+        int elapsed = Math.Max(currentMinutes, 0) - baseline;
+        return Math.Max(0, intervalMinutes - elapsed);
+    }
 }

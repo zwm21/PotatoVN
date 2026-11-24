@@ -19,8 +19,10 @@ public class LocalSettingsService : ILocalSettingsService
 {
     private const string ErrorFileName ="You_Should_Not_See_This_File.Check_AppSettingsJson.json";
     private const string FailDataFolderName = "FailData";
-    private const string DatabaseFileName = "pvn_data.db";
-    private const string SettingDatabaseFileName = "pvn_settings.db"; //这个数据库只在非MSIX模式下使用
+    // 提升为 internal 是为了让 ConsolePaths 复用这两个文件名，避免两处硬编码漂移。
+    // （GalgameManager.csproj 已配置 InternalsVisibleTo("GalgameManager.Test")，测试可直接覆盖）
+    internal const string DatabaseFileName = "pvn_data.db";
+    internal const string SettingDatabaseFileName = "pvn_settings.db"; //这个数据库只在非MSIX模式下使用
 
     private readonly IFileService _fileService;
 
@@ -45,9 +47,10 @@ public class LocalSettingsService : ILocalSettingsService
 
     /// <summary>
     /// 设置数据库所在文件夹：数据目录（UserData）的兄弟目录 Settings。<br/>
-    /// 该文件夹在 LocalFolder 之外，因此「导出数据」不会包含它，完整备份需要单独处理。
+    /// 该文件夹在 LocalFolder 之外，因此「导出数据」不会包含它，完整备份需要单独处理。<br/>
+    /// 提升为 internal 供 <see cref="Helpers.ConsolePaths"/> 复用，避免两处硬编码漂移。
     /// </summary>
-    public static DirectoryInfo GetSettingsFolder(DirectoryInfo localFolder) =>
+    internal static DirectoryInfo GetSettingsFolder(DirectoryInfo localFolder) =>
         new(Path.Combine(localFolder.FullName, "..", "Settings"));
 
     public LocalSettingsService(IFileService fileService, IOptions<LocalSettingsOptions> options)

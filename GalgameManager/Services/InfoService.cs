@@ -19,14 +19,18 @@ public class InfoService : IInfoService
     public ObservableCollection<Info> Infos { get; } = new();
     private readonly ILocalSettingsService _localSettingsService;
 
-    public InfoService(ILocalSettingsService localSettingsService)
+    public InfoService(ILocalSettingsService localSettingsService, InMemoryLogSink logSink)
     {
         _localSettingsService = localSettingsService;
 
         var logDir = Path.Combine(_localSettingsService.LocalFolder.FullName, "Logs");
         if (!Directory.Exists(logDir)) Directory.CreateDirectory(logDir);
 
-        Serilog.Log.Logger = new LoggerConfiguration().WriteTo.File(
+        // 内存 Sink 与文件 Sink 并列挂同一个 Logger：文件日志一行不改，
+        // 同时控制台页能从冷启动（InfoService 首次解析）起拿到全部日志。
+        Serilog.Log.Logger = new LoggerConfiguration()
+            .WriteTo.Sink(logSink)
+            .WriteTo.File(
                 path: FileHelper.GetFullPath("log.txt", "Logs"),
                 rollingInterval: RollingInterval.Day,
                 retainedFileCountLimit: 7)

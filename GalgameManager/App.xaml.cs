@@ -121,6 +121,9 @@ public partial class App : Application
             services.AddSingleton<IAuthenticationService, AuthenticationService>();
             services.AddSingleton<IBgmOAuthService, BgmOAuthService>();
             services.AddSingleton<IInfoService, InfoService>();
+            // 控制台页的实时日志流。必须是 Singleton：InfoService 构造 Serilog 时要挂同一个实例，
+            // 控制台页才能拿到从冷启动那一刻起的全部日志。
+            services.AddSingleton<InMemoryLogSink>();
             services.AddSingleton<ISidebarService, SidebarService>();
             services.AddSingleton<IBgTaskService, BgTaskService>();
             services.AddSingleton<IPvnService, PvnService>();
