@@ -115,6 +115,15 @@
             Grid.Row="2"
             ItemsSource="{x:Bind ViewModel.Entries, Mode=OneWay}"
             SelectionMode="Single">
+            <!--
+                显式清空容器过渡动画。WinUI 的 ListView 默认带 ItemContainerTransitions，
+                而 ItemsStackPanel 每次因追加/裁剪重新映射可见窗口时都会在新实例化的容器上
+                重放这段动画——2000 条量级下就是整片可见区域一起闪。
+                控制台是终端式输出，要的是干脆响应，不要淡入淡出。
+            -->
+            <ListView.ItemContainerTransitions>
+                <TransitionCollection />
+            </ListView.ItemContainerTransitions>
             <ListView.ItemTemplate>
                 <!--
                     根容器必须是 Grid 而不是水平 StackPanel：StackPanel 在水平方向上

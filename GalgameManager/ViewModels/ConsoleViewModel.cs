@@ -207,7 +207,15 @@ public partial class ConsoleViewModel : ObservableObject, INavigationAware
 
     /// <summary>
     /// 增量同步：只把 <see cref="_lastSequenceId"/> 之后的新条目里匹配筛选条件的追加进界面。<br/>
-    /// sink 被 <see cref="InMemoryLogSink.Clear"/> 过（序号倒退）时退回全量重建。
+    /// <b>命令执行走的就是这条路</b>（见 <see cref="ExecuteCommandLine"/>）——除 <c>clear</c> 外，
+    /// 任何命令都只增量追加，绝不清空 <see cref="Entries"/>。<br/>
+    /// <see cref="RebuildAll"/> 只在三种情况下触发：首次进入页面、用户改级别/关键词、
+    /// 以及 <see cref="InMemoryLogSink.Clear"/> 后序号倒退。第三条实际是死分支——
+    /// <see cref="InMemoryLogSink"/> 的 <c>_latestSequenceId</c> 由 <c>Emit</c> 与
+    /// <c>AppendCommand</c> 共用的同一个计数器 <c>++</c> 产出，<c>Clear()</c> 刻意不复位它，
+    /// 所以 <see cref="InMemoryLogSink.LatestSequenceId"/> 严格单调递增，
+    /// 正常流程永远走不到 <c>latest &lt; _lastSequenceId</c>（由
+    /// <c>InMemoryLogSinkTest.AlternatingEmitAndAppendCommand_KeepsSequenceMonotonic</c> 钉死）。
     /// </summary>
     private void SyncIncremental()
     {
@@ -229,12 +237,16 @@ public partial class ConsoleViewModel : ObservableObject, INavigationAware
         }
         _lastSequenceId = latest;
 
+        // 一条都没进来就立刻返回，连集合都不要碰：ObservableCollection 的任何改动通知
+        // 都会让虚拟化面板重新映射可见窗口，当前筛选条件把新条目全滤掉时那是白做工。
+        if (added == 0) return;
+
         // 界面集合与 sink 同步封顶：sink 是环形缓冲，满了会把最旧的挤掉，
         // 界面这边不同步裁剪就会无限增长，把 ListView 的虚拟化优势整个吃掉。
         while (Entries.Count > _logSink.Capacity)
             Entries.RemoveAt(0);
 
-        if (added > 0) ScrollToEndIfNeeded();
+        ScrollToEndIfNeeded();
     }
 
     #endregion
@@ -385,7 +397,14 @@ public partial class ConsoleViewModel : ObservableObject, INavigationAware
     /// 执行一行命令：先回显输入原文，再把结果写进 <see cref="ConsoleEntryKind.CommandOutput"/>
     /// 或 <see cref="ConsoleEntryKind.CommandError"/>，最后立刻刷新一次界面（不等 250ms 节拍，
     /// 否则用户会以为命令没反应）。<br/>
+    /// <b>硬规则：除了 <c>clear</c> 自己，任何命令执行后都不允许清空 <see cref="Entries"/>
+    /// 或调 <see cref="RebuildAll"/></b>——全部已有日志必须在原位不动，只有本次新增的
+    /// 命令输入与回显被追加到末尾。刷新统一收口在 <see cref="SyncIncremental"/>，
+    /// 而它只做增量追加；<see cref="RebuildAll"/> 的调用点只有
+    /// <see cref="OnNavigatedTo"/>、级别/关键词变化、以及序号倒退的安全网。<br/>
     /// 整个执行体包在 try/catch 里：控制台是排障工具，它自己绝不能把主程序带崩。
+    /// 同步放在 <c>finally</c> 而不是方法末尾——解析失败那条路是 <c>return</c>，
+    /// 放在末尾会被跳过，错误回显要再等一个 250ms 节拍才冒出来。
     /// </summary>
     private void ExecuteCommandLine(string? raw)
     {
@@ -413,9 +432,11 @@ public partial class ConsoleViewModel : ObservableObject, INavigationAware
             AppendError("ConsolePage_CommandFailed".GetLocalized() + e.GetType().Name + ": " + e.Message);
             _infoService.DeveloperEvent(e: e);
         }
-
-        // 立刻同步一次，把刚追加的命令回显刷上屏
-        SyncIncremental();
+        finally
+        {
+            // 只增量追加本次新增的命令输入与回显，不清空任何已有日志
+            SyncIncremental();
+        }
     }
 
     private void AppendOutput(string text) =>

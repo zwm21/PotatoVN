@@ -231,6 +231,79 @@ public class InMemoryLogSinkTest
     }
 
     [Test]
+    public void AlternatingEmitAndAppendCommand_KeepsSequenceMonotonic()
+    {
+        // 控制台页增量同步的安全网依赖这条性质：SyncIncremental 里
+        // 「latest < _lastSequenceId 就整表重建」的分支一旦被误触，
+        // 用户每执行一条命令就会看到整个日志列表闪一遍。
+        // 所以这里交替调用两个写入入口（含满环环绕与 Clear），
+        // 钉死 LatestSequenceId 严格单调递增、且 GetEntriesSince 只回新增条目。
+        InMemoryLogSink sink = new(4); // 小容量，快速压出环绕
+        long cursor = 0;
+
+        for (var round = 0; round < 6; round++)
+        {
+            // 每轮交替写一日志一命令，模拟「控制台开着、后台同时刷日志、用户敲命令」
+            sink.Emit(Log(LogEventLevel.Information, $"log{round}"));
+            sink.AppendCommand(ConsoleEntryKind.CommandInput, $"> cmd{round}");
+            sink.Emit(Log(LogEventLevel.Warning, $"warn{round}"));
+            sink.AppendCommand(ConsoleEntryKind.CommandOutput, $"out{round}");
+
+            long latest = sink.LatestSequenceId;
+            Assert.Multiple(() =>
+            {
+                Assert.That(latest, Is.GreaterThan(cursor), $"第 {round} 轮序号未严格递增");
+                Assert.That(latest, Is.EqualTo(cursor + 4), $"第 {round} 轮序号不是按写入条数递增");
+            });
+
+            IReadOnlyList<ConsoleLogEntry> delta = sink.GetEntriesSince(cursor);
+            Assert.Multiple(() =>
+            {
+                Assert.That(delta.Count, Is.EqualTo(4), $"第 {round} 轮增量条数不对");
+                Assert.That(Sequences(delta), Is.EqualTo(new long[]
+                {
+                    cursor + 1, cursor + 2, cursor + 3, cursor + 4,
+                }), $"第 {round} 轮增量序号不连续");
+            });
+
+            cursor = latest;
+        }
+
+        // 环形缓冲满后继续写：序号仍然单调。注意此时游标已过期（早于缓冲里最旧那一条），
+        // GetEntriesSince 按设计返回整个缓冲而不是 20 条——「宁多给也不少给」。
+        // 这一点很关键：它证明增量同步在全量重建之外只有「多给」这一种退化，
+        // 不会出现漏条目；而 SyncIncremental 的整表重建分支只由序号倒退触发，
+        // 与游标过期无关。
+        for (var i = 0; i < 20; i++) sink.Emit(Log(LogEventLevel.Information, $"overflow{i}"));
+        long overflowLatest = sink.LatestSequenceId;
+        Assert.Multiple(() =>
+        {
+            Assert.That(overflowLatest, Is.EqualTo(cursor + 20));
+            Assert.That(sink.Count, Is.EqualTo(4), "满环后仍封顶在容量");
+        });
+        IReadOnlyList<ConsoleLogEntry> afterOverflow = sink.GetEntriesSince(cursor);
+        Assert.Multiple(() =>
+        {
+            Assert.That(afterOverflow.Count, Is.EqualTo(4), "游标过期时返回整个缓冲");
+            Assert.That(Sequences(afterOverflow),
+                Is.EqualTo(new long[] { overflowLatest - 3, overflowLatest - 2, overflowLatest - 1, overflowLatest }),
+                "过期游标拿回的是最新的 4 条");
+        });
+        cursor = overflowLatest;
+
+        // Clear 刻意不复序号位——否则清屏后正在等增量的 UI 会把旧条目重渲染一遍
+        sink.Clear();
+        Assert.That(sink.LatestSequenceId, Is.EqualTo(cursor), "Clear 后序号位保持不动");
+
+        sink.AppendCommand(ConsoleEntryKind.CommandInput, "> after-clear");
+        Assert.Multiple(() =>
+        {
+            Assert.That(sink.LatestSequenceId, Is.EqualTo(cursor + 1));
+            Assert.That(sink.GetEntriesSince(cursor).Count, Is.EqualTo(1));
+        });
+    }
+
+    [Test]
     public void AppendCommand_EntriesGetInformationLevel()
     {
         Assert.That(Command(ConsoleEntryKind.CommandOutput, "x").Level, Is.EqualTo(LogEventLevel.Information));
