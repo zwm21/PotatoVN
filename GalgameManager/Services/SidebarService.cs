@@ -19,10 +19,10 @@ public class SidebarService : ISidebarService
     /// <summary>
     /// 内置按钮定义。<br/>
     /// <see cref="SidebarButtonDefinition.AutoVisible"/> 显式写 <c>true</c> 是为了让
-    /// 「无用户覆盖时的默认显隐」成为一眼可见的契约——插件页签是唯一偏离项（<c>false</c>），
-    /// 不该让读者去猜字段默认值。<br/>
+    /// 「无用户覆盖时的默认显隐」成为一眼可见的契约——插件页签与控制台页签是仅有的两个偏离项
+    /// （<c>false</c>），不该让读者去猜字段默认值。<br/>
     /// <see cref="SidebarButtonDefinition.AllowOverride"/> 默认 <c>true</c>，只有插件页签
-    /// 显式设为 <c>false</c>（由「有插件才显示」规则 + 设置页开关托管）。
+    /// 与控制台页签显式设为 <c>false</c>（由设置页开关托管）。
     /// </summary>
     private readonly List<SidebarButtonDefinition> _builtInButtons =
     [
@@ -108,6 +108,20 @@ public class SidebarService : ISidebarService
             // 历史遗留的 builtin:plugin = false 不压制 autoVisible（见
             // SidebarVisibilityResolver.ResolveVisible 的 allowOverride = false 分支），
             // 否则老用户升级后装了插件页签也永远出不来。
+            AutoVisible = false,
+            AllowOverride = false,
+        },
+        new()
+        {
+            UniqueId = SidebarButtonIds.Console,
+            Title = "Shell_Console".GetLocalized(),
+            Placement = SidebarButtonPlacement.Footer,
+            Order = 5,
+            FallbackGlyph = "&#xE756;",
+            FluentGlyph = "&#xE756;",
+            // 控制台页签：默认隐藏（面向排障而非日常使用），只能由设置页「其他」分组里的
+            // 「显示控制台页签」开关强制显示。与插件页签同为 AllowOverride = false，
+            // 因此也进 LockedButtonIds，SaveVisibilityAsync 的合并逻辑不会抹掉它。
             AutoVisible = false,
             AllowOverride = false,
         },
@@ -420,8 +434,8 @@ public class SidebarService : ISidebarService
         public Guid? PluginId { get; init; }
 
         /// <summary>
-        /// 无用户覆盖时的默认显隐。插件页签是唯一的内置偏离项（<c>false</c>，
-        /// 由 <see cref="SidebarVisibilityResolver.ShouldShowPluginTab"/> 在运行时覆写）。
+        /// 无用户覆盖时的默认显隐。插件页签与控制台页签是仅有的两个内置偏离项（<c>false</c>，
+        /// 插件页签由 <see cref="SidebarVisibilityResolver.ShouldShowPluginTab"/> 在运行时覆写）。
         /// </summary>
         public bool AutoVisible { get; init; } = true;
 

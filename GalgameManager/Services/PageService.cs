@@ -38,6 +38,7 @@ public class PageService : IPageService
         Configure<PluginStoreViewModel, PluginStorePage>();
         Configure<PluginViewModel, PluginPage>();
         Configure<PluginHostPageViewModel, PluginHostPage>();
+        Configure<ConsoleViewModel, ConsolePage>();
     }
     
     private readonly Dictionary<string, Type> _pages = new();

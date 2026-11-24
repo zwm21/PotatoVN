@@ -12,6 +12,7 @@ public static class SidebarButtonIds
     public const string Info = "builtin:info";
     public const string Account = "builtin:account";
     public const string Plugin = "builtin:plugin";
+    public const string Console = "builtin:console";
     public const string Settings = "builtin:settings";
 
     public static string CreatePluginButtonId(Guid pluginId, string buttonId)

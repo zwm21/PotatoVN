@@ -256,4 +256,98 @@ public class SidebarServiceTest
             Assert.That(button.Placement, Is.EqualTo(SidebarButtonPlacement.Footer));
         });
     }
+
+    #region 控制台页签
+
+    private static bool ConsoleTabVisible(SidebarService service) =>
+        service.GetButtons().Single(b => b.UniqueId == SidebarButtonIds.Console).IsVisible;
+
+    private static bool ConsoleTabAllowsOverride(SidebarService service) =>
+        service.GetButtons().Single(b => b.UniqueId == SidebarButtonIds.Console).AllowOverride;
+
+    [Test]
+    public void ConsoleTab_IsHiddenByDefault()
+    {
+        // 控制台是排障入口，不该默认占侧边栏的一个位置
+        (SidebarService service, _, _) = CreateService(new Dictionary<string, bool>());
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(ConsoleTabVisible(service), Is.False, "无覆盖位时默认隐藏");
+            Assert.That(ConsoleTabAllowsOverride(service), Is.False,
+                "AllowOverride 必须是 false，否则对话框能改它、与设置页开关双头打架");
+        });
+    }
+
+    [Test]
+    public async Task SetVisibilityAsync_OnLockedConsoleButton_ShouldTakeEffect()
+    {
+        (SidebarService service, _, _) = CreateService(new Dictionary<string, bool>());
+        Assert.That(ConsoleTabVisible(service), Is.False);
+
+        await service.SetVisibilityAsync(SidebarButtonIds.Console, true);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(service.IsForceShown(SidebarButtonIds.Console), Is.True);
+            Assert.That(ConsoleTabVisible(service), Is.True, "强制显示覆盖位必须能生效");
+        });
+
+        await service.ClearOverrideAsync(SidebarButtonIds.Console);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(service.IsForceShown(SidebarButtonIds.Console), Is.False);
+            Assert.That(ConsoleTabVisible(service), Is.False, "清除覆盖位后回到默认隐藏");
+        });
+    }
+
+    [Test]
+    public async Task SaveVisibilityAsync_FromDialog_ShouldNotOverrideLockedConsoleButton()
+    {
+        // 与插件页签同一套风险：在 SidebarButtonVisibilityDialog 点一次「确定」，
+        // 不能把设置页刚写进去的 builtin:console 覆盖位抹掉。
+        (SidebarService service, _, _) = CreateService(new Dictionary<string, bool>());
+        await service.SetVisibilityAsync(SidebarButtonIds.Console, true);
+
+        await service.SaveVisibilityAsync(new Dictionary<string, bool> { [SidebarButtonIds.Home] = false });
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(service.IsForceShown(SidebarButtonIds.Console), Is.True);
+            Assert.That(ConsoleTabVisible(service), Is.True);
+        });
+    }
+
+    [Test]
+    public async Task SaveVisibilityAsync_FromDialog_ShouldIgnoreAccidentalConsoleKey()
+    {
+        // 对话框意外携带了 Console = false，也必须被忽略
+        (SidebarService service, _, _) = CreateService(new Dictionary<string, bool>());
+        await service.SetVisibilityAsync(SidebarButtonIds.Console, true);
+
+        await service.SaveVisibilityAsync(new Dictionary<string, bool>
+        {
+            [SidebarButtonIds.Console] = false,
+            [SidebarButtonIds.Home] = false,
+        });
+
+        Assert.That(service.IsForceShown(SidebarButtonIds.Console), Is.True);
+    }
+
+    [Test]
+    public void ConsoleTab_DoesNotAffectOtherButtons()
+    {
+        // 控制台页签显隐不得顺手改掉别的按钮——尤其不能碰恒显的 Settings
+        (SidebarService service, _, _) = CreateService(new Dictionary<string, bool>());
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(service.GetButtons().Single(b => b.UniqueId == SidebarButtonIds.Settings).IsVisible, Is.True);
+            Assert.That(service.GetButtons().Single(b => b.UniqueId == SidebarButtonIds.Home).IsVisible, Is.True);
+            Assert.That(service.GetButtons().Single(b => b.UniqueId == SidebarButtonIds.Plugin).IsVisible, Is.False);
+        });
+    }
+
+    #endregion
 }

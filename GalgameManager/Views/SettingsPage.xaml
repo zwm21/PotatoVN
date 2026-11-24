@@ -827,6 +827,11 @@
                                                   RelativePanel.AlignRightWithPanel="True" />
                                 </RelativePanel>
                             </control:Panel>
+                            <!-- 显示控制台页签 -->
+                            <control:Panel>
+                                <local:SettingToggleSwitch x:Uid="SettingsPage_Other_ConsoleTabVisible"
+                                                           IsOn="{x:Bind ViewModel.ConsoleTabVisible, Mode=TwoWay}" />
+                            </control:Panel>
                         </StackPanel>
                     </control:SettingExpander.SettingContent>
                 </control:SettingExpander>

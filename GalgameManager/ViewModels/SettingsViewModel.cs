@@ -187,6 +187,8 @@ public partial class SettingsViewModel : ObservableObject, INavigationAware
         // 插件页签的「始终显示」不是独立设置项，而是 KeyValues.SidebarButtonVisibility 里
         // builtin:plugin 的覆盖位；这里只回显它是否被强制显示
         _pluginTabAlwaysVisible = _sidebarService.IsForceShown(SidebarButtonIds.Plugin);
+        // 控制台页签同理：AutoVisible = false，默认隐藏，只能由这个开关强制显示
+        _consoleTabVisible = _sidebarService.IsForceShown(SidebarButtonIds.Console);
         List<string> extensionsList = _localSettingsService.ReadSettingAsync<List<string>>(KeyValues.CustomTextFileExtensions).Result ?? [];
         _customTextFileExtensionsString = Join(", ", extensionsList);
 
@@ -1046,6 +1048,7 @@ public partial class SettingsViewModel : ObservableObject, INavigationAware
     [ObservableProperty] private WindowMode _closeMode;
     [ObservableProperty] private bool _developmentMode;
     [ObservableProperty] private bool _pluginTabAlwaysVisible;
+    [ObservableProperty] private bool _consoleTabVisible;
     public readonly WindowMode[] WindowModes;
 
     async partial void OnFingerprintPlanEnabledChanged(bool value)
@@ -1090,6 +1093,33 @@ public partial class SettingsViewModel : ObservableObject, INavigationAware
             // 侧边栏服务抛错（如按钮 id 不存在）时不能静默崩溃，也不能让开关状态与存储不一致
             _infoService.DeveloperEvent(e: e);
             _pluginTabAlwaysVisible = _sidebarService.IsForceShown(SidebarButtonIds.Plugin);
+        }
+    }
+
+    /// <summary>
+    /// 控制台页签是否显示。<br/>
+    /// 与插件页签同一套存储：不新增 <c>KeyValues</c> 键，复用
+    /// <c>KeyValues.SidebarButtonVisibility</c> 里 <c>builtin:console</c> 的覆盖位。
+    /// 开：写强制显示覆盖位；关：删掉覆盖位，回到 <c>AutoVisible = false</c> 的默认隐藏。<br/>
+    /// 异常回滚后必须补一次 <see cref="ObservableObject.OnPropertyChanged(string)"/>：
+    /// 用户把开关拨到「开」时 setter 已经把界面刷成开了，随后写盘失败、字段被直接改回
+    /// 「关」——这一步绕过了 setter，界面还停在「开」，与真实存储不一致。
+    /// </summary>
+    async partial void OnConsoleTabVisibleChanged(bool value)
+    {
+        try
+        {
+            if (value)
+                await _sidebarService.SetVisibilityAsync(SidebarButtonIds.Console, true);
+            else
+                await _sidebarService.ClearOverrideAsync(SidebarButtonIds.Console);
+        }
+        catch (Exception e)
+        {
+            // 侧边栏服务抛错（如按钮 id 不存在）时不能静默崩溃，也不能让开关状态与存储不一致
+            _infoService.DeveloperEvent(e: e);
+            _consoleTabVisible = _sidebarService.IsForceShown(SidebarButtonIds.Console);
+            OnPropertyChanged(nameof(ConsoleTabVisible));
         }
     }
 

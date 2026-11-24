@@ -1,0 +1,681 @@
+using System.Collections.ObjectModel;
+using System.Diagnostics;
+using System.Text;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using GalgameManager.Contracts.Services;
+using GalgameManager.Contracts.ViewModels;
+using GalgameManager.Enums;
+using GalgameManager.Helpers;
+using GalgameManager.Models;
+using GalgameManager.Models.BgTasks;
+using GalgameManager.Models.Sources;
+using GalgameManager.Services;
+using H.NotifyIcon.Core;
+using Microsoft.UI.Dispatching;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Serilog.Events;
+using Windows.ApplicationModel.DataTransfer;
+using Windows.Storage;
+using Windows.System;
+
+namespace GalgameManager.ViewModels;
+
+/// <summary>
+/// 控制台页 ViewModel：实时日志流 + Mini CLI。<br/>
+/// 设计上的两条红线：<br/>
+/// 1. <b>零后台轮询</b>：<see cref="_refreshTimer"/> 只在 <see cref="OnNavigatedTo"/> 启动、
+///    <see cref="OnNavigatedFrom"/> 停止。Frame 会缓存页面实例，离开页签后若不停表，
+///    每个已访问过的控制台页都会各自跑一个 250ms 定时器。<br/>
+/// 2. <b>UI 线程读写快照</b>：<see cref="RecordPlayTimeTask.GetTrackingSnapshot"/> 约定必须
+///    在 UI 线程调用，因此定时器用 <see cref="DispatcherQueueTimer"/> 而非后台定时器。
+/// </summary>
+public partial class ConsoleViewModel : ObservableObject, INavigationAware
+{
+    /// <summary>增量刷新节拍。250ms 足够顺眼，又不至于把 UI 线程的这点活儿摊太碎。</summary>
+    private static readonly TimeSpan RefreshInterval = TimeSpan.FromMilliseconds(250);
+
+    private readonly InMemoryLogSink _logSink;
+    private readonly ILocalSettingsService _localSettingsService;
+    private readonly IGalgameCollectionService _galgameCollectionService;
+    private readonly IBgTaskService _bgTaskService;
+    private readonly IInfoService _infoService;
+
+    // 用全限定名而不是只 using Microsoft.UI.Dispatching：Windows.System 里也有一个
+    // DispatcherQueueTimer（且 Windows.System 还得留着给 Launcher 用），两个都导入会 CS0104。
+    private Microsoft.UI.Dispatching.DispatcherQueueTimer? _refreshTimer;
+
+    /// <summary>已同步到界面的最大序号；0 表示尚未同步过任何条目。</summary>
+    private long _lastSequenceId;
+
+    /// <summary>命令历史与当前翻页游标；<c>-1</c> 表示正在编辑新行。</summary>
+    private readonly List<string> _commandHistory = [];
+    private int _historyCursor = -1;
+
+    /// <summary>按 Up/Down 翻历史时暂存用户正在编辑的那半行，翻回来时要还原。</summary>
+    private string _draftInput = string.Empty;
+
+    public ObservableCollection<ConsoleListItem> Entries { get; } = [];
+
+    [ObservableProperty] private LogEventLevel? _minLevel;
+    [ObservableProperty] private string _keyword = string.Empty;
+    [ObservableProperty] private bool _autoScroll = true;
+
+    /// <summary>游戏运行中的单行追踪条；无活跃任务时为 <see cref="Visibility.Collapsed"/>。</summary>
+    [ObservableProperty] private Visibility _trackingBarVisibility = Visibility.Collapsed;    [ObservableProperty] private string _trackingText = string.Empty;
+    [ObservableProperty] private string _commandInput = string.Empty;
+
+    /// <summary>级别下拉的候选项。<c>null</c> 表示不限级别，所以单独放在列表头部。</summary>
+    public IReadOnlyList<LogEventLevel?> LevelOptions { get; } =
+    [
+        null, LogEventLevel.Debug, LogEventLevel.Information,
+        LogEventLevel.Warning, LogEventLevel.Error,
+    ];
+
+    public ConsoleViewModel(InMemoryLogSink logSink, ILocalSettingsService localSettingsService,
+        IGalgameCollectionService galgameCollectionService, IBgTaskService bgTaskService,
+        IInfoService infoService)
+    {
+        _logSink = logSink;
+        _localSettingsService = localSettingsService;
+        _galgameCollectionService = galgameCollectionService;
+        _bgTaskService = bgTaskService;
+        _infoService = infoService;
+    }
+
+    public void OnNavigatedTo(object parameter)
+    {
+        // 首次进来或上次离开后又积累了一批日志：全量重建一次，避免只有增量造成空洞。
+        RebuildAll();
+        StartTimer();
+    }
+
+    public void OnNavigatedFrom() => StopTimer();
+
+    #region 定时器生命周期
+
+    private void StartTimer()
+    {
+        if (_refreshTimer is not null) return;
+        // DispatcherQueueTimer 构造即开始跑，先建好再设 IsRunning 会出现一次空窗，
+        // 因此先挂 Tick、再把 Interval 设上去——构造时 Interval 还是 0，不会触发。
+        _refreshTimer = Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread().CreateTimer();
+        _refreshTimer.Tick += OnRefreshTick;
+        _refreshTimer.Interval = RefreshInterval;
+    }
+
+    private void StopTimer()
+    {
+        if (_refreshTimer is null) return;
+        _refreshTimer.Tick -= OnRefreshTick;
+        _refreshTimer.Stop();
+        _refreshTimer = null;
+    }
+
+    private void OnRefreshTick(Microsoft.UI.Dispatching.DispatcherQueueTimer sender, object args)
+    {
+        try
+        {
+            SyncIncremental();
+            UpdateTrackingBar();
+        }
+        catch (Exception e)
+        {
+            // 定时器回调抛异常会直接被 UI 框架吞掉且不带任何痕迹，这里必须自己接住。
+            _infoService.DeveloperEvent(e: e);
+        }
+    }
+
+    #endregion
+
+    #region 筛选条件变化
+
+    partial void OnMinLevelChanged(LogEventLevel? value) => RebuildAll();
+
+    partial void OnKeywordChanged(string value) => RebuildAll();
+
+    /// <summary>
+    /// 从 <see cref="InMemoryLogSink.Snapshot"/> 过一遍筛选器全量重建界面列表。<br/>
+    /// 命令回显与日志共用同一个 sink，且命令回显豁免级别筛选，因此切换级别绝不会把
+    /// 已执行命令的输出冲掉——这正是「共用缓冲」换来的好处。<br/>
+    /// <see cref="_lastSequenceId"/> 必须跟着重置成当前最新序号，否则紧接着的增量同步
+    /// 会把刚重建出来的条目再追加一遍。
+    /// </summary>
+    private void RebuildAll()
+    {
+        List<ConsoleLogEntry> filtered = ConsoleLogFilter.Filter(_logSink.Snapshot(), MinLevel, Keyword);
+        Entries.Clear();
+        for (var i = 0; i < filtered.Count; i++) Entries.Add(ConsoleListItem.Create(filtered[i]));
+        _lastSequenceId = _logSink.LatestSequenceId;
+        ScrollToEndIfNeeded();
+    }
+
+    /// <summary>
+    /// 增量同步：只把 <see cref="_lastSequenceId"/> 之后的新条目里匹配筛选条件的追加进界面。<br/>
+    /// sink 被 <see cref="InMemoryLogSink.Clear"/> 过（序号倒退）时退回全量重建。
+    /// </summary>
+    private void SyncIncremental()
+    {
+        long latest = _logSink.LatestSequenceId;
+        if (latest < _lastSequenceId)
+        {
+            RebuildAll();
+            return;
+        }
+        if (latest == _lastSequenceId) return;
+
+        IReadOnlyList<ConsoleLogEntry> delta = _logSink.GetEntriesSince(_lastSequenceId);
+        var added = 0;
+        for (var i = 0; i < delta.Count; i++)
+        {
+            if (!ConsoleLogFilter.Matches(delta[i], MinLevel, Keyword)) continue;
+            Entries.Add(ConsoleListItem.Create(delta[i]));
+            added++;
+        }
+        _lastSequenceId = latest;
+
+        // 界面集合与 sink 同步封顶：sink 是环形缓冲，满了会把最旧的挤掉，
+        // 界面这边不同步裁剪就会无限增长，把 ListView 的虚拟化优势整个吃掉。
+        while (Entries.Count > _logSink.Capacity)
+            Entries.RemoveAt(0);
+
+        if (added > 0) ScrollToEndIfNeeded();
+    }
+
+    #endregion
+
+    #region 追踪条
+
+    /// <summary>
+    /// 刷新「游戏运行中」单行追踪条。<br/>
+    /// 只在存在 <see cref="RecordPlayTimeTask.IsTracking"/> 为真的任务时显示；多个同时追踪时
+    /// 取第一个并附 <c>(+N)</c>，不堆叠多行——这条只是控制台的状态提示，不是游玩管理界面。<br/>
+    /// <b>必须在 UI 线程调用</b>（<see cref="RecordPlayTimeTask.GetTrackingSnapshot"/> 的约定）。
+    /// </summary>
+    private void UpdateTrackingBar()
+    {
+        List<RecordPlayTimeTask> tracking = [];
+        foreach (BgTaskBase task in _bgTaskService.GetBgTasks())
+        {
+            if (task is not RecordPlayTimeTask playTimeTask) continue;
+            if (!playTimeTask.IsTracking) continue;
+            tracking.Add(playTimeTask);
+        }
+
+        if (tracking.Count == 0)
+        {
+            TrackingBarVisibility = Visibility.Collapsed;
+            TrackingText = string.Empty;
+            return;
+        }
+
+        TrackingSnapshot snapshot = tracking[0].GetTrackingSnapshot();
+        TrackingBarVisibility = Visibility.Visible;
+        TrackingText = BuildTrackingText(snapshot, tracking.Count - 1);
+    }
+
+    private string BuildTrackingText(TrackingSnapshot snapshot, int extraCount)
+    {
+        StringBuilder sb = new();
+        sb.Append("\u25CF ").Append("ConsolePage_Tracking".GetLocalized()).Append("  ");
+        sb.Append(snapshot.GameName);
+        if (snapshot.ProcessId is { } pid) sb.Append(" (PID ").Append(pid).Append(')');
+        sb.Append("  |  ").Append("ConsolePage_Tracking_Run".GetLocalized()).Append(' ')
+            .Append(FormatTimeSpan(snapshot.WallClock));
+        sb.Append("  |  ").Append("ConsolePage_Tracking_Recorded".GetLocalized()).Append(' ')
+            .Append(snapshot.RecordedMinutes).Append('m');
+        if (snapshot.MinutesToBreakReminder is { } remaining)
+            sb.Append("  |  ").Append("ConsolePage_Tracking_Break".GetLocalized()).Append(' ')
+                .Append(remaining).Append('m');
+        if (extraCount > 0) sb.Append("  (+").Append(extraCount).Append(')');
+        return sb.ToString();
+    }
+
+    /// <summary>
+    /// 时长统一走 <see cref="PlayTimeSummaryHelper.FormatDuration"/>，
+    /// 与托盘气泡、追踪条共用同一套 <c>TimeAsHour</c> 口径，避免同一份时间两种写法。<br/>
+    /// <see cref="TimeSpan"/> 由 <see cref="TrackingSnapshot.WallClock"/> 换算成分钟，
+    /// 负值（时钟被回拨）钳到 0。
+    /// </summary>
+    private string FormatTimeSpan(TimeSpan span)
+    {
+        if (span < TimeSpan.Zero) span = TimeSpan.Zero;
+        bool timeAsHour = _localSettingsService.ReadSettingAsync<bool>(KeyValues.TimeAsHour).Result;
+        return PlayTimeSummaryHelper.FormatDuration((int)span.TotalMinutes, timeAsHour, "Minute".GetLocalized());
+    }
+
+    #endregion
+
+    #region 工具栏命令
+
+    [RelayCommand]
+    private void Clear()
+    {
+        _logSink.Clear();
+        Entries.Clear();
+        // Clear 不复序号位，_lastSequenceId 保持原值即可继续增量同步。
+        _lastSequenceId = _logSink.LatestSequenceId;
+    }
+
+    /// <summary>
+    /// 把「脱敏环境摘要 + 当前过滤后的日志」写进剪贴板，方便用户贴 issue。<br/>
+    /// 环境摘要刻意不含任何账号/令牌类信息（那本来也不该出现在控制台里），
+    /// 只含版本、部署模式、路径与规模统计。
+    /// </summary>
+    [RelayCommand]
+    private void CopyDiagnostics()
+    {
+        try
+        {
+            StringBuilder sb = new();
+            sb.Append("Version: ").AppendLine(AppVersion.DisplayVersion);
+            sb.Append("Mode: ").AppendLine(ResolveRunMode());
+            sb.Append("LogDir: ").AppendLine(ConsolePaths.GetLogDirectory());
+            sb.Append("Entries: ").AppendLine(Entries.Count.ToString());
+            sb.Append("MinLevel: ").AppendLine(MinLevel?.ToString() ?? "(all)");
+            sb.Append("Keyword: ").AppendLine(Keyword);
+            sb.AppendLine().AppendLine("=== Log ===");
+            for (var i = 0; i < Entries.Count; i++)
+            {
+                ConsoleLogEntry entry = Entries[i].Entry;
+                sb.Append('[').Append(entry.Sequence).Append("] ").Append(entry.Level).Append(' ')
+                    .Append(entry.Kind).Append(' ').AppendLine(entry.Message);
+                if (entry.Exception is not null)
+                    sb.AppendLine(entry.Exception);
+            }
+
+            DataPackage package = new();
+            package.SetText(sb.ToString());
+            Clipboard.SetContent(package);
+        }
+        catch (Exception e)
+        {
+            _infoService.DeveloperEvent(e: e);
+        }
+    }
+
+    /// <summary>
+    /// 打开日志目录。目录不存在时先创建——首次安装后用户还没产生任何日志，
+    /// 此时点这个按钮应该「打开一个空目录」而不是弹个失败提示。
+    /// </summary>
+    [RelayCommand]
+    private static async Task OpenLogDirectoryAsync()
+    {
+        try
+        {
+            string path = ConsolePaths.GetLogDirectory();
+            if (!Directory.Exists(path)) Directory.CreateDirectory(path);
+            StorageFolder folder = await StorageFolder.GetFolderFromPathAsync(path);
+            await Launcher.LaunchFolderAsync(folder);
+        }
+        catch (Exception e)
+        {
+            App.GetService<IInfoService>().DeveloperEvent(e: e);
+        }
+    }
+
+    #endregion
+
+    #region Mini CLI
+
+    /// <summary>输入框按下回车：执行命令并回显。</summary>
+    [RelayCommand]
+    public void SubmitCommand() => ExecuteCommandLine(CommandInput);
+
+    /// <summary>
+    /// 历史导航：<c>step</c> 为 -1 表示 Up（更早），+1 表示 Down（更晚）。<br/>
+    /// 首次按 Up 时先把正在编辑的半行存起来，翻到底再还原——这是所有 shell 的既定行为。
+    /// </summary>
+    public void NavigateHistory(int step)
+    {
+        if (_commandHistory.Count == 0) return;
+        if (_historyCursor == -1) _draftInput = CommandInput;
+        int next = _historyCursor + step;
+        if (next >= _commandHistory.Count) next = _commandHistory.Count - 1;
+        if (next < -1) next = -1;
+        _historyCursor = next;
+        CommandInput = _historyCursor == -1 ? _draftInput : _commandHistory[_historyCursor];
+    }
+
+    /// <summary>
+    /// 执行一行命令：先回显输入原文，再把结果写进 <see cref="ConsoleEntryKind.CommandOutput"/>
+    /// 或 <see cref="ConsoleEntryKind.CommandError"/>，最后立刻刷新一次界面（不等 250ms 节拍，
+    /// 否则用户会以为命令没反应）。<br/>
+    /// 整个执行体包在 try/catch 里：控制台是排障工具，它自己绝不能把主程序带崩。
+    /// </summary>
+    private void ExecuteCommandLine(string? raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw)) return;
+        string trimmed = raw.Trim();
+        _logSink.AppendCommand(ConsoleEntryKind.CommandInput, "> " + trimmed);
+        CommandInput = string.Empty;
+        _historyCursor = -1;
+
+        if (!_commandHistory.Contains(trimmed, StringComparer.Ordinal))
+            _commandHistory.Add(trimmed);
+
+        try
+        {
+            ConsoleCommandParseResult parsed = ConsoleCommandParser.Parse(trimmed);
+            if (parsed.Error is not null)
+            {
+                AppendError(parsed.Error);
+                return;
+            }
+            Dispatch(parsed);
+        }
+        catch (Exception e)
+        {
+            AppendError("ConsolePage_CommandFailed".GetLocalized() + e.GetType().Name + ": " + e.Message);
+            _infoService.DeveloperEvent(e: e);
+        }
+
+        // 立刻同步一次，把刚追加的命令回显刷上屏
+        SyncIncremental();
+    }
+
+    private void AppendOutput(string text) =>
+        _logSink.AppendCommand(ConsoleEntryKind.CommandOutput, text);
+
+    private void AppendError(string text) =>
+        _logSink.AppendCommand(ConsoleEntryKind.CommandError, text);
+
+    private void Dispatch(ConsoleCommandParseResult parsed)
+    {
+        switch (parsed.Command)
+        {
+            case ConsoleCommand.Help: Help(); break;
+            case ConsoleCommand.Env: Env(); break;
+            case ConsoleCommand.Game: Game(parsed.Args); break;
+            case ConsoleCommand.Track: Track(); break;
+            case ConsoleCommand.ConfigList: ConfigList(parsed.Args); break;
+            case ConsoleCommand.ConfigGet: ConfigGet(parsed.Args); break;
+            case ConsoleCommand.TrayRebuild: TrayRebuild(); break;
+            case ConsoleCommand.NotifySummary: NotifySummary(); break;
+            case ConsoleCommand.NotifyBreak: NotifyBreak(); break;
+            case ConsoleCommand.Gc: Gc(); break;
+            case ConsoleCommand.Clear: Clear(); break;
+            default: AppendError("ConsolePage_UnknownCommand".GetLocalized()); break;
+        }
+    }
+
+    private void Help()
+    {
+        ConsoleCommand[] commands =
+        [
+            ConsoleCommand.Help, ConsoleCommand.Env, ConsoleCommand.Game, ConsoleCommand.Track,
+            ConsoleCommand.ConfigList, ConsoleCommand.ConfigGet, ConsoleCommand.TrayRebuild,
+            ConsoleCommand.NotifySummary, ConsoleCommand.NotifyBreak, ConsoleCommand.Gc,
+            ConsoleCommand.Clear,
+        ];
+        StringBuilder sb = new("ConsolePage_Help_Header".GetLocalized());
+        for (var i = 0; i < commands.Length; i++)
+        {
+            string? usage = ConsoleCommandParser.UsageOf(commands[i]);
+            if (usage is not null) sb.AppendLine().Append("  ").Append(usage);
+        }
+        AppendOutput(sb.ToString());
+    }
+
+    private void Env()
+    {
+        // 每个标签的本地化文案自带「： 」后缀，值直接拼在后面。
+        StringBuilder sb = new();
+        sb.Append("ConsolePage_Env_Version".GetLocalized()).AppendLine(AppVersion.DisplayVersion);
+        sb.Append("ConsolePage_Env_Mode".GetLocalized()).AppendLine(ResolveRunMode());
+        sb.Append("ConsolePage_Env_LogDir".GetLocalized()).AppendLine(ConsolePaths.GetLogDirectory());
+        sb.Append("ConsolePage_Env_DataDb".GetLocalized()).AppendLine(FormatFileSize(ConsolePaths.GetDataDatabasePath()));
+        sb.Append("ConsolePage_Env_SettingsDb".GetLocalized()).AppendLine(FormatFileSize(ConsolePaths.GetSettingsDatabasePath()));
+        sb.Append("ConsolePage_Env_Games".GetLocalized()).AppendLine(_galgameCollectionService.Galgames.Count.ToString());
+        sb.Append("ConsolePage_Env_Memory".GetLocalized())
+            .Append(GC.GetTotalMemory(false) / (1024 * 1024)).AppendLine(" MB");
+        AppendOutput(sb.ToString().TrimEnd());
+    }
+
+    /// <summary>文件不存在时写 <c>N/A</c>，避免为了打个体积去创建空文件。</summary>
+    private static string FormatFileSize(string path)
+    {
+        if (!File.Exists(path)) return path + " (N/A)";
+        return path + " (" + new FileInfo(path).Length / (1024 * 1024) + " MB)";
+    }
+
+    private static string ResolveRunMode()
+    {
+        if (RuntimeHelper.IsMSIX) return "MSIX";
+        return AppStoragePaths.IsPortable ? "Portable" : "Unpackaged";
+    }
+
+    private void Game(IReadOnlyList<string> args)
+    {
+        string query = args[0].Trim();
+        if (query.Length == 0)
+        {
+            AppendError("ConsolePage_Game_EmptyQuery".GetLocalized());
+            return;
+        }
+
+        List<Galgame> matches = [];
+        Galgame? exact = null;
+        for (var i = 0; i < _galgameCollectionService.Galgames.Count; i++)
+        {
+            Galgame game = _galgameCollectionService.Galgames[i];
+            if (game.Uuid.ToString("D").Equals(query, StringComparison.OrdinalIgnoreCase) ||
+                game.Uuid.ToString("N").Equals(query, StringComparison.OrdinalIgnoreCase))
+            {
+                exact = game;
+                break;
+            }
+            string name = game.Name.Value ?? string.Empty;
+            if (name.Equals(query, StringComparison.OrdinalIgnoreCase))
+            {
+                exact = game;
+                break;
+            }
+        }
+
+        if (exact is not null)
+        {
+            matches.Add(exact);
+        }
+        else
+        {
+            // 精确匹配没中才做子串模糊匹配，且最多 5 条——控制台不是搜索结果页，
+            // 一次刷出整个库会把真正的日志冲掉。
+            const int maxResults = 5;
+            for (var i = 0; i < _galgameCollectionService.Galgames.Count && matches.Count < maxResults; i++)
+            {
+                Galgame game = _galgameCollectionService.Galgames[i];
+                string name = game.Name.Value ?? string.Empty;
+                if (name.Contains(query, StringComparison.OrdinalIgnoreCase))
+                    matches.Add(game);
+            }
+        }
+
+        if (matches.Count == 0)
+        {
+            AppendError("ConsolePage_Game_NoMatch".GetLocalized() + query);
+            return;
+        }
+
+        StringBuilder sb = new();
+        for (var i = 0; i < matches.Count; i++)
+        {
+            Galgame game = matches[i];
+            // ProcessName / ExePath 走 PreferredLocalInstallation.LocalConfig，
+            // 不读游戏级那两个 [Obsolete] 属性——否则每条匹配都刷两条 CS0618 警告。
+            LocalInstallationConfig? config = game.PreferredLocalInstallation?.LocalConfig;
+            sb.Append("Uuid: ").AppendLine(game.Uuid.ToString("D"));
+            sb.Append("Name: ").AppendLine(game.Name.Value);
+            sb.Append("TotalPlayTime: ").Append(game.TotalPlayTime).AppendLine("m");
+            sb.Append("LastPlayTime: ")
+                .AppendLine(game.LastPlayTime == DateTime.MinValue ? "N/A" : game.LastPlayTime.ToString("yyyy-MM-dd HH:mm"));
+            sb.Append("ProcessName: ").AppendLine(string.IsNullOrEmpty(config?.ProcessName) ? "N/A" : config!.ProcessName);
+            sb.Append("ExePath: ").AppendLine(string.IsNullOrEmpty(config?.ExePath) ? "N/A" : config!.ExePath);
+            if (i < matches.Count - 1) sb.AppendLine();
+        }
+        AppendOutput(sb.ToString().TrimEnd());
+    }
+
+    private void Track()
+    {
+        List<TrackingSnapshot> snapshots = [];
+        foreach (BgTaskBase task in _bgTaskService.GetBgTasks())
+        {
+            if (task is not RecordPlayTimeTask playTimeTask) continue;
+            if (!playTimeTask.IsTracking) continue;
+            snapshots.Add(playTimeTask.GetTrackingSnapshot());
+        }
+
+        if (snapshots.Count == 0)
+        {
+            AppendOutput("ConsolePage_Track_None".GetLocalized());
+            return;
+        }
+
+        StringBuilder sb = new();
+        for (var i = 0; i < snapshots.Count; i++)
+        {
+            TrackingSnapshot s = snapshots[i];
+            sb.AppendLine("Game: " + s.GameName);
+            sb.AppendLine("ProcessId: " + (s.ProcessId?.ToString() ?? "N/A"));
+            sb.AppendLine("WallClock: " + FormatTimeSpan(s.WallClock));
+            sb.AppendLine("RecordedMinutes: " + s.RecordedMinutes);
+            sb.AppendLine("MinutesToBreakReminder: " + (s.MinutesToBreakReminder?.ToString() ?? "N/A"));
+            if (i < snapshots.Count - 1) sb.AppendLine();
+        }
+        AppendOutput(sb.ToString().TrimEnd());
+    }
+
+    private void ConfigList(IReadOnlyList<string> args)
+    {
+        string? prefix = args.Count > 0 ? args[0] : null;
+        IReadOnlyList<ConsoleConfigKey> keys = ConsoleConfigKeys.List(prefix);
+        if (keys.Count == 0)
+        {
+            AppendOutput("ConsolePage_ConfigList_Empty".GetLocalized() + (prefix ?? string.Empty));
+            return;
+        }
+
+        StringBuilder sb = new();
+        for (var i = 0; i < keys.Count; i++)
+        {
+            ConsoleConfigKey key = keys[i];
+            sb.Append(key.Key.PadRight(34)).Append(' ').Append(key.ValueKind.ToString().PadRight(7))
+                .Append(' ').AppendLine(key.Description);
+        }
+        AppendOutput(sb.ToString().TrimEnd());
+    }
+
+    /// <summary>
+    /// <c>config get</c> 的读取分发。<b>必须用静态 switch，严禁反射</b>：客户端是
+    /// <c>PublishTrimmed=true</c> 的自包含便携包，反射泛型方法在裁剪后取不到，
+    /// 且 AGENTS.md 的 Hard Constraints 明确禁止引入需要反射的功能。<br/>
+    /// <see cref="ConsoleConfigValueKind"/> 是白名单里逐条核对过的真实存储类型，
+    /// 因此这里的 <c>T</c> 与 LiteDB 里 JSON 的实际类型一定匹配，不会反序列化失败。
+    /// </summary>
+    private void ConfigGet(IReadOnlyList<string> args)
+    {
+        if (!ConsoleConfigKeys.TryGet(args[0], out ConsoleConfigKey? info) || info is null)
+        {
+            AppendError("ConsolePage_ConfigGet_NotWhitelisted".GetLocalized() + args[0]);
+            return;
+        }
+
+        string? raw = null;
+        switch (info.ValueKind)
+        {
+            case ConsoleConfigValueKind.Bool:
+                raw = (_localSettingsService.ReadSettingAsync<bool>(info.Key).Result).ToString();
+                break;
+            case ConsoleConfigValueKind.Int:
+                raw = (_localSettingsService.ReadSettingAsync<int>(info.Key).Result).ToString();
+                break;
+            case ConsoleConfigValueKind.String:
+                raw = _localSettingsService.ReadSettingAsync<string>(info.Key).Result;
+                break;
+        }
+        AppendOutput(info.Key + " = " + ConsoleConfigKeys.FormatValue(info.Key, raw));
+    }
+
+    private void TrayRebuild()
+    {
+        App.GetService<TrayMenuService>().Rebuild();
+        AppendOutput("ConsolePage_Tray_Ok".GetLocalized());
+    }
+
+    /// <summary>
+    /// 手动触发一次「本次游玩小结」气泡。<b>不修改任何游戏数据</b>——时长取 0，
+    /// 只验证气泡链路本身是否通畅。<see cref="NotificationIcon.None"/> 与真实气泡保持一致。
+    /// </summary>
+    private void NotifySummary()
+    {
+        bool timeAsHour = _localSettingsService.ReadSettingAsync<bool>(KeyValues.TimeAsHour).Result;
+        string title = PlayTimeSummaryHelper.FormatTitle(null, "RecordPlayTimeTask_PlayTimeSummary_Title".GetLocalized());
+        string message = PlayTimeSummaryHelper.FormatMessage(0, 0, timeAsHour,
+            "RecordPlayTimeTask_PlayTimeSummary_Msg".GetLocalized(), "Minute".GetLocalized());
+        if (App.SystemTray is null)
+        {
+            AppendError("ConsolePage_Notify_NoTray".GetLocalized());
+            return;
+        }
+        App.SystemTray.ShowNotification(title, message, NotificationIcon.None);
+        AppendOutput("ConsolePage_Notify_Sent".GetLocalized());
+    }
+
+    /// <summary>
+    /// 手动触发一次「休息提醒」气泡。参数与 <c>RecordPlayTimeTask</c> 里真实的那次完全一致
+    /// （<c>sound: false</c>、<c>respectQuietTime: true</c>），否则测出来的不是用户会听到的样子。
+    /// </summary>
+    private void NotifyBreak()
+    {
+        bool timeAsHour = _localSettingsService.ReadSettingAsync<bool>(KeyValues.TimeAsHour).Result;
+        string title = PlayTimeSummaryHelper.FormatTitle(null, "RecordPlayTimeTask_BreakReminder_Title".GetLocalized());
+        string message = BreakReminderHelper.FormatMessage(0, timeAsHour,
+            "RecordPlayTimeTask_BreakReminder_Msg".GetLocalized(), "Minute".GetLocalized());
+        if (App.SystemTray is null)
+        {
+            AppendError("ConsolePage_Notify_NoTray".GetLocalized());
+            return;
+        }
+        App.SystemTray.ShowNotification(title, message, NotificationIcon.None,
+            sound: false, respectQuietTime: true);
+        AppendOutput("ConsolePage_Notify_Sent".GetLocalized());
+    }
+
+    private void Gc()
+    {
+        long before = GC.GetTotalMemory(false);
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
+        GC.Collect();
+        long after = GC.GetTotalMemory(false);
+        // 两个标签各自本地化且都自带分隔，中间值紧跟 MB，不跨行——一条输出就是一行。
+        AppendOutput("ConsolePage_Gc_Before".GetLocalized() + before / (1024 * 1024) + " MB" +
+                     "ConsolePage_Gc_After".GetLocalized() + after / (1024 * 1024) + " MB");
+    }
+    #endregion
+
+    #region 自动滚底
+
+    /// <summary>
+    /// 页面持有的 <see cref="Microsoft.UI.Xaml.Controls.ListView"/> 引用。<br/>
+    /// 由 <c>ConsolePage</c> 在 Loaded 时注入、Unloaded 时清空，View 层反向持有 ViewModel
+    /// 是为了让 <c>ScrollIntoView</c> 只在页面活着的时候被调用。
+    /// </summary>
+    private ListView? _logList;
+
+    public void AttachLogList(ListView list) => _logList = list;
+
+    public void DetachLogList() => _logList = null;
+
+    private void ScrollToEndIfNeeded()
+    {
+        if (!AutoScroll) return;
+        if (_logList is null) return;
+        if (Entries.Count == 0) return;
+        _logList.ScrollIntoView(Entries[^1]);
+    }
+
+    #endregion
+}

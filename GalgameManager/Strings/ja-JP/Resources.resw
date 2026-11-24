@@ -4503,4 +4503,127 @@
   <data name="SettingsPage_Other_AddPluginZip.Content" xml:space="preserve">
     <value>ローカルからインポート (.zip)</value>
   </data>
+  <data name="Shell_Console.Text" xml:space="preserve">
+    <value>コンソール</value>
+  </data>
+  <data name="SettingsPage_Other_ConsoleTabVisible.Title" xml:space="preserve">
+    <value>コンソールタブを表示</value>
+  </data>
+  <data name="SettingsPage_Other_ConsoleTabVisible.Description" xml:space="preserve">
+    <value>サイドバーに「コンソール」入口を表示し、リアルタイムログと診断コマンドを実行できるようにします</value>
+  </data>
+  <data name="ConsolePage_MinLevel.Header" xml:space="preserve">
+    <value>最小レベル</value>
+  </data>
+  <data name="ConsolePage_AutoScroll.Content" xml:space="preserve">
+    <value>自動スクロール</value>
+  </data>
+  <data name="ConsolePage_Keyword.PlaceholderText" xml:space="preserve">
+    <value>キーワードでログを絞り込み</value>
+  </data>
+  <data name="ConsolePage_CopyDiagnostics.Content" xml:space="preserve">
+    <value>診断情報をコピー</value>
+  </data>
+  <data name="ConsolePage_OpenLogDirectory.Content" xml:space="preserve">
+    <value>ログフォルダー</value>
+  </data>
+  <data name="ConsolePage_Clear.Content" xml:space="preserve">
+    <value>クリア</value>
+  </data>
+  <data name="ConsolePage_CommandInput.PlaceholderText" xml:space="preserve">
+    <value>コマンドを入力（例: help）</value>
+  </data>
+  <data name="ConsolePage_Run.Content" xml:space="preserve">
+    <value>実行</value>
+  </data>
+  <data name="ConsolePage_MinLevel_All" xml:space="preserve">
+    <value>すべて</value>
+  </data>
+  <data name="ConsolePage_MinLevel_Verbose" xml:space="preserve">
+    <value>詳細</value>
+  </data>
+  <data name="ConsolePage_MinLevel_Debug" xml:space="preserve">
+    <value>デバッグ</value>
+  </data>
+  <data name="ConsolePage_MinLevel_Information" xml:space="preserve">
+    <value>情報</value>
+  </data>
+  <data name="ConsolePage_MinLevel_Warning" xml:space="preserve">
+    <value>警告</value>
+  </data>
+  <data name="ConsolePage_MinLevel_Fatal" xml:space="preserve">
+    <value>重大</value>
+  </data>
+  <data name="ConsolePage_Tracking" xml:space="preserve">
+    <value>追跡中</value>
+  </data>
+  <data name="ConsolePage_Tracking_Run" xml:space="preserve">
+    <value>経過</value>
+  </data>
+  <data name="ConsolePage_Tracking_Recorded" xml:space="preserve">
+    <value>記録済み</value>
+  </data>
+  <data name="ConsolePage_Tracking_Break" xml:space="preserve">
+    <value>次の休憩まで</value>
+  </data>
+  <data name="ConsolePage_Help_Header" xml:space="preserve">
+    <value>利用可能なコマンド:</value>
+  </data>
+  <data name="ConsolePage_Env_Version" xml:space="preserve">
+    <value>バージョン: </value>
+  </data>
+  <data name="ConsolePage_Env_Mode" xml:space="preserve">
+    <value>配置モード: </value>
+  </data>
+  <data name="ConsolePage_Env_LogDir" xml:space="preserve">
+    <value>ログフォルダー: </value>
+  </data>
+  <data name="ConsolePage_Env_DataDb" xml:space="preserve">
+    <value>データベース: </value>
+  </data>
+  <data name="ConsolePage_Env_SettingsDb" xml:space="preserve">
+    <value>設定データベース: </value>
+  </data>
+  <data name="ConsolePage_Env_Games" xml:space="preserve">
+    <value>ゲーム数: </value>
+  </data>
+  <data name="ConsolePage_Env_Memory" xml:space="preserve">
+    <value>マネージメモリ: </value>
+  </data>
+  <data name="ConsolePage_Game_NoMatch" xml:space="preserve">
+    <value>一致するゲームが見つかりません: </value>
+  </data>
+  <data name="ConsolePage_Track_None" xml:space="preserve">
+    <value>追跡中のプレイ時間タスクはありません</value>
+  </data>
+  <data name="ConsolePage_ConfigList_Empty" xml:space="preserve">
+    <value>一致する設定キーがありません（プレフィックス: </value>
+  </data>
+  <data name="ConsolePage_ConfigGet_NotWhitelisted" xml:space="preserve">
+    <value>このキーは安全なホワイトリストにありません: </value>
+  </data>
+  <data name="ConsolePage_Tray_Ok" xml:space="preserve">
+    <value>トレイメニューを再構築しました</value>
+  </data>
+  <data name="ConsolePage_Notify_NoTray" xml:space="preserve">
+    <value>トレイアイコンが利用できないため通知を送信できません</value>
+  </data>
+  <data name="ConsolePage_Notify_Sent" xml:space="preserve">
+    <value>テスト通知を送信しました</value>
+  </data>
+  <data name="ConsolePage_Gc_Before" xml:space="preserve">
+    <value>実行前: </value>
+  </data>
+  <data name="ConsolePage_Gc_After" xml:space="preserve">
+    <value>  実行後: </value>
+  </data>
+  <data name="ConsolePage_UnknownCommand" xml:space="preserve">
+    <value>未知のコマンドです。help で利用可能なコマンドを表示できます</value>
+  </data>
+  <data name="ConsolePage_CommandFailed" xml:space="preserve">
+    <value>コマンドの実行に失敗しました: </value>
+  </data>
+  <data name="ConsolePage_Game_EmptyQuery" xml:space="preserve">
+    <value>game には空でないゲーム名または UUID が必要です</value>
+  </data>
 </root>

@@ -5202,4 +5202,127 @@
   <data name="SettingsPage_Other_AddPluginZip.Content" xml:space="preserve">
     <value>本地导入 (.zip)</value>
   </data>
+  <data name="Shell_Console.Text" xml:space="preserve">
+    <value>控制台</value>
+  </data>
+  <data name="SettingsPage_Other_ConsoleTabVisible.Title" xml:space="preserve">
+    <value>显示控制台页签</value>
+  </data>
+  <data name="SettingsPage_Other_ConsoleTabVisible.Description" xml:space="preserve">
+    <value>在侧边栏显示「控制台」入口，可用于查看实时日志与执行诊断命令</value>
+  </data>
+  <data name="ConsolePage_MinLevel.Header" xml:space="preserve">
+    <value>最小级别</value>
+  </data>
+  <data name="ConsolePage_AutoScroll.Content" xml:space="preserve">
+    <value>自动滚底</value>
+  </data>
+  <data name="ConsolePage_Keyword.PlaceholderText" xml:space="preserve">
+    <value>按关键词过滤日志</value>
+  </data>
+  <data name="ConsolePage_CopyDiagnostics.Content" xml:space="preserve">
+    <value>复制诊断</value>
+  </data>
+  <data name="ConsolePage_OpenLogDirectory.Content" xml:space="preserve">
+    <value>日志目录</value>
+  </data>
+  <data name="ConsolePage_Clear.Content" xml:space="preserve">
+    <value>清屏</value>
+  </data>
+  <data name="ConsolePage_CommandInput.PlaceholderText" xml:space="preserve">
+    <value>输入命令，例如 help</value>
+  </data>
+  <data name="ConsolePage_Run.Content" xml:space="preserve">
+    <value>执行</value>
+  </data>
+  <data name="ConsolePage_MinLevel_All" xml:space="preserve">
+    <value>全部</value>
+  </data>
+  <data name="ConsolePage_MinLevel_Verbose" xml:space="preserve">
+    <value>详细</value>
+  </data>
+  <data name="ConsolePage_MinLevel_Debug" xml:space="preserve">
+    <value>调试</value>
+  </data>
+  <data name="ConsolePage_MinLevel_Information" xml:space="preserve">
+    <value>信息</value>
+  </data>
+  <data name="ConsolePage_MinLevel_Warning" xml:space="preserve">
+    <value>警告</value>
+  </data>
+  <data name="ConsolePage_MinLevel_Fatal" xml:space="preserve">
+    <value>致命</value>
+  </data>
+  <data name="ConsolePage_Tracking" xml:space="preserve">
+    <value>追踪中</value>
+  </data>
+  <data name="ConsolePage_Tracking_Run" xml:space="preserve">
+    <value>运行</value>
+  </data>
+  <data name="ConsolePage_Tracking_Recorded" xml:space="preserve">
+    <value>已计入</value>
+  </data>
+  <data name="ConsolePage_Tracking_Break" xml:space="preserve">
+    <value>距下次休息</value>
+  </data>
+  <data name="ConsolePage_Help_Header" xml:space="preserve">
+    <value>可用命令：</value>
+  </data>
+  <data name="ConsolePage_Env_Version" xml:space="preserve">
+    <value>版本：</value>
+  </data>
+  <data name="ConsolePage_Env_Mode" xml:space="preserve">
+    <value>部署模式：</value>
+  </data>
+  <data name="ConsolePage_Env_LogDir" xml:space="preserve">
+    <value>日志目录：</value>
+  </data>
+  <data name="ConsolePage_Env_DataDb" xml:space="preserve">
+    <value>数据数据库：</value>
+  </data>
+  <data name="ConsolePage_Env_SettingsDb" xml:space="preserve">
+    <value>设置数据库：</value>
+  </data>
+  <data name="ConsolePage_Env_Games" xml:space="preserve">
+    <value>游戏总数：</value>
+  </data>
+  <data name="ConsolePage_Env_Memory" xml:space="preserve">
+    <value>托管内存：</value>
+  </data>
+  <data name="ConsolePage_Game_NoMatch" xml:space="preserve">
+    <value>未找到匹配的游戏：</value>
+  </data>
+  <data name="ConsolePage_Track_None" xml:space="preserve">
+    <value>当前没有正在追踪的游玩任务</value>
+  </data>
+  <data name="ConsolePage_ConfigList_Empty" xml:space="preserve">
+    <value>没有匹配的配置键（前缀：</value>
+  </data>
+  <data name="ConsolePage_ConfigGet_NotWhitelisted" xml:space="preserve">
+    <value>该键不在安全白名单内：</value>
+  </data>
+  <data name="ConsolePage_Tray_Ok" xml:space="preserve">
+    <value>托盘菜单已重建</value>
+  </data>
+  <data name="ConsolePage_Notify_NoTray" xml:space="preserve">
+    <value>托盘图标不可用，无法发送气泡</value>
+  </data>
+  <data name="ConsolePage_Notify_Sent" xml:space="preserve">
+    <value>已发送一条测试气泡</value>
+  </data>
+  <data name="ConsolePage_Gc_Before" xml:space="preserve">
+    <value>回收前：</value>
+  </data>
+  <data name="ConsolePage_Gc_After" xml:space="preserve">
+    <value> 回收后：</value>
+  </data>
+  <data name="ConsolePage_UnknownCommand" xml:space="preserve">
+    <value>未知命令，输入 help 查看可用命令</value>
+  </data>
+  <data name="ConsolePage_CommandFailed" xml:space="preserve">
+    <value>命令执行失败：</value>
+  </data>
+  <data name="ConsolePage_Game_EmptyQuery" xml:space="preserve">
+    <value>game 需要一个非空的游戏名或 UUID</value>
+  </data>
 </root>

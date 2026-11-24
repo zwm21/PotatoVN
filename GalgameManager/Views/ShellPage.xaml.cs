@@ -75,6 +75,7 @@ public sealed partial class ShellPage : Page
             _builtInNavItems[SidebarButtonIds.Info] = InfoNavItem;
             _builtInNavItems[SidebarButtonIds.Account] = AccountNavItem;
             _builtInNavItems[SidebarButtonIds.Plugin] = PluginNavItem;
+            _builtInNavItems[SidebarButtonIds.Console] = ConsoleNavItem;
             _builtInNavItems[SidebarButtonIds.Settings] = SettingsNavItem;
         }
     }

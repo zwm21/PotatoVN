@@ -4570,4 +4570,127 @@ Open the log folder now?</value>
   <data name="SettingsPage_Other_AddPluginZip.Content" xml:space="preserve">
     <value>Import local (.zip)</value>
   </data>
+  <data name="Shell_Console.Text" xml:space="preserve">
+    <value>Console</value>
+  </data>
+  <data name="SettingsPage_Other_ConsoleTabVisible.Title" xml:space="preserve">
+    <value>Show console tab</value>
+  </data>
+  <data name="SettingsPage_Other_ConsoleTabVisible.Description" xml:space="preserve">
+    <value>Show the Console entry in the sidebar for live logs and diagnostic commands</value>
+  </data>
+  <data name="ConsolePage_MinLevel.Header" xml:space="preserve">
+    <value>Minimum level</value>
+  </data>
+  <data name="ConsolePage_AutoScroll.Content" xml:space="preserve">
+    <value>Auto-scroll</value>
+  </data>
+  <data name="ConsolePage_Keyword.PlaceholderText" xml:space="preserve">
+    <value>Filter logs by keyword</value>
+  </data>
+  <data name="ConsolePage_CopyDiagnostics.Content" xml:space="preserve">
+    <value>Copy diagnostics</value>
+  </data>
+  <data name="ConsolePage_OpenLogDirectory.Content" xml:space="preserve">
+    <value>Log folder</value>
+  </data>
+  <data name="ConsolePage_Clear.Content" xml:space="preserve">
+    <value>Clear</value>
+  </data>
+  <data name="ConsolePage_CommandInput.PlaceholderText" xml:space="preserve">
+    <value>Type a command, e.g. help</value>
+  </data>
+  <data name="ConsolePage_Run.Content" xml:space="preserve">
+    <value>Run</value>
+  </data>
+  <data name="ConsolePage_MinLevel_All" xml:space="preserve">
+    <value>All</value>
+  </data>
+  <data name="ConsolePage_MinLevel_Verbose" xml:space="preserve">
+    <value>Verbose</value>
+  </data>
+  <data name="ConsolePage_MinLevel_Debug" xml:space="preserve">
+    <value>Debug</value>
+  </data>
+  <data name="ConsolePage_MinLevel_Information" xml:space="preserve">
+    <value>Information</value>
+  </data>
+  <data name="ConsolePage_MinLevel_Warning" xml:space="preserve">
+    <value>Warning</value>
+  </data>
+  <data name="ConsolePage_MinLevel_Fatal" xml:space="preserve">
+    <value>Fatal</value>
+  </data>
+  <data name="ConsolePage_Tracking" xml:space="preserve">
+    <value>Tracking</value>
+  </data>
+  <data name="ConsolePage_Tracking_Run" xml:space="preserve">
+    <value>Elapsed</value>
+  </data>
+  <data name="ConsolePage_Tracking_Recorded" xml:space="preserve">
+    <value>Recorded</value>
+  </data>
+  <data name="ConsolePage_Tracking_Break" xml:space="preserve">
+    <value>Next break</value>
+  </data>
+  <data name="ConsolePage_Help_Header" xml:space="preserve">
+    <value>Available commands:</value>
+  </data>
+  <data name="ConsolePage_Env_Version" xml:space="preserve">
+    <value>Version: </value>
+  </data>
+  <data name="ConsolePage_Env_Mode" xml:space="preserve">
+    <value>Deployment mode: </value>
+  </data>
+  <data name="ConsolePage_Env_LogDir" xml:space="preserve">
+    <value>Log folder: </value>
+  </data>
+  <data name="ConsolePage_Env_DataDb" xml:space="preserve">
+    <value>Data database: </value>
+  </data>
+  <data name="ConsolePage_Env_SettingsDb" xml:space="preserve">
+    <value>Settings database: </value>
+  </data>
+  <data name="ConsolePage_Env_Games" xml:space="preserve">
+    <value>Games: </value>
+  </data>
+  <data name="ConsolePage_Env_Memory" xml:space="preserve">
+    <value>Managed memory: </value>
+  </data>
+  <data name="ConsolePage_Game_NoMatch" xml:space="preserve">
+    <value>No game matches: </value>
+  </data>
+  <data name="ConsolePage_Track_None" xml:space="preserve">
+    <value>No play-time task is being tracked</value>
+  </data>
+  <data name="ConsolePage_ConfigList_Empty" xml:space="preserve">
+    <value>No config key matches (prefix: </value>
+  </data>
+  <data name="ConsolePage_ConfigGet_NotWhitelisted" xml:space="preserve">
+    <value>Key is not in the safe whitelist: </value>
+  </data>
+  <data name="ConsolePage_Tray_Ok" xml:space="preserve">
+    <value>Tray menu rebuilt</value>
+  </data>
+  <data name="ConsolePage_Notify_NoTray" xml:space="preserve">
+    <value>Tray icon unavailable, cannot send a notification</value>
+  </data>
+  <data name="ConsolePage_Notify_Sent" xml:space="preserve">
+    <value>Test notification sent</value>
+  </data>
+  <data name="ConsolePage_Gc_Before" xml:space="preserve">
+    <value>Before: </value>
+  </data>
+  <data name="ConsolePage_Gc_After" xml:space="preserve">
+    <value>  After: </value>
+  </data>
+  <data name="ConsolePage_UnknownCommand" xml:space="preserve">
+    <value>Unknown command. Type help to list the available commands</value>
+  </data>
+  <data name="ConsolePage_CommandFailed" xml:space="preserve">
+    <value>Command failed: </value>
+  </data>
+  <data name="ConsolePage_Game_EmptyQuery" xml:space="preserve">
+    <value>game needs a non-empty game name or UUID</value>
+  </data>
 </root>

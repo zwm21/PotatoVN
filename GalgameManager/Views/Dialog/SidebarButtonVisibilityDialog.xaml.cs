@@ -26,8 +26,9 @@ public sealed partial class SidebarButtonVisibilityDialog : ContentDialog
                 Description = button.Description,
                 Placement = button.Placement,
                 Order = button.Order,
-                // Settings 恒显、插件页签由「有插件才显示」规则托管，都不允许在此改写。
-                // 这两类行在 XAML 里会因 IsEnabled=false 呈现为禁用的勾选框，
+                // Settings 恒显；插件页签由「有插件才显示」规则托管，控制台页签由设置页
+                // 「显示控制台页签」开关托管——两者的 AllowOverride 都是 false，
+                // 一律不允许在此改写。这些行在 XAML 里会因 IsEnabled=false 呈现为禁用的勾选框，
                 // 视觉表现与 Settings 完全一致，不需要新的本地化文案。
                 CanToggle = button.UniqueId != SidebarButtonIds.Settings && button.AllowOverride,
                 IsVisible = button.IsVisible,
@@ -41,7 +42,7 @@ public sealed partial class SidebarButtonVisibilityDialog : ContentDialog
     }
 
     /// <summary>
-    /// 取本次提交的显隐表。<b>只包含可编辑项</b>——锁定项（Settings、插件页签）的覆盖位
+    /// 取本次提交的显隐表。<b>只包含可编辑项</b>——锁定项（Settings、插件页签、控制台页签）的覆盖位
     /// 由 <see cref="ISidebarService.SaveVisibilityAsync"/> 内部的合并逻辑从现有表里保留，
     /// 这里若把它们一并返回，点一次「确定」就会把设置页开关写进去的覆盖抹掉。
     /// </summary>

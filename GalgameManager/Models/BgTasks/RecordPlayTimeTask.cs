@@ -30,6 +30,13 @@ public class RecordPlayTimeTask : BgTaskBase
     private HashSet<int>? _knownProcessIds; // 开始跟踪时已存在于安装目录的进程，复查时只附着新出现的进程
     private volatile bool _stopped;
 
+    /// <summary>
+    /// 是否仍在追踪中（已绑上游戏且未停机）。<br/>
+    /// <see cref="GetTrackingSnapshot"/> 的停机判定用的是同一个表达式，控制台页筛选用它，
+    /// 三处口径不会漂移。
+    /// </summary>
+    public bool IsTracking => Galgame is not null && !_stopped;
+
     private readonly ILocalSettingsService _localSettingsService;
     private readonly IGalgameCollectionService _gameService;
     private int _minPlayTimeRecordThreshold;
@@ -288,12 +295,12 @@ public class RecordPlayTimeTask : BgTaskBase
     /// </summary>
     public TrackingSnapshot GetTrackingSnapshot()
     {
-        if (Galgame is null || _stopped)
+        if (!IsTracking)
             return new TrackingSnapshot(string.Empty, null, TimeSpan.Zero, 0, null, false);
 
         TimeSpan wallClock = DateTime.Now - StartTime;
         return new TrackingSnapshot(
-            Galgame.Name.Value ?? string.Empty,
+            Galgame!.Name.Value ?? string.Empty,
             _currentProcessId > 0 ? _currentProcessId : null,
             wallClock,
             CurrentPlayTime,

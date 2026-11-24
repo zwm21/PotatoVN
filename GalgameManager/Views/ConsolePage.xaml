@@ -1,0 +1,130 @@
+<Page
+    x:Class="GalgameManager.Views.ConsolePage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:viewmodels="using:GalgameManager.ViewModels"
+    xmlns:converter="using:GalgameManager.Helpers.Converter"
+    Loaded="OnLoaded"
+    Unloaded="OnUnloaded"
+    mc:Ignorable="d">
+
+    <Page.Resources>
+        <converter:LogEventLevelDisplayConverter x:Key="LogEventLevelDisplayConverter" />
+    </Page.Resources>
+
+    <Grid Margin="20,10,25,10" RowSpacing="8">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <!--  顶部工具栏  -->
+        <Grid Grid.Row="0" ColumnSpacing="8">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+
+            <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8">
+                <ComboBox
+                    x:Uid="ConsolePage_MinLevel"
+                    MinWidth="110"
+                    ItemsSource="{x:Bind ViewModel.LevelOptions}"
+                    SelectedItem="{x:Bind ViewModel.MinLevel, Mode=TwoWay}">
+                    <ComboBox.ItemTemplate>
+                        <DataTemplate>
+                            <TextBlock Text="{Binding Converter={StaticResource LogEventLevelDisplayConverter}}" />
+                        </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                </ComboBox>
+                <ToggleButton x:Uid="ConsolePage_AutoScroll" IsChecked="{x:Bind ViewModel.AutoScroll, Mode=TwoWay}" />
+            </StackPanel>
+
+            <TextBox
+                Grid.Column="1"
+                MinWidth="160"
+                x:Uid="ConsolePage_Keyword"
+                Text="{x:Bind ViewModel.Keyword, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+
+            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8">
+                <Button x:Uid="ConsolePage_CopyDiagnostics" Command="{x:Bind ViewModel.CopyDiagnosticsCommand}" />                <Button x:Uid="ConsolePage_OpenLogDirectory" Command="{x:Bind ViewModel.OpenLogDirectoryCommand}" />
+                <Button x:Uid="ConsolePage_Clear" Command="{x:Bind ViewModel.ClearCommand}" />
+            </StackPanel>
+        </Grid>
+
+        <!--  游戏运行中单行追踪条（无活跃任务时整行隐藏）  -->
+        <Border
+            Grid.Row="1"
+            Padding="10,6"
+            Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+            BorderThickness="1"
+            CornerRadius="4"
+            Visibility="{x:Bind ViewModel.TrackingBarVisibility, Mode=OneWay}">
+            <TextBlock
+                FontFamily="Consolas, Cascadia Mono, Courier New"
+                FontSize="12"
+                Text="{x:Bind ViewModel.TrackingText, Mode=OneWay}"
+                TextTrimming="CharacterEllipsis" />
+        </Border>
+
+        <!--
+            主日志流。严禁把 ItemsPanel 改成 StackPanel：默认的 ItemsStackPanel 才带虚拟化，
+            2000 条日志全量实例化会把控制台页的加载时间拖到肉眼可见。
+        -->
+        <ListView
+            x:Name="LogList"
+            Grid.Row="2"
+            ItemsSource="{x:Bind ViewModel.Entries, Mode=OneWay}"
+            SelectionMode="Single">
+            <ListView.ItemTemplate>
+                <DataTemplate x:DataType="viewmodels:ConsoleListItem">
+                    <StackPanel Padding="0,1" Orientation="Horizontal">
+                        <TextBlock
+                            Width="26"
+                            FontFamily="Consolas, Cascadia Mono, Courier New"
+                            FontSize="12"
+                            Foreground="{x:Bind Brush}"
+                            Text="{x:Bind Tag}" />
+                        <TextBlock
+                            FontFamily="Consolas, Cascadia Mono, Courier New"
+                            FontSize="12"
+                            Foreground="{x:Bind Brush}"
+                            Text="{x:Bind Message}"
+                            TextWrapping="Wrap" />
+                    </StackPanel>
+                </DataTemplate>
+            </ListView.ItemTemplate>
+        </ListView>
+
+        <!--  底部 Mini CLI  -->
+        <Grid Grid.Row="3" ColumnSpacing="8">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <TextBlock
+                Grid.Column="0"
+                VerticalAlignment="Center"
+                FontFamily="Consolas, Cascadia Mono, Courier New"
+                Text="&gt;" />
+            <TextBox
+                x:Name="CommandInputBox"
+                Grid.Column="1"
+                x:Uid="ConsolePage_CommandInput"
+                FontFamily="Consolas, Cascadia Mono, Courier New"
+                KeyDown="CommandInputBox_OnKeyDown"
+                Text="{x:Bind ViewModel.CommandInput, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+            <Button
+                Grid.Column="2"
+                x:Uid="ConsolePage_Run"
+                Command="{x:Bind ViewModel.SubmitCommandCommand}" />
+        </Grid>
+    </Grid>
+</Page>

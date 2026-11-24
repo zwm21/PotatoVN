@@ -178,6 +178,8 @@ public partial class App : Application
             services.AddTransient<PluginPage>();
             services.AddTransient<PluginHostPage>();
             services.AddTransient<PluginHostPageViewModel>();
+            services.AddTransient<ConsoleViewModel>();
+            services.AddTransient<ConsolePage>();
 
             // Configuration
             services.Configure<LocalSettingsOptions>(context.Configuration.GetSection(nameof(LocalSettingsOptions)));
