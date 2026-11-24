@@ -197,8 +197,8 @@ public class SidebarVisibilityResolverTest
     [Test]
     public void MergeUserVisibility_EditableItems_AreAddedAndUpdated()
     {
-        // 对话框会提交全部可编辑项，因此合并以可编辑表为基底；
-        // 未被提交又未被锁定的陈旧项（例如已注销的插件按钮）应被丢弃。
+        // 合并以现有表为基底，因此未被提交的既有条目不会丢；
+        // 提交表里的可编辑项正常覆写 / 新增。
         Dictionary<string, bool> existing = new() { [HomeId] = false, [SidebarButtonIds.Library] = true };
         Dictionary<string, bool> editable = new()
         {
@@ -214,8 +214,46 @@ public class SidebarVisibilityResolverTest
             Assert.That(merged[HomeId], Is.True, "可编辑项按提交值覆写");
             Assert.That(merged.ContainsKey(SidebarButtonIds.Category), Is.True);
             Assert.That(merged[SidebarButtonIds.Category], Is.False, "新增的可编辑项落表");
-            Assert.That(merged.ContainsKey(SidebarButtonIds.Library), Is.False,
-                "未被提交又未被锁定的陈旧项被丢弃");
+            Assert.That(merged[SidebarButtonIds.Library], Is.True, "未被提交的既有条目保留");
+        });
+    }
+
+    [Test]
+    public void MergeUserVisibility_LockedKeyCarriedBySubmittedMap_IsIgnored()
+    {
+        // 对话框本该只提交可编辑项，但若因为某种原因意外携带了锁定键，
+        // 也必须以现有表为准——绝不允许对话框篡改由设置页开关托管的按钮。
+        Dictionary<string, bool> existing = new() { [PluginId] = true, [HomeId] = false };
+        Dictionary<string, bool> submitted = new()
+        {
+            [PluginId] = false,   // 意外携带的锁定键，应被忽略
+            [HomeId] = true,
+        };
+
+        Dictionary<string, bool> merged =
+            SidebarVisibilityResolver.MergeUserVisibility(existing, submitted, new HashSet<string> { PluginId });
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(merged[PluginId], Is.True, "锁定键被忽略，沿用现有表的值");
+            Assert.That(merged[HomeId], Is.True);
+        });
+    }
+
+    [Test]
+    public void MergeUserVisibility_LockedKeyNotInExistingMap_IsNotIntroduced()
+    {
+        // 现有表里没有锁定键、提交表里却带了：不能凭提交表把锁定项写进去
+        Dictionary<string, bool> existing = new() { [HomeId] = false };
+        Dictionary<string, bool> submitted = new() { [PluginId] = true, [HomeId] = true };
+
+        Dictionary<string, bool> merged =
+            SidebarVisibilityResolver.MergeUserVisibility(existing, submitted, new HashSet<string> { PluginId });
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(merged.ContainsKey(PluginId), Is.False);
+            Assert.That(merged[HomeId], Is.True);
         });
     }
 
@@ -245,8 +283,9 @@ public class SidebarVisibilityResolverTest
     }
 
     [Test]
-    public void MergeUserVisibility_EmptyLockedIds_KeepsOnlyEditable()
+    public void MergeUserVisibility_EmptyLockedIds_PreservesExistingAndOverlays()
     {
+        // lockedIds 为空表示没有锁定项，此时就是纯粹的「现有表 + 提交表覆写」
         Dictionary<string, bool> existing = new() { [PluginId] = true, [HomeId] = false };
         Dictionary<string, bool> editable = new() { [HomeId] = true };
 
@@ -255,7 +294,8 @@ public class SidebarVisibilityResolverTest
 
         Assert.Multiple(() =>
         {
-            Assert.That(merged.Count, Is.EqualTo(1));
+            Assert.That(merged.Count, Is.EqualTo(2));
+            Assert.That(merged[PluginId], Is.True);
             Assert.That(merged[HomeId], Is.True);
         });
     }

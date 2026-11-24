@@ -156,14 +156,21 @@ public class SidebarService : ISidebarService
         }
     }
 
+    /// <summary>
+    /// 对话框批量提交路径。<b>只供 <see cref="SidebarButtonVisibilityDialog"/> 调用</b>——
+    /// 它会提交全部可编辑项，因此这里做「以现有表为基底 + 用非锁定项覆写」的合并。<br/>
+    /// 程序内的单项更新请走 <see cref="SetVisibilityAsync"/> / <see cref="ClearOverrideAsync"/>，
+    /// 那两个方法直接改 <see cref="_visibilityMap"/>，不经过合并——否则「只提交一个按钮」
+    /// 会被误判成「其余按钮都不要了」。
+    /// </summary>
     public async Task SaveVisibilityAsync(IReadOnlyDictionary<string, bool> visibility)
     {
         Dictionary<string, bool> map;
         lock (_lock)
         {
             // 只覆写可编辑项；AllowOverride == false 的按钮（插件页签、未来的控制台页签）
-            // 在现有覆盖表里的键值对必须原样保留。少了这一步，在
-            // SidebarButtonVisibilityDialog 点一次「确定」就会把设置页开关刚写进去的
+            // 一律以现有表为准，哪怕 visibility 里意外携带了锁定键也要忽略掉。
+            // 少了这一步，在对话框点一次「确定」就会把设置页开关刚写进去的
             // builtin:plugin 覆盖位抹掉，变成「设置里开着、页签却不显示」的双头状态。
             map = SidebarVisibilityResolver.MergeUserVisibility(_visibilityMap, visibility, LockedButtonIds);
             _visibilityMap.Clear();
@@ -200,6 +207,37 @@ public class SidebarService : ISidebarService
             return _visibilityMap.TryGetValue(uniqueId, out bool value) && value;
     }
 
+    /// <summary>
+    /// 程序内单项更新路径（设置页开关、代码调用）。<b>不经过 <see cref="SaveVisibilityAsync"/> 的合并逻辑</b>：
+    /// 直接改 <see cref="_visibilityMap"/> 并整表落盘。<br/>
+    /// 之所以必须分开：合并语义是「以提交表为准」，天然适合对话框那种一次提交全部可编辑项
+    /// 的场景；而单项更新只带一个键，走合并会被当成「其余按钮都取消」，把别人的配置清空。
+    /// 这条路同时能正常写入 <see cref="LockedButtonIds"/> 里的按钮（如 <c>builtin:plugin</c>）。
+    /// </summary>
+    public async Task SetVisibilityAsync(string uniqueId, bool isVisible)
+    {
+        if (string.IsNullOrEmpty(uniqueId)) return;
+        if (uniqueId == SidebarButtonIds.Settings) return;
+        if (_builtInButtons.All(button => button.UniqueId != uniqueId) && !_pluginButtons.ContainsKey(uniqueId))
+            throw new PvnException($"No button with uniqueId '{uniqueId}' exists.");
+
+        Dictionary<string, bool> map;
+        lock (_lock)
+        {
+            _visibilityMap[uniqueId] = isVisible;
+            map = new Dictionary<string, bool>(_visibilityMap);
+        }
+
+        await _localSettingsService.SaveSettingAsync(KeyValues.SidebarButtonVisibility, map);
+        RaiseButtonsChanged();
+    }
+
+    /// <summary>
+    /// 程序内单项清除路径：删掉某个按钮的覆盖位，让它回到 <see cref="SidebarVisibilityMode.Auto"/>。<br/>
+    /// 与 <see cref="SetVisibilityAsync"/> 同为单项路径，同样不经过合并逻辑——
+    /// 设置页把「始终显示」关掉时应该调这个而不是写 <c>false</c>：对可覆盖按钮而言
+    /// 写 <c>false</c> 是「强制隐藏」，删键才是「恢复自动」，两者语义不同。
+    /// </summary>
     public async Task ClearOverrideAsync(string uniqueId)
     {
         if (string.IsNullOrEmpty(uniqueId)) return;
@@ -216,17 +254,6 @@ public class SidebarService : ISidebarService
 
         await _localSettingsService.SaveSettingAsync(KeyValues.SidebarButtonVisibility, map);
         RaiseButtonsChanged();
-    }
-
-    public async Task SetVisibilityAsync(string uniqueId, bool isVisible)
-    {
-        if (uniqueId == SidebarButtonIds.Settings) return;
-        if (_builtInButtons.All(button => button.UniqueId != uniqueId) && !_pluginButtons.ContainsKey(uniqueId))
-            throw new PvnException($"No button with uniqueId '{uniqueId}' exists.");
-        // 只提交这一项：SaveVisibilityAsync 会以现有覆盖表为基底做合并，
-        // 所以不必（也不应该）把整张表再塞回去当更新集——那样 existingMap 与
-        // updatedEditableMap 会是同一个引用，合并逻辑就失去意义了。
-        await SaveVisibilityAsync(new Dictionary<string, bool> { [uniqueId] = isVisible });
     }
 
     public void RegisterPluginButton(Guid pluginId, string pluginName, SidebarButtonInfo button, Func<Task> onClick)

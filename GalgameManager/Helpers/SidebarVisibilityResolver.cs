@@ -65,13 +65,18 @@ public static class SidebarVisibilityResolver
     }
 
     /// <summary>
-    /// 合并对话框提交的显隐表：以 <paramref name="updatedEditableMap"/>（可编辑项）为基底，
-    /// 再把 <paramref name="existingMap"/> 中属于 <paramref name="lockedIds"/> 的既有键值对原样盖回来。<br/>
-    /// 没有这一步，在 <c>SidebarButtonVisibilityDialog</c> 点一次「确定」就会把设置页开关
-    /// 刚写进 <c>builtin:plugin</c> 的覆盖位抹掉，导致「设置里开着、页签却不显示」的双头状态。
+    /// 合并对话框批量提交的显隐表。<br/>
+    /// 语义是「以现有表为基底，用提交表里的<b>非锁定项</b>覆写」：<br/>
+    /// 1. 现有表的全部条目先照搬——未被本次提交的键不会丢（单个按钮的更新走
+    ///    <c>SetVisibilityAsync</c> 单项路径，不走这里，所以不存在「少提交就清空」的问题）；<br/>
+    /// 2. 提交表逐项覆写，但 <b>跳过 <paramref name="lockedIds"/> 中的键</b>——
+    ///    对话框绝不可能篡改由设置页开关托管的按钮（如插件页签的 <c>builtin:plugin</c>），
+    ///    哪怕它因为某种原因意外携带了锁定键。<br/>
+    /// 没有这套语义，在 <c>SidebarButtonVisibilityDialog</c> 点一次「确定」就会把设置页开关
+    /// 刚写进去的覆盖位抹掉，变成「设置里开着、页签却不显示」的双头状态。
     /// </summary>
     /// <param name="existingMap">当前已持久化的覆盖表</param>
-    /// <param name="updatedEditableMap">对话框提交的、只含可编辑项的新表</param>
+    /// <param name="updatedEditableMap">对话框提交的新表（应只含可编辑项）</param>
     /// <param name="lockedIds">不允许被对话框改写的按钮 id（<c>AllowOverride == false</c>）</param>
     public static Dictionary<string, bool> MergeUserVisibility(
         IReadOnlyDictionary<string, bool>? existingMap,
@@ -79,13 +84,13 @@ public static class SidebarVisibilityResolver
         IReadOnlySet<string>? lockedIds)
     {
         Dictionary<string, bool> merged = [];
+        if (existingMap is not null)
+            foreach (KeyValuePair<string, bool> pair in existingMap)
+                merged[pair.Key] = pair.Value;
         if (updatedEditableMap is not null)
             foreach (KeyValuePair<string, bool> pair in updatedEditableMap)
-                merged[pair.Key] = pair.Value;
-        if (existingMap is not null && lockedIds is not null)
-            foreach (string id in lockedIds)
-                if (existingMap.TryGetValue(id, out bool locked))
-                    merged[id] = locked;
+                if (lockedIds is null || !lockedIds.Contains(pair.Key))
+                    merged[pair.Key] = pair.Value;
         return merged;
     }
 }
