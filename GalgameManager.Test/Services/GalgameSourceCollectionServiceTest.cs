@@ -308,14 +308,9 @@ public class GalgameSourceCollectionServiceTest : ServiceTestBase
         string actualExe = Path.Combine(actualEntry, "game.exe");
         File.WriteAllText(actualExe, "x");
 
-        GalgameFolderSource source = new(root)
-        {
-            GalgamesDto =
-            [
-                new GalgameAndPathDbDto(gameId, storedEntry, entryId,
-                    new LocalInstallationConfig { ExePath = Path.Combine(storedEntry, "game.exe") }),
-            ],
-        };
+        GalgameFolderSource source = new(root);
+        source.AddGalgame(game, storedEntry, entryId,
+            new LocalInstallationConfig { ExePath = Path.Combine(storedEntry, "game.exe") });
         Database.GetCollection<GalgameSourceBase>("source").Insert(source);
 
         GalgameSourceCollectionService service = CreateService();

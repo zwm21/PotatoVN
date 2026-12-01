@@ -114,6 +114,42 @@ public class StoragePathHelperTest
     }
 
     [Test]
+    public async Task TryResolveExactPathAsync_NonWhitespaceSuffixOnly_ReturnsNull()
+    {
+        Directory.CreateDirectory(Path.Combine(_testDir, "game2"));
+        string stored = Path.Combine(_testDir, "game");
+
+        string? resolved = await StoragePathHelper.TryResolveExactPathAsync(stored);
+
+        Assert.That(resolved, Is.Null);
+    }
+
+    [Test]
+    public async Task TryResolveExactPathAsync_IgnoresNonWhitespaceSuffix_WhenWhitespaceCandidateIsUnique()
+    {
+        Directory.CreateDirectory(Path.Combine(_testDir, "game2"));
+        string actual = Path.Combine(_testDir, "game\u3000");
+        Directory.CreateDirectory(actual);
+        string stored = Path.Combine(_testDir, "game");
+
+        string? resolved = await StoragePathHelper.TryResolveExactPathAsync(stored);
+
+        Assert.That(resolved, Is.EqualTo(actual));
+    }
+
+    [Test]
+    public async Task TryResolveExactPathAsync_MultipleWhitespaceSuffixCandidates_ReturnsNull()
+    {
+        Directory.CreateDirectory(Path.Combine(_testDir, "game\u3000"));
+        Directory.CreateDirectory(Path.Combine(_testDir, "game\u3000\u3000"));
+        string stored = Path.Combine(_testDir, "game");
+
+        string? resolved = await StoragePathHelper.TryResolveExactPathAsync(stored);
+
+        Assert.That(resolved, Is.Null);
+    }
+
+    [Test]
     public async Task TryResolveExactPathAsync_AmbiguousCandidates_ReturnsNull()
     {
         Directory.CreateDirectory(Path.Combine(_testDir, "game\u3000"));

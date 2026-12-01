@@ -58,42 +58,40 @@ public static class StoragePathHelper
     /// 用于启动时修复数据库中的旧路径。
     /// </summary>
     /// <returns>精确路径；无法唯一确认时返回 null。</returns>
-    public static async Task<string?> TryResolveExactPathAsync(string? storedPath)
+    public static Task<string?> TryResolveExactPathAsync(string? storedPath)
     {
-        if (string.IsNullOrWhiteSpace(storedPath)) return null;
-        if (Directory.Exists(storedPath) || File.Exists(storedPath)) return storedPath;
+        if (string.IsNullOrWhiteSpace(storedPath)) return Task.FromResult<string?>(null);
+        if (Directory.Exists(storedPath) || File.Exists(storedPath)) return Task.FromResult<string?>(storedPath);
 
         string? parent = Path.GetDirectoryName(storedPath);
-        if (string.IsNullOrEmpty(parent) || !Directory.Exists(parent)) return null;
+        if (string.IsNullOrEmpty(parent) || !Directory.Exists(parent)) return Task.FromResult<string?>(null);
 
         string trimmedName = Path.GetFileName(storedPath);
-        if (string.IsNullOrEmpty(trimmedName)) return null;
+        if (string.IsNullOrEmpty(trimmedName)) return Task.FromResult<string?>(null);
 
         List<string> matches = [];
         foreach (string candidate in EnumerateTrailingSuffixCandidates(parent, trimmedName, includeFiles: true))
         {
-            try
+            string? candidateName = Path.GetFileName(candidate);
+            if (candidateName is null || candidateName.Length <= trimmedName.Length) continue;
+            if (!candidateName.StartsWith(trimmedName, StringComparison.Ordinal)) continue;
+
+            ReadOnlySpan<char> suffix = candidateName.AsSpan(trimmedName.Length);
+            if (suffix.IsEmpty) continue;
+            bool onlyWhitespace = true;
+            foreach (char c in suffix)
             {
-                if (Directory.Exists(candidate))
-                {
-                    StorageFolder candidateFolder = await StorageFolder.GetFolderFromPathAsync(candidate);
-                    if (string.Equals(candidateFolder.Path, storedPath, StringComparison.OrdinalIgnoreCase))
-                        matches.Add(candidate);
-                }
-                else if (File.Exists(candidate))
-                {
-                    StorageFile candidateFile = await StorageFile.GetFileFromPathAsync(candidate);
-                    if (string.Equals(candidateFile.Path, storedPath, StringComparison.OrdinalIgnoreCase))
-                        matches.Add(candidate);
-                }
+                if (char.IsWhiteSpace(c)) continue;
+                onlyWhitespace = false;
+                break;
             }
-            catch (Exception)
-            {
-                // 权限、驱动器不可用等异常时跳过该候选
-            }
+            if (!onlyWhitespace) continue;
+
+            if (!Directory.Exists(candidate) && !File.Exists(candidate)) continue;
+            matches.Add(candidate);
         }
 
-        return UniqueOrNull(matches);
+        return Task.FromResult(UniqueOrNull(matches));
     }
 
     /// <summary>

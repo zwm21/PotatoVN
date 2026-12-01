@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Runtime.InteropServices;
+using Win32Exception = System.ComponentModel.Win32Exception;
 using GalgameManager.Enums;
 using Newtonsoft.Json.Linq;
 
@@ -17,6 +18,8 @@ public sealed class UnpackagedAppUpgradeUiTest
     [TestCase("1.8.0")]
     public async Task UnpackagedApp_ShouldDisplayMigratedData(string version)
     {
+        await EnsureWinAppCliAvailableAsync();
+
         var workspaceRoot = UpgradeTestData.WorkspaceRoot;
         var configuration = InferConfigurationFromTestOutput();
         var exePath = Path.Combine(
@@ -397,6 +400,65 @@ public sealed class UnpackagedAppUpgradeUiTest
         Assert.That(ContainsExpectedNames(actualItems, expectedNames), Is.True,
             $"[{version}] 升级后应保留全部{dataType}。期望: {string.Join(", ", expectedNames)}；" +
             $"实际: {string.Join(", ", actualItems.Select(item => item.Name))}");
+    }
+
+    private static async Task EnsureWinAppCliAvailableAsync()
+    {
+        bool required = Environment.GetEnvironmentVariable("POTATOVN_REQUIRE_E2E") == "1";
+        ProcessStartInfo startInfo = new()
+        {
+            FileName = "winapp",
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+        };
+        startInfo.ArgumentList.Add("ui");
+        startInfo.ArgumentList.Add("--help");
+
+        try
+        {
+            using Process process = Process.Start(startInfo)
+                ?? throw new InvalidOperationException("无法启动 WinApp CLI 进程");
+            Task<string> standardOutput = process.StandardOutput.ReadToEndAsync();
+            Task<string> standardError = process.StandardError.ReadToEndAsync();
+            using CancellationTokenSource cancellationTokenSource = new(TimeSpan.FromSeconds(10));
+            try
+            {
+                await process.WaitForExitAsync(cancellationTokenSource.Token);
+            }
+            catch (OperationCanceledException)
+            {
+                try
+                {
+                    process.Kill(entireProcessTree: true);
+                    await process.WaitForExitAsync();
+                }
+                catch (InvalidOperationException)
+                {
+                    // 进程已在超时和终止之间退出。
+                }
+                throw new TimeoutException("winapp ui --help 在 10s 内未完成");
+            }
+
+            if (process.ExitCode != 0)
+            {
+                throw new InvalidOperationException(
+                    $"winapp ui --help 退出码为 {process.ExitCode}。\n" +
+                    $"stdout:\n{await standardOutput}\nstderr:\n{await standardError}");
+            }
+        }
+        catch (Win32Exception e) when (e.NativeErrorCode is 2 or 3)
+        {
+            if (required)
+                Assert.Fail("POTATOVN_REQUIRE_E2E=1，但未找到 WinApp CLI");
+
+            Assert.Ignore("未找到 WinApp CLI；本地跳过升级 UI E2E");
+        }
+        catch (Exception e)
+        {
+            Assert.Fail($"WinApp CLI 能力探测失败：{e}");
+        }
     }
 
     private static async Task RunRequiredWinAppUiAsync(
