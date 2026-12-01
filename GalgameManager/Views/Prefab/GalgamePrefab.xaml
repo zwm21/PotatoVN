@@ -73,7 +73,7 @@
                 Height="{x:Bind CalcValue(TextHeight), Mode=OneWay}" 
                 MaxWidth="{x:Bind CalcValue(150)}"
                 Style="{ThemeResource BodyTextStyle}"
-                Text="{x:Bind Galgame.Name, Mode=OneWay, FallbackValue={x:Null}}" 
+                Text="{x:Bind Galgame.Name.Value, Mode=OneWay, FallbackValue={x:Null}}"
                 FontSize="{x:Bind MediumFontSize, Mode=OneWay}"/>
         </StackPanel>
         

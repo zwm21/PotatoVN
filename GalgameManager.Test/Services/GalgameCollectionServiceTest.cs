@@ -819,6 +819,38 @@ public class GalgameCollectionServiceTest : ServiceTestBase
             "解析结果未及时写入数据库");
     }
 
+    [Test]
+    public async Task ParseGalInfoAsync_ExistingGame_PreservesCollectionOrderAndInstance()
+    {
+        GalgameCollectionService service = await CreateInitializedServiceAsync();
+        Galgame first = CreateGame("第一个游戏");
+        Galgame middle = CreateGame("中间游戏");
+        Galgame last = CreateGame("最后一个游戏");
+        await service.AddVirtualGalgameAsync(first);
+        await service.AddVirtualGalgameAsync(middle);
+        await service.AddVirtualGalgameAsync(last);
+
+        Galgame parsed = new();
+        parsed.RssType = RssType.Bangumi;
+        parsed.Developer.Value = "新开发商";
+        SetupPhraser(service, RssType.Bangumi, parsed);
+        List<GalgameMutationEventArgs> mutations = [];
+        service.GalgameMutated += (_, args) => mutations.Add(args);
+        Guid[] before = service.Galgames.Select(game => game.Uuid).ToArray();
+
+        Galgame result = await service.ParseGalInfoAsync(middle, RssType.Bangumi,
+            requireConfirm: false, type: GameParseType.GameInfo);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result, Is.SameAs(middle));
+            Assert.That(service.Galgames.Select(game => game.Uuid), Is.EqualTo(before));
+            Assert.That(service.Galgames[1], Is.SameAs(middle));
+            Assert.That(mutations, Has.Count.EqualTo(1));
+            Assert.That(mutations[0].Game, Is.SameAs(middle));
+        });
+    }
+
     #endregion
 
     #region 游玩状态同步

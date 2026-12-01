@@ -1,3 +1,4 @@
+using System.Collections;
 using System.Collections.ObjectModel;
 using System.Collections.Specialized;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -1131,16 +1132,24 @@ public partial class HomeViewModel : ObservableObject, INavigationAware
         NotifyBatchSelectionStateChanged();
     }
 
+    internal static void RefreshMutatedGame(AdvancedCollectionView source, Galgame game, SortKeys primaryKey)
+    {
+        if (source.Source is not IList list || !list.Contains(game)) return;
+
+        if (primaryKey == SortKeys.Custom)
+        {
+            source.RefreshFilter();
+            return;
+        }
+
+        source.Refresh();
+    }
+
     private void UpdateGalgame(object? sender, GalgameMutationEventArgs args)
     {
         _tagFilterCalc = false;
-        if (args.Changes.HasFlag(GalgameChangeKind.Added)) return;
-        //通过Remove和Add来刷新某个具体的Item
-        UiThreadInvokeHelper.Invoke(() =>
-        {
-            Source.Remove(args.Game);
-            Source.Add(args.Game);
-        });
+        if (args.Changes == GalgameChangeKind.None || args.Changes.HasFlag(GalgameChangeKind.Added)) return;
+        UiThreadInvokeHelper.Invoke(() => RefreshMutatedGame(Source, args.Game, PrimaryKey));
     }
 
     [RelayCommand]
