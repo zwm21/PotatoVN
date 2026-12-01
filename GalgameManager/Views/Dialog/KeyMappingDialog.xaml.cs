@@ -11,7 +11,7 @@ using GalgameManager.Enums;
 
 namespace GalgameManager.Views.Dialog;
 
-public sealed partial class KeyMappingDialog : ContentDialog
+public sealed partial class KeyMappingDialog : ContentDialog, IInputModeHost
 {
     public GalgameSettingViewModel ViewModel { get; }
     public ObservableCollection<KeyMapping> DialogKeyMappings { get; private set; } = null!;

@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Diagnostics.CodeAnalysis;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
@@ -269,7 +270,10 @@ public partial class GalgameCollectionService : IGalgameCollectionService
                 GalgameChangeOrigin.Parser, type));
         return result;
 
-        void AddGameToBgTask<TBgTask>() where TBgTask : BgTaskBase, IGameProcessQueue
+        void AddGameToBgTask<
+            [DynamicallyAccessedMembers(
+                DynamicallyAccessedMemberTypes.PublicConstructors)] TBgTask>()
+            where TBgTask : BgTaskBase, IGameProcessQueue
         {
             if (!IsCurrentGameInstance(galgame)) return;
             var isNew = false;
@@ -1085,7 +1089,7 @@ public partial class GalgameCollectionService : IGalgameCollectionService
         {
             MixedPhraserOrder orders =
                 (await LocalSettingsService.ReadSettingAsync<MixedPhraserOrder>(KeyValues.MixedPhraserOrder))!;
-            IEnumerable<PropertyInfo> properties = orders.GetType()
+            IEnumerable<PropertyInfo> properties = typeof(MixedPhraserOrder)
                 .GetProperties(BindingFlags.Public | BindingFlags.Instance)
                 .Where(p => p.PropertyType == typeof(ObservableCollection<RssType>));
 

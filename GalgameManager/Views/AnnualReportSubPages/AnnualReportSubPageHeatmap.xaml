@@ -288,22 +288,22 @@
                                             Width="32" Height="32"
                                             CornerRadius="4"
                                             Margin="0,0,8,0"
-                                            Visibility="{x:Bind HasCover, Mode=OneWay}">
+                                            Visibility="{x:Bind HasCover, Mode=OneTime}">
                                         <Border.Background>
-                                            <ImageBrush ImageSource="{x:Bind CoverPath, Mode=OneWay,
+                                            <ImageBrush ImageSource="{x:Bind CoverPath, Mode=OneTime,
                                                         Converter={StaticResource ImagePathConverter},
                                                         FallbackValue={x:Null}}"
                                                         Stretch="UniformToFill"/>
                                         </Border.Background>
                                     </Border>
                                     <TextBlock Grid.Column="1"
-                                               Text="{x:Bind GameName, Mode=OneWay}"
+                                               Text="{x:Bind GameName, Mode=OneTime}"
                                                Style="{ThemeResource BodyTextBlockStyle}"
                                                VerticalAlignment="Center"
                                                MaxWidth="420"
                                                TextTrimming="CharacterEllipsis"/>
                                     <TextBlock Grid.Column="3"
-                                               Text="{x:Bind DurationText, Mode=OneWay}"
+                                               Text="{x:Bind DurationText, Mode=OneTime}"
                                                Style="{ThemeResource BodyTextBlockStyle}"
                                                VerticalAlignment="Center"
                                                HorizontalAlignment="Right"

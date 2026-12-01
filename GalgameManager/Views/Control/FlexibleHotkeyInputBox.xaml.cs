@@ -15,6 +15,11 @@ public enum InputMode
     Dropdown
 }
 
+public interface IInputModeHost
+{
+    InputMode InputMode { get; }
+}
+
 public sealed partial class FlexibleHotkeyInputBox : INotifyPropertyChanged
 {
     private readonly HashSet<VirtualKey> _pressedKeys = new();
@@ -855,14 +860,11 @@ public sealed partial class FlexibleHotkeyInputBox : INotifyPropertyChanged
     private static InputMode? FindParentInputMode(DependencyObject child)
     {
         var parent = VisualTreeHelper.GetParent(child);
-        while (parent != null)
+        while (parent is not null)
         {
-            // 使用反射查找 InputMode 属性
-            var inputModeProp = parent.GetType().GetProperty("InputMode");
-            if (inputModeProp?.PropertyType == typeof(InputMode))
-            {
-                return (InputMode?)inputModeProp.GetValue(parent);
-            }
+            if (parent is IInputModeHost host)
+                return host.InputMode;
+
             parent = VisualTreeHelper.GetParent(parent);
         }
         return null;

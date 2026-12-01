@@ -13,7 +13,7 @@ using CommunityToolkit.WinUI;
 
 namespace GalgameManager.Views.Dialog;
 
-public sealed partial class GlobalKeyMappingDialog : ContentDialog, INotifyPropertyChanged
+public sealed partial class GlobalKeyMappingDialog : ContentDialog, INotifyPropertyChanged, IInputModeHost
 {
     private ObservableCollection<KeyMapping> _mappings = null!;
     private bool _hasMappings;

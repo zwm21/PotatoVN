@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using GalgameManager.Models.BgTasks;
 
 namespace GalgameManager.Contracts.Services;
@@ -38,5 +39,8 @@ public interface IBgTaskService
     /// 通过DI容器创建一个后台任务（构造函数的服务依赖由容器解析）
     /// </summary>
     /// <param name="args">额外的非服务构造参数，按构造函数声明顺序匹配</param>
-    public T CreateBgTask<T>(params object[] args) where T : BgTaskBase;
+    public T CreateBgTask<
+        [DynamicallyAccessedMembers(
+            DynamicallyAccessedMemberTypes.PublicConstructors)] T>(
+        params object[] args) where T : BgTaskBase;
 }

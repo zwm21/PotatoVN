@@ -182,7 +182,17 @@ public partial class App : Application
             services.AddTransient<ConsolePage>();
 
             // Configuration
-            services.Configure<LocalSettingsOptions>(context.Configuration.GetSection(nameof(LocalSettingsOptions)));
+            services.AddOptions<LocalSettingsOptions>()
+                .Configure(options =>
+                {
+                    var section = context.Configuration.GetSection(nameof(LocalSettingsOptions));
+                    options.ApplicationDataFolder =
+                        section[nameof(LocalSettingsOptions.ApplicationDataFolder)];
+                    options.LocalSettingsFile =
+                        section[nameof(LocalSettingsOptions.LocalSettingsFile)];
+                    options.BackUpSettingsFile =
+                        section[nameof(LocalSettingsOptions.BackUpSettingsFile)];
+                });
         }).
         Build();
 

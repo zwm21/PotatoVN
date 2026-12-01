@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using GalgameManager.Contracts.Services;
 using GalgameManager.Core.Contracts.Services;
 using GalgameManager.Enums;
@@ -106,7 +107,10 @@ public class BgTaskService : IBgTaskService
         }
     }
 
-    public T CreateBgTask<T>(params object[] args) where T : BgTaskBase
+    public T CreateBgTask<
+        [DynamicallyAccessedMembers(
+            DynamicallyAccessedMemberTypes.PublicConstructors)] T>(
+        params object[] args) where T : BgTaskBase
         => ActivatorUtilities.CreateInstance<T>(_serviceProvider, args);
 
     public Task AddBgTask(BgTaskBase bgTask) => AddTaskInternal(bgTask);

@@ -1,4 +1,5 @@
 ﻿using System.Collections.ObjectModel;
+using System.Diagnostics.CodeAnalysis;
 using GalgameManager.Contracts.Services;
 using GalgameManager.Enums;
 using GalgameManager.Helpers;
@@ -98,7 +99,9 @@ public class FilterService : IFilterService
             AddFilter(typeof(VirtualGameFilter));
     }
 
-    private void AddFilter(Type type)
+    private void AddFilter(
+        [DynamicallyAccessedMembers(
+            DynamicallyAccessedMemberTypes.PublicParameterlessConstructor)] Type type)
     {
         if (Filters.Any(filter => filter.GetType() == type)) return;
         Filters.Add((Activator.CreateInstance(type) as FilterBase)!);
