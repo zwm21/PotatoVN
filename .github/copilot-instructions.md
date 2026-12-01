@@ -1,5 +1,2 @@
-﻿在执行任何其他操作之前，请阅读.kilocode/rules里的project-main.md了解项目结构
-
-如果你需要开发客户端，还需要继续阅读project-info-galgamemanager.md；如果客户端开发涉及UI修改，请额外阅读project-info-controls.md
-
-如果你需要开发服务器端，请继续阅读project-info-galgamemanager-server.md
+请先阅读仓库根目录的 `AGENTS.md`，并遵循其中的全部规则。
+本文件不重复项目规则；如有冲突，以根目录 `AGENTS.md` 为准。

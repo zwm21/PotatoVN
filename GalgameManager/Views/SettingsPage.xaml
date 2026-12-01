@@ -314,14 +314,6 @@
                                     <local:SettingToggleSwitch x:Uid="SettingsPage_Download_UsePvnBanner"
                                                                 IsOn="{x:Bind ViewModel.UsePvnBanner, Mode=TwoWay}"
                                                                 Margin="0, 13, 0, 0"/>
-                                    <!-- 覆盖名字
-                                    <local:SettingToggleSwitch x:Uid="SettingsPage_Download_OverrideName"
-                                    IsOn="{x:Bind ViewModel.OverrideLocalName, Mode=TwoWay}" />
-                                    <local:SettingToggleSwitch x:Uid="SettingsPage_Download_OverrideNameWithChinese"
-                                                               IsOn="{x:Bind ViewModel.OverrideLocalNameWithChinese, Mode=TwoWay}"
-                                                               Visibility="{x:Bind ViewModel.OverrideLocalName, Mode=OneWay}"
-                                                               Margin="0, 13, 0, 0"
-                                    /> -->
                                     <!-- Magic Number: SettingsPageStackPanelSpacing=13 修复SettingToggleSwitch隐藏时 StackPanel 下侧仍有Spacing 问题 -->
                                 </StackPanel>
                             </control:Panel>

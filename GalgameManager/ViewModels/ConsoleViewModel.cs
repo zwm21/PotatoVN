@@ -124,10 +124,7 @@ public partial class ConsoleViewModel : ObservableObject, INavigationAware
     /// <c>DispatcherQueue.CreateTimer()</c> 返回的定时器默认处于停止态，
     /// <see cref="Microsoft.UI.Dispatching.DispatcherQueueTimer.IsRunning"/> 是只读属性
     /// （没有 setter，编译期就无法用 <c>IsRunning = true</c> 启动），
-    /// 而只设 <see cref="Microsoft.UI.Dispatching.DispatcherQueueTimer.Interval"/> 并不会让它跑起来。<br/>
-    /// 曾经的实现漏了 <c>Start()</c>，且注释里写着「构造即开始跑」——那是凭印象写的错误结论，
-    /// 实际效果是 <see cref="OnRefreshTick"/> 永远不会触发：实时日志不刷新、追踪条永远空白，
-    /// 控制台退化成「只有打开时那一刻的快照」。
+    /// 而只设 <see cref="Microsoft.UI.Dispatching.DispatcherQueueTimer.Interval"/> 并不会让它跑起来。
     /// </summary>
     private void StartTimer()
     {
@@ -500,9 +497,7 @@ public partial class ConsoleViewModel : ObservableObject, INavigationAware
     }
 
     /// <summary>
-    /// 「路径 + 体积」一行；文件不存在时写 <c>N/A</c>，不为了打个体裁去创建空文件。<br/>
-    /// 体积走 <see cref="ConsoleFormatHelper.FormatFileSize"/>——原来用整数除法
-    /// <c>bytes / (1024 * 1024)</c>，几百 KB 的库会被截成 <c>0 MB</c>，看着像没数据。
+    /// 「路径 + 体积」一行；文件不存在时写 <c>N/A</c>，不为了打个体裁去创建空文件。
     /// </summary>
     private static string DescribeFile(string path)
     {
@@ -751,11 +746,7 @@ public partial class ConsoleViewModel : ObservableObject, INavigationAware
 }
 
 /// <summary>
-/// 「最小级别」下拉的一项。<br/>
-/// 存在的唯一理由是绕开 WinUI ComboBox 的一个坑：把 <c>null</c> 直接放进
-/// <c>ItemsSource</c> 会被当成「未选中态」而不渲染内容，于是「全部」那一项
-/// 显示成空白，用户看不出当前筛的是哪个级别。包一层非空对象后
-/// <c>DisplayMemberPath="Label"</c> 就能正常显示。<br/>
+/// 「最小级别」下拉的一项；用非空对象包装 <c>null</c>，避免 WinUI ComboBox 将 null 视为未选中而不渲染。
 /// <see cref="Level"/> 为 <c>null</c> 表示不限级别。
 /// </summary>
 /// <param name="Level">筛选级别；null 表示不限级别</param>

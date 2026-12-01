@@ -233,7 +233,6 @@
                     <KeyboardAccelerator Modifiers="Control" Key="S"/>
                 </AppBarButton.KeyboardAccelerators>
             </AppBarButton>
-            <!-- <AppBarButton Icon="Share" Label="Share"/> -->
             <CommandBar.SecondaryCommands>
                 <!-- 显示导航栏 -->
                 <AppBarToggleButton x:Uid="LibraryPage_NavVisible"

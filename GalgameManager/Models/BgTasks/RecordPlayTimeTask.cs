@@ -256,7 +256,7 @@ public class RecordPlayTimeTask : BgTaskBase
 
     /// <summary>
     /// 弹出「定时休息提醒」托盘气泡：单次连续游玩每满设定分钟数一次。<br/>
-    /// 视觉风格与 <see cref="ShowPlayTimeSummaryNotification"/> 完全一致（上一轮实机终验通过）：
+    /// 视觉风格与 <see cref="ShowPlayTimeSummaryNotification"/> 完全一致：
     /// <see cref="NotificationIcon.None"/> 去掉左侧大蓝圆图标让文字铺满卡片、标题放游戏名、
     /// 正文单行只放时长。<br/>
     /// 声音与勿扰参数显式传 <c>sound: false</c> / <c>respectQuietTime: true</c>——休息提醒不该有

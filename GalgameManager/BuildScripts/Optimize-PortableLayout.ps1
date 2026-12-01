@@ -16,7 +16,7 @@
     * workloads*.json / .exe / GalgameManager.dll / *.deps.json / *.runtimeconfig.json：
       执行提供包清单与宿主、apphost 的同目录约定。
 
-    可以处理的只有三类：
+    可处理的类别：
     * *.winmd：WinRT 元数据仅在 XAML 编译期使用；运行时把全部 .winmd 删掉应用仍能启动并渲染
       （实测），也不存在 Type.GetType / ApiInformation 之类的运行时 winmd 查找。
       默认搬进 lib/，-DeleteWinmd 可直接删。
@@ -41,9 +41,6 @@
 
 .PARAMETER LibDir
     收拢用的子目录名（相对于 Target），默认 lib。
-
-.PARAMETER MovePatterns
-    要从根目录搬走的文件名通配符，默认 *.winmd 与 *.pdb。
 
 .PARAMETER KeepLanguages
     要保留的语言目录名，其余"只含 *.mui"的目录会被删除。

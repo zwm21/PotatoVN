@@ -399,3 +399,20 @@ FodyWeavers.xsd
 
 # JetBrains Rider
 *.sln.iml
+
+# Python / local environment
+AuthServer/.venv/
+AuthServer/.pytest_cache/
+*.pyo
+.env
+
+# Editor / patch / OS temporary files
+*.bak
+*.orig
+*.rej
+*.swp
+.DS_Store
+Thumbs.db
+
+# Generated tool output
+GalgameManager.Tool/result/

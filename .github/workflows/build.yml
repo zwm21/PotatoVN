@@ -98,7 +98,7 @@ jobs:
         Write-Host "Windows App SDK 运行时已内置，便携包校验通过"
 
     # 收拢根目录：与本地 Publish-Portable.ps1 共用同一脚本，两边行为保持一致。
-    # 搬走运行期不参与的 *.winmd / *.pdb，删除只含 *.mui 的多余语言目录，
+    # 搬走运行期不参与的 *.winmd，保留与程序集同目录的 *.pdb，删除只含 *.mui 的多余语言目录，
     # 并删除 Windows App SDK 传递带入、应用零引用的 AI/ML 栈（onnxruntime / DirectML / Windows.AI）。
     # 托管 DLL（hostpolicy 组装 TPA 时固定拼 <应用目录>\<文件名>）、原生 DLL（OS 加载器只搜可执行文件目录）、
     # .pri（MRT 只在应用根目录发现资源映射）受机制限制必须留在根目录，脚本会校验它们没有被误搬。
