@@ -606,6 +606,7 @@ public partial class HomeViewModel : ObservableObject, INavigationAware
         ClearFilterSelection(EngineFilters);
         ClearFilterSelection(SourceFilters);
         ClearFilterSelection(CategoryFilters);
+        _filterService.ClearFilters();
         return;
 
         static void ClearFilterSelection(AdvancedCollectionView filters)
@@ -675,7 +676,8 @@ public partial class HomeViewModel : ObservableObject, INavigationAware
     private bool IsBuiltInCategory(Category category) =>
         _categoryService.StatusGroup.Categories.Any(c => c.Id == category.Id) ||
         _categoryService.DeveloperGroup.Categories.Any(c => c.Id == category.Id) ||
-        _categoryService.EngineGroup.Categories.Any(c => c.Id == category.Id);
+        _categoryService.EngineGroup.Categories.Any(c => c.Id == category.Id) ||
+        _categoryService.IsVirtualCategory(category);
 
     private void HandleSourceChanged() => _sourceFilterCalc = false;
 

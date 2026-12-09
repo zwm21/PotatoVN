@@ -24,6 +24,31 @@ public interface ICategoryService
     /// 游戏引擎分类组
     /// </summary>
     public CategoryGroup EngineGroup { get; }
+
+    /// <summary>
+    /// 发售年份分类组（动态派生）
+    /// </summary>
+    public CategoryGroup ReleaseYearGroup { get; }
+
+    /// <summary>
+    /// 标签分类组（动态派生）
+    /// </summary>
+    public CategoryGroup TagGroup { get; }
+
+    /// <summary>
+    /// 游玩时长分类组（动态派生）
+    /// </summary>
+    public CategoryGroup PlayTimeGroup { get; }
+
+    /// <summary>
+    /// 制作人员分类组（动态派生）
+    /// </summary>
+    public CategoryGroup StaffGroup { get; }
+
+    /// <summary>
+    /// 判断某个分类是否属于动态派生分类组
+    /// </summary>
+    public bool IsVirtualCategory(Category category);
     
     public Task Init();
 

@@ -6,4 +6,8 @@ public enum CategoryGroupType
     Status,
     Custom,
     Engine,
+    ReleaseYear,
+    Tag,
+    PlayTime,
+    Staff,
 }

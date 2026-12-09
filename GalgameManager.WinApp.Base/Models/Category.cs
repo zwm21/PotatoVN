@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using CommunityToolkit.Mvvm.ComponentModel;
 using LiteDB;
+using Newtonsoft.Json;
 
 namespace GalgameManager.Models;
 
@@ -12,6 +13,8 @@ public partial class Category : ObservableObject
     public string Name { get; set; }= string.Empty;
     [BsonId] public Guid Id { get; set; } = Guid.NewGuid();
     [BsonIgnore] public List<Galgame> GalgamesX { get; }= new();
+    [JsonIgnore][BsonIgnore] public int GamesCount => GalgamesX.Count;
+    [JsonIgnore][BsonIgnore] public string DisplayCountText => $"×{GalgamesX.Count}";
     [ObservableProperty] private string _imagePath = string.Empty;
     [ObservableProperty] private DateTime _lastPlayed = DateTime.MinValue; // 所有游戏中最后一次玩的时间
     [ObservableProperty] private DateTime _lastClicked = DateTime.MinValue; // 上次点击该分类的时间
@@ -50,14 +53,14 @@ public partial class Category : ObservableObject
         if (GalgamesX.Contains(galgame)) return;
         GalgamesX.Add(galgame);
         if (!galgame.Categories.Contains(this)) galgame.Categories.Add(this);
-        OnGalgamesChanged?.Invoke();
+        NotifyGalgamesChanged();
     }
 
     public void Add(Category category)
     {
         if (category == this) return;
         category.GalgamesX.ForEach(Add);
-        OnGalgamesChanged?.Invoke();
+        NotifyGalgamesChanged();
     }
     
     public void Remove(Galgame galgame)
@@ -65,6 +68,13 @@ public partial class Category : ObservableObject
         if (!GalgamesX.Contains(galgame)) return;
         GalgamesX.Remove(galgame);
         galgame.Categories.Remove(this);
+        NotifyGalgamesChanged();
+    }
+
+    public void NotifyGalgamesChanged()
+    {
+        OnPropertyChanged(nameof(GamesCount));
+        OnPropertyChanged(nameof(DisplayCountText));
         OnGalgamesChanged?.Invoke();
     }
 

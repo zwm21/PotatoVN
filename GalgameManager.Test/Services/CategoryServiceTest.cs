@@ -1,6 +1,8 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.Messaging;
+using GalgameManager.Contracts.Services;
 using GalgameManager.Enums;
+using GalgameManager.Helpers;
 using GalgameManager.Models;
 using GalgameManager.Services;
 using LiteDB;
@@ -23,8 +25,8 @@ public class CategoryServiceTest : ServiceTestBase
         _bus = new WeakReferenceMessenger();
     }
 
-    private CategoryService CreateService(FakeLocalSettingsService? settings = null) =>
-        new(settings ?? Settings, GalgameCollectionService.Object, InfoService.Object, _bus, BgTaskService.Object);
+    private CategoryService CreateService(FakeLocalSettingsService? settings = null, IStaffService? staffService = null) =>
+        new(settings ?? Settings, GalgameCollectionService.Object, InfoService.Object, _bus, BgTaskService.Object, staffService);
 
     // 验证全新数据库首次初始化：自动创建游玩状态/开发商/引擎三个内置分类组，
     // 游玩状态组内含6个固定Guid的状态分类，且全部分组与状态分类都写入LiteDB
@@ -475,6 +477,156 @@ public class CategoryServiceTest : ServiceTestBase
                 Does.Contain(game));
             Assert.That(service.EngineGroup.Categories.First(c => c.Name == "Unity").GalgamesX,
                 Does.Contain(game));
+        });
+    }
+
+    [Test]
+    public async Task Init_CreatesVirtualGroupsInMemoryWithoutPersistingToLiteDb()
+    {
+        CategoryService service = CreateService();
+
+        ObservableCollection<CategoryGroup> groups = await service.GetCategoryGroupsAsync();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(groups.Count(g => g.Type == CategoryGroupType.ReleaseYear), Is.EqualTo(1));
+            Assert.That(groups.Count(g => g.Type == CategoryGroupType.Tag), Is.EqualTo(1));
+            Assert.That(groups.Count(g => g.Type == CategoryGroupType.PlayTime), Is.EqualTo(1));
+            Assert.That(groups.Count(g => g.Type == CategoryGroupType.Staff), Is.EqualTo(1));
+            Assert.That(service.ReleaseYearGroup.Id, Is.EqualTo(CategoryDerivationHelper.ReleaseYearGroupId));
+            Assert.That(service.TagGroup.Id, Is.EqualTo(CategoryDerivationHelper.TagGroupId));
+            Assert.That(service.PlayTimeGroup.Id, Is.EqualTo(CategoryDerivationHelper.PlayTimeGroupId));
+            Assert.That(service.StaffGroup.Id, Is.EqualTo(CategoryDerivationHelper.StaffGroupId));
+            // 仅3个持久化内置组写入 LiteDB，虚拟派生组不落库
+            Assert.That(Database.GetCollection<CategoryGroup>("category_group").FindAll().Count(), Is.EqualTo(3));
+            Assert.That(Database.GetCollection<Category>("category").FindAll().Count(), Is.EqualTo(6));
+        });
+    }
+
+    [Test]
+    public async Task VirtualGroups_ReleaseYear_Tag_PlayTime_ReflectGamePropertiesAndMutations()
+    {
+        Galgame g2024 = new("Game2024")
+        {
+            ReleaseDate = new DateTime(2024, 5, 20),
+            TotalPlayTime = 150,
+            Tags = new ObservableCollection<string> { "纯爱", "校园" },
+        };
+        Galgame g2020 = new("Game2020")
+        {
+            ReleaseDate = new DateTime(2020, 11, 1),
+            TotalPlayTime = 2000,
+            Tags = new ObservableCollection<string> { "悬疑", "校园" },
+        };
+        Galgame gUnknown = new("GameUnknown")
+        {
+            ReleaseDate = new DateTime(1900, 1, 1), // DateTimeExtensions.ToDateTime 失败哨兵
+            TotalPlayTime = 0,
+        };
+        ObservableCollection<Galgame> games = [g2024, g2020, gUnknown];
+        GalgameCollectionService.SetupGet(x => x.Galgames).Returns(games);
+        CategoryService service = CreateService();
+
+        await service.GetCategoryGroupsAsync();
+
+        Category? year2024 = service.ReleaseYearGroup.Categories
+            .FirstOrDefault(c => c.Id == CategoryDerivationHelper.GetReleaseYearCategoryId(2024));
+        Category? year2020 = service.ReleaseYearGroup.Categories
+            .FirstOrDefault(c => c.Id == CategoryDerivationHelper.GetReleaseYearCategoryId(2020));
+        Category? yearUnknown = service.ReleaseYearGroup.Categories
+            .FirstOrDefault(c => c.Id == CategoryDerivationHelper.UnknownYearCategoryId);
+        Category? tagCampus = service.TagGroup.Categories
+            .FirstOrDefault(c => c.Id == CategoryDerivationHelper.GetTagCategoryId("校园"));
+        Category? playZero = service.PlayTimeGroup.Categories
+            .FirstOrDefault(c => c.Id == CategoryDerivationHelper.GetPlayTimeBucketCategoryId(PlayTimeBucket.Zero));
+        Category? playOver30 = service.PlayTimeGroup.Categories
+            .FirstOrDefault(c => c.Id == CategoryDerivationHelper.GetPlayTimeBucketCategoryId(PlayTimeBucket.Over30Hours));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(year2024?.GalgamesX, Is.EquivalentTo(new[] { g2024 }));
+            Assert.That(year2024?.Name, Is.EqualTo("2024"));
+            Assert.That(year2020?.GalgamesX, Is.EquivalentTo(new[] { g2020 }));
+            Assert.That(yearUnknown?.GalgamesX, Is.EquivalentTo(new[] { gUnknown }));
+            Assert.That(tagCampus?.GalgamesX, Is.EquivalentTo(new[] { g2024, g2020 }));
+            Assert.That(playZero?.GalgamesX, Is.EquivalentTo(new[] { gUnknown }));
+            Assert.That(playOver30?.GalgamesX, Is.EquivalentTo(new[] { g2020 }));
+        });
+
+        // 修改年份后，未知年份消失，2024 年分类复用同一个 Category 实例并更新包含的游戏
+        gUnknown.ReleaseDate.Value = new DateTime(2024, 12, 1);
+        gUnknown.TotalPlayTime = 30;
+        await service.GetCategoryGroupsAsync();
+
+        Category? year2024After = service.ReleaseYearGroup.Categories
+            .FirstOrDefault(c => c.Id == CategoryDerivationHelper.GetReleaseYearCategoryId(2024));
+        Category? under2h = service.PlayTimeGroup.Categories
+            .FirstOrDefault(c => c.Id == CategoryDerivationHelper.GetPlayTimeBucketCategoryId(PlayTimeBucket.Under2Hours));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(year2024After, Is.SameAs(year2024));
+            Assert.That(year2024After?.GalgamesX, Is.EquivalentTo(new[] { g2024, gUnknown }));
+            Assert.That(service.ReleaseYearGroup.Categories.Any(c => c.Id == CategoryDerivationHelper.UnknownYearCategoryId),
+                Is.False);
+            Assert.That(under2h?.GalgamesX, Is.EquivalentTo(new[] { gUnknown }));
+        });
+    }
+
+    [Test]
+    public async Task StaffGroup_PopulatesAndDeduplicatesStaffGames_AndIgnoresEmptyStaff()
+    {
+        Galgame game1 = new("Game1");
+        Galgame game2 = new("Game2");
+        Staff painter = new() { JapaneseName = "画师甲" };
+        painter.AddGame(game1, [Career.Painter]);
+        painter.AddGame(game2, [Career.Painter, Career.Writer]);
+        Staff unused = new() { JapaneseName = "无作品人员" };
+        Mock<IStaffService> staffService = new();
+        staffService.Setup(x => x.GetStaffs()).Returns([painter, unused]);
+        CategoryService service = CreateService(staffService: staffService.Object);
+
+        await service.GetCategoryGroupsAsync();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(service.StaffGroup.Categories, Has.Count.EqualTo(1));
+            Assert.That(service.StaffGroup.Categories[0].Id, Is.EqualTo(painter.Id));
+            Assert.That(service.StaffGroup.Categories[0].Name, Is.EqualTo("画师甲"));
+            Assert.That(service.StaffGroup.Categories[0].GalgamesX, Is.EquivalentTo(new[] { game1, game2 }));
+        });
+    }
+
+    [Test]
+    public async Task VirtualGroups_GuardAgainstMutationsAndPreferPersistedCategoryOnNameCollision()
+    {
+        Galgame game = new("Game2024") { ReleaseDate = new DateTime(2024, 1, 1) };
+        GalgameCollectionService.SetupGet(x => x.Galgames).Returns([game]);
+        CategoryService service = CreateService();
+        await service.GetCategoryGroupsAsync();
+        Category virtual2024 = service.ReleaseYearGroup.Categories.Single();
+
+        // 对虚拟组与虚拟分类的增删改合并均应安全空操作，不写库、不移除游戏
+        service.Save(category: virtual2024);
+        service.Save(categoryGroup: service.ReleaseYearGroup);
+        service.DeleteCategory(virtual2024);
+        service.DeleteCategoryGroup(service.ReleaseYearGroup);
+        service.AddCategoryToGroup(service.ReleaseYearGroup, new Category("Extra"));
+        service.RemoveCategoryFromGroup(service.ReleaseYearGroup, virtual2024);
+        CategoryGroup custom = service.AddCategoryGroup("自定义");
+        Category custom2024 = new("2024");
+        service.AddCategoryToGroup(custom, custom2024);
+        service.Merge(custom2024, virtual2024);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(service.IsVirtualCategory(virtual2024), Is.True);
+            Assert.That(service.IsVirtualCategory(custom2024), Is.False);
+            Assert.That(service.GetGroup(service.ReleaseYearGroup.Id), Is.SameAs(service.ReleaseYearGroup));
+            Assert.That(service.ReleaseYearGroup.Categories, Does.Contain(virtual2024));
+            Assert.That(service.GetCategory("2024"), Is.SameAs(custom2024));
+            Assert.That(service.GetCategory(virtual2024.Id), Is.SameAs(virtual2024));
+            Assert.That(Database.GetCollection<Category>("category").FindById(virtual2024.Id), Is.Null);
         });
     }
 }

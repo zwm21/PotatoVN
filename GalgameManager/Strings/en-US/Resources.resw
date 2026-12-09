@@ -4704,4 +4704,58 @@ Open the log folder now?</value>
   <data name="GetStorePluginTask_Fetched" xml:space="preserve">
     <value>Fetched {0} plugin(s)</value>
   </data>
+  <data name="CategoryService_ReleaseYear" xml:space="preserve">
+    <value>Release Year</value>
+  </data>
+  <data name="CategoryService_UnknownYear" xml:space="preserve">
+    <value>Unknown Year</value>
+  </data>
+  <data name="CategoryService_Tag" xml:space="preserve">
+    <value>Tags</value>
+  </data>
+  <data name="CategoryService_PlayTime" xml:space="preserve">
+    <value>Playtime</value>
+  </data>
+  <data name="CategoryService_Staff" xml:space="preserve">
+    <value>Staff</value>
+  </data>
+  <data name="PlayTimeBucket_Zero" xml:space="preserve">
+    <value>Unplayed</value>
+  </data>
+  <data name="PlayTimeBucket_Under2Hours" xml:space="preserve">
+    <value>Under 2h</value>
+  </data>
+  <data name="PlayTimeBucket_From2To10Hours" xml:space="preserve">
+    <value>2 - 10h</value>
+  </data>
+  <data name="PlayTimeBucket_From10To30Hours" xml:space="preserve">
+    <value>10 - 30h</value>
+  </data>
+  <data name="PlayTimeBucket_Over30Hours" xml:space="preserve">
+    <value>Over 30h</value>
+  </data>
+  <data name="CategoryPage_Category_ViewStaff.Text" xml:space="preserve">
+    <value>View staff details</value>
+  </data>
+  <data name="CategoryPage_Sort.Label" xml:space="preserve">
+    <value>Sort</value>
+  </data>
+  <data name="CategoryPage_Sort_Default.Text" xml:space="preserve">
+    <value>Default</value>
+  </data>
+  <data name="CategoryPage_Sort_Name.Text" xml:space="preserve">
+    <value>By Name</value>
+  </data>
+  <data name="CategoryPage_Sort_GameCount.Text" xml:space="preserve">
+    <value>By Game Count</value>
+  </data>
+  <data name="CategoryPage_Sort_LastPlayed.Text" xml:space="preserve">
+    <value>By Last Played</value>
+  </data>
+  <data name="CategoryPage_Sort_Descending.Text" xml:space="preserve">
+    <value>Descending</value>
+  </data>
+  <data name="CategoryPage_HideEmpty.Label" xml:space="preserve">
+    <value>Hide empty categories</value>
+  </data>
 </root>

@@ -34,6 +34,8 @@ public class LocalSettingsServiceTest
         yield return Case(KeyValues.SecondarySortKey, SortKeys.Name, LocalSettingsService.TryGetDefaultValue<SortKeys>);
         yield return Case(KeyValues.LibrarySortKey, SortKeys.LastPlay, LocalSettingsService.TryGetDefaultValue<SortKeys>);
         yield return Case(KeyValues.LibraryFolderSortKey, SortKeys.Name, LocalSettingsService.TryGetDefaultValue<SortKeys>);
+        yield return Case(KeyValues.CategorySortKey, CategorySortKey.Default,
+            LocalSettingsService.TryGetDefaultValue<CategorySortKey>);
         yield return Case(KeyValues.PlayingWindowMode, WindowMode.Minimize,
             LocalSettingsService.TryGetDefaultValue<WindowMode>);
         yield return Case(KeyValues.DefaultGameName, DisplayName.Name,
@@ -122,8 +124,16 @@ public class LocalSettingsServiceTest
             yield return Case(key, true, LocalSettingsService.TryGetDefaultValue<bool>);
         }
 
-        // ---- 布尔：默认 false（唯一一个，单独列出以免被上面批量 true 的循环掩盖）----
-        yield return Case(KeyValues.SaveBackupMetadata, false, LocalSettingsService.TryGetDefaultValue<bool>);
+        // ---- 布尔：默认 false ----
+        foreach (string key in new[]
+                 {
+                     KeyValues.SaveBackupMetadata,
+                     KeyValues.CategorySortDescending,
+                     KeyValues.CategoryHideEmpty,
+                 })
+        {
+            yield return Case(key, false, LocalSettingsService.TryGetDefaultValue<bool>);
+        }
     }
 
     private static TestCaseData Case<T>(string key, T expected, Func<string, T?> call) =>

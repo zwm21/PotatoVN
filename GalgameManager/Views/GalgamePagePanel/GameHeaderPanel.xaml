@@ -94,9 +94,14 @@
                         <StackPanel Style="{StaticResource KeyValue}" Margin="0 -1 0 0">
                             <TextBlock x:Uid="GalgamePage_ReleaseDate"
                                        Style="{ThemeResource BodyStrongTextBlockStyle}" />
+                            <HyperlinkButton Content="{x:Bind Game.ReleaseDate.Value, Mode=OneWay, FallbackValue={},
+                                    Converter={StaticResource DateTimeToStringConverter}}"
+                                             Click="ClickReleaseDate" Padding="0" Margin="0"
+                                             Visibility="{x:Bind ReleaseDateLinkVisibility, Mode=OneWay}" />
                             <TextBlock Style="{ThemeResource BodyTextBlockStyle}"
-                                       Text="{x:Bind Game.ReleaseDate.Value, Mode=OneWay, FallbackValue={}, 
-                                Converter={StaticResource DateTimeToStringConverter}}" />
+                                       Text="{x:Bind Game.ReleaseDate.Value, Mode=OneWay, FallbackValue={},
+                                    Converter={StaticResource DateTimeToStringConverter}}"
+                                       Visibility="{x:Bind ReleaseDateTextVisibility, Mode=OneWay}" />
                         </StackPanel>
                         <!-- 预计游玩时长 -->
                         <StackPanel x:Name="PlayTimePanel" Style="{StaticResource KeyValue}" 

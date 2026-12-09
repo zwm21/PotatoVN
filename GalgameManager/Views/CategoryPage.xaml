@@ -6,15 +6,21 @@
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:models="using:GalgameManager.Models"
     xmlns:control="using:GalgameManager.Views.Control"
+    xmlns:converters="using:GalgameManager.Helpers.Converter"
     xmlns:prefab="using:GalgameManager.Views.Prefab"
     mc:Ignorable="d"
     x:Name="Page"
     NavigationCacheMode="Enabled">
     
     <Page.Resources>
+        <converters:BoolToVisibilityConverter x:Key="BoolToVisibilityConverter" />
+        <converters:EnumEqualsConverter x:Key="EnumEqualsConverter" />
         <MenuFlyout Placement="Right" x:Key="Flyout">
+            <MenuFlyoutItem x:Uid="CategoryPage_Category_ViewStaff" Command="{x:Bind ViewModel.ViewStaffDetailCommand}"
+                            CommandParameter="{Binding}"
+                            Visibility="{x:Bind ViewModel.IsStaffGroup, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}"/>
             <MenuFlyoutItem x:Uid="CategoryPage_Category_Edit" Command="{x:Bind ViewModel.EditCategoryCommand}"
-                            CommandParameter="{Binding}"/>
+                            CommandParameter="{Binding}" IsEnabled="{x:Bind ViewModel.CanEditCategory, Mode=OneWay}"/>
             <MenuFlyoutItem x:Uid="CategoryPage_Category_Combine" Command="{x:Bind ViewModel.CombineCategoryCommand}"
                             CommandParameter="{Binding}" IsEnabled="{x:Bind ViewModel.CanCombineCategory, Mode=OneWay}"/>
             <MenuFlyoutItem x:Uid="CategoryPage_Category_Delete" Command="{x:Bind ViewModel.DeleteCategoryCommand}" 
@@ -48,7 +54,46 @@
                     <KeyboardAccelerator Modifiers="Control" Key="F" />
                 </AppBarButton.KeyboardAccelerators>
             </AppBarButton>
+            <AppBarButton Icon="Sort" x:Uid="CategoryPage_Sort">
+                <AppBarButton.Flyout>
+                    <MenuFlyout Placement="Bottom">
+                        <RadioMenuFlyoutItem x:Uid="CategoryPage_Sort_Default"
+                                             Command="{x:Bind ViewModel.SetSortKeyCommand}"
+                                             CommandParameter="{x:Bind ViewModel.DefaultSortKey}"
+                                             GroupName="CategorySorting"
+                                             IsChecked="{x:Bind ViewModel.SortKey, Mode=OneWay, Converter={StaticResource EnumEqualsConverter}, ConverterParameter=Default}"/>
+                        <RadioMenuFlyoutItem x:Uid="CategoryPage_Sort_Name"
+                                             Command="{x:Bind ViewModel.SetSortKeyCommand}"
+                                             CommandParameter="{x:Bind ViewModel.NameSortKey}"
+                                             GroupName="CategorySorting"
+                                             IsChecked="{x:Bind ViewModel.SortKey, Mode=OneWay, Converter={StaticResource EnumEqualsConverter}, ConverterParameter=Name}"/>
+                        <RadioMenuFlyoutItem x:Uid="CategoryPage_Sort_GameCount"
+                                             Command="{x:Bind ViewModel.SetSortKeyCommand}"
+                                             CommandParameter="{x:Bind ViewModel.GameCountSortKey}"
+                                             GroupName="CategorySorting"
+                                             IsChecked="{x:Bind ViewModel.SortKey, Mode=OneWay, Converter={StaticResource EnumEqualsConverter}, ConverterParameter=GameCount}"/>
+                        <RadioMenuFlyoutItem x:Uid="CategoryPage_Sort_LastPlayed"
+                                             Command="{x:Bind ViewModel.SetSortKeyCommand}"
+                                             CommandParameter="{x:Bind ViewModel.LastPlayedSortKey}"
+                                             GroupName="CategorySorting"
+                                             IsChecked="{x:Bind ViewModel.SortKey, Mode=OneWay, Converter={StaticResource EnumEqualsConverter}, ConverterParameter=LastPlayed}"/>
+                        <MenuFlyoutSeparator/>
+                        <ToggleMenuFlyoutItem x:Uid="CategoryPage_Sort_Descending"
+                                              IsChecked="{x:Bind ViewModel.IsDescending, Mode=TwoWay}"
+                                              IsEnabled="{x:Bind ViewModel.CanToggleDescending, Mode=OneWay}"/>
+                    </MenuFlyout>
+                </AppBarButton.Flyout>
+                <AppBarButton.KeyboardAccelerators>
+                    <KeyboardAccelerator Modifiers="Control" Key="S" />
+                </AppBarButton.KeyboardAccelerators>
+            </AppBarButton>
             <CommandBar.SecondaryCommands>
+                <AppBarToggleButton x:Uid="CategoryPage_HideEmpty"
+                                    IsChecked="{x:Bind ViewModel.HideEmptyCategories, Mode=TwoWay}">
+                    <AppBarToggleButton.Icon>
+                        <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE71C;" />
+                    </AppBarToggleButton.Icon>
+                </AppBarToggleButton>
                 <!-- 分类所有游戏 -->
                 <AppBarButton Command="{x:Bind ViewModel.CategoryNowCommand}"
                         x:Uid="CategoryPage_CategoryNow">

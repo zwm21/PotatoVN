@@ -29,6 +29,8 @@ public partial class GameHeaderPanel
     public string PrimaryTitleText => GetTitleText(PrimaryTitleType);
     public string SecondaryTitleText => GetTitleText(SecondaryTitleType);
     public Visibility IsSecondaryTitleVisible => string.IsNullOrEmpty(SecondaryTitleText) ? Visibility.Collapsed : Visibility.Visible;
+    public Visibility ReleaseDateLinkVisibility => CategoryDerivationHelper.TryGetReleaseYear(Game).HasValue ? Visibility.Visible : Visibility.Collapsed;
+    public Visibility ReleaseDateTextVisibility => CategoryDerivationHelper.TryGetReleaseYear(Game).HasValue ? Visibility.Collapsed : Visibility.Visible;
     private DisplayName PrimaryTitleType { get; set; }
     private DisplayName SecondaryTitleType { get; set; }
 
@@ -109,6 +111,7 @@ public partial class GameHeaderPanel
             await UpdateHeaderImgAndCoverImg();
             await UpdateStaffs();
             UpdateDevelopers();
+            Bindings.Update();
         }
         catch (Exception e)
         {
@@ -232,6 +235,12 @@ public partial class GameHeaderPanel
         _filterService.ClearFilters();
         _filterService.AddFilter(new CategoryFilter(category));
         _navigationService.NavigateTo(typeof(HomeViewModel).FullName!);
+    }
+
+    private void ClickReleaseDate(object sender, RoutedEventArgs e)
+    {
+        if (CategoryDerivationHelper.TryGetReleaseYear(Game) is not { } year) return;
+        NavigationHelper.NavigateToHomePage(_navigationService, _filterService, [new ReleaseYearFilter(year)]);
     }
 
     private void ClickStaff(object sender, RoutedEventArgs e)

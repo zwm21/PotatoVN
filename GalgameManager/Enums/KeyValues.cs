@@ -47,6 +47,9 @@ public static class KeyValues
     //启动与跳转相关
     public const string QuitStart = "quitStart"; //bool, 是否在jump list跳转打开游戏时启动游戏
     public const string CategoryGroup = "categoryGroup"; // string，分类页展示的分类组
+    public const string CategorySortKey = "categorySortKey"; // CategorySortKey，分类页排序方式
+    public const string CategorySortDescending = "categorySortDescending"; // bool，分类页是否降序
+    public const string CategoryHideEmpty = "categoryHideEmpty"; // bool，分类页是否隐藏空分类
     public const string StartPage = "startPage"; // PageEnum,启动时显示的页面
     public const string AutoStartWhenLogin = "autoStartWhenLogin"; //bool, 是否开机自启
     public const string MinToTrayWhenAutoStart = "minToTrayWhenAutoStart"; //bool, 开机自启时是否最小化到托盘

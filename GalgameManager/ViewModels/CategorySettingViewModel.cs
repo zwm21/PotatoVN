@@ -52,16 +52,18 @@ public partial class CategorySettingViewModel : ObservableObject, INavigationAwa
             // 只有‘开发者’分组允许下载图片
             if (_categoryService.IsInCategoryGroup(category, CategoryGroupType.Developer))
                 DownloadImgVisibility = Visibility.Visible;
-            // ‘游玩状态’分组不允许编辑
-            if (_categoryService.IsInCategoryGroup(category, CategoryGroupType.Status))
+            // ‘游玩状态’和动态派生分组不允许编辑归属组
+            if (_categoryService.IsInCategoryGroup(category, CategoryGroupType.Status) ||
+                _categoryService.IsVirtualCategory(category))
                 AllowEdit = Visibility.Collapsed;
 
             Category = category;
             ObservableCollection<CategoryGroup> tmpCategoryGroups = await _categoryService.GetCategoryGroupsAsync();
             foreach (CategoryGroup group in tmpCategoryGroups)
             {
-                // 不允许移动到‘游玩状态’分组
-                if (group.Type == CategoryGroupType.Status)
+                // 不允许移动到‘游玩状态’或动态派生分组
+                if (group.Type == CategoryGroupType.Status ||
+                    CategoryDerivationHelper.IsVirtualGroupType(group.Type))
                     continue;
 
                 CategoryGroupChecker tmp = new()

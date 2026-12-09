@@ -15,6 +15,8 @@ public class FilterService : IFilterService
     private const string CategoryFilterType = "Category";
     private const string SourceFilterType = "Source";
     private const string StaffFilterType = "Staff";
+    private const string ReleaseYearFilterType = "ReleaseYear";
+    private const string PlayTimeFilterType = "PlayTime";
 
     public ObservableCollection<FilterBase> Filters;
     public event Action? OnFilterChanged;
@@ -124,14 +126,42 @@ public class FilterService : IFilterService
         {
             IList<Galgame> games = (App.GetService<IGalgameCollectionService>() as GalgameCollectionService)!.Galgames;
             IEnumerable<CategoryGroup> categoryGroups = await App.GetService<ICategoryService>().GetCategoryGroupsAsync();
-            //Category
+            IStaffService staffService = App.GetService<IStaffService>();
+            //Category & 派生过滤维度
             HashSet<string> addedCategories = new();
-            result.AddRange(from categoryGroup in categoryGroups
-                from category in categoryGroup.Categories
-                where category.Name.ContainX(str)
-                where addedCategories.Add(category.Name)
-                select new CategoryFilter(category));
-            result.RemoveAll(filter => Filters.Any(f => f is CategoryFilter && f.Name == filter.Name));
+            HashSet<string> addedStaffs = new();
+            foreach (CategoryGroup categoryGroup in categoryGroups)
+            {
+                if (categoryGroup.Type == CategoryGroupType.Tag) continue;
+                foreach (Category category in categoryGroup.Categories)
+                {
+                    if (!category.Name.ContainX(str)) continue;
+                    switch (categoryGroup.Type)
+                    {
+                        case CategoryGroupType.ReleaseYear:
+                            int? year = CategoryDerivationHelper.ParseReleaseYearFromCategory(category);
+                            if (Filters.Any(f => f is ReleaseYearFilter ry && ry.Year == year) == false)
+                                result.Add(new ReleaseYearFilter(year));
+                            break;
+                        case CategoryGroupType.PlayTime:
+                            if (CategoryDerivationHelper.GetPlayTimeBucketFromId(category.Id) is { } bucket &&
+                                Filters.Any(f => f is PlayTimeFilter pt && pt.Bucket == bucket) == false)
+                                result.Add(new PlayTimeFilter(bucket));
+                            break;
+                        case CategoryGroupType.Staff:
+                            if (addedStaffs.Add(category.Name) &&
+                                staffService.GetStaff(category.Id) is { } staff &&
+                                Filters.Any(f => f is StaffFilter sf && sf.Name == staff.Name) == false)
+                                result.Add(new StaffFilter(staff));
+                            break;
+                        default:
+                            if (addedCategories.Add(category.Name) &&
+                                Filters.Any(f => f is CategoryFilter && f.Name == category.Name) == false)
+                                result.Add(new CategoryFilter(category));
+                            break;
+                    }
+                }
+            }
             //Tags
             HashSet<string> addedTags = new();
             result.AddRange(from game in games
@@ -169,6 +199,10 @@ public class FilterService : IFilterService
             SourceFilter leftSource when right is SourceFilter rightSource
                 => leftSource.Source.Id == rightSource.Source.Id || leftSource.Source.Url == rightSource.Source.Url,
             StaffFilter => left.Name == right.Name,
+            ReleaseYearFilter leftYear when right is ReleaseYearFilter rightYear
+                => leftYear.Year == rightYear.Year,
+            PlayTimeFilter leftPlayTime when right is PlayTimeFilter rightPlayTime
+                => leftPlayTime.Bucket == rightPlayTime.Bucket,
             VirtualGameFilter => true,
             _ => left.Name == right.Name,
         };
@@ -254,6 +288,20 @@ public class FilterService : IFilterService
                 Name = filter.Name,
                 Revert = filter.Revert,
             },
+            ReleaseYearFilter releaseYearFilter => new PersistedFilter
+            {
+                Type = ReleaseYearFilterType,
+                Name = releaseYearFilter.Name,
+                Extra = releaseYearFilter.Year?.ToString(),
+                Revert = filter.Revert,
+            },
+            PlayTimeFilter playTimeFilter => new PersistedFilter
+            {
+                Type = PlayTimeFilterType,
+                Name = playTimeFilter.Name,
+                Extra = playTimeFilter.Bucket.ToString(),
+                Revert = filter.Revert,
+            },
             _ => null,
         };
     }
@@ -267,6 +315,10 @@ public class FilterService : IFilterService
             CategoryFilterType => CreateCategoryFilter(persistedFilter),
             SourceFilterType => CreateSourceFilter(persistedFilter),
             StaffFilterType => CreateStaffFilter(persistedFilter),
+            ReleaseYearFilterType => new ReleaseYearFilter(
+                int.TryParse(persistedFilter.Extra, out var year) ? year : null),
+            PlayTimeFilterType when Enum.TryParse<PlayTimeBucket>(persistedFilter.Extra, out var bucket)
+                => new PlayTimeFilter(bucket),
             _ => null,
         };
     }

@@ -9,6 +9,8 @@ using GalgameManager.Helpers;
 using GalgameManager.Models;
 using GalgameManager.Models.Filters;
 using GalgameManager.Services;
+using GalgameManager.WinApp.Base.Contracts.NavigationApi.NavigateParameters;
+using GalgameManager.WinApp.Base.Models.Filters;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 
@@ -20,9 +22,12 @@ public partial class CategoryViewModel : ObservableObject, INavigationAware, ISe
     private readonly INavigationService _navigationService;
     private readonly ILocalSettingsService _localSettingsService;
     private readonly IFilterService _filterService;
+    private readonly IStaffService? _staffService;
+    private readonly ObservableCollection<Category> _sourceItems = new();
+    private bool _suppressSettingSave;
     // ReSharper disable once CollectionNeverQueried.Global
     // 必须用new ObservableCollection<Category>()初始化
-    public readonly AdvancedCollectionView Source = new(new ObservableCollection<Category>());
+    public readonly AdvancedCollectionView Source;
     
     [ObservableProperty] private ObservableCollection<CategoryGroup> _categoryGroups = new();
     
@@ -41,37 +46,95 @@ public partial class CategoryViewModel : ObservableObject, INavigationAware, ISe
     
     private void UpdateSourceFromSelectedGroup(CategoryGroup group)
     {
-        ObservableCollection<Category> newCollection = new ObservableCollection<Category>(group.Categories);
-        
-        Source.Source = newCollection;
-        
+        List<Category> sorted = CategoryDerivationHelper.SortCategories(
+            group.Categories, group.Type, SortKey, IsDescending);
+        _sourceItems.SyncCollection(sorted, sort: true);
+        Source.RefreshFilter();
+
+        bool isVirtual = CategoryDerivationHelper.IsVirtualGroupType(group.Type);
         CanDeleteCategoryGroup = group.Type == CategoryGroupType.Custom;
-        CanAddCategory = group.Type != CategoryGroupType.Status;
-        
-        CanCombineCategory = group.Type != CategoryGroupType.Status;
-        CanDeleteCategory = group.Type != CategoryGroupType.Status;
+        CanAddCategory = !isVirtual && group.Type != CategoryGroupType.Status;
+        CanCombineCategory = !isVirtual && group.Type != CategoryGroupType.Status;
+        CanDeleteCategory = !isVirtual && group.Type != CategoryGroupType.Status;
+        CanEditCategory = !isVirtual;
+        IsStaffGroup = group.Type == CategoryGroupType.Staff;
         
         _ = _localSettingsService.SaveSettingAsync(KeyValues.CategoryGroup, group.Name);
     }
     
     [ObservableProperty] private bool _canDeleteCategoryGroup; //能否删除当前分类组（仅custom分类组能删除）
-    [ObservableProperty] private bool _canAddCategory; //能否添加分类（状态分类组不能添加）
-    [ObservableProperty] private bool _canCombineCategory; //能否组合分类（仅非custom分类组可以）
-    [ObservableProperty] private bool _canDeleteCategory; //能否删除分类（仅非custom分类组可以）
+    [ObservableProperty] private bool _canAddCategory; //能否添加分类（状态与派生分类组不能添加）
+    [ObservableProperty] private bool _canCombineCategory; //能否组合分类
+    [ObservableProperty] private bool _canDeleteCategory; //能否删除分类
+    [ObservableProperty] private bool _canEditCategory; //能否编辑分类（派生分类组只读）
+    [ObservableProperty] private bool _isStaffGroup; //当前是否处于制作人员分类组
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanToggleDescending))]
+    private CategorySortKey _sortKey = CategorySortKey.Default;
+
+    [ObservableProperty] private bool _isDescending;
+    [ObservableProperty] private bool _hideEmptyCategories;
+
+    public bool CanToggleDescending => SortKey != CategorySortKey.Default;
+    public CategorySortKey DefaultSortKey => CategorySortKey.Default;
+    public CategorySortKey NameSortKey => CategorySortKey.Name;
+    public CategorySortKey GameCountSortKey => CategorySortKey.GameCount;
+    public CategorySortKey LastPlayedSortKey => CategorySortKey.LastPlayed;
 
     public CategoryViewModel(ICategoryService categoryService, INavigationService navigationService,
-        ILocalSettingsService localSettingsService, IFilterService filterService)
+        ILocalSettingsService localSettingsService, IFilterService filterService, IStaffService? staffService = null)
     {
         _categoryService = (categoryService as CategoryService)!;
         _localSettingsService = localSettingsService;
         _navigationService = navigationService;
         _filterService = filterService;
+        _staffService = staffService;
+        Source = new AdvancedCollectionView(_sourceItems);
     }
+
+    partial void OnSortKeyChanged(CategorySortKey value)
+    {
+        if (!_suppressSettingSave)
+            _ = _localSettingsService.SaveSettingAsync(KeyValues.CategorySortKey, value);
+        if (SelectedCategoryGroup is not null)
+            UpdateSourceFromSelectedGroup(SelectedCategoryGroup);
+    }
+
+    partial void OnIsDescendingChanged(bool value)
+    {
+        if (!_suppressSettingSave)
+            _ = _localSettingsService.SaveSettingAsync(KeyValues.CategorySortDescending, value);
+        if (SelectedCategoryGroup is not null)
+            UpdateSourceFromSelectedGroup(SelectedCategoryGroup);
+    }
+
+    partial void OnHideEmptyCategoriesChanged(bool value)
+    {
+        if (!_suppressSettingSave)
+            _ = _localSettingsService.SaveSettingAsync(KeyValues.CategoryHideEmpty, value);
+        Source.RefreshFilter();
+    }
+
+    [RelayCommand]
+    private void SetSortKey(CategorySortKey key) => SortKey = key;
 
     [RelayCommand]
     private void OnItemClick(Category category)
     {
-        NavigationHelper.NavigateToHomePage(_navigationService, _filterService, [new CategoryFilter(category)]);
+        category.LastClicked = DateTime.Now;
+        FilterBase filter = SelectedCategoryGroup?.Type switch
+        {
+            CategoryGroupType.Tag => new TagFilter(category.Name),
+            CategoryGroupType.ReleaseYear => new ReleaseYearFilter(
+                CategoryDerivationHelper.ParseReleaseYearFromCategory(category)),
+            CategoryGroupType.PlayTime when CategoryDerivationHelper.GetPlayTimeBucketFromId(category.Id) is { } bucket
+                => new PlayTimeFilter(bucket),
+            CategoryGroupType.Staff when _staffService?.GetStaff(category.Id) is { } staff
+                => new StaffFilter(staff),
+            _ => new CategoryFilter(category),
+        };
+        NavigationHelper.NavigateToHomePage(_navigationService, _filterService, [filter]);
     }
     
     [RelayCommand]
@@ -100,10 +163,24 @@ public partial class CategoryViewModel : ObservableObject, INavigationAware, ISe
 
     public async void OnNavigatedTo(object parameter)
     {
+        _suppressSettingSave = true;
+        try
+        {
+            SortKey = await _localSettingsService.ReadSettingAsync<CategorySortKey>(KeyValues.CategorySortKey);
+            IsDescending = await _localSettingsService.ReadSettingAsync<bool>(KeyValues.CategorySortDescending);
+            HideEmptyCategories = await _localSettingsService.ReadSettingAsync<bool>(KeyValues.CategoryHideEmpty);
+        }
+        finally
+        {
+            _suppressSettingSave = false;
+        }
+
         Source.Filter = s =>
         {
             if (s is Category source)
             {
+                if (HideEmptyCategories && source.GalgamesX.Count == 0)
+                    return false;
                 return SearchKey.IsNullOrEmpty() || source.ApplySearchKey(SearchKey);
             }
 
@@ -111,15 +188,22 @@ public partial class CategoryViewModel : ObservableObject, INavigationAware, ISe
         };
         CategoryGroups = await _categoryService.GetCategoryGroupsAsync();
         
-        // 仅在首次进入或显式传参时更新分组，避免返回页面时重建集合导致滚动位置丢失
+        // 仅在首次进入或显式传参时更新分组，避免返回页面时重建集合导致滚动位置丢失；
+        // 返回已选分组时通过 SyncCollection 原地刷新，以反映发售年份/标签等最新变更。
         if (parameter is CategoryGroup paramGroup)
         {
             if (SelectedCategoryGroup != paramGroup)
                 SelectedCategoryGroup = paramGroup;
+            else
+                UpdateSourceFromSelectedGroup(paramGroup);
         }
         else if (SelectedCategoryGroup is null)
         {
             SelectedCategoryGroup = await GetCategoryGroup();
+        }
+        else
+        {
+            UpdateSourceFromSelectedGroup(SelectedCategoryGroup);
         }
     }
 
@@ -161,7 +245,7 @@ public partial class CategoryViewModel : ObservableObject, INavigationAware, ISe
         if (!delete) return;
         
         _categoryService.DeleteCategory(category);
-        Source.Remove(category);
+        _sourceItems.Remove(category);
     }
 
     [RelayCommand]
@@ -172,7 +256,7 @@ public partial class CategoryViewModel : ObservableObject, INavigationAware, ISe
         await dialog.ShowAsync();
         if (dialog.Target == null) return;
         _categoryService.Merge(dialog.Target, source);
-        Source.Remove(source);
+        _sourceItems.Remove(source);
     }
 
     private class CombineCategoryDialog : ContentDialog
@@ -210,6 +294,13 @@ public partial class CategoryViewModel : ObservableObject, INavigationAware, ISe
         // _categoryService.UpdateCategory(category);
     }
 
+    [RelayCommand]
+    private void ViewStaffDetail(Category? category)
+    {
+        if (category is null || _staffService?.GetStaff(category.Id) is not { } staff) return;
+        NavigationHelper.NavigateToStaffPage(_navigationService, new StaffPageNavParameter { Staff = staff });
+    }
+
     /// <summary>
     /// 选择当前要展示的分类组（更新显示），并将当前选中的组保存到设置中
     /// </summary>
@@ -217,7 +308,10 @@ public partial class CategoryViewModel : ObservableObject, INavigationAware, ISe
     [RelayCommand]
     private void SelectCategoryGroup(CategoryGroup group)
     {
-        UpdateSourceFromSelectedGroup(group);
+        if (SelectedCategoryGroup != group)
+            SelectedCategoryGroup = group;
+        else
+            UpdateSourceFromSelectedGroup(group);
     }
 
     [RelayCommand]
@@ -244,7 +338,7 @@ public partial class CategoryViewModel : ObservableObject, INavigationAware, ISe
             name = (dialog.Content as TextBox)!.Text;
             Category category = new(name);
             _categoryService.AddCategoryToGroup(SelectedCategoryGroup, category);
-            Source.Add(category);
+            UpdateSourceFromSelectedGroup(SelectedCategoryGroup);
         };
         
         await dialog.ShowAsync();
