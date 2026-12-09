@@ -21,4 +21,13 @@ public class VndbPhraserIdTest
 
         Assert.That(vnId, Is.EqualTo(expectedVnId));
     }
+
+    [TestCase("v32811", 32811)]
+    [TestCase("32811", 32811)]
+    [TestCase("v_invalid", 0)]
+    [TestCase("", 0)]
+    public void GetId_ShouldParseValidOrReturnZero(string rawId, int expected)
+    {
+        Assert.That(VndbPhraser.GetId(rawId), Is.EqualTo(expected));
+    }
 }

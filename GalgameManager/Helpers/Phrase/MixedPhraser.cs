@@ -5,6 +5,7 @@ using CommunityToolkit.Mvvm.Messaging;
 using GalgameManager.Contracts.Phrase;
 using GalgameManager.Enums;
 using GalgameManager.Models;
+using PotatoDBMapper.Models;
 
 namespace GalgameManager.Helpers.Phrase;
 
@@ -154,19 +155,21 @@ public class MixedPhraser : IGalInfoPhraser, IGalCharacterPhraser, IGalStaffPars
 
         if (metas.Count == 0) return null;
 
+        // 对比所有的phraser的游戏名（含原名/中文译名等候选标题及本地映射表ID）
         List<RssType> sourceTypes = metas.Keys.ToList();
         HashSet<RssType> matchingSources = new();
+        MapModel? mapped = metas.Count > 1 ? await PhraseHelper.TryGetMapAsync(result) : null;
         for (int index = 0; index < sourceTypes.Count; index++)
         {
             for (int otherIndex = index + 1; otherIndex < sourceTypes.Count; otherIndex++)
             {
-                var name1 = metas[sourceTypes[index]].Name.Value ?? string.Empty;
-                var name2 = metas[sourceTypes[otherIndex]].Name.Value ?? string.Empty;
-                int threshold = (int)(Math.Max(name1.Length, name2.Length) * 0.3);
-                if (name1.Levenshtein(name2) <= threshold)
+                RssType firstType = sourceTypes[index];
+                RssType secondType = sourceTypes[otherIndex];
+                if (AreSameGame(firstType, metas[firstType], secondType, metas[secondType], mapped))
                 {
-                    matchingSources.Add(sourceTypes[index]);
-                    matchingSources.Add(sourceTypes[otherIndex]);
+                    // 两个源命中同一映射条目，或任一候选标题对（原名/译名）编辑距离不超过30%，则视为同一游戏
+                    matchingSources.Add(firstType);
+                    matchingSources.Add(secondType);
                 }
             }
         }
@@ -254,6 +257,58 @@ public class MixedPhraser : IGalInfoPhraser, IGalCharacterPhraser, IGalStaffPars
         return result;
 
         bool CheckStr(string? str) => !string.IsNullOrEmpty(str) && str != Galgame.DefaultString;
+
+        static bool AreSameGame(RssType firstType, Galgame firstMeta, RssType secondType, Galgame secondMeta,
+            MapModel? map)
+        {
+            if (IsMatchedByMap(firstType, firstMeta.Id, map) && IsMatchedByMap(secondType, secondMeta.Id, map))
+                return true;
+            List<string> titles1 = GetCandidateTitles(firstMeta);
+            List<string> titles2 = GetCandidateTitles(secondMeta);
+            foreach (var name1 in titles1)
+            {
+                foreach (var name2 in titles2)
+                {
+                    int threshold = (int)(Math.Max(name1.Length, name2.Length) * 0.3);
+                    if (name1.Levenshtein(name2) <= threshold)
+                        return true;
+                }
+            }
+            return false;
+        }
+
+        static List<string> GetCandidateTitles(Galgame meta)
+        {
+            List<string> titles = [];
+            AddTitle(meta.Name.Value);
+            AddTitle(meta.CnName);
+            AddTitle(meta.ChineseName.Value);
+            AddTitle(meta.OriginalName.Value);
+            if (titles.Count == 0) titles.Add(string.Empty);
+            return titles;
+
+            void AddTitle(string? title)
+            {
+                if (!string.IsNullOrWhiteSpace(title) && title != Galgame.DefaultString && !titles.Contains(title))
+                    titles.Add(title);
+            }
+        }
+
+        static bool IsMatchedByMap(RssType rssType, string? rawId, MapModel? map)
+        {
+            if (map is null || string.IsNullOrEmpty(rawId)) return false;
+            return rssType switch
+            {
+                RssType.Vndb => map.VndbId > 0 && VndbPhraser.GetId(rawId) == map.VndbId,
+                RssType.Bangumi => map.BgmId > 0 && map.BgmSimilarity >= PhraseHelper.MinSimilarity &&
+                                   int.TryParse(rawId, out var bgmId) && bgmId == map.BgmId,
+                RssType.Steam => map.SteamId > 0 && map.SteamSimilarity >= PhraseHelper.MinSimilarity &&
+                                 int.TryParse(rawId, out var steamId) && steamId == map.SteamId,
+                RssType.Ymgal => map.YmgalId > 0 && map.YmgalSimilarity >= PhraseHelper.MinSimilarity &&
+                                 int.TryParse(rawId, out var ymgalId) && ymgalId == map.YmgalId,
+                _ => false,
+            };
+        }
 
         string GetWaitingMsg()
         {

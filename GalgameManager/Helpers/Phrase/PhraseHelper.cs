@@ -56,6 +56,11 @@ public static class PhraseHelper
             ? mapModel.SteamId
             : null;
 
+    public static async Task<int?> TryGetSteamIdAsync(Galgame game) =>
+        await TryGetMapAsync(game) is { SteamId: > 0 } mapModel && mapModel.SteamSimilarity >= MinSimilarity
+            ? mapModel.SteamId
+            : null;
+
     public static async Task<MapModel?> TryGetMapAsync(Galgame game)
     {
         _isUsing = true;
@@ -64,10 +69,12 @@ public static class PhraseHelper
             Init();
             if (_vnDbMapper is null) return null;
             MapModel? result = null;
-            if (!string.IsNullOrEmpty(game.Ids[(int)RssType.Vndb]))
-                result ??= await _vnDbMapper.TryGetMapAsync(VndbPhraser.GetId(game.Ids[(int)RssType.Vndb]!));
-            if (!string.IsNullOrEmpty(game.Ids[(int)RssType.Bangumi]))
-                result ??= (await _vnDbMapper.TryGetMapsWithBgmId(Convert.ToInt32(game.Ids[(int)RssType.Bangumi])))
+            if (!string.IsNullOrEmpty(game.Ids[(int)RssType.Vndb]) &&
+                VndbPhraser.GetId(game.Ids[(int)RssType.Vndb]!) is > 0 and var vndbId)
+                result ??= await _vnDbMapper.TryGetMapAsync(vndbId);
+            if (!string.IsNullOrEmpty(game.Ids[(int)RssType.Bangumi]) &&
+                int.TryParse(game.Ids[(int)RssType.Bangumi], out var bgmId) && bgmId > 0)
+                result ??= (await _vnDbMapper.TryGetMapsWithBgmId(bgmId))
                     .FirstOrDefault(map => map.BgmSimilarity >= MinSimilarity);
             if (!string.IsNullOrEmpty(game.Name.Value))
                 result ??= await TryGetMapAsync(game.Name.Value);
