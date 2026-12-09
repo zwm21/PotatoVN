@@ -4091,12 +4091,8 @@ If play time can record correctly, just cancel this popup.
   <data name="PluginStorePage_Downloads.ToolTipService.ToolTip" xml:space="preserve">
     <value>Downloads</value>
   </data>
-  <data name="GetStorePluginTask_ProgressTitle" xml:space="preserve">
-    <value>Fetching info for {0} plugin(s)</value>
-  </data>
-  <data name="GetStorePluginTask_ProgressWaitingMsg" xml:space="preserve">
-    <value>{0} plugin(s) waiting for info</value>
-  </data>
+
+
   <data name="GetStorePluginTask_Title" xml:space="preserve">
     <value>Fetch plugin list</value>
   </data>
@@ -4695,5 +4691,17 @@ Open the log folder now?</value>
   </data>
   <data name="ConsolePage_Game_EmptyQuery" xml:space="preserve">
     <value>game needs a non-empty game name or UUID</value>
+  </data>
+  <data name="InstallStorePluginTask_PluginRemoved" xml:space="preserve">
+    <value>Plugin {0} has been removed from the store and can no longer be downloaded</value>
+  </data>
+  <data name="InstallStorePluginTask_HashMismatch" xml:space="preserve">
+    <value>The downloaded file of plugin {0} failed verification, please try again</value>
+  </data>
+  <data name="GetStorePluginTask_Fetching" xml:space="preserve">
+    <value>Fetching the plugin list from the plugin market</value>
+  </data>
+  <data name="GetStorePluginTask_Fetched" xml:space="preserve">
+    <value>Fetched {0} plugin(s)</value>
   </data>
 </root>

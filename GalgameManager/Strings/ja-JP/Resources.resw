@@ -4024,12 +4024,8 @@
   <data name="PluginStorePage_Downloads.ToolTipService.ToolTip" xml:space="preserve">
     <value>ダウンロード数</value>
   </data>
-  <data name="GetStorePluginTask_ProgressTitle" xml:space="preserve">
-    <value>{0}個のプラグイン情報を取得中</value>
-  </data>
-  <data name="GetStorePluginTask_ProgressWaitingMsg" xml:space="preserve">
-    <value>{0}個のプラグインが情報の取得を待っています</value>
-  </data>
+
+
   <data name="GetStorePluginTask_Title" xml:space="preserve">
     <value>プラグイン一覧の取得</value>
   </data>
@@ -4628,5 +4624,17 @@
   </data>
   <data name="ConsolePage_Game_EmptyQuery" xml:space="preserve">
     <value>game には空でないゲーム名または UUID が必要です</value>
+  </data>
+  <data name="InstallStorePluginTask_PluginRemoved" xml:space="preserve">
+    <value>プラグイン{0}はストアから削除されたため、ダウンロードできません</value>
+  </data>
+  <data name="InstallStorePluginTask_HashMismatch" xml:space="preserve">
+    <value>プラグイン{0}のダウンロードファイルの検証に失敗しました。再試行してください</value>
+  </data>
+  <data name="GetStorePluginTask_Fetching" xml:space="preserve">
+    <value>プラグインマーケットからプラグイン一覧を取得中</value>
+  </data>
+  <data name="GetStorePluginTask_Fetched" xml:space="preserve">
+    <value>{0}個のプラグインを取得しました</value>
   </data>
 </root>
