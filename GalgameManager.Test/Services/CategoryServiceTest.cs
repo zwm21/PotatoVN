@@ -951,4 +951,99 @@ public class CategoryServiceTest : ServiceTestBase
             Assert.That(persistedCustom?.GetLoadedCategoryIds(), Is.EqualTo(new[] { restoredCustom.Categories[0].Id }));
         });
     }
+
+    [Test]
+    public async Task BackgroundSync_ReturnsUpToDateCategoriesImmediately_WithoutMutatingUiBoundInstances()
+    {
+        Galgame game1 = new("Game1") { Tags = new ObservableCollection<string> { "校园" } };
+        Galgame game2 = new("Game2");
+        Staff staff = new() { JapaneseName = "旧画师名" };
+        staff.AddGame(game1, [Career.Painter]);
+
+        Mock<IStaffService> staffService = new();
+        staffService.Setup(x => x.GetStaffs()).Returns(() => [staff]);
+        staffService.Setup(x => x.GetStaff(staff.Id)).Returns(staff);
+
+        ObservableCollection<Galgame> games = [game1, game2];
+        GalgameCollectionService.SetupGet(x => x.Galgames).Returns(games);
+        CategoryService service = CreateService(staffService: staffService.Object);
+        await service.GetCategoryGroupsAsync();
+
+        Category boundStaffCategory = service.StaffGroup.Categories.Single();
+        Category boundTagCategory = service.TagGroup.Categories.Single();
+        DateTime clickedTime = new(2025, 1, 2, 3, 4, 5);
+        boundStaffCategory.LastClicked = clickedTime;
+
+        List<string?> boundEvents = [];
+        boundStaffCategory.PropertyChanged += (_, e) => boundEvents.Add($"staff:{e.PropertyName}");
+        boundStaffCategory.OnGalgamesChanged += () => boundEvents.Add("staff:games");
+        boundTagCategory.PropertyChanged += (_, e) => boundEvents.Add($"tag:{e.PropertyName}");
+        boundTagCategory.OnGalgamesChanged += () => boundEvents.Add("tag:games");
+
+        // 模拟后台线程修改并触发读取：旧实例不得在后台被原地改动/触发事件，新查询应立即可见最新结果
+        service.IsOnUiThreadCheck = () => false;
+        staff.JapaneseName = "新画师名";
+        staffService.Raise(x => x.OnStaffSaved += null!, staff);
+        game2.Tags.Value!.Add("校园");
+
+        Category? byNewName = service.GetCategory("新画师名");
+        Category? byId = service.GetCategory(staff.Id);
+        Category? updatedTag = service.GetCategory(boundTagCategory.Id);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(boundEvents, Is.Empty);
+            Assert.That(boundStaffCategory.Name, Is.EqualTo("旧画师名"));
+            Assert.That(boundTagCategory.GalgamesX, Is.EquivalentTo(new[] { game1 }));
+
+            Assert.That(byNewName, Is.Not.Null);
+            Assert.That(byId, Is.SameAs(byNewName));
+            Assert.That(byNewName, Is.Not.SameAs(boundStaffCategory));
+            Assert.That(byNewName!.Name, Is.EqualTo("新画师名"));
+            Assert.That(byNewName.LastClicked, Is.EqualTo(clickedTime));
+            Assert.That(service.IsInCategoryGroup(boundStaffCategory, CategoryGroupType.Staff), Is.True);
+            Assert.That(updatedTag?.GalgamesX, Is.EquivalentTo(new[] { game1, game2 }));
+        });
+
+        // 切回 UI 线程刷新后应保持最新状态，不存在延迟回写旧快照
+        service.IsOnUiThreadCheck = () => true;
+        game2.Tags.Value!.Remove("校园");
+        await service.GetCategoryGroupsAsync();
+        Category? finalTag = service.GetCategory(boundTagCategory.Id);
+        Assert.That(finalTag?.GalgamesX, Is.EquivalentTo(new[] { game1 }));
+    }
+
+    [Test]
+    public async Task IneligibleStaffEntries_DoNotTriggerRepeatedVirtualRefreshes()
+    {
+        Galgame game = new("Game1");
+        Staff blankNameStaff = new() { JapaneseName = "   " };
+        blankNameStaff.AddGame(game, [Career.Painter]);
+
+        Mock<IStaffService> staffService = new();
+        staffService.Setup(x => x.GetStaffs()).Returns(() => [blankNameStaff]);
+
+        var galgamesReadCount = 0;
+        GalgameCollectionService.SetupGet(x => x.Galgames).Returns(() =>
+        {
+            galgamesReadCount++;
+            return new ObservableCollection<Galgame> { game };
+        });
+
+        CategoryService service = CreateService(staffService: staffService.Object);
+        await service.Init();
+        int readsAfterInit = galgamesReadCount;
+
+        for (var i = 0; i < 5; i++)
+        {
+            _ = service.GetGroup(CategoryDerivationHelper.StaffGroupId);
+            _ = service.GetCategory(blankNameStaff.Id);
+        }
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(service.StaffGroup.Categories, Is.Empty);
+            Assert.That(galgamesReadCount, Is.EqualTo(readsAfterInit));
+        });
+    }
 }

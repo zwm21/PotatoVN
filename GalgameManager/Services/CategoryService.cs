@@ -22,6 +22,7 @@ public class CategoryService : ICategoryService
     private readonly Category[] _statusCategory = new Category[6];
     private bool _isInit;
     private volatile bool _staffRegistryPrimed;
+    internal Func<bool> IsOnUiThreadCheck { get; set; } = () => UiThreadInvokeHelper.IsOnUiThread;
     private long _virtualDirtyVersion = 1;
     private long _virtualSyncedVersion;
     private readonly HashSet<Guid> _knownVirtualCategoryIds = [];
@@ -852,7 +853,9 @@ public class CategoryService : ICategoryService
     public bool IsInCategoryGroup(Category category, CategoryGroupType type)
     {
         lock (_virtualLock)
-            return _categoryGroups.Any(g => g.Type == type && g.Categories.Contains(category));
+            return _categoryGroups.Any(g => g.Type == type &&
+                (g.Categories.Contains(category) ||
+                 (IsVirtualGroup(g) && category.IsVirtual && g.Categories.Any(c => c.Id == category.Id))));
     }
 
     private static bool IsVirtualGroup(CategoryGroup group) =>
@@ -973,27 +976,36 @@ public class CategoryService : ICategoryService
     private void EnsureVirtualGroupsUpToDate()
     {
         if (!_isInit) return;
-        bool needStaffInitSync = _staffService is not null
-                                 && ((!_staffRegistryPrimed && _staffService.GetStaffs().Count > 0)
-                                     || (_staffGroup is { Categories.Count: 0 }
-                                         && _staffService.GetStaffs().Any(s => s.Games.Count > 0)));
-        if (Volatile.Read(ref _virtualSyncedVersion) != Volatile.Read(ref _virtualDirtyVersion) || needStaffInitSync)
+        if (Volatile.Read(ref _virtualSyncedVersion) != Volatile.Read(ref _virtualDirtyVersion) || NeedsStaffSync())
             RefreshVirtualGroups();
     }
+
+    private bool NeedsStaffSync()
+    {
+        if (_staffService is null) return false;
+        if (_staffRegistryPrimed && _staffGroup is not { Categories.Count: 0 }) return false;
+
+        List<Staff> staffs = _staffService.GetStaffs();
+        if (!_staffRegistryPrimed && staffs.Count > 0) return true;
+        return _staffGroup is { Categories.Count: 0 } && staffs.Any(IsEligibleStaff);
+    }
+
+    private bool IsEligibleStaff(Staff staff) =>
+        !string.IsNullOrWhiteSpace(staff.Name)
+        && SnapshotCollection(staff.Games).Any(g => g?.Game is not null);
 
     private void RefreshVirtualGroups()
     {
         List<Category> notifyCategories = [];
-        List<VirtualCategoryUiUpdate> uiUpdates = [];
         lock (_virtualLock)
         {
             // 先捕获版本号再读取游戏快照，避免刷新期间的并发变更被同步完成后的写回覆盖
             long targetVersion = Volatile.Read(ref _virtualDirtyVersion);
             List<Galgame> games = SnapshotCollection(_galgameService.Galgames);
-            bool hasNewVirtualIds = RefreshReleaseYearGroup(games, uiUpdates, notifyCategories);
-            hasNewVirtualIds |= RefreshTagGroup(games, uiUpdates, notifyCategories);
-            hasNewVirtualIds |= RefreshPlayTimeGroup(games, uiUpdates, notifyCategories);
-            hasNewVirtualIds |= RefreshStaffGroup(out bool staffInitClean, uiUpdates, notifyCategories);
+            bool hasNewVirtualIds = RefreshReleaseYearGroup(games, notifyCategories);
+            hasNewVirtualIds |= RefreshTagGroup(games, notifyCategories);
+            hasNewVirtualIds |= RefreshPlayTimeGroup(games, notifyCategories);
+            hasNewVirtualIds |= RefreshStaffGroup(out bool staffInitClean, notifyCategories);
 
             // 在释放 _virtualLock 且置位已同步/已预热前迁移历史冲突副本，
             // 避免并发线程在已注册新虚拟 ID 后、迁移尚未完成前将其误判并从持久化组剥离。
@@ -1007,19 +1019,9 @@ public class CategoryService : ICategoryService
 
         foreach (Category category in notifyCategories)
             category.NotifyGalgamesChanged();
-
-        if (uiUpdates.Count > 0)
-        {
-            UiThreadInvokeHelper.Invoke(() =>
-            {
-                foreach (VirtualCategoryUiUpdate update in uiUpdates)
-                    ApplyVirtualCategoryUpdate(update);
-            });
-        }
     }
 
-    private bool RefreshReleaseYearGroup(List<Galgame> games,
-        List<VirtualCategoryUiUpdate> uiUpdates, List<Category> notifyCategories)
+    private bool RefreshReleaseYearGroup(List<Galgame> games, List<Category> notifyCategories)
     {
         Dictionary<int, List<Galgame>> yearBuckets = new();
         List<Galgame> unknownYearGames = [];
@@ -1058,11 +1060,10 @@ public class CategoryService : ICategoryService
                 CategoryDerivationHelper.SelectRepresentativeImage(unknownYearGames)));
         }
 
-        return SyncVirtualGroup(_releaseYearGroup, specs, uiUpdates, notifyCategories);
+        return SyncVirtualGroup(_releaseYearGroup, specs, notifyCategories);
     }
 
-    private bool RefreshTagGroup(List<Galgame> games,
-        List<VirtualCategoryUiUpdate> uiUpdates, List<Category> notifyCategories)
+    private bool RefreshTagGroup(List<Galgame> games, List<Category> notifyCategories)
     {
         Dictionary<string, List<Galgame>> buckets = new(StringComparer.Ordinal);
         foreach (Galgame game in games)
@@ -1088,11 +1089,10 @@ public class CategoryService : ICategoryService
                 kv.Value,
                 CategoryDerivationHelper.SelectRepresentativeImage(kv.Value)))
             .ToList();
-        return SyncVirtualGroup(_tagGroup, specs, uiUpdates, notifyCategories);
+        return SyncVirtualGroup(_tagGroup, specs, notifyCategories);
     }
 
-    private bool RefreshPlayTimeGroup(List<Galgame> games,
-        List<VirtualCategoryUiUpdate> uiUpdates, List<Category> notifyCategories)
+    private bool RefreshPlayTimeGroup(List<Galgame> games, List<Category> notifyCategories)
     {
         Dictionary<PlayTimeBucket, List<Galgame>> buckets = new();
         foreach (PlayTimeBucket bucket in Enum.GetValues<PlayTimeBucket>())
@@ -1111,16 +1111,15 @@ public class CategoryService : ICategoryService
                 buckets[bucket],
                 CategoryDerivationHelper.SelectRepresentativeImage(buckets[bucket])))
             .ToList();
-        return SyncVirtualGroup(_playTimeGroup, specs, uiUpdates, notifyCategories);
+        return SyncVirtualGroup(_playTimeGroup, specs, notifyCategories);
     }
 
-    private bool RefreshStaffGroup(out bool staffInitClean,
-        List<VirtualCategoryUiUpdate> uiUpdates, List<Category> notifyCategories)
+    private bool RefreshStaffGroup(out bool staffInitClean, List<Category> notifyCategories)
     {
         staffInitClean = false;
         if (_staffService is null)
         {
-            return SyncVirtualGroup(_staffGroup, [], uiUpdates, notifyCategories);
+            return SyncVirtualGroup(_staffGroup, [], notifyCategories);
         }
 
         const string defaultStaffAvatar = "ms-appx:///Assets/Pictures/Akkarin.webp";
@@ -1132,24 +1131,25 @@ public class CategoryService : ICategoryService
         foreach (Staff staff in staffs)
         {
             hasNewStaffIds |= RegisterVirtualCategoryId(staff.Id);
+            if (string.IsNullOrWhiteSpace(staff.Name)) continue;
             List<StaffGame> staffGames = SnapshotCollection(staff.Games);
-            if (staffGames.Count == 0 || string.IsNullOrWhiteSpace(staff.Name)) continue;
-            List<Galgame> games = staffGames.Select(g => g.Game).Where(g => g is not null).Distinct().ToList();
+            if (staffGames.Count == 0) continue;
+            List<Galgame> games = staffGames.Select(g => g?.Game).OfType<Galgame>().Distinct().ToList();
             if (games.Count == 0) continue;
             var imagePath = !string.IsNullOrEmpty(staff.ImagePath) ? staff.ImagePath : defaultStaffAvatar;
             specs.Add(new VirtualCategorySpec(staff.Id, staff.Name!, games, imagePath));
         }
-        return SyncVirtualGroup(_staffGroup, specs, uiUpdates, notifyCategories) || hasNewStaffIds;
+        return SyncVirtualGroup(_staffGroup, specs, notifyCategories) || hasNewStaffIds;
     }
 
     private bool SyncVirtualGroup(CategoryGroup? group, List<VirtualCategorySpec> specs,
-        List<VirtualCategoryUiUpdate> uiUpdates, List<Category> notifyCategories)
+        List<Category> notifyCategories)
     {
         if (group is null) return false;
         var hasNewIds = false;
         Dictionary<Guid, Category> existing = group.Categories.ToDictionary(c => c.Id);
         List<Category> next = new(specs.Count);
-        bool isOnUiThread = UiThreadInvokeHelper.IsOnUiThread;
+        bool isOnUiThread = IsOnUiThreadCheck();
 
         foreach (VirtualCategorySpec spec in specs)
         {
@@ -1158,15 +1158,7 @@ public class CategoryService : ICategoryService
             if (!existing.TryGetValue(spec.Id, out Category? category))
             {
                 // 新实例尚未进入群组和 UI 绑定，直接完成属性初始化以免排序读到 DateTime.MinValue
-                category = new Category(spec.Name)
-                {
-                    Id = spec.Id,
-                    IsVirtual = true,
-                    ImagePath = spec.ImagePath,
-                    LastPlayed = lastPlayed,
-                };
-                category.GalgamesX.AddRange(spec.Games);
-                next.Add(category);
+                next.Add(CreateVirtualCategory(spec, lastPlayed));
                 continue;
             }
 
@@ -1175,6 +1167,12 @@ public class CategoryService : ICategoryService
             bool gamesChanged = !AreSameGameList(category.GalgamesX, spec.Games);
             bool imageChanged = !string.Equals(category.ImagePath, spec.ImagePath, StringComparison.Ordinal);
             bool lastPlayedChanged = category.LastPlayed != lastPlayed;
+
+            if (!nameChanged && !gamesChanged && !imageChanged && !lastPlayedChanged)
+            {
+                next.Add(category);
+                continue;
+            }
 
             if (isOnUiThread)
             {
@@ -1187,46 +1185,38 @@ public class CategoryService : ICategoryService
                 if (imageChanged) category.ImagePath = spec.ImagePath;
                 if (lastPlayedChanged) category.LastPlayed = lastPlayed;
                 if (gamesChanged) notifyCategories.Add(category);
+                next.Add(category);
             }
-            else if (nameChanged || gamesChanged || imageChanged || lastPlayedChanged)
+            else
             {
-                // 后台线程不直接就地改动已绑定的集合/属性，打包切换到 UI 线程一次性更新
-                uiUpdates.Add(new VirtualCategoryUiUpdate(
-                    category,
-                    nameChanged ? spec.Name : null,
-                    gamesChanged ? spec.Games : null,
-                    imageChanged ? spec.ImagePath : null,
-                    lastPlayedChanged ? lastPlayed : null));
+                // 后台线程不原地改动可能已被 UI 绑定的实例，也不延迟回写旧快照；
+                // 直接替换新实例以兼顾后台即时一致性与 UI 线程安全。
+                next.Add(CreateVirtualCategory(spec, lastPlayed, category.LastClicked));
             }
-
-            next.Add(category);
         }
 
         group.Categories = next;
         return hasNewIds;
     }
 
-    private static void ApplyVirtualCategoryUpdate(VirtualCategoryUiUpdate update)
+    private static Category CreateVirtualCategory(VirtualCategorySpec spec, DateTime lastPlayed,
+        DateTime lastClicked = default)
     {
-        if (update.Games is { } games)
+        Category category = new(spec.Name)
         {
-            update.Category.GalgamesX.Clear();
-            update.Category.GalgamesX.AddRange(games);
-        }
-        if (update.Name is { } name && !string.Equals(update.Category.Name, name, StringComparison.Ordinal))
-            update.Category.Name = name;
-        if (update.ImagePath is { } imagePath &&
-            !string.Equals(update.Category.ImagePath, imagePath, StringComparison.Ordinal))
-            update.Category.ImagePath = imagePath;
-        if (update.LastPlayed is { } lastPlayed && update.Category.LastPlayed != lastPlayed)
-            update.Category.LastPlayed = lastPlayed;
-        if (update.Games is not null)
-            update.Category.NotifyGalgamesChanged();
+            Id = spec.Id,
+            IsVirtual = true,
+            ImagePath = spec.ImagePath,
+            LastPlayed = lastPlayed,
+            LastClicked = lastClicked,
+        };
+        category.GalgamesX.AddRange(spec.Games);
+        return category;
     }
 
-    private static List<T> SnapshotCollection<T>(IEnumerable<T> source)
+    private List<T> SnapshotCollection<T>(IEnumerable<T> source)
     {
-        if (UiThreadInvokeHelper.IsOnUiThread)
+        if (IsOnUiThreadCheck())
             return source is List<T> list ? [.. list] : [.. source];
 
         for (var attempt = 0; attempt < 3; attempt++)
@@ -1254,11 +1244,4 @@ public class CategoryService : ICategoryService
     }
 
     private sealed record VirtualCategorySpec(Guid Id, string Name, List<Galgame> Games, string ImagePath);
-
-    private sealed record VirtualCategoryUiUpdate(
-        Category Category,
-        string? Name,
-        List<Galgame>? Games,
-        string? ImagePath,
-        DateTime? LastPlayed);
 }
