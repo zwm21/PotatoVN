@@ -21,12 +21,35 @@ public class FilterService : IFilterService
     public ObservableCollection<FilterBase> Filters;
     public event Action? OnFilterChanged;
     private readonly ILocalSettingsService _localSettingsService;
+    private readonly Func<IStaffService> _staffServiceProvider;
+    private readonly Func<ICategoryService> _categoryServiceProvider;
+    private readonly Func<IGalgameSourceCollectionService> _sourceServiceProvider;
+    private readonly Func<IGalgameCollectionService> _galgameServiceProvider;
     private readonly SemaphoreSlim _persistLock = new(1, 1);
     private bool _isInitializing;
 
     public FilterService(ILocalSettingsService localSettingsService)
+        : this(
+            localSettingsService,
+            App.GetService<IStaffService>,
+            App.GetService<ICategoryService>,
+            App.GetService<IGalgameSourceCollectionService>,
+            App.GetService<IGalgameCollectionService>)
+    {
+    }
+
+    internal FilterService(
+        ILocalSettingsService localSettingsService,
+        Func<IStaffService> staffServiceProvider,
+        Func<ICategoryService> categoryServiceProvider,
+        Func<IGalgameSourceCollectionService> sourceServiceProvider,
+        Func<IGalgameCollectionService> galgameServiceProvider)
     {
         _localSettingsService = localSettingsService;
+        _staffServiceProvider = staffServiceProvider;
+        _categoryServiceProvider = categoryServiceProvider;
+        _sourceServiceProvider = sourceServiceProvider;
+        _galgameServiceProvider = galgameServiceProvider;
         _localSettingsService.OnSettingChanged += async (key, _) => await OnSettingChangedAsync(key);
         Filters = new ObservableCollection<FilterBase>();
     }
@@ -124,12 +147,12 @@ public class FilterService : IFilterService
             str = str[..(str.LastIndexOf('/') - 1)];
         await Task.Run((async Task() =>
         {
-            IList<Galgame> games = (App.GetService<IGalgameCollectionService>() as GalgameCollectionService)!.Galgames;
-            IEnumerable<CategoryGroup> categoryGroups = await App.GetService<ICategoryService>().GetCategoryGroupsAsync();
-            IStaffService staffService = App.GetService<IStaffService>();
+            IList<Galgame> games = _galgameServiceProvider().Galgames;
+            IEnumerable<CategoryGroup> categoryGroups = await _categoryServiceProvider().GetCategoryGroupsAsync();
+            IStaffService staffService = _staffServiceProvider();
             //Category & 派生过滤维度
             HashSet<string> addedCategories = new();
-            HashSet<string> addedStaffs = new();
+            HashSet<Guid> addedStaffs = new();
             foreach (CategoryGroup categoryGroup in categoryGroups)
             {
                 if (categoryGroup.Type == CategoryGroupType.Tag) continue;
@@ -149,9 +172,9 @@ public class FilterService : IFilterService
                                 result.Add(new PlayTimeFilter(bucket));
                             break;
                         case CategoryGroupType.Staff:
-                            if (addedStaffs.Add(category.Name) &&
+                            if (addedStaffs.Add(category.Id) &&
                                 staffService.GetStaff(category.Id) is { } staff &&
-                                Filters.Any(f => f is StaffFilter sf && sf.Name == staff.Name) == false)
+                                Filters.Any(f => f is StaffFilter sf && sf.Staff.Id == staff.Id) == false)
                                 result.Add(new StaffFilter(staff));
                             break;
                         default:
@@ -198,7 +221,8 @@ public class FilterService : IFilterService
                 => leftCategory.Category.Id == rightCategory.Category.Id || left.Name == right.Name,
             SourceFilter leftSource when right is SourceFilter rightSource
                 => leftSource.Source.Id == rightSource.Source.Id || leftSource.Source.Url == rightSource.Source.Url,
-            StaffFilter => left.Name == right.Name,
+            StaffFilter leftStaff when right is StaffFilter rightStaff
+                => leftStaff.Staff.Id == rightStaff.Staff.Id,
             ReleaseYearFilter leftYear when right is ReleaseYearFilter rightYear
                 => leftYear.Year == rightYear.Year,
             PlayTimeFilter leftPlayTime when right is PlayTimeFilter rightPlayTime
@@ -282,10 +306,11 @@ public class FilterService : IFilterService
                 Extra = sourceFilter.Source.Url,
                 Revert = filter.Revert,
             },
-            StaffFilter => new PersistedFilter
+            StaffFilter staffFilter => new PersistedFilter
             {
                 Type = StaffFilterType,
-                Name = filter.Name,
+                Name = staffFilter.Name,
+                Id = staffFilter.Staff.Id,
                 Revert = filter.Revert,
             },
             ReleaseYearFilter releaseYearFilter => new PersistedFilter
@@ -306,7 +331,7 @@ public class FilterService : IFilterService
         };
     }
 
-    private static FilterBase? CreateFilter(PersistedFilter persistedFilter)
+    private FilterBase? CreateFilter(PersistedFilter persistedFilter)
     {
         return persistedFilter.Type switch
         {
@@ -323,9 +348,9 @@ public class FilterService : IFilterService
         };
     }
 
-    private static FilterBase? CreateCategoryFilter(PersistedFilter persistedFilter)
+    private FilterBase? CreateCategoryFilter(PersistedFilter persistedFilter)
     {
-        ICategoryService categoryService = App.GetService<ICategoryService>();
+        ICategoryService categoryService = _categoryServiceProvider();
         Category? category = persistedFilter.Id is null
             ? null
             : categoryService.GetCategory(persistedFilter.Id.Value);
@@ -333,9 +358,9 @@ public class FilterService : IFilterService
         return category is null ? null : new CategoryFilter(category);
     }
 
-    private static FilterBase? CreateSourceFilter(PersistedFilter persistedFilter)
+    private FilterBase? CreateSourceFilter(PersistedFilter persistedFilter)
     {
-        IGalgameSourceCollectionService sourceService = App.GetService<IGalgameSourceCollectionService>();
+        IGalgameSourceCollectionService sourceService = _sourceServiceProvider();
         Models.Sources.GalgameSourceBase? source = persistedFilter.Id is null
             ? null
             : sourceService.GetGalgameSourceFromId(persistedFilter.Id.Value);
@@ -343,13 +368,15 @@ public class FilterService : IFilterService
         return source is null ? null : new SourceFilter(source);
     }
 
-    private static FilterBase? CreateStaffFilter(PersistedFilter persistedFilter)
+    private FilterBase? CreateStaffFilter(PersistedFilter persistedFilter)
     {
-        if (string.IsNullOrWhiteSpace(persistedFilter.Name)) return null;
+        if (persistedFilter.Id is null && string.IsNullOrWhiteSpace(persistedFilter.Name)) return null;
 
-        IStaffService staffService = App.GetService<IStaffService>();
-        Staff? staff = staffService.GetStaff(persistedFilter.Id)
-                       ?? staffService.GetStaffs().FirstOrDefault(s => s.Name == persistedFilter.Name);
+        IStaffService staffService = _staffServiceProvider();
+        // 优先按 Id 精确恢复；仅在旧版未保存 Id 时回退名称匹配，避免同名制作人员错配
+        Staff? staff = persistedFilter.Id is { } staffId
+            ? staffService.GetStaff(staffId)
+            : staffService.GetStaffs().FirstOrDefault(s => s.Name == persistedFilter.Name);
         return staff is null ? null : new StaffFilter(staff);
     }
 

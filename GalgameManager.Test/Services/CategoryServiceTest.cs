@@ -629,4 +629,157 @@ public class CategoryServiceTest : ServiceTestBase
             Assert.That(Database.GetCollection<Category>("category").FindById(virtual2024.Id), Is.Null);
         });
     }
+
+    [Test]
+    public async Task AddCategoryToGroup_AndSave_RejectVirtualCategories_AndKeepStaleReferencesProtected()
+    {
+        Galgame game = new("Game1")
+        {
+            ReleaseDate = new DateTime(2024, 1, 1),
+            Tags = new ObservableCollection<string> { "校园" },
+        };
+        GalgameCollectionService.SetupGet(x => x.Galgames).Returns([game]);
+        CategoryService service = CreateService();
+        await service.GetCategoryGroupsAsync();
+
+        Category virtualTag = service.TagGroup.Categories.Single();
+        Category shallowClone = virtualTag.ShallowClone();
+        Category deepClone = virtualTag.DeepClone();
+        CategoryGroup custom = service.AddCategoryGroup("自定义");
+
+        // 1. AddCategoryToGroup 拒绝虚拟分类实例及其浅/深克隆
+        service.AddCategoryToGroup(custom, virtualTag);
+        service.AddCategoryToGroup(custom, shallowClone);
+        service.AddCategoryToGroup(custom, deepClone);
+
+        // 2. 即使外部直接塞进组集合再调用 Save(categoryGroup)，也会被过滤且不落库
+        custom.Categories.Add(virtualTag);
+        service.Save(categoryGroup: custom);
+
+        CategoryGroup? persistedCustom = Database.GetCollection<CategoryGroup>("category_group").FindById(custom.Id);
+        Assert.Multiple(() =>
+        {
+            Assert.That(custom.Categories, Is.Empty);
+            Assert.That(persistedCustom?.GetLoadedCategoryIds(), Is.Empty);
+            Assert.That(Database.GetCollection<Category>("category").FindById(virtualTag.Id), Is.Null);
+        });
+
+        // 3. 当虚拟分类因游戏数据变化离开虚拟组后，旧引用仍保持虚拟身份保护
+        game.Tags.Value!.Clear();
+        await service.GetCategoryGroupsAsync();
+        Assert.That(service.TagGroup.Categories, Is.Empty);
+
+        service.AddCategoryToGroup(custom, virtualTag);
+        service.Save(category: virtualTag);
+        Assert.Multiple(() =>
+        {
+            Assert.That(service.IsVirtualCategory(virtualTag), Is.True);
+            Assert.That(custom.Categories, Is.Empty);
+            Assert.That(Database.GetCollection<Category>("category").FindById(virtualTag.Id), Is.Null);
+        });
+    }
+
+    [Test]
+    public async Task LegacyPersistedCategoryWithVirtualIdCollision_RemainsEditableAndDeletable()
+    {
+        Guid collidedId = CategoryDerivationHelper.GetTagCategoryId("校园");
+        Category leaked = new("校园(旧副本)") { Id = collidedId };
+        CategoryGroup customGroup = new("自定义", CategoryGroupType.Custom);
+        customGroup.Categories.Add(leaked);
+        Database.GetCollection<Category>("category").Upsert(leaked);
+        Database.GetCollection<CategoryGroup>("category_group").Upsert(customGroup);
+
+        Galgame game = new("Game1") { Tags = new ObservableCollection<string> { "校园" } };
+        GalgameCollectionService.SetupGet(x => x.Galgames).Returns([game]);
+        CategoryService service = CreateService();
+        await service.GetCategoryGroupsAsync();
+
+        Category virtualTag = service.TagGroup.Categories.Single();
+        CategoryGroup restoredCustom = service.GetGroup(customGroup.Id)!;
+        Category persistedCopy = restoredCustom.Categories.Single();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(persistedCopy, Is.Not.SameAs(virtualTag));
+            Assert.That(service.IsVirtualCategory(virtualTag), Is.True);
+            Assert.That(service.IsVirtualCategory(persistedCopy), Is.False);
+        });
+
+        service.DeleteCategory(persistedCopy);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(restoredCustom.Categories, Is.Empty);
+            Assert.That(Database.GetCollection<Category>("category").FindById(collidedId), Is.Null);
+            Assert.That(service.TagGroup.Categories, Does.Contain(virtualTag));
+        });
+    }
+
+    [Test]
+    public async Task PvnStyleReleaseDateAndTagMutations_WithoutGalgameMutated_InvalidateVirtualGroups()
+    {
+        Galgame game = new("Game")
+        {
+            ReleaseDate = new DateTime(2020, 1, 1),
+            Tags = new ObservableCollection<string> { "旧标签" },
+        };
+        GalgameCollectionService.SetupGet(x => x.Galgames).Returns([game]);
+        CategoryService service = CreateService();
+        await service.Init();
+
+        // 模拟 PVN 同步路径：整体替换 ReleaseDate + 原地修改 Tags，不发 GalgameMutated，不改 TotalPlayTime
+        game.ReleaseDate = new DateTime(2024, 8, 1);
+        game.Tags.Value!.Clear();
+        game.Tags.Value.Add("新标签");
+
+        // 直接通过走 EnsureVirtualGroupsUpToDate 的查询接口读取，不调用 GetCategoryGroupsAsync
+        Category? y2024 = service.GetCategory(CategoryDerivationHelper.GetReleaseYearCategoryId(2024));
+        Category? y2020 = service.GetCategory(CategoryDerivationHelper.GetReleaseYearCategoryId(2020));
+        Category? newTag = service.GetCategory(CategoryDerivationHelper.GetTagCategoryId("新标签"));
+        Category? oldTag = service.GetCategory(CategoryDerivationHelper.GetTagCategoryId("旧标签"));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(y2024?.GalgamesX, Is.EquivalentTo(new[] { game }));
+            Assert.That(y2020, Is.Null);
+            Assert.That(newTag?.GalgamesX, Is.EquivalentTo(new[] { game }));
+            Assert.That(oldTag, Is.Null);
+        });
+    }
+
+    [Test]
+    public async Task RefreshVirtualGroups_ConcurrentMutationDuringSnapshot_DoesNotLoseDirtyVersion()
+    {
+        Galgame game = new("Game") { Tags = new ObservableCollection<string> { "初始" } };
+        GalgameCollectionService.SetupGet(x => x.Galgames).Returns([game]);
+        bool injectConcurrentMutation = false;
+        Mock<IStaffService> staffService = new();
+        staffService.Setup(x => x.GetStaffs()).Returns(() =>
+        {
+            if (injectConcurrentMutation)
+            {
+                injectConcurrentMutation = false;
+                // 在 RefreshVirtualGroups 已读取游戏快照后、写回同步版本号前模拟并发修改并置脏
+                game.Tags.Value!.Add("并发标签");
+            }
+            return [];
+        });
+
+        CategoryService service = CreateService(staffService: staffService.Object);
+        await service.Init();
+
+        game.Tags.Value!.Add("第一次修改");
+        injectConcurrentMutation = true;
+
+        // 触发第一次刷新（快照仅含 "初始" 与 "第一次修改"，刷新尾声注入 "并发标签"）
+        Category? first = service.GetCategory(CategoryDerivationHelper.GetTagCategoryId("第一次修改"));
+        // 若存在丢脏窗口，此次查询会误判干净并返回 null
+        Category? concurrent = service.GetCategory(CategoryDerivationHelper.GetTagCategoryId("并发标签"));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(first?.GalgamesX, Is.EquivalentTo(new[] { game }));
+            Assert.That(concurrent?.GalgamesX, Is.EquivalentTo(new[] { game }));
+        });
+    }
 }

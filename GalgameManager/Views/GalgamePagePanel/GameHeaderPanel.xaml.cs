@@ -29,8 +29,6 @@ public partial class GameHeaderPanel
     public string PrimaryTitleText => GetTitleText(PrimaryTitleType);
     public string SecondaryTitleText => GetTitleText(SecondaryTitleType);
     public Visibility IsSecondaryTitleVisible => string.IsNullOrEmpty(SecondaryTitleText) ? Visibility.Collapsed : Visibility.Visible;
-    public Visibility ReleaseDateLinkVisibility => CategoryDerivationHelper.TryGetReleaseYear(Game).HasValue ? Visibility.Visible : Visibility.Collapsed;
-    public Visibility ReleaseDateTextVisibility => CategoryDerivationHelper.TryGetReleaseYear(Game).HasValue ? Visibility.Collapsed : Visibility.Visible;
     private DisplayName PrimaryTitleType { get; set; }
     private DisplayName SecondaryTitleType { get; set; }
 

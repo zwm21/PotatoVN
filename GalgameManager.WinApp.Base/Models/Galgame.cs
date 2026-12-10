@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.Collections.Specialized;
 using System.IO;
 using System.Linq;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -108,6 +109,7 @@ public partial class Galgame : ObservableObject, IDisplayableGameObject
     private bool _legacyRunAsAdmin; // 旧版游戏级管理员运行设置
     private bool _legacyRunInLocaleEmulator; // 旧版游戏级转区运行设置
     private bool _legacyHighDpi; // 旧版游戏级高DPI设置
+    private ObservableCollection<string>? _subscribedTagsCollection;
 
     public bool PvnUpdate { get; set; } //是否需要更新
     public PvnUploadProperties PvnUploadProperties { get; set; } // 要更新到Pvn的属性
@@ -319,6 +321,7 @@ public partial class Galgame : ObservableObject, IDisplayableGameObject
         _engine.OnValueChanged += HandleEngineValueChanged;
         _releaseDate.OnValueChanged += HandleReleaseDateValueChanged;
         _tags.OnValueChanged += HandleTagsValueChanged;
+        RebindTagsCollection(_tags.Value);
     }
 
     /// <summary>
@@ -666,9 +669,18 @@ public partial class Galgame : ObservableObject, IDisplayableGameObject
     partial void OnReleaseDateChanging(LockableProperty<DateTime>? oldValue, LockableProperty<DateTime> newValue) =>
         RebindLockableProperty(oldValue, newValue, HandleReleaseDateValueChanged);
 
+    partial void OnReleaseDateChanged(LockableProperty<DateTime> value) =>
+        GalPropertyChanged?.Invoke(this, nameof(ReleaseDate), value);
+
     partial void OnTagsChanging(LockableProperty<ObservableCollection<string>>? oldValue,
-        LockableProperty<ObservableCollection<string>> newValue) =>
+        LockableProperty<ObservableCollection<string>> newValue)
+    {
         RebindLockableProperty(oldValue, newValue, HandleTagsValueChanged);
+        RebindTagsCollection(newValue?.Value);
+    }
+
+    partial void OnTagsChanged(LockableProperty<ObservableCollection<string>> value) =>
+        GalPropertyChanged?.Invoke(this, nameof(Tags), value);
 
     // 提取为具名方法（而非lambda）以保证事件解绑按委托相等性命中：
     // 构造函数绑定初始实例与RebindLockableProperty解绑旧实例必须使用同一方法
@@ -681,8 +693,24 @@ public partial class Galgame : ObservableObject, IDisplayableGameObject
     private void HandleReleaseDateValueChanged(DateTime _) =>
         GalPropertyChanged?.Invoke(this, nameof(ReleaseDate), ReleaseDate);
 
-    private void HandleTagsValueChanged(ObservableCollection<string>? _) =>
+    private void HandleTagsValueChanged(ObservableCollection<string>? newValue)
+    {
+        RebindTagsCollection(newValue);
         GalPropertyChanged?.Invoke(this, nameof(Tags), Tags);
+    }
+
+    private void HandleTagsCollectionChanged(object? sender, NotifyCollectionChangedEventArgs e) =>
+        GalPropertyChanged?.Invoke(this, nameof(Tags), Tags);
+
+    private void RebindTagsCollection(ObservableCollection<string>? newCollection)
+    {
+        if (ReferenceEquals(_subscribedTagsCollection, newCollection)) return;
+        if (_subscribedTagsCollection is not null)
+            _subscribedTagsCollection.CollectionChanged -= HandleTagsCollectionChanged;
+        _subscribedTagsCollection = newCollection;
+        if (_subscribedTagsCollection is not null)
+            _subscribedTagsCollection.CollectionChanged += HandleTagsCollectionChanged;
+    }
 
     private static void RebindLockableProperty<T>(LockableProperty<T>? oldValue, LockableProperty<T> newValue, Action<T?> handler)
     {

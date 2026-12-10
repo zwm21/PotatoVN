@@ -25,10 +25,11 @@ public static class CategoryDerivationHelper
             or CategoryGroupType.PlayTime
             or CategoryGroupType.Staff;
 
-    public static int? TryGetReleaseYear(Galgame? game)
+    public static int? TryGetReleaseYear(Galgame? game) =>
+        game is null ? null : TryGetReleaseYear(game.ReleaseDate.Value);
+
+    public static int? TryGetReleaseYear(DateTime releaseDate)
     {
-        if (game is null) return null;
-        DateTime releaseDate = game.ReleaseDate.Value;
         // DateTime.MinValue、年份为1（仅月日占位）及 DateTimeExtensions.ToDateTime 失败哨兵 1900-01-01 均视为无有效发售年份
         if (releaseDate == DateTime.MinValue || releaseDate.Year <= 1 || releaseDate.Date == FallbackSentinelDate)
             return null;

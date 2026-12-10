@@ -18,6 +18,7 @@
         <converters:BoolToVisibilityConverter x:Key="BoolToVisibilityConverter" />
         <converter:ImagePathConverter x:Key="ImagePathConverter"/>
         <converter:DefaultStringToVisibilityConverter x:Key="DefaultStringToVisibilityConverter" />
+        <converter:ReleaseDateToVisibilityConverter x:Key="ReleaseDateToVisibilityConverter" />
     </UserControl.Resources>
 
     <Grid x:Name="ContentRoot">
@@ -97,11 +98,13 @@
                             <HyperlinkButton Content="{x:Bind Game.ReleaseDate.Value, Mode=OneWay, FallbackValue={},
                                     Converter={StaticResource DateTimeToStringConverter}}"
                                              Click="ClickReleaseDate" Padding="0" Margin="0"
-                                             Visibility="{x:Bind ReleaseDateLinkVisibility, Mode=OneWay}" />
+                                             Visibility="{x:Bind Game.ReleaseDate.Value, Mode=OneWay, FallbackValue=Collapsed,
+                                    Converter={StaticResource ReleaseDateToVisibilityConverter}}" />
                             <TextBlock Style="{ThemeResource BodyTextBlockStyle}"
                                        Text="{x:Bind Game.ReleaseDate.Value, Mode=OneWay, FallbackValue={},
                                     Converter={StaticResource DateTimeToStringConverter}}"
-                                       Visibility="{x:Bind ReleaseDateTextVisibility, Mode=OneWay}" />
+                                       Visibility="{x:Bind Game.ReleaseDate.Value, Mode=OneWay, FallbackValue=Visible,
+                                    Converter={StaticResource ReleaseDateToVisibilityConverter}, ConverterParameter=false}" />
                         </StackPanel>
                         <!-- 预计游玩时长 -->
                         <StackPanel x:Name="PlayTimePanel" Style="{StaticResource KeyValue}" 

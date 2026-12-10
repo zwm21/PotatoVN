@@ -13,6 +13,8 @@ public partial class Category : ObservableObject
     public string Name { get; set; }= string.Empty;
     [BsonId] public Guid Id { get; set; } = Guid.NewGuid();
     [BsonIgnore] public List<Galgame> GalgamesX { get; }= new();
+    /// <summary>运行时虚拟分类标记，不参与持久化；保证离开虚拟组后的旧引用或浅克隆仍受保护。</summary>
+    [JsonIgnore][BsonIgnore] public bool IsVirtual { get; internal set; }
     [JsonIgnore][BsonIgnore] public int GamesCount => GalgamesX.Count;
     [JsonIgnore][BsonIgnore] public string DisplayCountText => $"×{GalgamesX.Count}";
     [ObservableProperty] private string _imagePath = string.Empty;
