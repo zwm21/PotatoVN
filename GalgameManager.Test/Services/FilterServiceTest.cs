@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using GalgameManager.Contracts.Services;
 using GalgameManager.Enums;
+using GalgameManager.Helpers;
 using GalgameManager.Models;
 using GalgameManager.Models.Filters;
 using GalgameManager.Services;
@@ -144,6 +145,90 @@ public class FilterServiceTest : ServiceTestBase
         {
             Assert.That(service.GetFilters().OfType<StaffFilter>(), Is.Empty);
             Assert.That(persistedAfterInit, Is.Empty);
+        });
+    }
+
+    [Test]
+    public async Task RestoreFilters_DeletedCustomCategoryWithSameNameAsVirtual_DoesNotFallbackToVirtualCategory()
+    {
+        await Settings.SaveSettingAsync(KeyValues.KeepFilters, true);
+        await Settings.SaveSettingAsync(KeyValues.DisplayVirtualGame, true);
+
+        Category virtual2024 = new("2024") { Id = CategoryDerivationHelper.GetReleaseYearCategoryId(2024) };
+        Mock<ICategoryService> categoryService = new();
+        categoryService.Setup(x => x.GetCategory(It.IsAny<Guid>())).Returns((Category?)null);
+        categoryService.Setup(x => x.GetCategory("2024")).Returns(virtual2024);
+        categoryService.Setup(x => x.IsVirtualCategory(virtual2024)).Returns(true);
+
+        var rawFilters = new[]
+        {
+            new { Type = "Category", Name = "2024", Id = (Guid?)Guid.NewGuid(), Extra = (string?)null, Revert = false },
+        };
+        await Settings.SaveSettingAsync(KeyValues.Filters, rawFilters);
+
+        Mock<IStaffService> staffService = new();
+        Mock<IGalgameSourceCollectionService> sourceService = new();
+        FilterService service = CreateFilterService(staffService.Object, categoryService.Object, sourceService.Object);
+        await service.InitAsync();
+
+        Assert.That(service.GetFilters().OfType<CategoryFilter>(), Is.Empty);
+    }
+
+    [Test]
+    public void CreateCategoryNavigationFilter_MapsVirtualCategoriesToDedicatedFilters_AndPreservesCustom()
+    {
+        Galgame game = new("Game1")
+        {
+            ReleaseDate = new DateTime(2024, 5, 1),
+            TotalPlayTime = 180,
+            Tags = new ObservableCollection<string> { "校园" },
+        };
+        Staff staff = new() { JapaneseName = "画师甲" };
+        staff.AddGame(game, [Career.Painter]);
+
+        Category virtualTag = new("校园") { Id = CategoryDerivationHelper.GetTagCategoryId("校园") };
+        Category virtualYear = new("2024") { Id = CategoryDerivationHelper.GetReleaseYearCategoryId(2024) };
+        Category virtualPlayTime = new("2-10h")
+        {
+            Id = CategoryDerivationHelper.GetPlayTimeBucketCategoryId(PlayTimeBucket.From2To10Hours)
+        };
+        Category virtualStaff = new("画师甲") { Id = staff.Id };
+        Category custom2024 = new("2024");
+
+        Mock<ICategoryService> categoryService = new();
+        categoryService.Setup(x => x.IsVirtualCategory(It.IsAny<Category>()))
+            .Returns((Category c) => c != custom2024);
+        categoryService.Setup(x => x.IsInCategoryGroup(virtualTag, CategoryGroupType.Tag)).Returns(true);
+        categoryService.Setup(x => x.IsInCategoryGroup(virtualYear, CategoryGroupType.ReleaseYear)).Returns(true);
+        categoryService.Setup(x => x.IsInCategoryGroup(virtualPlayTime, CategoryGroupType.PlayTime)).Returns(true);
+        categoryService.Setup(x => x.IsInCategoryGroup(virtualStaff, CategoryGroupType.Staff)).Returns(true);
+
+        Mock<IStaffService> staffService = new();
+        staffService.Setup(x => x.GetStaff(staff.Id)).Returns(staff);
+
+        FilterBase tagFilter = NavigationHelper.CreateCategoryNavigationFilter(
+            virtualTag, null, categoryService.Object, staffService.Object);
+        FilterBase yearFilter = NavigationHelper.CreateCategoryNavigationFilter(
+            virtualYear, null, categoryService.Object, staffService.Object);
+        FilterBase playTimeFilter = NavigationHelper.CreateCategoryNavigationFilter(
+            virtualPlayTime, null, categoryService.Object, staffService.Object);
+        FilterBase staffFilter = NavigationHelper.CreateCategoryNavigationFilter(
+            virtualStaff, null, categoryService.Object, staffService.Object);
+        FilterBase customFilter = NavigationHelper.CreateCategoryNavigationFilter(
+            custom2024, null, categoryService.Object, staffService.Object);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(tagFilter, Is.TypeOf<TagFilter>());
+            Assert.That(tagFilter.Name, Is.EqualTo("校园"));
+            Assert.That(yearFilter, Is.TypeOf<ReleaseYearFilter>());
+            Assert.That(((ReleaseYearFilter)yearFilter).Year, Is.EqualTo(2024));
+            Assert.That(playTimeFilter, Is.TypeOf<PlayTimeFilter>());
+            Assert.That(((PlayTimeFilter)playTimeFilter).Bucket, Is.EqualTo(PlayTimeBucket.From2To10Hours));
+            Assert.That(staffFilter, Is.TypeOf<StaffFilter>());
+            Assert.That(((StaffFilter)staffFilter).Staff.Id, Is.EqualTo(staff.Id));
+            Assert.That(customFilter, Is.TypeOf<CategoryFilter>());
+            Assert.That(((CategoryFilter)customFilter).Category, Is.SameAs(custom2024));
         });
     }
 

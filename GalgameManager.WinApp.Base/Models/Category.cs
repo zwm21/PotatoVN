@@ -10,7 +10,7 @@ namespace GalgameManager.Models;
 public partial class Category : ObservableObject
 {
     public event Action? OnGalgamesChanged;
-    public string Name { get; set; }= string.Empty;
+    [ObservableProperty] private string _name = string.Empty;
     [BsonId] public Guid Id { get; set; } = Guid.NewGuid();
     [BsonIgnore] public List<Galgame> GalgamesX { get; }= new();
     /// <summary>运行时虚拟分类标记，不参与持久化；保证离开虚拟组后的旧引用或浅克隆仍受保护。</summary>

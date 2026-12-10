@@ -145,41 +145,73 @@ public class FilterService : IFilterService
         List<FilterBase> result = new();
         if (str.Contains('/'))
             str = str[..(str.LastIndexOf('/') - 1)];
-        await Task.Run((async Task() =>
+
+        // 先刷新并快照 UI 线程管理的集合，避免后台 Task.Run 直接枚举引发跨线程集合修改竞争
+        IEnumerable<CategoryGroup> categoryGroups = await _categoryServiceProvider().GetCategoryGroupsAsync();
+        List<(CategoryGroupType Type, List<Category> Categories)> groupSnapshots = [];
+        List<string> allTags = [];
+        List<FilterBase> activeFilters = [];
+        IStaffService staffService = _staffServiceProvider();
+        Dictionary<Guid, Staff> staffMap = [];
+
+        await UiThreadInvokeHelper.RunOnUiThreadAsync(() =>
         {
-            IList<Galgame> games = _galgameServiceProvider().Galgames;
-            IEnumerable<CategoryGroup> categoryGroups = await _categoryServiceProvider().GetCategoryGroupsAsync();
-            IStaffService staffService = _staffServiceProvider();
-            //Category & 派生过滤维度
-            HashSet<string> addedCategories = new();
-            HashSet<Guid> addedStaffs = new();
             foreach (CategoryGroup categoryGroup in categoryGroups)
             {
                 if (categoryGroup.Type == CategoryGroupType.Tag) continue;
-                foreach (Category category in categoryGroup.Categories)
+                List<Category> categories = [.. categoryGroup.Categories];
+                if (categoryGroup.Type == CategoryGroupType.Staff)
+                {
+                    foreach (Category category in categories)
+                    {
+                        if (staffService.GetStaff(category.Id) is { } staff)
+                            staffMap[category.Id] = staff;
+                    }
+                }
+                groupSnapshots.Add((categoryGroup.Type, categories));
+            }
+
+            foreach (Galgame game in _galgameServiceProvider().Galgames)
+            {
+                if (game.Tags.Value is null) continue;
+                foreach (var tag in game.Tags.Value)
+                    allTags.Add(tag);
+            }
+
+            activeFilters = [.. Filters];
+        });
+
+        await Task.Run(() =>
+        {
+            //Category & 派生过滤维度
+            HashSet<string> addedCategories = new();
+            HashSet<Guid> addedStaffs = new();
+            foreach ((CategoryGroupType groupType, List<Category> categories) in groupSnapshots)
+            {
+                foreach (Category category in categories)
                 {
                     if (!category.Name.ContainX(str)) continue;
-                    switch (categoryGroup.Type)
+                    switch (groupType)
                     {
                         case CategoryGroupType.ReleaseYear:
                             int? year = CategoryDerivationHelper.ParseReleaseYearFromCategory(category);
-                            if (Filters.Any(f => f is ReleaseYearFilter ry && ry.Year == year) == false)
+                            if (activeFilters.Any(f => f is ReleaseYearFilter ry && ry.Year == year) == false)
                                 result.Add(new ReleaseYearFilter(year));
                             break;
                         case CategoryGroupType.PlayTime:
                             if (CategoryDerivationHelper.GetPlayTimeBucketFromId(category.Id) is { } bucket &&
-                                Filters.Any(f => f is PlayTimeFilter pt && pt.Bucket == bucket) == false)
+                                activeFilters.Any(f => f is PlayTimeFilter pt && pt.Bucket == bucket) == false)
                                 result.Add(new PlayTimeFilter(bucket));
                             break;
                         case CategoryGroupType.Staff:
                             if (addedStaffs.Add(category.Id) &&
-                                staffService.GetStaff(category.Id) is { } staff &&
-                                Filters.Any(f => f is StaffFilter sf && sf.Staff.Id == staff.Id) == false)
+                                staffMap.TryGetValue(category.Id, out Staff? staff) &&
+                                activeFilters.Any(f => f is StaffFilter sf && sf.Staff.Id == staff.Id) == false)
                                 result.Add(new StaffFilter(staff));
                             break;
                         default:
                             if (addedCategories.Add(category.Name) &&
-                                Filters.Any(f => f is CategoryFilter && f.Name == category.Name) == false)
+                                activeFilters.Any(f => f is CategoryFilter && f.Name == category.Name) == false)
                                 result.Add(new CategoryFilter(category));
                             break;
                     }
@@ -187,16 +219,15 @@ public class FilterService : IFilterService
             }
             //Tags
             HashSet<string> addedTags = new();
-            result.AddRange(from game in games
-                from tag in game.Tags.Value ?? new ObservableCollection<string>()
+            result.AddRange(from tag in allTags
                 where tag.ContainX(str)
                 where addedTags.Add(tag)
                 select new TagFilter(tag));
-            result.RemoveAll(filter => Filters.Any(f => f is TagFilter && f.Name == filter.Name));
+            result.RemoveAll(filter => activeFilters.Any(f => f is TagFilter && f.Name == filter.Name));
             //本地游戏
-            if(Filters.Any(f => f is VirtualGameFilter) == false)
+            if (activeFilters.Any(f => f is VirtualGameFilter) == false)
                 result.Add(new VirtualGameFilter());
-        })!);
+        });
         return result;
     }
 
@@ -354,7 +385,13 @@ public class FilterService : IFilterService
         Category? category = persistedFilter.Id is null
             ? null
             : categoryService.GetCategory(persistedFilter.Id.Value);
-        category ??= persistedFilter.Name is null ? null : categoryService.GetCategory(persistedFilter.Name);
+        if (category is null && persistedFilter.Name is not null)
+        {
+            Category? byName = categoryService.GetCategory(persistedFilter.Name);
+            // 名称回退仅面向历史持久化分类，避免已删除的自定义分类误绑到同名虚拟分类
+            if (byName is not null && !categoryService.IsVirtualCategory(byName))
+                category = byName;
+        }
         return category is null ? null : new CategoryFilter(category);
     }
 

@@ -113,4 +113,17 @@ public class GalgameTest
             Assert.That(gameProps, Does.Contain(nameof(Galgame.ReleaseDate)));
         });
     }
+
+    [Test]
+    public void AssigningNullLockableProperty_DoesNotThrowInRebind()
+    {
+        Galgame game = new("测试游戏");
+        Assert.DoesNotThrow(() =>
+        {
+            game.Tags = null!;
+            game.ReleaseDate = null!;
+            game.Developer = null!;
+            game.Engine = null!;
+        });
+    }
 }

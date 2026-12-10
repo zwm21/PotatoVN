@@ -718,10 +718,10 @@ public partial class Galgame : ObservableObject, IDisplayableGameObject
             _subscribedTagsCollection.CollectionChanged += HandleTagsCollectionChanged;
     }
 
-    private static void RebindLockableProperty<T>(LockableProperty<T>? oldValue, LockableProperty<T> newValue, Action<T?> handler)
+    private static void RebindLockableProperty<T>(LockableProperty<T>? oldValue, LockableProperty<T>? newValue, Action<T?> handler)
     {
         if (oldValue is not null) oldValue.OnValueChanged -= handler;
-        newValue.OnValueChanged += handler;
+        if (newValue is not null) newValue.OnValueChanged += handler;
     }
 
     #endregion

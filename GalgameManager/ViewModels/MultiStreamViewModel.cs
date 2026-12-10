@@ -16,6 +16,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using GalgameManager.MultiStreamPage.Lists;
 using GalgameManager.ViewModels;
+using GalgameManager.WinApp.Base.Models.Filters;
 using LiteDB;
 using Newtonsoft.Json;
 using SourceFilter = GalgameManager.Models.Filters.SourceFilter;
@@ -36,6 +37,7 @@ namespace GalgameManager.ViewModels
         private readonly IGalgameCollectionService _gameService;
         private static IGalgameSourceCollectionService _sourceService = null!;
         private static ICategoryService _categoryService = null!;
+        private static IStaffService? _staffService;
         private readonly INavigationService _navigationService;
         private readonly IFilterService _filterService;
         private readonly IInfoService _infoService;
@@ -44,10 +46,12 @@ namespace GalgameManager.ViewModels
 
         public MultiStreamViewModel(IGalgameCollectionService gameService, ICategoryService categoryService,
             INavigationService navigationService, IFilterService filterService, IInfoService infoService,
-            IGalgameSourceCollectionService sourceService, ILocalSettingsService localSettingsService)
+            IGalgameSourceCollectionService sourceService, ILocalSettingsService localSettingsService,
+            IStaffService? staffService = null)
         {
             _gameService = gameService;
             _categoryService = categoryService;
+            _staffService = staffService;
             _navigationService = navigationService;
             _filterService = filterService;
             _sourceService = sourceService;
@@ -167,9 +171,12 @@ namespace GalgameManager.ViewModels
         [RelayCommand]
         private void ClickCategory(Category category)
         {
-            NavigationHelper.NavigateToHomePage(_navigationService, _filterService,
-                new[] { new CategoryFilter(category) });
-            _categoryService.Save(category);
+            category.LastClicked = DateTime.Now;
+            FilterBase filter = NavigationHelper.CreateCategoryNavigationFilter(
+                category, null, _categoryService, _staffService);
+            NavigationHelper.NavigateToHomePage(_navigationService, _filterService, new[] { filter });
+            if (!_categoryService.IsVirtualCategory(category))
+                _categoryService.Save(category);
         }
 
         [RelayCommand]
@@ -232,7 +239,10 @@ namespace GalgameManager.ViewModels
             Category? category = _categoryService.GetCategory(SearchKey);
             if (category is not null)
             {
-                NavigationHelper.NavigateToHomePage(_navigationService, _filterService, new[] { new CategoryFilter(category) });
+                category.LastClicked = DateTime.Now;
+                FilterBase filter = NavigationHelper.CreateCategoryNavigationFilter(
+                    category, null, _categoryService, _staffService);
+                NavigationHelper.NavigateToHomePage(_navigationService, _filterService, new[] { filter });
                 return;
             }
             _infoService.Info(InfoBarSeverity.Error, msg:"MultiStreamPage_SearchFailed".GetLocalized());
@@ -346,8 +356,12 @@ namespace GalgameManager.MultiStreamPage.Lists
         {
             INavigationService service = App.GetService<INavigationService>();
             if (Category is not null)
-                NavigationHelper.NavigateToHomePage(service, App.GetService<IFilterService>(),
-                    new[] { new CategoryFilter(Category) });
+            {
+                Category.LastClicked = DateTime.Now;
+                FilterBase filter = NavigationHelper.CreateCategoryNavigationFilter(
+                    Category, null, App.GetService<ICategoryService>(), App.GetService<IStaffService>());
+                NavigationHelper.NavigateToHomePage(service, App.GetService<IFilterService>(), new[] { filter });
+            }
             else if (Source is not null)
                 NavigationHelper.NavigateToHomePage(service, App.GetService<IFilterService>(),
                     new[] { new SourceFilter(Source) });

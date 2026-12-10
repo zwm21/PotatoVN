@@ -133,4 +133,32 @@ public class CategoryDerivationHelperTest
             Assert.That(bucket2To10.Apply(gUnknown), Is.False);
         });
     }
+
+    [Test]
+    public void SortCategories_SameNameCategories_BreaksTiesDeterministicallyById()
+    {
+        Guid smallerId = new("00000000-0000-0000-0000-000000000001");
+        Guid largerId = new("00000000-0000-0000-0000-000000000002");
+        Category first = new("同名画师") { Id = smallerId, LastPlayed = new DateTime(2024, 1, 1) };
+        Category second = new("同名画师") { Id = largerId, LastPlayed = new DateTime(2024, 1, 1) };
+        first.GalgamesX.Add(new Galgame("G1"));
+        second.GalgamesX.Add(new Galgame("G2"));
+
+        List<Category> byName = CategoryDerivationHelper.SortCategories(
+            [second, first], CategoryGroupType.Staff, CategorySortKey.Name, descending: false);
+        List<Category> byCount = CategoryDerivationHelper.SortCategories(
+            [second, first], CategoryGroupType.Staff, CategorySortKey.GameCount, descending: true);
+        List<Category> byLastPlayed = CategoryDerivationHelper.SortCategories(
+            [second, first], CategoryGroupType.Staff, CategorySortKey.LastPlayed, descending: true);
+        List<Category> byDefault = CategoryDerivationHelper.SortCategories(
+            [second, first], CategoryGroupType.Staff, CategorySortKey.Default, descending: false);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(byName, Is.EqualTo(new[] { first, second }));
+            Assert.That(byCount, Is.EqualTo(new[] { first, second }));
+            Assert.That(byLastPlayed, Is.EqualTo(new[] { first, second }));
+            Assert.That(byDefault, Is.EqualTo(new[] { first, second }));
+        });
+    }
 }

@@ -137,6 +137,7 @@
                             <Button
                                 Style="{StaticResource TransparentButtonWithHover}"
                                 DataContext="{x:Bind}"
+                                AutomationProperties.Name="{x:Bind Name, Mode=OneWay}"
                                 Loaded="CategoryItem_Loaded"
                                 DataContextChanged="CategoryItem_DataContextChanged"
                                 Command="{Binding ElementName=Page, Path=ViewModel.ItemClickCommand}"

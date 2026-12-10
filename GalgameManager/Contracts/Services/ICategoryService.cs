@@ -1,4 +1,5 @@
 ﻿using System.Collections.ObjectModel;
+using GalgameManager.Enums;
 using GalgameManager.Models;
 
 namespace GalgameManager.Contracts.Services;
@@ -49,6 +50,11 @@ public interface ICategoryService
     /// 判断某个分类是否属于动态派生分类组
     /// </summary>
     public bool IsVirtualCategory(Category category);
+
+    /// <summary>
+    /// 判断某个分类是否属于指定类型的分类组
+    /// </summary>
+    public bool IsInCategoryGroup(Category category, CategoryGroupType type);
     
     public Task Init();
 

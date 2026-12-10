@@ -11,7 +11,8 @@ public class ReleaseDateToVisibilityConverter : IValueConverter
     public object Convert(object? value, Type targetType, object? parameter, string language)
     {
         bool hasValidYear = value is DateTime dateTime && CategoryDerivationHelper.TryGetReleaseYear(dateTime).HasValue;
-        if (parameter is false or "false") hasValidYear = !hasValidYear;
+        if (parameter is false || (parameter is string paramStr && paramStr.Equals("false", StringComparison.OrdinalIgnoreCase)))
+            hasValidYear = !hasValidYear;
         return hasValidYear ? Visibility.Visible : Visibility.Collapsed;
     }
 

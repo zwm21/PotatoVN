@@ -50,7 +50,6 @@ public sealed partial class CategoryPage : Page
     {
         if (dataContext is not Category category) return;
         AutomationProperties.SetAutomationId(button, $"Category_{category.Id:N}");
-        AutomationProperties.SetName(button, category.Name);
     }
 
     private void CategoryNavView_SelectionChanged(NavigationView sender, NavigationViewSelectionChangedEventArgs args)

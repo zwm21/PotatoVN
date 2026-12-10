@@ -28,6 +28,20 @@ public static class UiThreadInvokeHelper
         }
     }
 
+    /// 当前是否处于 UI 线程（单元测试无 DispatcherQueue 时视为 true 以支持同步内联执行）
+    public static bool IsOnUiThread => DispatcherQueue is not { } queue || queue.HasThreadAccess;
+
+    /// 若已在 UI 线程（或无 DispatcherQueue）则直接同步执行；否则调度到 UI 线程异步等待
+    public static Task RunOnUiThreadAsync(Action action)
+    {
+        if (IsOnUiThread)
+        {
+            action();
+            return Task.CompletedTask;
+        }
+        return InvokeAsync(action);
+    }
+
     public static async Task InvokeAsync(Action? action)
     {
         if(action is null) return;

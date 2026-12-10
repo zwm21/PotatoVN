@@ -95,24 +95,24 @@ public partial class CategoryViewModel : ObservableObject, INavigationAware, ISe
 
     partial void OnSortKeyChanged(CategorySortKey value)
     {
-        if (!_suppressSettingSave)
-            _ = _localSettingsService.SaveSettingAsync(KeyValues.CategorySortKey, value);
+        if (_suppressSettingSave) return;
+        _ = _localSettingsService.SaveSettingAsync(KeyValues.CategorySortKey, value);
         if (SelectedCategoryGroup is not null)
             UpdateSourceFromSelectedGroup(SelectedCategoryGroup);
     }
 
     partial void OnIsDescendingChanged(bool value)
     {
-        if (!_suppressSettingSave)
-            _ = _localSettingsService.SaveSettingAsync(KeyValues.CategorySortDescending, value);
+        if (_suppressSettingSave) return;
+        _ = _localSettingsService.SaveSettingAsync(KeyValues.CategorySortDescending, value);
         if (SelectedCategoryGroup is not null)
             UpdateSourceFromSelectedGroup(SelectedCategoryGroup);
     }
 
     partial void OnHideEmptyCategoriesChanged(bool value)
     {
-        if (!_suppressSettingSave)
-            _ = _localSettingsService.SaveSettingAsync(KeyValues.CategoryHideEmpty, value);
+        if (_suppressSettingSave) return;
+        _ = _localSettingsService.SaveSettingAsync(KeyValues.CategoryHideEmpty, value);
         Source.RefreshFilter();
     }
 
@@ -123,17 +123,8 @@ public partial class CategoryViewModel : ObservableObject, INavigationAware, ISe
     private void OnItemClick(Category category)
     {
         category.LastClicked = DateTime.Now;
-        FilterBase filter = SelectedCategoryGroup?.Type switch
-        {
-            CategoryGroupType.Tag => new TagFilter(category.Name),
-            CategoryGroupType.ReleaseYear => new ReleaseYearFilter(
-                CategoryDerivationHelper.ParseReleaseYearFromCategory(category)),
-            CategoryGroupType.PlayTime when CategoryDerivationHelper.GetPlayTimeBucketFromId(category.Id) is { } bucket
-                => new PlayTimeFilter(bucket),
-            CategoryGroupType.Staff when _staffService?.GetStaff(category.Id) is { } staff
-                => new StaffFilter(staff),
-            _ => new CategoryFilter(category),
-        };
+        FilterBase filter = NavigationHelper.CreateCategoryNavigationFilter(
+            category, SelectedCategoryGroup?.Type, _categoryService, _staffService);
         NavigationHelper.NavigateToHomePage(_navigationService, _filterService, [filter]);
     }
     
@@ -197,7 +188,7 @@ public partial class CategoryViewModel : ObservableObject, INavigationAware, ISe
             else
                 UpdateSourceFromSelectedGroup(paramGroup);
         }
-        else if (SelectedCategoryGroup is null)
+        else if (SelectedCategoryGroup is null || !CategoryGroups.Contains(SelectedCategoryGroup))
         {
             SelectedCategoryGroup = await GetCategoryGroup();
         }
@@ -415,8 +406,9 @@ public partial class CategoryViewModel : ObservableObject, INavigationAware, ISe
     public async Task<IEnumerable<string>?> GetSearchSuggestionsAsync(string key)
     {
         await Task.CompletedTask;
-        return from category in  SelectedCategoryGroup?.Categories
-            where category.Name.ContainX(key)
+        if (SelectedCategoryGroup is null) return [];
+        return from category in SelectedCategoryGroup.Categories
+            where (!HideEmptyCategories || category.GalgamesX.Count > 0) && category.Name.ContainX(key)
             select category.Name;
     }
 }

@@ -884,4 +884,71 @@ public class CategoryServiceTest : ServiceTestBase
             Assert.That(newEngine.GalgamesX, Is.EquivalentTo(new[] { game }));
         });
     }
+
+    [Test]
+    public async Task StaffRenamed_UpdatesVirtualCategoryNameAndRaisesPropertyChanged()
+    {
+        Galgame game = new("Game1");
+        Staff staff = new() { JapaneseName = "旧画师名" };
+        staff.AddGame(game, [Career.Painter]);
+
+        Mock<IStaffService> staffService = new();
+        staffService.Setup(x => x.GetStaffs()).Returns(() => [staff]);
+        staffService.Setup(x => x.GetStaff(staff.Id)).Returns(staff);
+
+        CategoryService service = CreateService(staffService: staffService.Object);
+        await service.GetCategoryGroupsAsync();
+        Category staffCategory = service.StaffGroup.Categories.Single();
+
+        List<string?> changedProps = [];
+        staffCategory.PropertyChanged += (_, e) => changedProps.Add(e.PropertyName);
+
+        staff.JapaneseName = "新画师名";
+        staffService.Raise(x => x.OnStaffSaved += null!, staff);
+        await service.GetCategoryGroupsAsync();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(service.StaffGroup.Categories.Single(), Is.SameAs(staffCategory));
+            Assert.That(staffCategory.Name, Is.EqualTo("新画师名"));
+            Assert.That(changedProps, Does.Contain(nameof(Category.Name)));
+        });
+    }
+
+    [Test]
+    public async Task LegacyStaffIdCollision_SaveGroupAfterStaffLoad_MigratesInsteadOfStrippingCopy()
+    {
+        Galgame game = new("Game1");
+        Staff staff = new() { JapaneseName = "画师甲" };
+        staff.AddGame(game, [Career.Painter]);
+
+        Category leaked = new("画师甲(旧副本)") { Id = staff.Id };
+        CategoryGroup customGroup = new("自定义", CategoryGroupType.Custom);
+        customGroup.Categories.Add(leaked);
+        Database.GetCollection<Category>("category").Upsert(leaked);
+        Database.GetCollection<CategoryGroup>("category_group").Upsert(customGroup);
+
+        List<Staff> loadedStaffs = [];
+        Mock<IStaffService> staffService = new();
+        staffService.Setup(x => x.GetStaffs()).Returns(() => loadedStaffs.ToList());
+        staffService.Setup(x => x.GetStaff(It.IsAny<Guid?>()))
+            .Returns((Guid? id) => loadedStaffs.FirstOrDefault(s => s.Id == id));
+
+        GalgameCollectionService.SetupGet(x => x.Galgames).Returns([game]);
+        CategoryService service = CreateService(staffService: staffService.Object);
+        await service.Init();
+
+        // 模拟 StaffService 晚于 CategoryService 加载完成后直接调用 Save(categoryGroup)
+        loadedStaffs.Add(staff);
+        CategoryGroup restoredCustom = service.GetGroup(customGroup.Id)!;
+        service.Save(categoryGroup: restoredCustom);
+
+        CategoryGroup? persistedCustom = Database.GetCollection<CategoryGroup>("category_group").FindById(customGroup.Id);
+        Assert.Multiple(() =>
+        {
+            Assert.That(restoredCustom.Categories, Has.Count.EqualTo(1));
+            Assert.That(restoredCustom.Categories[0].Id, Is.Not.EqualTo(staff.Id));
+            Assert.That(persistedCustom?.GetLoadedCategoryIds(), Is.EqualTo(new[] { restoredCustom.Categories[0].Id }));
+        });
+    }
 }

@@ -1,5 +1,6 @@
 ﻿using System.Diagnostics;
 using GalgameManager.Contracts.Services;
+using GalgameManager.Enums;
 using GalgameManager.Models;
 using GalgameManager.Models.Filters;
 using GalgameManager.ViewModels;
@@ -26,6 +27,51 @@ public class NavigationHelper
 
     public static readonly DependencyProperty NavigateToProperty =
         DependencyProperty.RegisterAttached("NavigateTo", typeof(string), typeof(NavigationHelper), new PropertyMetadata(null));
+
+    /// <summary>
+    /// 为分类解析主页筛选器：虚拟派生分类映射为对应维度的专用筛选器，持久化分类使用 <see cref="CategoryFilter"/>。
+    /// </summary>
+    public static FilterBase CreateCategoryNavigationFilter(
+        Category category,
+        CategoryGroupType? groupType,
+        ICategoryService? categoryService,
+        IStaffService? staffService)
+    {
+        CategoryGroupType? resolvedType = groupType;
+        if (resolvedType is null && categoryService is not null && categoryService.IsVirtualCategory(category))
+        {
+            if (categoryService.IsInCategoryGroup(category, CategoryGroupType.Tag))
+                resolvedType = CategoryGroupType.Tag;
+            else if (categoryService.IsInCategoryGroup(category, CategoryGroupType.ReleaseYear))
+                resolvedType = CategoryGroupType.ReleaseYear;
+            else if (categoryService.IsInCategoryGroup(category, CategoryGroupType.PlayTime))
+                resolvedType = CategoryGroupType.PlayTime;
+            else if (categoryService.IsInCategoryGroup(category, CategoryGroupType.Staff))
+                resolvedType = CategoryGroupType.Staff;
+            else if (CategoryDerivationHelper.GetPlayTimeBucketFromId(category.Id).HasValue)
+                resolvedType = CategoryGroupType.PlayTime;
+            else if (staffService?.GetStaff(category.Id) is not null)
+                resolvedType = CategoryGroupType.Staff;
+            else if (category.Id == CategoryDerivationHelper.UnknownYearCategoryId ||
+                     (int.TryParse(category.Name, out int y) &&
+                      CategoryDerivationHelper.GetReleaseYearCategoryId(y) == category.Id))
+                resolvedType = CategoryGroupType.ReleaseYear;
+            else if (CategoryDerivationHelper.GetTagCategoryId(category.Name) == category.Id)
+                resolvedType = CategoryGroupType.Tag;
+        }
+
+        return resolvedType switch
+        {
+            CategoryGroupType.Tag => new TagFilter(category.Name),
+            CategoryGroupType.ReleaseYear => new ReleaseYearFilter(
+                CategoryDerivationHelper.ParseReleaseYearFromCategory(category)),
+            CategoryGroupType.PlayTime when CategoryDerivationHelper.GetPlayTimeBucketFromId(category.Id) is { } bucket
+                => new PlayTimeFilter(bucket),
+            CategoryGroupType.Staff when staffService?.GetStaff(category.Id) is { } staff
+                => new StaffFilter(staff),
+            _ => new CategoryFilter(category),
+        };
+    }
 
     /// <summary>
     /// 导航到主页（游戏列表页）

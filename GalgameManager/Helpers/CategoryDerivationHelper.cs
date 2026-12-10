@@ -105,7 +105,8 @@ public static class CategoryDerivationHelper
                 list.Sort((a, b) =>
                 {
                     var cmp = StringComparer.CurrentCultureIgnoreCase.Compare(a.Name, b.Name);
-                    return descending ? -cmp : cmp;
+                    if (descending) cmp = -cmp;
+                    return cmp != 0 ? cmp : a.Id.CompareTo(b.Id);
                 });
                 return list;
 
@@ -114,7 +115,9 @@ public static class CategoryDerivationHelper
                 {
                     var cmp = a.GalgamesX.Count.CompareTo(b.GalgamesX.Count);
                     if (descending) cmp = -cmp;
-                    return cmp != 0 ? cmp : StringComparer.CurrentCultureIgnoreCase.Compare(a.Name, b.Name);
+                    if (cmp != 0) return cmp;
+                    cmp = StringComparer.CurrentCultureIgnoreCase.Compare(a.Name, b.Name);
+                    return cmp != 0 ? cmp : a.Id.CompareTo(b.Id);
                 });
                 return list;
 
@@ -125,7 +128,9 @@ public static class CategoryDerivationHelper
                     if (descending) cmp = -cmp;
                     if (cmp != 0) return cmp;
                     cmp = b.GalgamesX.Count.CompareTo(a.GalgamesX.Count);
-                    return cmp != 0 ? cmp : StringComparer.CurrentCultureIgnoreCase.Compare(a.Name, b.Name);
+                    if (cmp != 0) return cmp;
+                    cmp = StringComparer.CurrentCultureIgnoreCase.Compare(a.Name, b.Name);
+                    return cmp != 0 ? cmp : a.Id.CompareTo(b.Id);
                 });
                 return list;
 
@@ -168,7 +173,9 @@ public static class CategoryDerivationHelper
                 list.Sort((a, b) =>
                 {
                     var cmp = b.GalgamesX.Count.CompareTo(a.GalgamesX.Count);
-                    return cmp != 0 ? cmp : StringComparer.CurrentCultureIgnoreCase.Compare(a.Name, b.Name);
+                    if (cmp != 0) return cmp;
+                    cmp = StringComparer.CurrentCultureIgnoreCase.Compare(a.Name, b.Name);
+                    return cmp != 0 ? cmp : a.Id.CompareTo(b.Id);
                 });
                 return list;
 

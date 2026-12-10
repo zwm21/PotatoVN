@@ -29,6 +29,8 @@ public class ReleaseDateToVisibilityConverterTest
 
             Assert.That(converter.Convert(DateTime.MinValue, typeof(Visibility), "false", string.Empty),
                 Is.EqualTo(Visibility.Visible));
+            Assert.That(converter.Convert(DateTime.MinValue, typeof(Visibility), "False", string.Empty),
+                Is.EqualTo(Visibility.Visible));
             Assert.That(converter.Convert(null, typeof(Visibility), false, string.Empty),
                 Is.EqualTo(Visibility.Visible));
         });
