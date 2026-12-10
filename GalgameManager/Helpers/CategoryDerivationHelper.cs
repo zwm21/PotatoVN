@@ -25,6 +25,12 @@ public static class CategoryDerivationHelper
             or CategoryGroupType.PlayTime
             or CategoryGroupType.Staff;
 
+    public static bool IsVirtualGroupId(Guid id) =>
+        id == ReleaseYearGroupId
+        || id == TagGroupId
+        || id == PlayTimeGroupId
+        || id == StaffGroupId;
+
     public static int? TryGetReleaseYear(Galgame? game) =>
         game is null ? null : TryGetReleaseYear(game.ReleaseDate.Value);
 

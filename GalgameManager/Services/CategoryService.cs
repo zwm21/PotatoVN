@@ -21,8 +21,10 @@ public class CategoryService : ICategoryService
         _releaseYearGroup, _tagGroup, _playTimeGroup, _staffGroup;
     private readonly Category[] _statusCategory = new Category[6];
     private bool _isInit;
+    private volatile bool _staffRegistryPrimed;
     private long _virtualDirtyVersion = 1;
     private long _virtualSyncedVersion;
+    private readonly HashSet<Guid> _knownVirtualCategoryIds = [];
     private readonly object _virtualLock = new();
     private readonly ILocalSettingsService _localSettings;
     private ILiteCollection<CategoryGroup> _groupDbSet = null!;
@@ -53,6 +55,7 @@ public class CategoryService : ICategoryService
         _bus = bus;
         _bgTaskService = bgTaskService;
         _staffService = staffService;
+        SeedStaticVirtualCategoryIds();
     }
 
     public async Task Init()
@@ -138,6 +141,7 @@ public class CategoryService : ICategoryService
 
         InitVirtualGroups();
         RefreshVirtualGroups();
+        MigrateCollidingPersistedCategories(cleanOrphans: true);
 
         _isInit = true;
         return;
@@ -186,6 +190,13 @@ public class CategoryService : ICategoryService
                             $"Galgame {uuid} not found");
                 }
                 _categoryGroups = new ObservableCollection<CategoryGroup>(_groupDbSet.FindAll());
+                List<CategoryGroup> leakedVirtualGroups = _categoryGroups.Where(IsVirtualGroup).ToList();
+                foreach (CategoryGroup leakedGroup in leakedVirtualGroups)
+                {
+                    _categoryGroups.Remove(leakedGroup);
+                    if (_localSettings.IsDatabaseUsable)
+                        _groupDbSet.Delete(leakedGroup.Id);
+                }
                 foreach (CategoryGroup group in _categoryGroups)
                 foreach (Guid id in group.GetLoadedCategoryIds())
                 {
@@ -228,7 +239,7 @@ public class CategoryService : ICategoryService
     /// <param name="categoryGroup">分类组</param>
     public void DeleteCategoryGroup(CategoryGroup categoryGroup)
     {
-        if (CategoryDerivationHelper.IsVirtualGroupType(categoryGroup.Type)) return;
+        if (IsVirtualGroup(categoryGroup)) return;
         foreach (Category category in categoryGroup.Categories) // 删除分类组里的分类（如果没有其他分类组在用的话）
         {
             if (_categoryGroups.Count(group => group.Categories.Contains(category)) == 1)
@@ -250,7 +261,8 @@ public class CategoryService : ICategoryService
     /// <param name="source">源分类</param>
     public void Merge(Category target, Category source)
     {
-        if (target == source || IsVirtualCategory(target) || IsVirtualCategory(source)) return;
+        EnsureVirtualGroupsUpToDate();
+        if (target == source || IsProtectedVirtualCategory(target) || IsProtectedVirtualCategory(source)) return;
         target.Add(source);
         Save(target);
         DeleteCategory(source);
@@ -259,18 +271,25 @@ public class CategoryService : ICategoryService
     public Category? GetCategory(Guid id)
     {
         EnsureVirtualGroupsUpToDate();
-        return _categoryGroups.SelectMany(group => group.Categories).FirstOrDefault(category => category.Id == id);
+        return _categoryGroups
+                   .Where(IsVirtualGroup)
+                   .SelectMany(group => group.Categories)
+                   .FirstOrDefault(category => category.Id == id)
+               ?? _categoryGroups
+                   .Where(group => !IsVirtualGroup(group))
+                   .SelectMany(group => group.Categories)
+                   .FirstOrDefault(category => category.Id == id);
     }
 
     public Category? GetCategory(string name)
     {
         EnsureVirtualGroupsUpToDate();
         return _categoryGroups
-                   .Where(group => !CategoryDerivationHelper.IsVirtualGroupType(group.Type))
+                   .Where(group => !IsVirtualGroup(group))
                    .SelectMany(group => group.Categories)
                    .FirstOrDefault(category => category.Name == name)
                ?? _categoryGroups
-                   .Where(group => CategoryDerivationHelper.IsVirtualGroupType(group.Type))
+                   .Where(IsVirtualGroup)
                    .SelectMany(group => group.Categories)
                    .FirstOrDefault(category => category.Name == name);
     }
@@ -285,7 +304,7 @@ public class CategoryService : ICategoryService
         category.Delete();
         foreach (CategoryGroup categoryGroup in _categoryGroups)
         {
-            if (CategoryDerivationHelper.IsVirtualGroupType(categoryGroup.Type)) continue;
+            if (IsVirtualGroup(categoryGroup)) continue;
             var result = categoryGroup.Categories.Remove(category);
             if (result)
             {
@@ -298,8 +317,9 @@ public class CategoryService : ICategoryService
 
     public void AddCategoryToGroup(CategoryGroup categoryGroup, Category category)
     {
-        if (CategoryDerivationHelper.IsVirtualGroupType(categoryGroup.Type)) return;
-        if (IsVirtualCategory(category) || HasVirtualCategoryIdConflict(category)) return;
+        EnsureVirtualGroupsUpToDate();
+        if (IsVirtualGroup(categoryGroup)) return;
+        if (IsProtectedVirtualCategory(category)) return;
         if (categoryGroup.Categories.Contains(category)) return;
 
         categoryGroup.Categories.Add(category);
@@ -309,7 +329,7 @@ public class CategoryService : ICategoryService
 
     public void RemoveCategoryFromGroup(CategoryGroup categoryGroup, Category category)
     {
-        if (CategoryDerivationHelper.IsVirtualGroupType(categoryGroup.Type)) return;
+        if (IsVirtualGroup(categoryGroup)) return;
         if (categoryGroup.Categories.Remove(category) == false) return;
 
         Save(categoryGroup: categoryGroup);
@@ -455,12 +475,13 @@ public class CategoryService : ICategoryService
     public void Save(Category? category = null, CategoryGroup? categoryGroup = null)
     {
         if (!_localSettings.IsDatabaseUsable) return;
+        EnsureVirtualGroupsUpToDate();
         if (category is not null)
         {
-            if (!IsVirtualCategory(category))
+            if (!IsProtectedVirtualCategory(category))
                 _categoryDbSet.Upsert(category);
         }
-        else if (categoryGroup is not null && !CategoryDerivationHelper.IsVirtualGroupType(categoryGroup.Type))
+        else if (categoryGroup is not null && !IsVirtualGroup(categoryGroup))
         {
             RemoveVirtualCategories(categoryGroup);
             _groupDbSet.Upsert(categoryGroup);
@@ -489,7 +510,7 @@ public class CategoryService : ICategoryService
     {
         if (!_localSettings.IsDatabaseUsable) return;
         List<CategoryGroup> persistedGroups = _categoryGroups
-            .Where(g => !CategoryDerivationHelper.IsVirtualGroupType(g.Type))
+            .Where(g => !IsVirtualGroup(g))
             .ToList();
         foreach (CategoryGroup group in persistedGroups)
             RemoveVirtualCategories(group);
@@ -799,20 +820,101 @@ public class CategoryService : ICategoryService
         return _categoryGroups.Any(g => g.Type == type && g.Categories.Contains(category));
     }
 
+    private static bool IsVirtualGroup(CategoryGroup group) =>
+        CategoryDerivationHelper.IsVirtualGroupType(group.Type)
+        || CategoryDerivationHelper.IsVirtualGroupId(group.Id);
+
     public bool IsVirtualCategory(Category category) =>
         category.IsVirtual || AnyVirtualCategory(c => ReferenceEquals(c, category));
 
-    private bool HasVirtualCategoryIdConflict(Category category) =>
-        AnyVirtualCategory(c => c.Id == category.Id);
+    private bool IsProtectedVirtualCategory(Category category) =>
+        IsVirtualCategory(category) || IsKnownVirtualCategoryId(category.Id);
 
-    private bool AnyVirtualCategory(Func<Category, bool> predicate) =>
-        (_releaseYearGroup?.Categories.Any(predicate) ?? false)
-        || (_tagGroup?.Categories.Any(predicate) ?? false)
-        || (_playTimeGroup?.Categories.Any(predicate) ?? false)
-        || (_staffGroup?.Categories.Any(predicate) ?? false);
+    private bool IsKnownVirtualCategoryId(Guid id)
+    {
+        lock (_virtualLock)
+        {
+            if (_knownVirtualCategoryIds.Contains(id)) return true;
+        }
+        return AnyVirtualCategory(c => c.Id == id) || _staffService?.GetStaff(id) is not null;
+    }
+
+    private void SeedStaticVirtualCategoryIds()
+    {
+        lock (_virtualLock)
+        {
+            _knownVirtualCategoryIds.Add(CategoryDerivationHelper.UnknownYearCategoryId);
+            foreach (PlayTimeBucket bucket in Enum.GetValues<PlayTimeBucket>())
+                _knownVirtualCategoryIds.Add(CategoryDerivationHelper.GetPlayTimeBucketCategoryId(bucket));
+        }
+    }
+
+    private bool RegisterVirtualCategoryId(Guid id) => _knownVirtualCategoryIds.Add(id);
+
+    private bool AnyVirtualCategory(Func<Category, bool> predicate)
+    {
+        lock (_virtualLock)
+        {
+            return (_releaseYearGroup?.Categories.Any(predicate) ?? false)
+                   || (_tagGroup?.Categories.Any(predicate) ?? false)
+                   || (_playTimeGroup?.Categories.Any(predicate) ?? false)
+                   || (_staffGroup?.Categories.Any(predicate) ?? false);
+        }
+    }
 
     private bool RemoveVirtualCategories(CategoryGroup group) =>
-        group.Categories.RemoveAll(IsVirtualCategory) > 0;
+        group.Categories.RemoveAll(IsProtectedVirtualCategory) > 0;
+
+    private void MigrateCollidingPersistedCategories(bool cleanOrphans)
+    {
+        List<CategoryGroup> persistedGroups = _categoryGroups.Where(group => !IsVirtualGroup(group)).ToList();
+        HashSet<Category> migratedCategories = [];
+        HashSet<CategoryGroup> dirtyGroups = [];
+
+        foreach (CategoryGroup group in persistedGroups)
+        {
+            foreach (Category category in group.Categories)
+            {
+                if (IsKnownVirtualCategoryId(category.Id))
+                {
+                    migratedCategories.Add(category);
+                    dirtyGroups.Add(group);
+                }
+            }
+        }
+
+        if (_localSettings.IsDatabaseUsable)
+        {
+            foreach (Category category in migratedCategories)
+                _categoryDbSet.Delete(category.Id);
+        }
+
+        foreach (Category category in migratedCategories)
+        {
+            Guid nextId;
+            do
+            {
+                nextId = Guid.NewGuid();
+            } while (IsKnownVirtualCategoryId(nextId));
+            category.Id = nextId;
+        }
+
+        if (!_localSettings.IsDatabaseUsable) return;
+
+        foreach (Category category in migratedCategories)
+            _categoryDbSet.Upsert(category);
+        foreach (CategoryGroup group in dirtyGroups)
+            _groupDbSet.Upsert(group);
+
+        if (!cleanOrphans && migratedCategories.Count == 0) return;
+
+        List<Guid> orphanCollidingIds = _categoryDbSet.FindAll()
+            .Where(c => IsKnownVirtualCategoryId(c.Id))
+            .Select(c => c.Id)
+            .ToList();
+        foreach (Guid orphanId in orphanCollidingIds)
+            _categoryDbSet.Delete(orphanId);
+    }
 
     private void MarkVirtualDirty() => Interlocked.Increment(ref _virtualDirtyVersion);
 
@@ -837,28 +939,35 @@ public class CategoryService : ICategoryService
     {
         if (!_isInit) return;
         bool needStaffInitSync = _staffService is not null
-                                 && _staffGroup is { Categories.Count: 0 }
-                                 && _staffService.GetStaffs().Any(s => s.Games.Count > 0);
+                                 && ((!_staffRegistryPrimed && _staffService.GetStaffs().Count > 0)
+                                     || (_staffGroup is { Categories.Count: 0 }
+                                         && _staffService.GetStaffs().Any(s => s.Games.Count > 0)));
         if (Volatile.Read(ref _virtualSyncedVersion) != Volatile.Read(ref _virtualDirtyVersion) || needStaffInitSync)
             RefreshVirtualGroups();
     }
 
     private void RefreshVirtualGroups()
     {
+        var hasNewVirtualIds = false;
+        var staffInitClean = false;
         lock (_virtualLock)
         {
             // 先捕获版本号再读取游戏快照，避免刷新期间的并发变更被同步完成后的写回覆盖
             long targetVersion = Volatile.Read(ref _virtualDirtyVersion);
             List<Galgame> games = [.. _galgameService.Galgames];
-            RefreshReleaseYearGroup(games);
-            RefreshTagGroup(games);
-            RefreshPlayTimeGroup(games);
-            RefreshStaffGroup();
+            hasNewVirtualIds |= RefreshReleaseYearGroup(games);
+            hasNewVirtualIds |= RefreshTagGroup(games);
+            hasNewVirtualIds |= RefreshPlayTimeGroup(games);
+            hasNewVirtualIds |= RefreshStaffGroup(out staffInitClean);
             Volatile.Write(ref _virtualSyncedVersion, targetVersion);
         }
+
+        // StaffService晚于CategoryService初始化，新注册虚拟ID后补查并迁移历史同ID持久化副本
+        if (_isInit && (hasNewVirtualIds || staffInitClean))
+            MigrateCollidingPersistedCategories(cleanOrphans: staffInitClean);
     }
 
-    private void RefreshReleaseYearGroup(List<Galgame> games)
+    private bool RefreshReleaseYearGroup(List<Galgame> games)
     {
         Dictionary<int, List<Galgame>> yearBuckets = new();
         List<Galgame> unknownYearGames = [];
@@ -897,10 +1006,10 @@ public class CategoryService : ICategoryService
                 CategoryDerivationHelper.SelectRepresentativeImage(unknownYearGames)));
         }
 
-        SyncVirtualGroup(_releaseYearGroup, specs);
+        return SyncVirtualGroup(_releaseYearGroup, specs);
     }
 
-    private void RefreshTagGroup(List<Galgame> games)
+    private bool RefreshTagGroup(List<Galgame> games)
     {
         Dictionary<string, List<Galgame>> buckets = new(StringComparer.Ordinal);
         foreach (Galgame game in games)
@@ -925,10 +1034,10 @@ public class CategoryService : ICategoryService
                 kv.Value,
                 CategoryDerivationHelper.SelectRepresentativeImage(kv.Value)))
             .ToList();
-        SyncVirtualGroup(_tagGroup, specs);
+        return SyncVirtualGroup(_tagGroup, specs);
     }
 
-    private void RefreshPlayTimeGroup(List<Galgame> games)
+    private bool RefreshPlayTimeGroup(List<Galgame> games)
     {
         Dictionary<PlayTimeBucket, List<Galgame>> buckets = new();
         foreach (PlayTimeBucket bucket in Enum.GetValues<PlayTimeBucket>())
@@ -947,39 +1056,49 @@ public class CategoryService : ICategoryService
                 buckets[bucket],
                 CategoryDerivationHelper.SelectRepresentativeImage(buckets[bucket])))
             .ToList();
-        SyncVirtualGroup(_playTimeGroup, specs);
+        return SyncVirtualGroup(_playTimeGroup, specs);
     }
 
-    private void RefreshStaffGroup()
+    private bool RefreshStaffGroup(out bool staffInitClean)
     {
+        staffInitClean = false;
         if (_staffService is null)
         {
-            SyncVirtualGroup(_staffGroup, []);
-            return;
+            return SyncVirtualGroup(_staffGroup, []);
         }
 
         const string defaultStaffAvatar = "ms-appx:///Assets/Pictures/Akkarin.webp";
-        List<VirtualCategorySpec> specs = [];
-        foreach (Staff staff in _staffService.GetStaffs())
+        List<Staff> staffs = _staffService.GetStaffs();
+        var hasNewStaffIds = false;
+        if (staffs.Count > 0 && !_staffRegistryPrimed)
         {
+            _staffRegistryPrimed = true;
+            staffInitClean = true;
+        }
+        List<VirtualCategorySpec> specs = [];
+        foreach (Staff staff in staffs)
+        {
+            hasNewStaffIds |= RegisterVirtualCategoryId(staff.Id);
             if (staff.Games.Count == 0 || string.IsNullOrWhiteSpace(staff.Name)) continue;
             List<Galgame> games = staff.Games.Select(g => g.Game).Where(g => g is not null).Distinct().ToList();
             if (games.Count == 0) continue;
             var imagePath = !string.IsNullOrEmpty(staff.ImagePath) ? staff.ImagePath : defaultStaffAvatar;
             specs.Add(new VirtualCategorySpec(staff.Id, staff.Name!, games, imagePath));
         }
-        SyncVirtualGroup(_staffGroup, specs);
+        return SyncVirtualGroup(_staffGroup, specs) || hasNewStaffIds;
     }
 
-    private static void SyncVirtualGroup(CategoryGroup? group, List<VirtualCategorySpec> specs)
+    private bool SyncVirtualGroup(CategoryGroup? group, List<VirtualCategorySpec> specs)
     {
-        if (group is null) return;
+        if (group is null) return false;
+        var hasNewIds = false;
         Dictionary<Guid, Category> existing = group.Categories.ToDictionary(c => c.Id);
         List<Category> next = new(specs.Count);
         List<(Category Category, bool GamesChanged, string NewImage, DateTime NewLastPlayed)> uiUpdates = [];
 
         foreach (VirtualCategorySpec spec in specs)
         {
+            hasNewIds |= RegisterVirtualCategoryId(spec.Id);
             if (!existing.TryGetValue(spec.Id, out Category? category))
                 category = new Category(spec.Name) { Id = spec.Id, IsVirtual = true };
             else
@@ -1023,6 +1142,8 @@ public class CategoryService : ICategoryService
                 }
             });
         }
+
+        return hasNewIds;
     }
 
     private static bool AreSameGameList(List<Galgame> current, List<Galgame> target)

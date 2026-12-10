@@ -373,11 +373,18 @@ public class FilterService : IFilterService
         if (persistedFilter.Id is null && string.IsNullOrWhiteSpace(persistedFilter.Name)) return null;
 
         IStaffService staffService = _staffServiceProvider();
-        // 优先按 Id 精确恢复；仅在旧版未保存 Id 时回退名称匹配，避免同名制作人员错配
-        Staff? staff = persistedFilter.Id is { } staffId
-            ? staffService.GetStaff(staffId)
-            : staffService.GetStaffs().FirstOrDefault(s => s.Name == persistedFilter.Name);
-        return staff is null ? null : new StaffFilter(staff);
+        if (persistedFilter.Id is { } staffId)
+        {
+            Staff? staff = staffService.GetStaff(staffId);
+            return staff is null ? null : new StaffFilter(staff);
+        }
+
+        // 旧版未保存 Id 时仅在名称唯一命中时回退恢复；多人同名存在歧义时不猜测也不写回
+        List<Staff> matches = staffService.GetStaffs()
+            .Where(s => s.Name == persistedFilter.Name)
+            .Take(2)
+            .ToList();
+        return matches.Count == 1 ? new StaffFilter(matches[0]) : null;
     }
 
     private sealed class PersistedFilter

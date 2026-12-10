@@ -663,8 +663,14 @@ public partial class Galgame : ObservableObject, IDisplayableGameObject
     partial void OnDeveloperChanging(LockableProperty<string>? oldValue, LockableProperty<string> newValue) =>
         RebindLockableProperty(oldValue, newValue, HandleDeveloperValueChanged);
 
+    partial void OnDeveloperChanged(LockableProperty<string> value) =>
+        GalPropertyChanged?.Invoke(this, nameof(Developer), value);
+
     partial void OnEngineChanging(LockableProperty<string>? oldValue, LockableProperty<string> newValue) =>
         RebindLockableProperty(oldValue, newValue, HandleEngineValueChanged);
+
+    partial void OnEngineChanged(LockableProperty<string> value) =>
+        GalPropertyChanged?.Invoke(this, nameof(Engine), value);
 
     partial void OnReleaseDateChanging(LockableProperty<DateTime>? oldValue, LockableProperty<DateTime> newValue) =>
         RebindLockableProperty(oldValue, newValue, HandleReleaseDateValueChanged);

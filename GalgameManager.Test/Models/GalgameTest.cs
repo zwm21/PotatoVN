@@ -21,24 +21,31 @@ public class GalgameTest
         Assert.That(changed, Is.EqualTo(new[] { nameof(Galgame.Developer), nameof(Galgame.Engine) }));
     }
 
-    // 验证整体替换LockableProperty属性后的绑定行为：替换本身不触发GalPropertyChanged
-    // （批量更新场景由GalgameMutated等显式路径兜底），旧实例被解绑、新实例已绑定
+    // 验证整体替换LockableProperty属性后的绑定行为：替换本身触发GalPropertyChanged，
+    // 且旧实例被解绑、新实例已绑定
     [Test]
     public void ReplacedLockableProperty_OldInstanceUnbound_NewInstanceBound()
     {
         Galgame game = new("测试游戏");
         LockableProperty<string> oldDeveloper = game.Developer;
-        var count = 0;
-        game.GalPropertyChanged += (_, _, _) => count++;
+        LockableProperty<string> oldEngine = game.Engine;
+        List<string> changed = [];
+        game.GalPropertyChanged += (_, name, _) => changed.Add(name);
 
-        game.Developer = "整体替换";
-        Assert.That(count, Is.EqualTo(0));
+        game.Developer = "整体替换开发商";
+        game.Engine = "整体替换引擎";
+        oldDeveloper.Value = "修改旧开发商";
+        oldEngine.Value = "修改旧引擎";
+        game.Developer.Value = "修改新开发商";
+        game.Engine.Value = "修改新引擎";
 
-        oldDeveloper.Value = "修改旧实例";
-        Assert.That(count, Is.EqualTo(0));
-
-        game.Developer.Value = "修改新实例";
-        Assert.That(count, Is.EqualTo(1));
+        Assert.That(changed, Is.EqualTo(new[]
+        {
+            nameof(Galgame.Developer),
+            nameof(Galgame.Engine),
+            nameof(Galgame.Developer),
+            nameof(Galgame.Engine),
+        }));
     }
 
     [Test]
@@ -86,5 +93,24 @@ public class GalgameTest
         oldInnerCollection.Add("无效2");
         game.Tags.Value!.Add("有效");
         Assert.That(changed, Is.EqualTo(new[] { nameof(Galgame.Tags), nameof(Galgame.Tags) }));
+    }
+
+    [Test]
+    public void ReleaseDate_RaisesPropertyChangedForWrapperAndValue_ForXamlBinding()
+    {
+        Galgame game = new("测试游戏");
+        List<string?> gameProps = [];
+        List<string?> valueProps = [];
+        game.PropertyChanged += (_, e) => gameProps.Add(e.PropertyName);
+        game.ReleaseDate.PropertyChanged += (_, e) => valueProps.Add(e.PropertyName);
+
+        game.ReleaseDate.Value = new DateTime(2024, 5, 20);
+        game.ReleaseDate = new DateTime(2025, 1, 1);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(valueProps, Does.Contain(nameof(LockableProperty<DateTime>.Value)));
+            Assert.That(gameProps, Does.Contain(nameof(Galgame.ReleaseDate)));
+        });
     }
 }

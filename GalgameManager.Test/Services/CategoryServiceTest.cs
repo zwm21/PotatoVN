@@ -645,15 +645,20 @@ public class CategoryServiceTest : ServiceTestBase
         Category virtualTag = service.TagGroup.Categories.Single();
         Category shallowClone = virtualTag.ShallowClone();
         Category deepClone = virtualTag.DeepClone();
+        Category craftedSameId = new("伪造虚拟分类") { Id = virtualTag.Id };
         CategoryGroup custom = service.AddCategoryGroup("自定义");
 
-        // 1. AddCategoryToGroup 拒绝虚拟分类实例及其浅/深克隆
+        // 1. AddCategoryToGroup 与直接 Save 均拒绝虚拟分类实例、浅/深克隆及同 ID 构造对象
         service.AddCategoryToGroup(custom, virtualTag);
         service.AddCategoryToGroup(custom, shallowClone);
         service.AddCategoryToGroup(custom, deepClone);
+        service.AddCategoryToGroup(custom, craftedSameId);
+        service.Save(category: deepClone);
+        service.Save(category: craftedSameId);
 
-        // 2. 即使外部直接塞进组集合再调用 Save(categoryGroup)，也会被过滤且不落库
+        // 2. 即使外部直接塞进组集合再调用 Save(categoryGroup)，也会被过滤且不落库（含深克隆）
         custom.Categories.Add(virtualTag);
+        custom.Categories.Add(deepClone);
         service.Save(categoryGroup: custom);
 
         CategoryGroup? persistedCustom = Database.GetCollection<CategoryGroup>("category_group").FindById(custom.Id);
@@ -664,13 +669,18 @@ public class CategoryServiceTest : ServiceTestBase
             Assert.That(Database.GetCollection<Category>("category").FindById(virtualTag.Id), Is.Null);
         });
 
-        // 3. 当虚拟分类因游戏数据变化离开虚拟组后，旧引用仍保持虚拟身份保护
+        // 3. 当虚拟分类因游戏数据变化离开虚拟组后，原引用与深克隆/同 ID 对象仍保持虚拟身份保护
         game.Tags.Value!.Clear();
         await service.GetCategoryGroupsAsync();
         Assert.That(service.TagGroup.Categories, Is.Empty);
 
         service.AddCategoryToGroup(custom, virtualTag);
+        service.AddCategoryToGroup(custom, deepClone);
+        service.AddCategoryToGroup(custom, craftedSameId);
         service.Save(category: virtualTag);
+        service.Save(category: deepClone);
+        custom.Categories.Add(deepClone);
+        service.Save(categoryGroup: custom);
         Assert.Multiple(() =>
         {
             Assert.That(service.IsVirtualCategory(virtualTag), Is.True);
@@ -685,9 +695,11 @@ public class CategoryServiceTest : ServiceTestBase
         Guid collidedId = CategoryDerivationHelper.GetTagCategoryId("校园");
         Category leaked = new("校园(旧副本)") { Id = collidedId };
         CategoryGroup customGroup = new("自定义", CategoryGroupType.Custom);
+        CategoryGroup secondCustomGroup = new("自定义二", CategoryGroupType.Custom);
         customGroup.Categories.Add(leaked);
         Database.GetCollection<Category>("category").Upsert(leaked);
         Database.GetCollection<CategoryGroup>("category_group").Upsert(customGroup);
+        Database.GetCollection<CategoryGroup>("category_group").Upsert(secondCustomGroup);
 
         Galgame game = new("Game1") { Tags = new ObservableCollection<string> { "校园" } };
         GalgameCollectionService.SetupGet(x => x.Galgames).Returns([game]);
@@ -696,22 +708,74 @@ public class CategoryServiceTest : ServiceTestBase
 
         Category virtualTag = service.TagGroup.Categories.Single();
         CategoryGroup restoredCustom = service.GetGroup(customGroup.Id)!;
+        CategoryGroup restoredSecondCustom = service.GetGroup(secondCustomGroup.Id)!;
         Category persistedCopy = restoredCustom.Categories.Single();
 
         Assert.Multiple(() =>
         {
             Assert.That(persistedCopy, Is.Not.SameAs(virtualTag));
+            Assert.That(persistedCopy.Id, Is.Not.EqualTo(collidedId));
+            Assert.That(service.GetCategory(collidedId), Is.SameAs(virtualTag));
+            Assert.That(service.GetCategory(persistedCopy.Id), Is.SameAs(persistedCopy));
             Assert.That(service.IsVirtualCategory(virtualTag), Is.True);
             Assert.That(service.IsVirtualCategory(persistedCopy), Is.False);
+            Assert.That(Database.GetCollection<Category>("category").FindById(collidedId), Is.Null);
         });
+
+        // 迁移后的历史副本可正常跨组添加、编辑保存与删除
+        service.AddCategoryToGroup(restoredSecondCustom, persistedCopy);
+        Assert.That(restoredSecondCustom.Categories, Does.Contain(persistedCopy));
 
         service.DeleteCategory(persistedCopy);
 
         Assert.Multiple(() =>
         {
             Assert.That(restoredCustom.Categories, Is.Empty);
+            Assert.That(restoredSecondCustom.Categories, Is.Empty);
             Assert.That(Database.GetCollection<Category>("category").FindById(collidedId), Is.Null);
+            Assert.That(Database.GetCollection<Category>("category").FindById(persistedCopy.Id), Is.Null);
             Assert.That(service.TagGroup.Categories, Does.Contain(virtualTag));
+        });
+    }
+
+    [Test]
+    public async Task LegacyStaffIdCollision_WhenStaffLoadsAfterCategoryInit_PrioritizesVirtualAndMigratesCopy()
+    {
+        Galgame game = new("Game1");
+        Staff staff = new() { JapaneseName = "画师甲" };
+        staff.AddGame(game, [Career.Painter]);
+
+        Category leaked = new("画师甲(旧副本)") { Id = staff.Id };
+        CategoryGroup customGroup = new("自定义", CategoryGroupType.Custom);
+        customGroup.Categories.Add(leaked);
+        Database.GetCollection<Category>("category").Upsert(leaked);
+        Database.GetCollection<CategoryGroup>("category_group").Upsert(customGroup);
+
+        // 模拟真实启动顺序：CategoryService.Init() 先于 StaffService.InitAsync()
+        List<Staff> loadedStaffs = [];
+        Mock<IStaffService> staffService = new();
+        staffService.Setup(x => x.GetStaffs()).Returns(() => loadedStaffs.ToList());
+        staffService.Setup(x => x.GetStaff(It.IsAny<Guid?>()))
+            .Returns((Guid? id) => loadedStaffs.FirstOrDefault(s => s.Id == id));
+
+        GalgameCollectionService.SetupGet(x => x.Galgames).Returns([game]);
+        CategoryService service = CreateService(staffService: staffService.Object);
+        await service.Init();
+
+        loadedStaffs.Add(staff);
+
+        Category? resolved = service.GetCategory(staff.Id);
+        CategoryGroup restoredCustom = service.GetGroup(customGroup.Id)!;
+        Category persistedCopy = restoredCustom.Categories.Single();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(resolved, Is.Not.Null);
+            Assert.That(service.IsVirtualCategory(resolved!), Is.True);
+            Assert.That(resolved, Is.Not.SameAs(persistedCopy));
+            Assert.That(persistedCopy.Id, Is.Not.EqualTo(staff.Id));
+            Assert.That(Database.GetCollection<Category>("category").FindById(staff.Id), Is.Null);
+            Assert.That(Database.GetCollection<Category>("category").FindById(persistedCopy.Id), Is.Not.Null);
         });
     }
 
@@ -780,6 +844,44 @@ public class CategoryServiceTest : ServiceTestBase
         {
             Assert.That(first?.GalgamesX, Is.EquivalentTo(new[] { game }));
             Assert.That(concurrent?.GalgamesX, Is.EquivalentTo(new[] { game }));
+        });
+    }
+
+    [Test]
+    public async Task DeveloperAndEngineReplaced_WithoutGalgameMutated_UpdatesCategories()
+    {
+        await Settings.SaveSettingAsync(KeyValues.AutoCategory, true);
+        Galgame game = new("Game");
+        GalgameCollectionService.SetupGet(x => x.Galgames).Returns([game]);
+        CategoryService service = CreateService();
+        await service.Init();
+
+        game.Developer.Value = "虚构开发商甲";
+        game.Engine.Value = "Unity";
+        await WaitUntilAsync(() =>
+                service.DeveloperGroup.Categories.Any(c => c.Name == "虚构开发商甲") &&
+                service.EngineGroup.Categories.Any(c => c.Name == "Unity"),
+            "等待初始开发商与引擎分类超时");
+
+        // 模拟 PVN 同步路径：整体替换 Developer / Engine 属性，不发 GalgameMutated
+        game.Developer = "虚构开发商乙";
+        game.Engine = "KiriKiri";
+
+        await WaitUntilAsync(() =>
+                service.DeveloperGroup.Categories.Any(c => c.Name == "虚构开发商乙") &&
+                service.EngineGroup.Categories.Any(c => c.Name == "KiriKiri"),
+            "等待整体替换后的开发商与引擎分类更新超时");
+
+        Category oldDev = service.DeveloperGroup.Categories.First(c => c.Name == "虚构开发商甲");
+        Category newDev = service.DeveloperGroup.Categories.First(c => c.Name == "虚构开发商乙");
+        Category oldEngine = service.EngineGroup.Categories.First(c => c.Name == "Unity");
+        Category newEngine = service.EngineGroup.Categories.First(c => c.Name == "KiriKiri");
+        Assert.Multiple(() =>
+        {
+            Assert.That(oldDev.GalgamesX, Is.Empty);
+            Assert.That(newDev.GalgamesX, Is.EquivalentTo(new[] { game }));
+            Assert.That(oldEngine.GalgamesX, Is.Empty);
+            Assert.That(newEngine.GalgamesX, Is.EquivalentTo(new[] { game }));
         });
     }
 }

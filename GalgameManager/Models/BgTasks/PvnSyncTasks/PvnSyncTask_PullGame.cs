@@ -60,7 +60,9 @@ public class PvnSyncTaskPullGame(
                 game.Name = item.Name ?? game.Name.Value ?? string.Empty;
                 game.CnName = item.CnName ?? game.CnName;
                 game.Description = item.Description ?? game.Description.Value ?? string.Empty;
-                game.Developer = item.Developer ?? game.Developer.Value ?? string.Empty;
+                var nextDeveloper = item.Developer ?? game.Developer.Value ?? string.Empty;
+                if (!string.Equals(game.Developer.Value, nextDeveloper, StringComparison.Ordinal))
+                    game.Developer = nextDeveloper;
                 game.ExpectedPlayTime = item.ExpectedPlayTime ?? game.ExpectedPlayTime.Value ?? string.Empty;
                 game.Rating = item.Rating;
                 game.ReleaseDate = item.ReleasedDateTimeStamp.ToDateTime().ToLocalTime();

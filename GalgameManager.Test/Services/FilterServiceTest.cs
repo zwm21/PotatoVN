@@ -114,6 +114,39 @@ public class FilterServiceTest : ServiceTestBase
         });
     }
 
+    [Test]
+    public async Task RestoreFilters_LegacyStaffFilterWithAmbiguousSameNameStaffs_DoesNotGuessOrPersistWrongId()
+    {
+        await Settings.SaveSettingAsync(KeyValues.KeepFilters, true);
+        await Settings.SaveSettingAsync(KeyValues.DisplayVirtualGame, true);
+
+        Staff staffA = new() { JapaneseName = "同名画师" };
+        Staff staffB = new() { JapaneseName = "同名画师" };
+        Mock<IStaffService> staffService = new();
+        staffService.Setup(x => x.GetStaffs()).Returns([staffA, staffB]);
+        staffService.Setup(x => x.GetStaff(staffA.Id)).Returns(staffA);
+        staffService.Setup(x => x.GetStaff(staffB.Id)).Returns(staffB);
+
+        var rawFilters = new[]
+        {
+            new { Type = "Staff", Name = "同名画师", Id = (Guid?)null, Extra = (string?)null, Revert = false },
+        };
+        await Settings.SaveSettingAsync(KeyValues.Filters, rawFilters);
+
+        Mock<ICategoryService> categoryService = new();
+        Mock<IGalgameSourceCollectionService> sourceService = new();
+        FilterService service = CreateFilterService(staffService.Object, categoryService.Object, sourceService.Object);
+        await service.InitAsync();
+
+        List<Dictionary<string, object>>? persistedAfterInit =
+            await Settings.ReadSettingAsync<List<Dictionary<string, object>>>(KeyValues.Filters);
+        Assert.Multiple(() =>
+        {
+            Assert.That(service.GetFilters().OfType<StaffFilter>(), Is.Empty);
+            Assert.That(persistedAfterInit, Is.Empty);
+        });
+    }
+
     private FilterService CreateFilterService(
         IStaffService staffService,
         ICategoryService categoryService,
