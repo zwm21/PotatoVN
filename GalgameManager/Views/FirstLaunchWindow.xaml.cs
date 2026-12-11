@@ -1,8 +1,6 @@
 using GalgameManager.Helpers;
 using GalgameManager.Services;
 using Microsoft.UI.Xaml;
-using Microsoft.UI.Xaml.Automation;
-using Microsoft.UI.Xaml.Controls;
 
 namespace GalgameManager.Views;
 
@@ -40,10 +38,6 @@ public sealed partial class FirstLaunchWindow
         CancelButton.Content = "FirstLaunchWindow_CancelButton".GetLocalized();
         ProgressTitleTextBlock.Text = "FullBackup_WindowTitle".GetLocalized();
 
-        AutomationProperties.SetAutomationId(DirectButton, "FirstRunDirectButton");
-        AutomationProperties.SetAutomationId(ImportButton, "FirstRunImportButton");
-        AutomationProperties.SetAutomationId(CancelButton, "FirstRunCancelButton");
-
         AppWindow.Closing += (_, args) =>
         {
             if (!_allowClose && (_isBusy || _choice is null)) args.Cancel = true;
@@ -51,7 +45,7 @@ public sealed partial class FirstLaunchWindow
         Closed += (_, _) =>
         {
             _isClosed = true;
-            _choice?.TrySetResult(FirstLaunchAction.Cancel);
+            TryCompleteChoice(FirstLaunchAction.Cancel);
         };
     }
 
@@ -66,6 +60,7 @@ public sealed partial class FirstLaunchWindow
 
     public void SetStarting()
     {
+        if (_isClosed) return;
         _isBusy = true;
         ChoicePanel.Visibility = Visibility.Collapsed;
         ProgressPanel.Visibility = Visibility.Visible;
@@ -88,11 +83,23 @@ public sealed partial class FirstLaunchWindow
         {
             TaskCompletionSource<FirstLaunchAction> source = _choice ??= CreateChoiceSource();
             FirstLaunchAction choice = await source.Task;
-            _choice = null;
             if (choice != FirstLaunchAction.Import)
-                return choice == FirstLaunchAction.Direct ? FirstLaunchResult.StartDirectly : FirstLaunchResult.Cancelled;
+                return choice == FirstLaunchAction.Direct
+                    ? FirstLaunchResult.StartDirectly
+                    : FirstLaunchResult.Cancelled;
 
-            string? backupPath = PickBackupFile();
+            string? backupPath;
+            try
+            {
+                backupPath = PickBackupFile();
+            }
+            catch (Exception e)
+            {
+                _choice = CreateChoiceSource();
+                ShowError("SettingsPage_Other_FullRestore_Fail".GetLocalized(e.Message));
+                continue;
+            }
+
             if (backupPath is null)
             {
                 _choice = CreateChoiceSource();
@@ -122,11 +129,7 @@ public sealed partial class FirstLaunchWindow
 
             SetBusy(false);
             _choice = CreateChoiceSource();
-            ShowError(result is null
-                ? "FirstLaunchWindow_ImportFailed".GetLocalized()
-                : result.MessageArg is null
-                    ? result.MessageKey.GetLocalized()
-                    : result.MessageKey.GetLocalized(result.MessageArg));
+            ShowError(result?.GetLocalizedMessage() ?? "FirstLaunchWindow_ImportFailed".GetLocalized());
         }
     }
 
@@ -134,6 +137,14 @@ public sealed partial class FirstLaunchWindow
     {
         SetBusy(false);
         return new TaskCompletionSource<FirstLaunchAction>(TaskCreationOptions.RunContinuationsAsynchronously);
+    }
+
+    private bool TryCompleteChoice(FirstLaunchAction action)
+    {
+        TaskCompletionSource<FirstLaunchAction>? source = _choice;
+        if (source is null) return false;
+        _choice = null;
+        return source.TrySetResult(action);
     }
 
     private void SetBusy(bool isBusy)
@@ -146,14 +157,14 @@ public sealed partial class FirstLaunchWindow
 
     private string? PickBackupFile()
     {
-        PvnFilePicker picker = new()
+        using PvnFilePicker picker = new()
         {
             Title = "FirstLaunchWindow_SelectBackupTitle".GetLocalized(),
             Filters =
             [
                 new PvnFilePicker.Filter
                 {
-                    Name = "PotatoVN Full Backup",
+                    Name = "SettingsPage_Other_FullRestore.Title".GetLocalized(),
                     Pattern = $"*{FullBackupService.BackupFileExtension}"
                 }
             ]
@@ -164,8 +175,10 @@ public sealed partial class FirstLaunchWindow
 
     private void ReportProgress(string messageKey, string? messageArg)
     {
+        if (_isClosed) return;
         DispatcherQueue.TryEnqueue(() =>
         {
+            if (_isClosed) return;
             ProgressTitleTextBlock.Text = "FullBackup_WindowTitle".GetLocalized();
             StatusTextBlock.Text = messageArg is null
                 ? messageKey.GetLocalized()
@@ -180,15 +193,15 @@ public sealed partial class FirstLaunchWindow
     }
 
     private void DirectButton_Click(object sender, RoutedEventArgs e) =>
-        _choice?.TrySetResult(FirstLaunchAction.Direct);
+        TryCompleteChoice(FirstLaunchAction.Direct);
 
     private void ImportButton_Click(object sender, RoutedEventArgs e) =>
-        _choice?.TrySetResult(FirstLaunchAction.Import);
+        TryCompleteChoice(FirstLaunchAction.Import);
 
     private void CancelButton_Click(object sender, RoutedEventArgs e)
     {
         _allowClose = true;
-        _choice?.TrySetResult(FirstLaunchAction.Cancel);
+        TryCompleteChoice(FirstLaunchAction.Cancel);
         Close();
     }
 }

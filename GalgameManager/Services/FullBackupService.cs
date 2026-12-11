@@ -1,5 +1,6 @@
+using System.Buffers;
+using System.Diagnostics.CodeAnalysis;
 using System.IO.Compression;
-using System.Security.Cryptography;
 using System.Text;
 using GalgameManager.Helpers;
 using LiteDB;
@@ -18,10 +19,10 @@ public class FullBackupRequest
     public const string BackupKind = "backup";
     public const string RestoreKind = "restore";
 
-    /// <see cref="BackupKind"/> 或 <see cref="RestoreKind"/></summary>
+    /// <summary><see cref="BackupKind"/> 或 <see cref="RestoreKind"/></summary>
     public string Kind { get; set; } = string.Empty;
 
-    /// 备份时的目标文件夹，或恢复时的备份 zip 路径</summary>
+    /// <summary>备份时的目标文件夹，或恢复时的备份 zip 路径</summary>
     public string Path { get; set; } = string.Empty;
 
     public DateTime CreatedAt { get; set; }
@@ -33,15 +34,17 @@ public class FullBackupRequest
 public class FullBackupResult
 {
     public bool Success { get; init; }
-    public bool IsFatal { get; init; }
     public string MessageKey { get; init; } = string.Empty;
     public string? MessageArg { get; init; }
+
+    public string GetLocalizedMessage() =>
+        MessageArg is null ? MessageKey.GetLocalized() : MessageKey.GetLocalized(MessageArg);
 
     public static FullBackupResult Ok(string messageKey, string? messageArg = null) =>
         new() { Success = true, MessageKey = messageKey, MessageArg = messageArg };
 
-    public static FullBackupResult Fail(string messageKey, string? messageArg = null, bool isFatal = false) =>
-        new() { Success = false, IsFatal = isFatal, MessageKey = messageKey, MessageArg = messageArg };
+    public static FullBackupResult Fail(string messageKey, string? messageArg = null) =>
+        new() { Success = false, MessageKey = messageKey, MessageArg = messageArg };
 }
 
 /// <summary>
@@ -58,18 +61,23 @@ public sealed class FullBackupService
     private const string UserDataEntry = "UserData";
     private const string SettingsEntry = "Settings";
     private const string TempEntry = "Temp";
-    private const string ImportBackupFolderName = "ImportBackup";
+    private const string HotReloadEntry = "_PluginXamlHotReload";
     private const string MarkerFileName = "PotatoVN_FullBackup.json";
-    private const string RestoreWorkspaceName = ".PotatoVN.Restore";
-    private const string RestoreJournalFileName = "journal.json";
-    private const int RestoreJournalVersion = 1;
+    private const int DefaultMaxRestoreEntryCount = 200_000;
+    private const long DefaultMaxRestoreTotalBytes = 32L * 1024 * 1024 * 1024;
 
     /// <summary>崩溃残留的待处理请求超过该时长后直接丢弃，避免下次启动意外恢复数据</summary>
     private static readonly TimeSpan RequestExpiration = TimeSpan.FromMinutes(30);
 
+    private static readonly HashSet<string> ReservedDeviceNames = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "CON", "PRN", "AUX", "NUL",
+        "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9",
+        "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9"
+    };
+
     private readonly DirectoryInfo _localFolder;
     private readonly DirectoryInfo _settingsFolder;
-    private readonly DirectoryInfo _tempFolder;
     private readonly string _markerPath;
 
     public FullBackupService(DirectoryInfo localFolder, DirectoryInfo settingsFolder, DirectoryInfo tempFolder,
@@ -77,7 +85,7 @@ public sealed class FullBackupService
     {
         _localFolder = localFolder;
         _settingsFolder = settingsFolder;
-        _tempFolder = tempFolder;
+        _ = tempFolder;
         _markerPath = markerPath ?? DefaultMarkerPath;
     }
 
@@ -95,14 +103,7 @@ public sealed class FullBackupService
     {
         DirectoryInfo localFolder = new(AppStoragePaths.LocalDataPathProbe);
         return new FullBackupService(localFolder, LocalSettingsService.GetSettingsFolder(localFolder),
-            new(GetStartupTempPath(localFolder.FullName)));
-    }
-
-    internal static string GetStartupTempPath(string localDataPath)
-    {
-        string normalizedPath = Path.TrimEndingDirectorySeparator(Path.GetFullPath(localDataPath)).ToUpperInvariant();
-        string hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(normalizedPath)))[..16];
-        return Path.Combine(Path.GetTempPath(), "PotatoVN", $"StartupTemp-{hash}");
+            new(Path.Combine(Path.GetTempPath(), "PotatoVN")));
     }
 
     public static bool HasDefaultPendingRequest() => File.Exists(DefaultMarkerPath);
@@ -118,17 +119,13 @@ public sealed class FullBackupService
             return Task.FromResult<FullBackupResult?>(null);
         }
 
-        if (DateTime.Now - request.CreatedAt > RequestExpiration)
+        if (IsExpired(request))
         {
             DeleteRequest();
             return Task.FromResult<FullBackupResult?>(null);
         }
 
-        bool valid = !string.IsNullOrWhiteSpace(request.Path) &&
-                     (request.Kind == RestoreKind
-                         ? File.Exists(request.Path)
-                         : request.Kind == BackupKind && Directory.Exists(request.Path));
-        if (!valid)
+        if (!IsValidRequestTarget(request))
         {
             DeleteRequest();
             return Task.FromResult<FullBackupResult?>(FullBackupResult.Fail(request.Kind == RestoreKind
@@ -136,154 +133,112 @@ public sealed class FullBackupService
                 : "SettingsPage_Other_FullBackup_PathInvalid", request.Path));
         }
 
-        return Task.Run(() =>
+        return RunPendingRequestAsync(request, report);
+    }
+
+    internal bool TryReadValidPendingRequest([NotNullWhen(true)] out FullBackupRequest? request)
+    {
+        request = ReadRequest();
+        if (request is null || IsExpired(request) || !IsValidRequestTarget(request))
         {
-            try
-            {
-                FullBackupResult result = request.Kind == RestoreKind
-                    ? Restore(request.Path, report)
-                    : Backup(request.Path, report);
-                DeleteRequest();
-                return (FullBackupResult?)result;
-            }
-            catch (Exception e)
-            {
-                // 无论成败都清掉标记，否则每次启动都会反复重试同一次操作
-                DeleteRequest();
-                return FullBackupResult.Fail(request.Kind == RestoreKind
-                    ? "SettingsPage_Other_FullRestore_Fail"
-                    : "SettingsPage_Other_FullBackup_Fail", e.Message);
-            }
-        });
+            request = null;
+            return false;
+        }
+
+        return true;
+    }
+
+    internal Task<FullBackupResult?> RunPendingRequestAsync(FullBackupRequest request,
+        Action<string, string?>? report = null)
+    {
+        // 执行前先消费标记：避免任务中途崩溃后下次启动重复触发同一次失败操作
+        DeleteRequest();
+        var failKey = request.Kind == RestoreKind
+            ? "SettingsPage_Other_FullRestore_Fail"
+            : "SettingsPage_Other_FullBackup_Fail";
+        return RunSafeAsync(() => request.Kind == RestoreKind
+            ? Restore(request.Path, report, DefaultMaxRestoreEntryCount, DefaultMaxRestoreTotalBytes)
+            : Backup(request.Path, report), failKey);
     }
 
     public void RequestBackup(string targetDirectory) => WriteRequest(new FullBackupRequest
     {
-        Kind = BackupKind, Path = targetDirectory, CreatedAt = DateTime.Now
+        Kind = BackupKind, Path = targetDirectory, CreatedAt = DateTime.UtcNow
     });
 
     public void RequestRestore(string backupFilePath) => WriteRequest(new FullBackupRequest
     {
-        Kind = RestoreKind, Path = backupFilePath, CreatedAt = DateTime.Now
+        Kind = RestoreKind, Path = backupFilePath, CreatedAt = DateTime.UtcNow
     });
 
-    public Task<FullBackupResult?> RestoreAsync(string backupFilePath, Action<string, string?>? report = null)
+    public Task<FullBackupResult?> RestoreAsync(string backupFilePath, Action<string, string?>? report = null) =>
+        RestoreAsync(backupFilePath, report, DefaultMaxRestoreEntryCount, DefaultMaxRestoreTotalBytes);
+
+    internal Task<FullBackupResult?> RestoreAsync(string backupFilePath, Action<string, string?>? report,
+        int maxEntryCount, long maxTotalBytes)
     {
         if (!File.Exists(backupFilePath))
             return Task.FromResult<FullBackupResult?>(FullBackupResult.Fail(
                 "SettingsPage_Other_FullRestore_Missing", backupFilePath));
 
-        return Task.Run(() =>
-        {
-            try
-            {
-                return (FullBackupResult?)Restore(backupFilePath, report);
-            }
-            catch (Exception e)
-            {
-                return FullBackupResult.Fail("SettingsPage_Other_FullRestore_Fail", e.Message);
-            }
-        });
+        return RunSafeAsync(() => Restore(backupFilePath, report, maxEntryCount, maxTotalBytes),
+            "SettingsPage_Other_FullRestore_Fail");
     }
 
     public bool HasPendingRequest() => File.Exists(_markerPath);
 
-    public bool HasValidPendingRequest()
-    {
-        FullBackupRequest? request = ReadRequest();
-        if (request is null || DateTime.Now - request.CreatedAt > RequestExpiration) return false;
-        return !string.IsNullOrWhiteSpace(request.Path) &&
-               (request.Kind == RestoreKind
-                   ? File.Exists(request.Path)
-                   : request.Kind == BackupKind && Directory.Exists(request.Path));
-    }
+    public bool HasValidPendingRequest() => TryReadValidPendingRequest(out _);
 
-    public FullBackupResult? RecoverInterruptedRestore()
-    {
-        string journalPath = GetJournalPath();
-        if (!File.Exists(journalPath))
+    private static Task<FullBackupResult?> RunSafeAsync(Func<FullBackupResult> action, string failKey) =>
+        Task.Run<FullBackupResult?>(() =>
         {
-            CleanupJournalTempFiles();
-            return HasTransactionArtifacts()
-                ? FullBackupResult.Fail("FullBackup_Fail", GetRestoreWorkspace(), true)
-                : null;
-        }
-
-        try
-        {
-            RestoreJournal journal = ReadJournal(journalPath);
-            if (journal.Phase == RestorePhase.Committed)
+            try
             {
-                try
-                {
-                    CleanupCommittedRoots(journal);
-                    DeleteJournal();
-                    return null;
-                }
-                catch (Exception cleanupException)
-                {
-                    return FullBackupResult.Fail("FullBackup_Fail",
-                        $"{GetRestoreWorkspace()}{Environment.NewLine}{cleanupException.Message}");
-                }
+                return action();
             }
-
-            if (journal.Phase is RestorePhase.Staging or RestorePhase.BackingUp)
+            catch (BackupValidationException e)
             {
-                CleanupStagingRoots(journal);
-                DeleteJournal();
-                return FullBackupResult.Fail("SettingsPage_Other_FullRestore_Fail", GetRestoreWorkspace());
+                return FullBackupResult.Fail(e.MessageKey, e.MessageArg);
             }
-
-            journal.Phase = RestorePhase.RollingBack;
-            TryWriteJournal(journal);
-            RollbackRoots(journal);
-            CleanupStagingRoots(journal);
-            DeleteJournal();
-            return FullBackupResult.Fail("SettingsPage_Other_FullRestore_Fail", GetRestoreWorkspace());
-        }
-        catch (Exception e)
-        {
-            return FullBackupResult.Fail("FullBackup_Fail", $"{GetRestoreWorkspace()}{Environment.NewLine}{e.Message}", true);
-        }
-    }
+            catch (Exception e)
+            {
+                return FullBackupResult.Fail(failKey, e.Message);
+            }
+        });
 
     private FullBackupResult Backup(string targetDirectory, Action<string, string?>? report)
     {
-        try
-        {
-            ValidateBackupRoots();
-        }
-        catch (Exception e)
-        {
-            return FullBackupResult.Fail("SettingsPage_Other_FullBackup_NoData", e.Message);
-        }
+        if (!ValidateBackupRoots())
+            return FullBackupResult.Fail("SettingsPage_Other_FullBackup_NoData");
 
-        string zipPath = Path.Combine(targetDirectory, CreateFileName());
+        var zipPath = Path.Combine(targetDirectory, CreateFileName());
         if (File.Exists(zipPath)) return FullBackupResult.Fail("SettingsPage_Other_FullBackup_FileExist", zipPath);
 
         var count = 0;
         try
         {
-            using FileStream stream = new(zipPath, FileMode.CreateNew);
-            using ZipArchive archive = new(stream, ZipArchiveMode.Create);
-            foreach ((DirectoryInfo root, string entryName) in new[]
-                     { (_localFolder, UserDataEntry), (_settingsFolder, SettingsEntry) })
+            using (FileStream stream = new(zipPath, FileMode.CreateNew))
+            using (ZipArchive archive = new(stream, ZipArchiveMode.Create))
             {
-                report?.Invoke("FullBackup_Progress_Collecting", entryName);
-                foreach (string file in Directory.EnumerateFiles(root.FullName, "*", SearchOption.AllDirectories))
+                foreach ((DirectoryInfo root, string entryName, bool skipTemp) in new[]
+                         {
+                             (_localFolder, UserDataEntry, true),
+                             (_settingsFolder, SettingsEntry, false)
+                         })
                 {
-                    string relative = Path.GetRelativePath(root.FullName, file);
-                    // 非便携（且非 MSIX）时 Temp 位于 UserData 内部，不应进入备份
-                    if (relative.Split('\\', '/')[0].Equals(TempEntry, StringComparison.OrdinalIgnoreCase)) continue;
-                    archive.CreateEntryFromFile(file, $"{entryName}/{relative.Replace('\\', '/')}",
-                        CompressionLevel.Optimal);
-                    count++;
+                    report?.Invoke("FullBackup_Progress_Collecting", entryName);
+                    foreach (var file in EnumerateBackupFiles(root, skipTemp))
+                    {
+                        var relative = Path.GetRelativePath(root.FullName, file);
+                        archive.CreateEntryFromFile(file, $"{entryName}/{relative.Replace('\\', '/')}",
+                            CompressionLevel.Optimal);
+                        count++;
+                    }
                 }
             }
 
             if (count == 0)
             {
-                stream.Dispose();
                 File.Delete(zipPath);
                 return FullBackupResult.Fail("SettingsPage_Other_FullBackup_NoData");
             }
@@ -297,121 +252,118 @@ public sealed class FullBackupService
         return FullBackupResult.Ok("SettingsPage_Other_FullBackup_Success", zipPath);
     }
 
-    private FullBackupResult Restore(string zipPath, Action<string, string?>? report)
+    private FullBackupResult Restore(string zipPath, Action<string, string?>? report,
+        int maxEntryCount, long maxTotalBytes)
     {
-        if (HasActiveTransaction())
-            return FullBackupResult.Fail("FullBackup_Fail", GetRestoreWorkspace(), true);
-
-        List<(string EntryName, DirectoryInfo Root, string Relative)> entries = ReadValidatedEntries(zipPath);
-        string operationId = Guid.NewGuid().ToString("N");
-        List<RestoreRootJournal> roots =
-        [
-            CreateRootJournal(UserDataEntry, _localFolder, operationId),
-            CreateRootJournal(SettingsEntry, _settingsFolder, operationId)
-        ];
-        RestoreJournal journal = new() { Version = RestoreJournalVersion, Phase = RestorePhase.Staging, Roots = roots };
-
+        ZipArchive archive;
         try
         {
-            WriteJournal(journal);
-            report?.Invoke("FullBackup_Progress_Collecting", null);
-            foreach (RestoreRootJournal root in roots)
-                Directory.CreateDirectory(root.StagePath);
+            archive = ZipFile.OpenRead(zipPath);
+        }
+        catch (InvalidDataException)
+        {
+            return FullBackupResult.Fail("SettingsPage_Other_FullRestore_NotBackup", zipPath);
+        }
 
-            using (ZipArchive archive = ZipFile.OpenRead(zipPath))
+        using (archive)
+        {
+            List<(ZipArchiveEntry Entry, bool IsUserData, string Relative)> entries =
+                ReadValidatedEntries(archive, zipPath, maxEntryCount, maxTotalBytes);
+
+            var operationId = Guid.NewGuid().ToString("N");
+            RestoreSlot userDataSlot = CreateRestoreSlot(UserDataEntry, _localFolder, operationId);
+            RestoreSlot settingsSlot = CreateRestoreSlot(SettingsEntry, _settingsFolder, operationId);
+            RestoreSlot[] slots = [userDataSlot, settingsSlot];
+
+            try
             {
-                foreach ((string entryName, DirectoryInfo root, string relative) in entries)
+                report?.Invoke("FullBackup_Progress_Collecting", null);
+                foreach (RestoreSlot slot in slots)
+                    Directory.CreateDirectory(slot.StagePath);
+
+                HashSet<string> createdDirs = new(StringComparer.OrdinalIgnoreCase);
+                var remainingBytes = maxTotalBytes;
+                foreach ((ZipArchiveEntry entry, bool isUserData, string relative) in entries)
                 {
-                    RestoreRootJournal target = ReferenceEquals(root, _localFolder) ? roots[0] : roots[1];
-                    ZipArchiveEntry? entry = archive.GetEntry(entryName) ??
-                                             throw new InvalidDataException($"备份包中找不到条目 {entryName}");
-                    string dest = Path.Combine(target.StagePath, relative);
-                    Directory.CreateDirectory(Path.GetDirectoryName(dest)!);
-                    entry.ExtractToFile(dest, true);
+                    var targetStage = isUserData ? userDataSlot.StagePath : settingsSlot.StagePath;
+                    var dest = Path.Combine(targetStage, relative);
+                    var destDir = Path.GetDirectoryName(dest)!;
+                    if (createdDirs.Add(destDir)) Directory.CreateDirectory(destDir);
+                    ExtractEntryWithBudget(entry, dest, zipPath, ref remainingBytes);
                 }
+
+                ValidateDatabase(Path.Combine(userDataSlot.StagePath, LocalSettingsService.DatabaseFileName),
+                    "SettingsPage_Other_FullRestore_NotBackup", zipPath);
+                ValidateDatabase(Path.Combine(settingsSlot.StagePath, LocalSettingsService.SettingDatabaseFileName),
+                    "SettingsPage_Other_FullRestore_NotBackup", zipPath);
+
+                // 同卷重命名替换：先把原目录移开（失败时原样移回），再移入已校验好的暂存目录。
+                if (slots.Any(slot => slot.OriginalExisted))
+                    report?.Invoke("FullBackup_Progress_BackingUp", null);
+                foreach (RestoreSlot slot in slots)
+                {
+                    if (!slot.OriginalExisted) continue;
+                    Directory.Move(slot.TargetPath, slot.OldPath);
+                }
+
+                report?.Invoke("FullBackup_Progress_Replacing", null);
+                foreach (RestoreSlot slot in slots)
+                    Directory.Move(slot.StagePath, slot.TargetPath);
+
+                // 替换已完成，清理旧目录属于尽力而为，不能因为清理失败回滚已生效数据。
+                foreach (RestoreSlot slot in slots)
+                    TryDeleteDirectory(slot.OldPath);
+
+                return FullBackupResult.Ok("SettingsPage_Other_FullRestore_Success", zipPath);
             }
-
-            ValidateStagedRoots(roots);
-            journal.Phase = RestorePhase.BackingUp;
-            WriteJournal(journal);
-
-            report?.Invoke("FullBackup_Progress_BackingUp", null);
-            BackupCurrentRoots(roots);
-
-            journal.Phase = RestorePhase.Swapping;
-            WriteJournal(journal);
-            report?.Invoke("FullBackup_Progress_Replacing", null);
-            SwapRoots(journal);
-
-            journal.Phase = RestorePhase.Committed;
-            WriteJournal(journal);
-            try
+            catch (Exception e)
             {
-                CleanupCommittedRoots(journal);
-                DeleteJournal();
-            }
-            catch
-            {
-                // 数据已提交；清理失败留给下次启动的 Committed 恢复流程，不能回滚已生效数据。
-            }
+                report?.Invoke("FullBackup_Progress_RollingBack", null);
+                try
+                {
+                    RollbackSlots(slots);
+                }
+                catch (Exception rollbackException)
+                {
+                    throw new AggregateException(e, rollbackException);
+                }
 
-            return FullBackupResult.Ok("SettingsPage_Other_FullRestore_Success", zipPath);
+                if (e is BackupValidationException) throw;
+                return FullBackupResult.Fail("SettingsPage_Other_FullRestore_Fail", e.Message);
+            }
+            finally
+            {
+                foreach (RestoreSlot slot in slots)
+                    TryDeleteDirectory(slot.StagePath);
+            }
         }
-        catch (Exception e)
+    }
+
+    private bool ValidateBackupRoots() =>
+        IsValidRoot(_localFolder.FullName, LocalSettingsService.DatabaseFileName) &&
+        IsValidRoot(_settingsFolder.FullName, LocalSettingsService.SettingDatabaseFileName);
+
+    private static bool IsValidRoot(string rootPath, string databaseFileName)
+    {
+        if (!Directory.Exists(rootPath)) return false;
+        var databasePath = Path.Combine(rootPath, databaseFileName);
+        if (!File.Exists(databasePath)) return false;
+        try
         {
-            report?.Invoke("FullBackup_Progress_RollingBack", null);
-            bool isFatal = false;
-            try
-            {
-                journal.Phase = RestorePhase.RollingBack;
-                TryWriteJournal(journal);
-                RollbackRoots(journal);
-                CleanupStagingRoots(journal);
-                DeleteJournal();
-            }
-            catch (Exception rollbackException)
-            {
-                isFatal = true;
-                e = new AggregateException(e, rollbackException);
-            }
-
-            return FullBackupResult.Fail("SettingsPage_Other_FullRestore_Fail",
-                isFatal ? $"{GetRestoreWorkspace()}{Environment.NewLine}{e.Message}" : e.Message, isFatal);
+            ValidateDatabase(databasePath, "SettingsPage_Other_FullBackup_NoData", null);
+            return true;
         }
-    }
-
-    private void ValidateBackupRoots()
-    {
-        ValidateRoot(_localFolder, LocalSettingsService.DatabaseFileName);
-        ValidateRoot(_settingsFolder, LocalSettingsService.SettingDatabaseFileName);
-    }
-
-    private static void ValidateRoot(DirectoryInfo root, string databaseFileName)
-    {
-        if (!root.Exists) throw new InvalidDataException($"缺少数据目录 {root.FullName}");
-        string databasePath = Path.Combine(root.FullName, databaseFileName);
-        if (!File.Exists(databasePath)) throw new InvalidDataException($"缺少数据库文件 {databasePath}");
-        ValidateDatabase(databasePath);
-    }
-
-    private static void ValidateStagedRoots(IEnumerable<RestoreRootJournal> roots)
-    {
-        foreach (RestoreRootJournal root in roots)
+        catch (BackupValidationException)
         {
-            string databaseFileName = root.Name == UserDataEntry
-                ? LocalSettingsService.DatabaseFileName
-                : LocalSettingsService.SettingDatabaseFileName;
-            ValidateRoot(new DirectoryInfo(root.StagePath), databaseFileName);
+            return false;
         }
     }
 
-    private static void ValidateDatabase(string databasePath)
+    private static void ValidateDatabase(string databasePath, string errorKey, string? errorArg)
     {
         try
         {
-            // 在内存副本上校验，避免损坏数据库占住正式或暂存文件句柄。
-            byte[] bytes = File.ReadAllBytes(databasePath);
-            using MemoryStream stream = new(bytes, writable: false);
+            using FileStream stream = new(databasePath, FileMode.Open, FileAccess.Read, FileShare.Read);
             EngineSettings settings = new() { DataStream = stream, ReadOnly = true };
             using LiteEngine engine = new(settings);
             using LiteDatabase database = new(engine);
@@ -419,285 +371,232 @@ public sealed class FullBackupService
         }
         catch (Exception e)
         {
-            throw new InvalidDataException($"数据库文件无效：{databasePath}", e);
+            throw new BackupValidationException(errorKey, errorArg, e);
         }
     }
 
-    private List<(string EntryName, DirectoryInfo Root, string Relative)> ReadValidatedEntries(string zipPath)
+    private static List<(ZipArchiveEntry Entry, bool IsUserData, string Relative)> ReadValidatedEntries(
+        ZipArchive archive, string zipPath, int maxEntryCount, long maxTotalBytes)
     {
-        List<(string EntryName, DirectoryInfo Root, string Relative)> entries = [];
+        List<(ZipArchiveEntry Entry, bool IsUserData, string Relative)> entries = [];
         HashSet<string> seen = new(StringComparer.OrdinalIgnoreCase);
-        bool hasUserDataEntry = false;
-        bool hasSettingsEntry = false;
-        using (ZipArchive archive = ZipFile.OpenRead(zipPath))
+        var hasUserDataEntry = false;
+        var hasSettingsEntry = false;
+        long totalDeclaredBytes = 0;
+
+        foreach (ZipArchiveEntry entry in archive.Entries)
         {
-            foreach (ZipArchiveEntry entry in archive.Entries)
+            if (string.IsNullOrEmpty(entry.Name)) continue; // 目录条目
+
+            var fullName = entry.FullName.Replace('\\', '/');
+            bool isUserData;
+            string relative;
+            if (fullName.StartsWith($"{UserDataEntry}/", StringComparison.OrdinalIgnoreCase))
             {
-                if (string.IsNullOrEmpty(entry.Name)) continue; // 目录条目
-                string fullName = entry.FullName.Replace('\\', '/');
-                DirectoryInfo? root = null;
-                string? relative = null;
-                if (fullName.StartsWith($"{UserDataEntry}/", StringComparison.OrdinalIgnoreCase))
-                {
-                    hasUserDataEntry = true;
-                    root = _localFolder;
-                    relative = fullName[(UserDataEntry.Length + 1)..];
-                }
-                else if (fullName.StartsWith($"{SettingsEntry}/", StringComparison.OrdinalIgnoreCase))
-                {
-                    hasSettingsEntry = true;
-                    root = _settingsFolder;
-                    relative = fullName[(SettingsEntry.Length + 1)..];
-                }
-
-                if (root is null || relative is null) continue; // 其他顶层条目直接忽略
-                if (!IsSafeRelativePath(relative))
-                    throw new InvalidDataException($"备份包含非法路径：{entry.FullName}");
-
-                string rootName = ReferenceEquals(root, _localFolder) ? UserDataEntry : SettingsEntry;
-                string key = $"{rootName}/{relative}";
-                if (!seen.Add(key)) throw new InvalidDataException($"备份包含重复条目：{entry.FullName}");
-                entries.Add((entry.FullName, root, relative));
+                hasUserDataEntry = true;
+                isUserData = true;
+                relative = fullName[(UserDataEntry.Length + 1)..];
             }
+            else if (fullName.StartsWith($"{SettingsEntry}/", StringComparison.OrdinalIgnoreCase))
+            {
+                hasSettingsEntry = true;
+                isUserData = false;
+                relative = fullName[(SettingsEntry.Length + 1)..];
+            }
+            else
+            {
+                continue; // 其他顶层条目直接忽略
+            }
+
+            if (!IsSafeRelativePath(relative))
+                throw new BackupValidationException("SettingsPage_Other_FullRestore_WrongFile", zipPath);
+
+            if (entries.Count >= maxEntryCount)
+                throw new BackupValidationException("SettingsPage_Other_FullRestore_WrongFile", zipPath);
+
+            if (entry.Length < 0 || entry.Length > maxTotalBytes - totalDeclaredBytes)
+                throw new BackupValidationException("SettingsPage_Other_FullRestore_WrongFile", zipPath);
+            totalDeclaredBytes += entry.Length;
+
+            var rootName = isUserData ? UserDataEntry : SettingsEntry;
+            var key = $"{rootName}/{relative}";
+            if (!seen.Add(key))
+                throw new BackupValidationException("SettingsPage_Other_FullRestore_WrongFile", zipPath);
+
+            entries.Add((entry, isUserData, relative));
         }
 
-        if (entries.Count == 0) throw new InvalidDataException("备份不包含可恢复数据");
+        if (entries.Count == 0)
+            throw new BackupValidationException("SettingsPage_Other_FullRestore_NotBackup", zipPath);
+
         if (!hasUserDataEntry || !hasSettingsEntry ||
             !seen.Contains($"{UserDataEntry}/{LocalSettingsService.DatabaseFileName}") ||
             !seen.Contains($"{SettingsEntry}/{LocalSettingsService.SettingDatabaseFileName}"))
-            throw new InvalidDataException("备份缺少 UserData 或 Settings 数据库");
+            throw new BackupValidationException("SettingsPage_Other_FullRestore_Incomplete", zipPath);
 
-        foreach (string key in seen)
+        foreach (var key in seen)
         {
-            string? parent = Path.GetDirectoryName(key);
-            while (parent is not null)
+            var slash = key.LastIndexOf('/');
+            while (slash > 0)
             {
-                string normalizedParent = parent.Replace('\\', '/');
-                if (seen.Contains(normalizedParent))
-                    throw new InvalidDataException($"备份条目存在文件/目录冲突：{key}");
-                parent = Path.GetDirectoryName(parent);
+                var parent = key[..slash];
+                if (seen.Contains(parent))
+                    throw new BackupValidationException("SettingsPage_Other_FullRestore_WrongFile", zipPath);
+                slash = parent.LastIndexOf('/');
             }
         }
 
         return entries;
     }
 
-    private void BackupCurrentRoots(IEnumerable<RestoreRootJournal> roots)
+    private static void ExtractEntryWithBudget(ZipArchiveEntry entry, string destinationPath, string zipPath,
+        ref long remainingBytes)
     {
-        string importBackupPath = Path.Combine(_tempFolder.FullName, ImportBackupFolderName);
-        if (IsPathInside(_localFolder.FullName, importBackupPath) ||
-            IsPathInside(_settingsFolder.FullName, importBackupPath))
-            importBackupPath = Path.Combine(GetStartupTempPath(_localFolder.FullName), ImportBackupFolderName);
-
-        if (Directory.Exists(importBackupPath)) FolderOperations.Delete(importBackupPath);
-        Directory.CreateDirectory(importBackupPath);
-        foreach (RestoreRootJournal root in roots.Where(item => item.OriginalExisted))
-            FolderOperations.Copy(root.TargetPath, Path.Combine(importBackupPath, root.Name));
-    }
-
-    private void SwapRoots(RestoreJournal journal)
-    {
-        foreach (RestoreRootJournal root in journal.Roots)
-        {
-            if (root.OriginalExisted)
-            {
-                if (!Directory.Exists(root.TargetPath)) throw new DirectoryNotFoundException(root.TargetPath);
-                Directory.Move(root.TargetPath, root.OldPath);
-                root.OldSaved = true;
-                WriteJournal(journal);
-            }
-
-            if (!Directory.Exists(root.StagePath)) throw new DirectoryNotFoundException(root.StagePath);
-            Directory.Move(root.StagePath, root.TargetPath);
-            root.Installed = true;
-            WriteJournal(journal);
-        }
-    }
-
-    private void RollbackRoots(RestoreJournal journal)
-    {
-        foreach (RestoreRootJournal root in journal.Roots.AsEnumerable().Reverse())
-        {
-            bool oldExists = Directory.Exists(root.OldPath);
-            if (oldExists && Directory.Exists(root.TargetPath))
-            {
-                if (Directory.Exists(root.StagePath)) throw new IOException($"回滚目标目录已存在：{root.StagePath}");
-                Directory.Move(root.TargetPath, root.StagePath);
-                root.Installed = false;
-                TryWriteJournal(journal);
-            }
-
-            if (oldExists)
-            {
-                if (Directory.Exists(root.TargetPath)) throw new IOException($"回滚目标目录已存在：{root.TargetPath}");
-                Directory.Move(root.OldPath, root.TargetPath);
-                root.OldSaved = false;
-                root.Installed = false;
-                TryWriteJournal(journal);
-            }
-            else if (root.OldSaved && Directory.Exists(root.TargetPath) && Directory.Exists(root.StagePath))
-            {
-                // 原目录已迁回但 journal 未更新；stage 中存在被替换的新数据，按已完成回滚处理。
-                root.OldSaved = false;
-                root.Installed = false;
-                TryWriteJournal(journal);
-            }
-
-            if (root.OriginalExisted && (root.OldSaved || root.Installed) &&
-                !Directory.Exists(root.OldPath) && !Directory.Exists(root.StagePath))
-                throw new DirectoryNotFoundException($"找不到导入前数据：{root.OldPath}");
-
-            if (root.OriginalExisted && !Directory.Exists(root.TargetPath))
-                throw new DirectoryNotFoundException($"无法恢复原数据目录：{root.TargetPath}");
-
-            if (!root.OriginalExisted && Directory.Exists(root.TargetPath))
-            {
-                FolderOperations.Delete(root.TargetPath);
-                root.Installed = false;
-                TryWriteJournal(journal);
-            }
-        }
-    }
-
-    private static void CleanupCommittedRoots(RestoreJournal journal)
-    {
-        foreach (RestoreRootJournal root in journal.Roots)
-        {
-            if (Directory.Exists(root.OldPath)) FolderOperations.Delete(root.OldPath);
-            if (Directory.Exists(root.StagePath)) FolderOperations.Delete(root.StagePath);
-        }
-    }
-
-    private static void CleanupStagingRoots(RestoreJournal journal)
-    {
-        foreach (RestoreRootJournal root in journal.Roots)
-            if (Directory.Exists(root.StagePath)) FolderOperations.Delete(root.StagePath);
-    }
-
-    private static RestoreRootJournal CreateRootJournal(string name, DirectoryInfo root, string operationId)
-    {
-        string? parent = root.Parent?.FullName;
-        if (parent is null) throw new InvalidOperationException($"无法为数据目录创建事务目录：{root.FullName}");
-        return new RestoreRootJournal
-        {
-            Name = name,
-            TargetPath = root.FullName,
-            StagePath = Path.Combine(parent, $".{name}.stage-{operationId}"),
-            OldPath = Path.Combine(parent, $".{name}.old-{operationId}"),
-            OriginalExisted = Directory.Exists(root.FullName)
-        };
-    }
-
-    private string GetRestoreWorkspace() =>
-        Path.Combine(_localFolder.Parent?.FullName ?? throw new InvalidOperationException("数据目录没有父目录"),
-            RestoreWorkspaceName);
-
-    private string GetJournalPath() => Path.Combine(GetRestoreWorkspace(), RestoreJournalFileName);
-
-    private bool HasActiveTransaction() => File.Exists(GetJournalPath()) || HasTransactionArtifacts();
-
-    private bool HasTransactionArtifacts()
-    {
-        foreach ((string name, DirectoryInfo root) in new[] { (UserDataEntry, _localFolder), (SettingsEntry, _settingsFolder) })
-        {
-            string? parent = root.Parent?.FullName;
-            if (parent is null || !Directory.Exists(parent)) continue;
-            string stagePrefix = $".{name}.stage-";
-            string oldPrefix = $".{name}.old-";
-            if (Directory.EnumerateDirectories(parent).Any(path =>
-                    Path.GetFileName(path).StartsWith(stagePrefix, StringComparison.OrdinalIgnoreCase) ||
-                    Path.GetFileName(path).StartsWith(oldPrefix, StringComparison.OrdinalIgnoreCase)))
-                return true;
-        }
-
-        return false;
-    }
-
-    private RestoreJournal ReadJournal(string journalPath)
-    {
-        RestoreJournal? journal = JsonConvert.DeserializeObject<RestoreJournal>(File.ReadAllText(journalPath));
-        if (journal is null || journal.Version != RestoreJournalVersion || journal.Roots is not { Count: 2 })
-            throw new InvalidDataException("恢复事务记录无效");
-        return journal;
-    }
-
-    private void WriteJournal(RestoreJournal journal)
-    {
-        string journalPath = GetJournalPath();
-        Directory.CreateDirectory(GetRestoreWorkspace());
-        string tempPath = journalPath + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        using Stream source = entry.Open();
+        using FileStream destination = new(destinationPath, FileMode.Create, FileAccess.Write, FileShare.None);
+        var buffer = ArrayPool<byte>.Shared.Rent(81920);
         try
         {
-            using (FileStream stream = new(tempPath, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            int bytesRead;
+            while ((bytesRead = source.Read(buffer, 0, buffer.Length)) > 0)
             {
-                byte[] bytes = Encoding.UTF8.GetBytes(JsonConvert.SerializeObject(journal));
-                stream.Write(bytes);
-                stream.Flush(true);
+                remainingBytes -= bytesRead;
+                if (remainingBytes < 0)
+                    throw new BackupValidationException("SettingsPage_Other_FullRestore_WrongFile", zipPath);
+                destination.Write(buffer, 0, bytesRead);
             }
-
-            File.Move(tempPath, journalPath, true);
         }
         finally
         {
-            if (File.Exists(tempPath)) File.Delete(tempPath);
+            ArrayPool<byte>.Shared.Return(buffer);
         }
     }
 
-    private void TryWriteJournal(RestoreJournal journal)
+    private static IEnumerable<string> EnumerateBackupFiles(DirectoryInfo root, bool skipTransientFolders)
+    {
+        Stack<(DirectoryInfo Dir, bool IsRoot)> stack = new();
+        stack.Push((root, true));
+        while (stack.Count > 0)
+        {
+            (DirectoryInfo current, bool isRoot) = stack.Pop();
+            if ((current.Attributes & FileAttributes.ReparsePoint) != 0) continue;
+
+            foreach (FileInfo file in current.EnumerateFiles())
+            {
+                if ((file.Attributes & FileAttributes.ReparsePoint) != 0) continue;
+                yield return file.FullName;
+            }
+
+            foreach (DirectoryInfo subDir in current.EnumerateDirectories())
+            {
+                if ((subDir.Attributes & FileAttributes.ReparsePoint) != 0) continue;
+                if (skipTransientFolders && isRoot &&
+                    (subDir.Name.Equals(TempEntry, StringComparison.OrdinalIgnoreCase) ||
+                     subDir.Name.Equals(HotReloadEntry, StringComparison.OrdinalIgnoreCase)))
+                    continue;
+                stack.Push((subDir, false));
+            }
+        }
+    }
+
+    private static RestoreSlot CreateRestoreSlot(string name, DirectoryInfo root, string operationId)
+    {
+        var parent = root.Parent?.FullName
+                     ?? throw new InvalidOperationException($"无法为数据目录创建事务目录：{root.FullName}");
+        var targetPath = Path.TrimEndingDirectorySeparator(root.FullName);
+        return new RestoreSlot(
+            targetPath,
+            Path.Combine(parent, $".{name}.stage-{operationId}"),
+            Path.Combine(parent, $".{name}.old-{operationId}"),
+            Directory.Exists(targetPath));
+    }
+
+    private static void RollbackSlots(RestoreSlot[] slots)
+    {
+        for (var i = slots.Length - 1; i >= 0; i--)
+        {
+            RestoreSlot slot = slots[i];
+            if (slot.OriginalExisted)
+            {
+                if (!Directory.Exists(slot.OldPath)) continue;
+                if (Directory.Exists(slot.TargetPath))
+                {
+                    var moveAsidePath = Directory.Exists(slot.StagePath)
+                        ? $"{slot.StagePath}-rollback-{Guid.NewGuid():N}"
+                        : slot.StagePath;
+                    Directory.Move(slot.TargetPath, moveAsidePath);
+                    try
+                    {
+                        Directory.Move(slot.OldPath, slot.TargetPath);
+                    }
+                    finally
+                    {
+                        TryDeleteDirectory(moveAsidePath);
+                    }
+                }
+                else
+                {
+                    Directory.Move(slot.OldPath, slot.TargetPath);
+                }
+            }
+            else if (Directory.Exists(slot.TargetPath))
+            {
+                FolderOperations.Delete(slot.TargetPath);
+            }
+        }
+    }
+
+    private static void TryDeleteDirectory(string path)
     {
         try
         {
-            WriteJournal(journal);
+            if (Directory.Exists(path)) FolderOperations.Delete(path);
         }
         catch
         {
-            // 回滚应以磁盘现场为准，不能因为 journal 写入失败而放弃恢复原数据。
+            // 清理临时目录尽力而为，不能掩盖主流程结果
         }
-    }
-
-    private void DeleteJournal()
-    {
-        string journalPath = GetJournalPath();
-        File.Delete(journalPath);
-        CleanupJournalTempFiles();
-        string workspace = GetRestoreWorkspace();
-        if (Directory.Exists(workspace) && !Directory.EnumerateFileSystemEntries(workspace).Any())
-            Directory.Delete(workspace);
-    }
-
-    private void CleanupJournalTempFiles()
-    {
-        string workspace = GetRestoreWorkspace();
-        if (!Directory.Exists(workspace)) return;
-        foreach (string file in Directory.EnumerateFiles(workspace, $"{RestoreJournalFileName}.*.tmp"))
-            File.Delete(file);
     }
 
     private static bool IsSafeRelativePath(string relativePath)
     {
         if (string.IsNullOrWhiteSpace(relativePath) || Path.IsPathRooted(relativePath)) return false;
-        string[] parts = relativePath.Replace('\\', '/').Split('/');
+        var parts = relativePath.Replace('\\', '/').Split('/');
         return parts.All(part => part.Length > 0 &&
-                                part != "." &&
-                                part != ".." &&
-                                part == part.TrimEnd(' ', '.') &&
-                                part.IndexOfAny(Path.GetInvalidFileNameChars()) < 0);
+                                 part != "." &&
+                                 part != ".." &&
+                                 part == part.TrimEnd(' ', '.') &&
+                                 part.IndexOfAny(Path.GetInvalidFileNameChars()) < 0 &&
+                                 !IsWindowsReservedName(part));
     }
 
-    private static bool IsPathInside(string parentPath, string childPath)
+    private static bool IsWindowsReservedName(string fileName)
     {
-        string parent = Path.TrimEndingDirectorySeparator(Path.GetFullPath(parentPath));
-        string child = Path.GetFullPath(childPath);
-        return child.Equals(parent, StringComparison.OrdinalIgnoreCase) ||
-               child.StartsWith(parent + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
+        var dot = fileName.IndexOf('.');
+        var stem = dot >= 0 ? fileName[..dot] : fileName;
+        return ReservedDeviceNames.Contains(stem);
     }
+
+    private static bool IsExpired(FullBackupRequest request)
+    {
+        DateTime createdUtc = request.CreatedAt.Kind == DateTimeKind.Unspecified
+            ? DateTime.SpecifyKind(request.CreatedAt, DateTimeKind.Local).ToUniversalTime()
+            : request.CreatedAt.ToUniversalTime();
+        return DateTime.UtcNow - createdUtc > RequestExpiration;
+    }
+
+    private static bool IsValidRequestTarget(FullBackupRequest request) =>
+        !string.IsNullOrWhiteSpace(request.Path) &&
+        (request.Kind == RestoreKind
+            ? File.Exists(request.Path)
+            : request.Kind == BackupKind && Directory.Exists(request.Path));
 
     private static string CreateFileName() =>
         $"PotatoVN_{DateTime.Now:yy-MM-dd_HH-mm-ss}{BackupFileExtension}";
 
     private void WriteRequest(FullBackupRequest request)
     {
-        string? dir = Path.GetDirectoryName(_markerPath);
+        var dir = Path.GetDirectoryName(_markerPath);
         if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
         File.WriteAllText(_markerPath, JsonConvert.SerializeObject(request), Encoding.UTF8);
     }
@@ -727,30 +626,12 @@ public sealed class FullBackupService
         }
     }
 
-    private enum RestorePhase
-    {
-        Staging,
-        BackingUp,
-        Swapping,
-        RollingBack,
-        Committed
-    }
+    private sealed record RestoreSlot(string TargetPath, string StagePath, string OldPath, bool OriginalExisted);
 
-    private sealed class RestoreJournal
+    private sealed class BackupValidationException(string messageKey, string? messageArg = null,
+        Exception? innerException = null) : Exception(messageKey, innerException)
     {
-        public int Version { get; set; }
-        public RestorePhase Phase { get; set; }
-        public List<RestoreRootJournal> Roots { get; set; } = [];
-    }
-
-    private sealed class RestoreRootJournal
-    {
-        public string Name { get; set; } = string.Empty;
-        public string TargetPath { get; set; } = string.Empty;
-        public string StagePath { get; set; } = string.Empty;
-        public string OldPath { get; set; } = string.Empty;
-        public bool OriginalExisted { get; set; }
-        public bool OldSaved { get; set; }
-        public bool Installed { get; set; }
+        public string MessageKey { get; } = messageKey;
+        public string? MessageArg { get; } = messageArg;
     }
 }

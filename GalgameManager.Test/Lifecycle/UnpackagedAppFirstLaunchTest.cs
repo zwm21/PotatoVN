@@ -1,4 +1,6 @@
 using System.Diagnostics;
+using System.Runtime.InteropServices;
+using System.Text;
 using GalgameManager.Services;
 using GalgameManager.Test.Upgrade;
 using Win32Exception = System.ComponentModel.Win32Exception;
@@ -81,7 +83,8 @@ public sealed class UnpackagedAppFirstLaunchTest
                 Assert.That(Directory.Exists(settingsPath), Is.False);
             });
 
-            Assert.That(process.CloseMainWindow(), Is.True, "无法关闭首次启动选择窗口");
+            Assert.That(NativeMethods.PostMessage(window, NativeMethods.WmClose, IntPtr.Zero, IntPtr.Zero),
+                Is.True, "无法关闭首次启动选择窗口");
             Assert.That(await WaitForExitAsync(process), Is.True, "关闭首次启动窗口后应用未退出");
             Assert.Multiple(() =>
             {
@@ -193,15 +196,31 @@ public sealed class UnpackagedAppFirstLaunchTest
 
     private static async Task<IntPtr> WaitForMainWindowAsync(Process process)
     {
-        IntPtr window = IntPtr.Zero;
+        var window = IntPtr.Zero;
         await WaitUntilAsync(() =>
         {
             if (process.HasExited) return true;
-            process.Refresh();
-            window = process.MainWindowHandle;
+            window = FindWinUiWindow(process.Id);
             return window != IntPtr.Zero;
         }, StartupTimeout);
         return window;
+    }
+
+    private static IntPtr FindWinUiWindow(int processId)
+    {
+        var found = IntPtr.Zero;
+        NativeMethods.EnumWindows((hWnd, _) =>
+        {
+            NativeMethods.GetWindowThreadProcessId(hWnd, out var pid);
+            if (pid != processId || !NativeMethods.IsWindowVisible(hWnd)) return true;
+            StringBuilder className = new(256);
+            _ = NativeMethods.GetClassName(hWnd, className, className.Capacity);
+            if (!string.Equals(className.ToString(), "WinUIDesktopWin32WindowClass", StringComparison.Ordinal))
+                return true;
+            found = hWnd;
+            return false;
+        }, IntPtr.Zero);
+        return found;
     }
 
     private static async Task<bool> WaitUntilAsync(Func<bool> condition, TimeSpan timeout)
@@ -239,5 +258,30 @@ public sealed class UnpackagedAppFirstLaunchTest
         {
             // 测试结果不应被临时目录清理失败覆盖。
         }
+    }
+
+    private static class NativeMethods
+    {
+        public const uint WmClose = 0x0010;
+
+        public delegate bool EnumWindowsProc(IntPtr hWnd, IntPtr lParam);
+
+        [DllImport("user32.dll")]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        public static extern bool EnumWindows(EnumWindowsProc lpEnumFunc, IntPtr lParam);
+
+        [DllImport("user32.dll")]
+        public static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint lpdwProcessId);
+
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+        public static extern int GetClassName(IntPtr hWnd, StringBuilder lpClassName, int nMaxCount);
+
+        [DllImport("user32.dll")]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        public static extern bool IsWindowVisible(IntPtr hWnd);
+
+        [DllImport("user32.dll")]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        public static extern bool PostMessage(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
     }
 }

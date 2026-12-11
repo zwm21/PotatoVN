@@ -88,7 +88,9 @@ public static class AppStoragePaths
             path = Path.Combine(root, "PotatoVN");
         }
 
-        return createDirectory ? EnsureDirectory(path) : Path.GetFullPath(path);
+        return createDirectory
+            ? EnsureDirectory(path)
+            : Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
     }
 
     private static string ComputeTempPath()
@@ -108,7 +110,9 @@ public static class AppStoragePaths
         {
             if (File.Exists(folder)) return false;
             // 探测可写性时不能创建候选 UserData，否则首次启动判定会永远看到“已有存档”。
-            string probeFolder = Directory.Exists(folder) ? folder : Path.GetDirectoryName(folder)!;
+            var fullPath = Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder));
+            var probeFolder = Directory.Exists(fullPath) ? fullPath : Path.GetDirectoryName(fullPath);
+            if (string.IsNullOrEmpty(probeFolder) || !Directory.Exists(probeFolder)) return false;
             var testFile = Path.Combine(probeFolder, $".write_test_{Guid.NewGuid():N}");
             File.WriteAllText(testFile, "1");
             File.Delete(testFile);

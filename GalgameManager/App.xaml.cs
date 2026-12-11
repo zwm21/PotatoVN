@@ -281,62 +281,45 @@ public partial class App : Application
             return;
         }
 
+        // 完整备份/恢复：必须在解析任何服务之前执行。
+        // 运行中的实例独占 pvn_data.db 与 pvn_settings.db，替换这两个文件夹只能在"没有实例在跑"时进行；
+        // 而免安装版的 LocalSettingsService 一构造就会打开设置数据库（见 RedirectToMainInstanceAsync 注释）。
+        // 进度窗口要一直留到启动流程结束再关闭：主窗口此时才被创建，提前关掉最后一个窗口会让应用直接退出。
         FullBackupService startupBackupService = FullBackupService.CreateForStartup();
         FullBackupWindow? fullBackupWindow = null;
         FullBackupResult? fullBackupResult = null;
-        try
+        if (FullBackupService.HasDefaultPendingRequest())
         {
-            fullBackupResult = startupBackupService.RecoverInterruptedRestore();
-            if (fullBackupResult?.IsFatal == true)
+            try
             {
-                fullBackupWindow = new FullBackupWindow();
-                fullBackupWindow.Activate();
-                fullBackupWindow.SetStatus(fullBackupResult.MessageKey, fullBackupResult.MessageArg);
-                await fullBackupWindow.WaitForClosedAsync();
-                Exit();
-                return;
-            }
-
-            if (FullBackupService.HasDefaultPendingRequest())
-            {
-                if (startupBackupService.HasValidPendingRequest())
+                if (startupBackupService.TryReadValidPendingRequest(out FullBackupRequest? pendingRequest))
                 {
-                    fullBackupWindow ??= new FullBackupWindow();
+                    fullBackupWindow = new FullBackupWindow();
                     fullBackupWindow.Activate();
-                    FullBackupResult? pendingResult = await startupBackupService.RunPendingAsync((key, arg) =>
-                        fullBackupWindow.DispatcherQueue.TryEnqueue(() => fullBackupWindow.SetStatus(key, arg)));
-                    fullBackupResult = pendingResult ?? fullBackupResult;
+                    fullBackupResult = await startupBackupService.RunPendingRequestAsync(pendingRequest,
+                        (key, arg) => fullBackupWindow.DispatcherQueue.TryEnqueue(
+                            () => fullBackupWindow.SetStatus(key, arg)));
                 }
                 else
                 {
-                    FullBackupResult? pendingResult = await startupBackupService.RunPendingAsync();
-                    fullBackupResult = pendingResult ?? fullBackupResult;
+                    fullBackupResult = await startupBackupService.RunPendingAsync();
                 }
             }
-        }
-        catch (Exception e)
-        {
-            fullBackupResult = FullBackupResult.Fail("FullBackup_Fail", e.Message);
-        }
-
-        if (fullBackupResult?.IsFatal == true)
-        {
-            fullBackupWindow ??= new FullBackupWindow();
-            fullBackupWindow.Activate();
-            fullBackupWindow.SetStatus(fullBackupResult.MessageKey, fullBackupResult.MessageArg);
-            await fullBackupWindow.WaitForClosedAsync();
-            Exit();
-            return;
+            catch (Exception e)
+            {
+                fullBackupResult = FullBackupResult.Fail("FullBackup_Fail", e.Message);
+            }
         }
 
-        bool isFirstRun = !RuntimeHelper.IsMSIX &&
-                          FirstRunStorageProbe.IsFirstRun(AppStoragePaths.LocalDataPathProbe);
+        var isFirstRun = !RuntimeHelper.IsMSIX &&
+                         FirstRunStorageProbe.IsFirstRun(AppStoragePaths.LocalDataPathProbe);
 
         FirstLaunchWindow? firstLaunchWindow = null;
         if (isFirstRun && fullBackupResult?.Success != true)
         {
             firstLaunchWindow = new FirstLaunchWindow();
-            Task<FirstLaunchResult> choiceTask = firstLaunchWindow.ShowAsync(RestoreFirstRunAsync);
+            Task<FirstLaunchResult> choiceTask = firstLaunchWindow.ShowAsync(
+                (backupPath, report) => startupBackupService.RestoreAsync(backupPath, report));
             fullBackupWindow?.Close();
             fullBackupWindow = null;
             FirstLaunchResult choice = await choiceTask;
@@ -346,34 +329,10 @@ public partial class App : Application
                 return;
             }
 
-            if (choice == FirstLaunchResult.StartDirectly)
-            {
-                try
-                {
-                    FirstRunStorageProbe.PrepareDirectStart(AppStoragePaths.LocalDataPathProbe);
-                }
-                catch (Exception e)
-                {
-                    FullBackupWindow errorWindow = new();
-                    errorWindow.Activate();
-                    errorWindow.SetStatus("FullBackup_Fail", e.Message);
-                    firstLaunchWindow.CloseAfterStartup();
-                    await errorWindow.WaitForClosedAsync();
-                    Exit();
-                    return;
-                }
-            }
+            if (choice == FirstLaunchResult.ImportSucceeded)
+                fullBackupResult = null;
 
             firstLaunchWindow.SetStarting();
-
-            async Task<FullBackupResult?> RestoreFirstRunAsync(string backupPath,
-                Action<string, string?>? report)
-            {
-                FirstRunStorageProbe.CreateMarker(AppStoragePaths.LocalDataPathProbe);
-                FullBackupResult? result = await startupBackupService.RestoreAsync(backupPath, report);
-                if (result?.Success == true) FirstRunStorageProbe.ClearMarker(AppStoragePaths.LocalDataPathProbe);
-                return result;
-            }
         }
 
         // 恢复用户保存的语言。WinRT 版 Windows.Globalization.ApplicationLanguages 的覆盖值
@@ -420,7 +379,7 @@ public partial class App : Application
 
         if (fullBackupResult is not null)
             GetService<IInfoService>().Info(fullBackupResult.Success ? InfoBarSeverity.Success : InfoBarSeverity.Error,
-                fullBackupResult.MessageKey.GetLocalized(), fullBackupResult.MessageArg);
+                fullBackupResult.GetLocalizedMessage());
     }
 
     /// <summary>
