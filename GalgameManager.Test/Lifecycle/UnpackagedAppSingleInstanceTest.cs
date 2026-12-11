@@ -83,6 +83,8 @@ public sealed class UnpackagedAppSingleInstanceTest
                 ["POTATOVN_TEMP_PATH"] = Path.Combine(_runRoot, "Temp"),
                 ["POTATOVN_PORTABLE"] = "0",
                 ["POTATOVN_UPGRADE_UI_TEST"] = "1",
+                ["TMP"] = Path.Combine(_runRoot, "Temp"),
+                ["TEMP"] = Path.Combine(_runRoot, "Temp"),
             },
         };
         Process process = Process.Start(startInfo) ?? throw new AssertionException("启动进程失败");

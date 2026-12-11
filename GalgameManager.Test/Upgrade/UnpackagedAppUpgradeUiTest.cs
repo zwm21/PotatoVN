@@ -64,6 +64,8 @@ public sealed class UnpackagedAppUpgradeUiTest
                 ["POTATOVN_TEMP_PATH"] = tempPath,
                 ["POTATOVN_PORTABLE"] = "0",
                 ["POTATOVN_UPGRADE_UI_TEST"] = "1",
+                ["TMP"] = tempPath,
+                ["TEMP"] = tempPath,
             },
         };
 

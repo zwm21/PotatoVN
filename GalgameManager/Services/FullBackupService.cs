@@ -84,6 +84,15 @@ public sealed class FullBackupService
             new(AppStoragePaths.TempPath));
     }
 
+    public static FullBackupService CreateForStartup()
+    {
+        DirectoryInfo localFolder = new(AppStoragePaths.LocalDataPathProbe);
+        return new FullBackupService(localFolder, LocalSettingsService.GetSettingsFolder(localFolder),
+            new(Path.Combine(Path.GetTempPath(), "PotatoVN", $"StartupTemp-{Guid.NewGuid():N}")));
+    }
+
+    public static bool HasDefaultPendingRequest() => File.Exists(DefaultMarkerPath);
+
     /// 进度上报：(本地化 key, 参数)</summary>
     public Task<FullBackupResult?> RunPendingAsync(Action<string, string?>? report = null)
     {
@@ -144,7 +153,36 @@ public sealed class FullBackupService
         Kind = RestoreKind, Path = backupFilePath, CreatedAt = DateTime.Now
     });
 
+    public Task<FullBackupResult?> RestoreAsync(string backupFilePath, Action<string, string?>? report = null)
+    {
+        if (!File.Exists(backupFilePath))
+            return Task.FromResult<FullBackupResult?>(FullBackupResult.Fail(
+                "SettingsPage_Other_FullRestore_Missing", backupFilePath));
+
+        return Task.Run(() =>
+        {
+            try
+            {
+                return (FullBackupResult?)Restore(backupFilePath, report);
+            }
+            catch (Exception e)
+            {
+                return FullBackupResult.Fail("SettingsPage_Other_FullRestore_Fail", e.Message);
+            }
+        });
+    }
+
     public bool HasPendingRequest() => File.Exists(_markerPath);
+
+    public bool HasValidPendingRequest()
+    {
+        FullBackupRequest? request = ReadRequest();
+        if (request is null || DateTime.Now - request.CreatedAt > RequestExpiration) return false;
+        return !string.IsNullOrWhiteSpace(request.Path) &&
+               (request.Kind == RestoreKind
+                   ? File.Exists(request.Path)
+                   : request.Kind == BackupKind && Directory.Exists(request.Path));
+    }
 
     private FullBackupResult Backup(string targetDirectory, Action<string, string?>? report)
     {
@@ -192,6 +230,8 @@ public sealed class FullBackupService
     {
         // 先整体校验，再动任何文件：只接受 UserData/ 与 Settings/ 顶层条目，且不允许写出目标目录
         List<(string EntryName, DirectoryInfo Root, string Relative)> entries = [];
+        bool hasUserDataEntry = false;
+        bool hasSettingsEntry = false;
         using (ZipArchive archive = ZipFile.OpenRead(zipPath))
         {
             foreach (ZipArchiveEntry entry in archive.Entries)
@@ -202,11 +242,13 @@ public sealed class FullBackupService
                 string? relative = null;
                 if (fullName.StartsWith($"{UserDataEntry}/", StringComparison.OrdinalIgnoreCase))
                 {
+                    hasUserDataEntry = true;
                     root = _localFolder;
                     relative = fullName[UserDataEntry.Length..].TrimStart('/');
                 }
                 else if (fullName.StartsWith($"{SettingsEntry}/", StringComparison.OrdinalIgnoreCase))
                 {
+                    hasSettingsEntry = true;
                     root = _settingsFolder;
                     relative = fullName[SettingsEntry.Length..].TrimStart('/');
                 }
@@ -220,8 +262,17 @@ public sealed class FullBackupService
         }
 
         if (entries.Count == 0) return FullBackupResult.Fail("SettingsPage_Other_FullRestore_NotBackup", zipPath);
+        if (!hasUserDataEntry || !hasSettingsEntry)
+            return FullBackupResult.Fail("SettingsPage_Other_FullRestore_Incomplete", zipPath);
 
-        DirectoryInfo importBackup = new(Path.Combine(_tempFolder.FullName, ImportBackupFolderName));
+        DirectoryInfo[] roots = [_localFolder, _settingsFolder];
+        List<DirectoryInfo> missingRoots = roots.Where(r => !Directory.Exists(r.FullName)).ToList();
+        string importBackupPath = Path.Combine(_tempFolder.FullName, ImportBackupFolderName);
+        if (IsPathInside(_localFolder.FullName, importBackupPath) ||
+            IsPathInside(_settingsFolder.FullName, importBackupPath))
+            importBackupPath = Path.Combine(Path.GetTempPath(), "PotatoVN", ImportBackupFolderName);
+
+        DirectoryInfo importBackup = new(importBackupPath);
         if (importBackup.Exists) importBackup.Delete(true);
         importBackup.Create();
 
@@ -230,11 +281,11 @@ public sealed class FullBackupService
         {
             // 1. 把当前两个文件夹备份出来，任一步失败都能完整回滚
             report?.Invoke("FullBackup_Progress_BackingUp", null);
-            foreach (DirectoryInfo root in new[] { _localFolder, _settingsFolder }.Where(r => r.Exists))
+            foreach (DirectoryInfo root in roots.Where(r => Directory.Exists(r.FullName)))
                 FolderOperations.Copy(root.FullName, Path.Combine(importBackup.FullName, root.Name));
 
             // 2. 清空目标目录
-            foreach (DirectoryInfo root in new[] { _localFolder, _settingsFolder }.Where(r => r.Exists))
+            foreach (DirectoryInfo root in roots.Where(r => Directory.Exists(r.FullName)))
             {
                 FolderOperations.Delete(root.FullName);
                 root.Create();
@@ -271,6 +322,21 @@ public sealed class FullBackupService
                 // 回滚失败时 Temp/ImportBackup 里仍留有完整数据，交给用户手动还原
             }
 
+            try
+            {
+                // 首次导入时目标目录原本不存在；失败后把半成品移到旁边，保留“无存档”状态。
+                foreach (DirectoryInfo root in missingRoots)
+                {
+                    if (!Directory.Exists(root.FullName)) continue;
+                    string failedRoot = Path.Combine(root.Parent!.FullName, $".{root.Name}.failed-{Guid.NewGuid():N}");
+                    Directory.Move(root.FullName, failedRoot);
+                }
+            }
+            catch
+            {
+                // 移动失败时保留现场，至少不继续删除可能已有数据。
+            }
+
             return FullBackupResult.Fail("SettingsPage_Other_FullRestore_Fail", e.Message);
         }
 
@@ -283,6 +349,14 @@ public sealed class FullBackupService
         if (string.IsNullOrWhiteSpace(relativePath)) return false;
         if (Path.IsPathRooted(relativePath)) return false;
         return !relativePath.Replace('\\', '/').Split('/').Any(part => part is "..");
+    }
+
+    private static bool IsPathInside(string parentPath, string childPath)
+    {
+        string parent = Path.TrimEndingDirectorySeparator(Path.GetFullPath(parentPath));
+        string child = Path.GetFullPath(childPath);
+        return child.Equals(parent, StringComparison.OrdinalIgnoreCase) ||
+               child.StartsWith(parent + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
     }
 
     private static string CreateFileName() =>

@@ -4758,4 +4758,34 @@ Open the log folder now?</value>
   <data name="CategoryPage_HideEmpty.Label" xml:space="preserve">
     <value>Hide empty categories</value>
   </data>
+  <data name="FirstLaunchWindow_Title" xml:space="preserve">
+    <value>Welcome to PotatoVN</value>
+  </data>
+  <data name="FirstLaunchWindow_Description" xml:space="preserve">
+    <value>No save data was found. You can start fresh or import an existing full backup.</value>
+  </data>
+  <data name="FirstLaunchWindow_DirectButton" xml:space="preserve">
+    <value>Start Fresh</value>
+  </data>
+  <data name="FirstLaunchWindow_ImportButton" xml:space="preserve">
+    <value>Import Backup</value>
+  </data>
+  <data name="FirstLaunchWindow_CancelButton" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="FirstLaunchWindow_Starting" xml:space="preserve">
+    <value>Starting, please wait…</value>
+  </data>
+  <data name="FirstLaunchWindow_SelectBackupTitle" xml:space="preserve">
+    <value>Select a PotatoVN full backup</value>
+  </data>
+  <data name="FirstLaunchWindow_ImportHint" xml:space="preserve">
+    <value>Only .pvnBackup.zip full backup files are supported.</value>
+  </data>
+  <data name="FirstLaunchWindow_ImportFailed" xml:space="preserve">
+    <value>Import failed. Please try again or start fresh.</value>
+  </data>
+  <data name="SettingsPage_Other_FullRestore_Incomplete" xml:space="preserve">
+    <value>This is not a complete full backup (UserData or Settings is missing): {0}</value>
+  </data>
 </root>

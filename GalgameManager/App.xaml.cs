@@ -281,6 +281,9 @@ public partial class App : Application
             return;
         }
 
+        bool isFirstRun = !RuntimeHelper.IsMSIX &&
+                          FirstRunStorageProbe.IsFirstRun(AppStoragePaths.LocalDataPathProbe);
+
         // 完整备份/恢复：必须在解析任何服务之前执行。
         // 运行中的实例独占 pvn_data.db 与 pvn_settings.db，替换这两个文件夹只能在"没有实例在跑"时进行；
         // 而免安装版的 LocalSettingsService 一构造就会打开设置数据库（见 RedirectToMainInstanceAsync 注释）。
@@ -289,18 +292,42 @@ public partial class App : Application
         FullBackupResult? fullBackupResult = null;
         try
         {
-            FullBackupService service = FullBackupService.CreateDefault();
-            if (service.HasPendingRequest())
+            if (FullBackupService.HasDefaultPendingRequest())
             {
-                fullBackupWindow = new FullBackupWindow();
-                fullBackupWindow.Activate();
-                fullBackupResult = await service.RunPendingAsync((key, arg) =>
-                    fullBackupWindow.DispatcherQueue.TryEnqueue(() => fullBackupWindow.SetStatus(key, arg)));
+                FullBackupService service = FullBackupService.CreateForStartup();
+                if (service.HasValidPendingRequest())
+                {
+                    fullBackupWindow = new FullBackupWindow();
+                    fullBackupWindow.Activate();
+                    fullBackupResult = await service.RunPendingAsync((key, arg) =>
+                        fullBackupWindow.DispatcherQueue.TryEnqueue(() => fullBackupWindow.SetStatus(key, arg)));
+                }
+                else
+                {
+                    fullBackupResult = await service.RunPendingAsync();
+                }
             }
         }
         catch (Exception e)
         {
             fullBackupResult = FullBackupResult.Fail("FullBackup_Fail", e.Message);
+        }
+
+        FirstLaunchWindow? firstLaunchWindow = null;
+        if (isFirstRun && fullBackupResult?.Success != true)
+        {
+            firstLaunchWindow = new FirstLaunchWindow();
+            FullBackupService firstRunService = FullBackupService.CreateForStartup();
+            Task<FirstLaunchChoice> choiceTask = firstLaunchWindow.ShowAsync(firstRunService.RestoreAsync);
+            fullBackupWindow?.Close();
+            fullBackupWindow = null;
+            FirstLaunchChoice choice = await choiceTask;
+            if (choice == FirstLaunchChoice.Cancel)
+            {
+                Exit();
+                return;
+            }
+            firstLaunchWindow.SetStarting();
         }
 
         // 恢复用户保存的语言。WinRT 版 Windows.Globalization.ApplicationLanguages 的覆盖值
@@ -341,6 +368,7 @@ public partial class App : Application
         }
         finally
         {
+            firstLaunchWindow?.CloseAfterStartup();
             fullBackupWindow?.Close();
         }
 

@@ -5390,4 +5390,34 @@
   <data name="CategoryPage_HideEmpty.Label" xml:space="preserve">
     <value>隐藏空分类</value>
   </data>
+  <data name="FirstLaunchWindow_Title" xml:space="preserve">
+    <value>欢迎使用 PotatoVN</value>
+  </data>
+  <data name="FirstLaunchWindow_Description" xml:space="preserve">
+    <value>检测到当前没有存档。你可以直接开始使用，或导入已有的完整备份。</value>
+  </data>
+  <data name="FirstLaunchWindow_DirectButton" xml:space="preserve">
+    <value>直接使用</value>
+  </data>
+  <data name="FirstLaunchWindow_ImportButton" xml:space="preserve">
+    <value>导入备份</value>
+  </data>
+  <data name="FirstLaunchWindow_CancelButton" xml:space="preserve">
+    <value>取消</value>
+  </data>
+  <data name="FirstLaunchWindow_Starting" xml:space="preserve">
+    <value>正在启动，请稍候…</value>
+  </data>
+  <data name="FirstLaunchWindow_SelectBackupTitle" xml:space="preserve">
+    <value>选择 PotatoVN 完整备份</value>
+  </data>
+  <data name="FirstLaunchWindow_ImportHint" xml:space="preserve">
+    <value>仅支持 .pvnBackup.zip 完整备份文件。</value>
+  </data>
+  <data name="FirstLaunchWindow_ImportFailed" xml:space="preserve">
+    <value>导入备份失败，请重试或选择直接使用。</value>
+  </data>
+  <data name="SettingsPage_Other_FullRestore_Incomplete" xml:space="preserve">
+    <value>这不是完整的完整备份（缺少 UserData 或 Settings）：{0}</value>
+  </data>
 </root>

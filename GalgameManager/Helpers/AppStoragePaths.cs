@@ -17,12 +17,16 @@ public static class AppStoragePaths
     private const string PortableTempFolderName = "Temp";
 
     private static readonly Lazy<bool> _isPortable = new(ComputeIsPortable);
-    private static readonly Lazy<string> _localDataPath = new(ComputeLocalDataPath);
+    private static readonly Lazy<string> _localDataPath = new(() => ComputeLocalDataPath(true));
+    private static readonly Lazy<string> _localDataPathProbe = new(() => ComputeLocalDataPath(false));
     private static readonly Lazy<string> _tempPath = new(ComputeTempPath);
 
     public static bool IsPortable => _isPortable.Value;
 
     public static string LocalDataPath => _localDataPath.Value;
+
+    // 启动早期判定是否存在存档时使用；读取该属性不会创建 UserData。
+    internal static string LocalDataPathProbe => _localDataPathProbe.Value;
 
     public static string TempPath => _tempPath.Value;
 
@@ -62,18 +66,29 @@ public static class AppStoragePaths
         return CanWriteToFolder(candidate);
     }
 
-    private static string ComputeLocalDataPath()
+    private static string ComputeLocalDataPath(bool createDirectory)
     {
         var overridePath = Environment.GetEnvironmentVariable(LocalDataPathOverrideEnvVar);
-        if (!string.IsNullOrWhiteSpace(overridePath)) return EnsureDirectory(overridePath.Trim());
+        string path;
+        if (!string.IsNullOrWhiteSpace(overridePath))
+        {
+            path = overridePath.Trim();
+        }
+        else if (IsPortable)
+        {
+            path = Path.Combine(AppContext.BaseDirectory, PortableDataFolderName);
+        }
+        else if (RuntimeHelper.IsMSIX)
+        {
+            path = ApplicationData.Current.LocalFolder.Path;
+        }
+        else
+        {
+            var root = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+            path = Path.Combine(root, "PotatoVN");
+        }
 
-        if (IsPortable) return EnsureDirectory(Path.Combine(AppContext.BaseDirectory, PortableDataFolderName));
-        // 非便携：优先使用包身份提供的 LocalFolder；无包身份时退回到 LocalAppData（不太可能发生）
-        if (RuntimeHelper.IsMSIX) return EnsureDirectory(ApplicationData.Current.LocalFolder.Path);
-
-        var root = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-        var folder = Path.Combine(root, "PotatoVN");
-        return EnsureDirectory(folder);
+        return createDirectory ? EnsureDirectory(path) : Path.GetFullPath(path);
     }
 
     private static string ComputeTempPath()
@@ -87,12 +102,13 @@ public static class AppStoragePaths
         return EnsureDirectory(Path.Combine(LocalDataPath, PortableTempFolderName));
     }
 
-    private static bool CanWriteToFolder(string folder)
+    internal static bool CanWriteToFolder(string folder)
     {
         try
         {
-            Directory.CreateDirectory(folder);
-            var testFile = Path.Combine(folder, ".write_test");
+            // 探测可写性时不能创建候选 UserData，否则首次启动判定会永远看到“已有存档”。
+            string probeFolder = Directory.Exists(folder) ? folder : Path.GetDirectoryName(folder)!;
+            var testFile = Path.Combine(probeFolder, $".write_test_{Guid.NewGuid():N}");
             File.WriteAllText(testFile, "1");
             File.Delete(testFile);
             return true;

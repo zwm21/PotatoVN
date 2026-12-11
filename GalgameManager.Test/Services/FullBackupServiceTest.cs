@@ -112,6 +112,49 @@ public class FullBackupServiceTest
     }
 
     [Test]
+    public async Task Restore_IntoMissingFolders_CreatesBothFolders()
+    {
+        await RunBackupAsync();
+        DeleteDirectory(_userData.FullName);
+        DeleteDirectory(_settings.FullName);
+
+        FullBackupResult? result = await _service.RestoreAsync(GetBackupFile());
+
+        Assert.That(result!.Success, Is.True, $"{result.MessageKey} {result.MessageArg}");
+        Assert.Multiple(() =>
+        {
+            Assert.That(Read(_userData, "pvn_data.db"), Is.EqualTo("game-db"));
+            Assert.That(Read(_settings, "pvn_settings.db"), Is.EqualTo("settings-db"));
+            Assert.That(File.Exists(_marker), Is.False);
+        });
+    }
+
+    [Test]
+    public async Task Restore_IntoMissingFolders_ExtractionFails_LeavesFoldersMissing()
+    {
+        DeleteDirectory(_userData.FullName);
+        DeleteDirectory(_settings.FullName);
+        string zipPath = Path.Combine(_target.FullName, "firstrun-midfail.pvnBackup.zip");
+        using (ZipArchive archive = ZipFile.Open(zipPath, ZipArchiveMode.Create))
+        {
+            _ = archive.CreateEntry($"{UserDataEntry}/x");
+            _ = archive.CreateEntry($"{UserDataEntry}/x/y");
+            _ = archive.CreateEntry($"{SettingsEntry}/pvn_settings.db");
+        }
+
+        FullBackupResult? result = await _service.RestoreAsync(zipPath);
+
+        Assert.That(result!.Success, Is.False, $"{result.MessageKey} {result.MessageArg}");
+        Assert.Multiple(() =>
+        {
+            Assert.That(Directory.Exists(_userData.FullName), Is.False);
+            Assert.That(Directory.Exists(_settings.FullName), Is.False);
+            Assert.That(File.Exists(_marker), Is.False);
+            Assert.That(Directory.GetDirectories(_root, ".UserData.failed-*"), Has.Length.EqualTo(1));
+        });
+    }
+
+    [Test]
     public async Task Restore_CorruptZip_RollsBackAndKeepsCurrentData()
     {
         string badZip = Path.Combine(_target.FullName, "bad.pvnBackup.zip");
@@ -135,6 +178,7 @@ public class FullBackupServiceTest
         {
             _ = archive.CreateEntry($"{UserDataEntry}/x");
             _ = archive.CreateEntry($"{UserDataEntry}/x/y");
+            _ = archive.CreateEntry($"{SettingsEntry}/pvn_settings.db");
         }
 
         _service.RequestRestore(zipPath);
@@ -162,6 +206,25 @@ public class FullBackupServiceTest
         Assert.That(result!.Success, Is.False);
         Assert.That(Read(_userData, "pvn_data.db"), Is.EqualTo("game-db"));
         Assert.That(Read(_settings, "pvn_settings.db"), Is.EqualTo("settings-db"));
+    }
+
+    [TestCase("UserData/pvn_data.db")]
+    [TestCase("Settings/pvn_settings.db")]
+    public async Task Restore_ZipWithOnlyOneDataRoot_IsRejected(string entryName)
+    {
+        string zipPath = Path.Combine(_target.FullName, "incomplete.pvnBackup.zip");
+        using (ZipArchive archive = ZipFile.Open(zipPath, ZipArchiveMode.Create))
+            _ = archive.CreateEntry(entryName);
+
+        FullBackupResult? result = await _service.RestoreAsync(zipPath);
+
+        Assert.That(result!.Success, Is.False);
+        Assert.Multiple(() =>
+        {
+            Assert.That(Read(_userData, "pvn_data.db"), Is.EqualTo("game-db"));
+            Assert.That(Read(_settings, "pvn_settings.db"), Is.EqualTo("settings-db"));
+            Assert.That(File.Exists(_marker), Is.False);
+        });
     }
 
     [Test]
@@ -229,6 +292,24 @@ public class FullBackupServiceTest
         Assert.That(result, Is.Null, "过期标记应被直接忽略");
         Assert.That(File.Exists(_marker), Is.False);
         Assert.That(Read(_userData, "pvn_data.db"), Is.EqualTo("game-db"));
+    }
+
+    [Test]
+    public void HasValidPendingRequest_CorruptMarker_ReturnsFalse()
+    {
+        File.WriteAllText(_marker, "not-json");
+
+        Assert.That(_service.HasValidPendingRequest(), Is.False);
+    }
+
+    [Test]
+    public void HasValidPendingRequest_ValidRestore_ReturnsTrue()
+    {
+        string backupPath = Path.Combine(_target.FullName, "valid.pvnBackup.zip");
+        File.WriteAllText(backupPath, "placeholder");
+        _service.RequestRestore(backupPath);
+
+        Assert.That(_service.HasValidPendingRequest(), Is.True);
     }
 
     [Test]

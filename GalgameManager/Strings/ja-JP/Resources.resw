@@ -4691,4 +4691,34 @@
   <data name="CategoryPage_HideEmpty.Label" xml:space="preserve">
     <value>空のカテゴリを非表示</value>
   </data>
+  <data name="FirstLaunchWindow_Title" xml:space="preserve">
+    <value>PotatoVN へようこそ</value>
+  </data>
+  <data name="FirstLaunchWindow_Description" xml:space="preserve">
+    <value>セーブデータが見つかりません。新しく始めるか、既存の完全バックアップを復元できます。</value>
+  </data>
+  <data name="FirstLaunchWindow_DirectButton" xml:space="preserve">
+    <value>新しく始める</value>
+  </data>
+  <data name="FirstLaunchWindow_ImportButton" xml:space="preserve">
+    <value>バックアップを復元</value>
+  </data>
+  <data name="FirstLaunchWindow_CancelButton" xml:space="preserve">
+    <value>キャンセル</value>
+  </data>
+  <data name="FirstLaunchWindow_Starting" xml:space="preserve">
+    <value>起動しています。しばらくお待ちください…</value>
+  </data>
+  <data name="FirstLaunchWindow_SelectBackupTitle" xml:space="preserve">
+    <value>PotatoVN の完全バックアップを選択</value>
+  </data>
+  <data name="FirstLaunchWindow_ImportHint" xml:space="preserve">
+    <value>.pvnBackup.zip の完全バックアップファイルのみ対応しています。</value>
+  </data>
+  <data name="FirstLaunchWindow_ImportFailed" xml:space="preserve">
+    <value>復元に失敗しました。再試行するか、新しく始めてください。</value>
+  </data>
+  <data name="SettingsPage_Other_FullRestore_Incomplete" xml:space="preserve">
+    <value>これは完全なバックアップではありません（UserData または Settings が不足しています）：{0}</value>
+  </data>
 </root>
