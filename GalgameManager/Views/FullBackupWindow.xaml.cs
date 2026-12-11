@@ -10,11 +10,16 @@ namespace GalgameManager.Views;
 /// </summary>
 public sealed partial class FullBackupWindow
 {
+    private readonly TaskCompletionSource _closed = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
     public FullBackupWindow()
     {
         InitializeComponent();
         TitleTextBlock.Text = "FullBackup_WindowTitle".GetLocalized();
+        Closed += (_, _) => _closed.TrySetResult();
     }
+
+    public Task WaitForClosedAsync() => _closed.Task;
 
     public void SetStatus(string messageKey, string? messageArg = null)
     {

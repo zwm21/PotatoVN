@@ -106,6 +106,7 @@ public static class AppStoragePaths
     {
         try
         {
+            if (File.Exists(folder)) return false;
             // 探测可写性时不能创建候选 UserData，否则首次启动判定会永远看到“已有存档”。
             string probeFolder = Directory.Exists(folder) ? folder : Path.GetDirectoryName(folder)!;
             var testFile = Path.Combine(probeFolder, $".write_test_{Guid.NewGuid():N}");

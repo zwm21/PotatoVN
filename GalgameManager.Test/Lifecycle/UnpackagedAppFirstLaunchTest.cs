@@ -1,5 +1,7 @@
 using System.Diagnostics;
+using GalgameManager.Services;
 using GalgameManager.Test.Upgrade;
+using Win32Exception = System.ComponentModel.Win32Exception;
 
 namespace GalgameManager.Test.Lifecycle;
 
@@ -9,7 +11,50 @@ namespace GalgameManager.Test.Lifecycle;
 public sealed class UnpackagedAppFirstLaunchTest
 {
     private static readonly TimeSpan StartupTimeout = TimeSpan.FromSeconds(45);
+    private static readonly TimeSpan UiCommandTimeout = TimeSpan.FromSeconds(10);
     private static readonly TimeSpan ExitTimeout = TimeSpan.FromSeconds(10);
+
+    [Test]
+    public async Task FirstLaunch_DirectChoice_StartsAppAndCreatesDatabases()
+    {
+        await EnsureWinAppCliAvailableAsync();
+
+        string runRoot = Path.Combine(Path.GetTempPath(), "PotatoVN.E2E", "FirstLaunch", Guid.NewGuid().ToString("N"));
+        string localDataPath = Path.Combine(runRoot, "LocalData");
+        string tempPath = Path.Combine(runRoot, "Temp");
+        Directory.CreateDirectory(tempPath);
+
+        using Process process = StartApp(localDataPath, tempPath);
+        try
+        {
+            IntPtr window = await WaitForMainWindowAsync(process);
+            Assert.That(window, Is.Not.EqualTo(IntPtr.Zero), "首次启动选择窗口未在启动超时内出现");
+
+            string app = process.Id.ToString();
+            await RunWinAppUiAsync(UiCommandTimeout,
+                "invoke", "FirstRunDirectButton", "--app", app, "--json");
+            await RunWinAppUiAsync(StartupTimeout,
+                "wait-for", "AppNavigation", "--app", app,
+                "--timeout", ((int)StartupTimeout.TotalMilliseconds).ToString(), "--json");
+
+            DirectoryInfo settingsFolder = LocalSettingsService.GetSettingsFolder(new DirectoryInfo(localDataPath));
+            Assert.Multiple(() =>
+            {
+                Assert.That(File.Exists(Path.Combine(localDataPath, "pvn_data.db")), Is.True);
+                Assert.That(File.Exists(Path.Combine(settingsFolder.FullName, "pvn_settings.db")), Is.True);
+            });
+        }
+        finally
+        {
+            if (!process.HasExited)
+            {
+                process.Kill(entireProcessTree: true);
+                await process.WaitForExitAsync();
+            }
+
+            TryDeleteDirectory(runRoot);
+        }
+    }
 
     [TestCase(false)]
     [TestCase(true)]
@@ -53,6 +98,64 @@ public sealed class UnpackagedAppFirstLaunchTest
             }
             TryDeleteDirectory(runRoot);
         }
+    }
+
+    private static async Task EnsureWinAppCliAvailableAsync()
+    {
+        bool required = Environment.GetEnvironmentVariable("POTATOVN_REQUIRE_E2E") == "1";
+        try
+        {
+            await RunWinAppUiAsync(TimeSpan.FromSeconds(10), "--help");
+        }
+        catch (Win32Exception e) when (e.NativeErrorCode is 2 or 3)
+        {
+            if (required) Assert.Fail("POTATOVN_REQUIRE_E2E=1，但未找到 WinApp CLI");
+            Assert.Ignore("未找到 WinApp CLI；本地跳过首次启动 UI E2E");
+        }
+    }
+
+    private static async Task<(int ExitCode, string StdOut, string StdErr)> RunWinAppUiAsync(
+        TimeSpan timeout, params string[] arguments)
+    {
+        ProcessStartInfo startInfo = new()
+        {
+            FileName = "winapp",
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+        };
+        startInfo.ArgumentList.Add("ui");
+        foreach (string argument in arguments) startInfo.ArgumentList.Add(argument);
+
+        using Process process = Process.Start(startInfo)
+            ?? throw new InvalidOperationException("无法启动 WinApp CLI 进程");
+        Task<string> standardOutput = process.StandardOutput.ReadToEndAsync();
+        Task<string> standardError = process.StandardError.ReadToEndAsync();
+        using CancellationTokenSource cancellationTokenSource = new(timeout);
+        try
+        {
+            await process.WaitForExitAsync(cancellationTokenSource.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            try
+            {
+                process.Kill(entireProcessTree: true);
+                await process.WaitForExitAsync();
+            }
+            catch (InvalidOperationException)
+            {
+                // 进程已在超时和终止之间退出。
+            }
+
+            throw new TimeoutException($"winapp ui 在 {timeout.TotalSeconds}s 内未完成");
+        }
+
+        string stdout = await standardOutput;
+        string stderr = await standardError;
+        Assert.That(process.ExitCode, Is.EqualTo(0), $"winapp ui 退出码为 {process.ExitCode}。\nstdout:\n{stdout}\nstderr:\n{stderr}");
+        return (process.ExitCode, stdout, stderr);
     }
 
     private static Process StartApp(string localDataPath, string tempPath)

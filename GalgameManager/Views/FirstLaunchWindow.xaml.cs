@@ -6,17 +6,23 @@ using Microsoft.UI.Xaml.Controls;
 
 namespace GalgameManager.Views;
 
-public enum FirstLaunchChoice
+internal enum FirstLaunchAction
 {
     Direct,
     Import,
-    Imported,
     Cancel
+}
+
+public enum FirstLaunchResult
+{
+    StartDirectly,
+    ImportSucceeded,
+    Cancelled
 }
 
 public sealed partial class FirstLaunchWindow
 {
-    private TaskCompletionSource<FirstLaunchChoice>? _choice;
+    private TaskCompletionSource<FirstLaunchAction>? _choice;
     private bool _isBusy;
     private bool _allowClose;
     private bool _isClosed;
@@ -45,11 +51,11 @@ public sealed partial class FirstLaunchWindow
         Closed += (_, _) =>
         {
             _isClosed = true;
-            _choice?.TrySetResult(FirstLaunchChoice.Cancel);
+            _choice?.TrySetResult(FirstLaunchAction.Cancel);
         };
     }
 
-    public Task<FirstLaunchChoice> ShowAsync(
+    public Task<FirstLaunchResult> ShowAsync(
         Func<string, Action<string, string?>?, Task<FullBackupResult?>> restore)
     {
         ErrorTextBlock.Visibility = Visibility.Collapsed;
@@ -75,15 +81,16 @@ public sealed partial class FirstLaunchWindow
         Close();
     }
 
-    private async Task<FirstLaunchChoice> WaitForChoiceAsync(
+    private async Task<FirstLaunchResult> WaitForChoiceAsync(
         Func<string, Action<string, string?>?, Task<FullBackupResult?>> restore)
     {
         while (true)
         {
-            TaskCompletionSource<FirstLaunchChoice> source = _choice ??= CreateChoiceSource();
-            FirstLaunchChoice choice = await source.Task;
+            TaskCompletionSource<FirstLaunchAction> source = _choice ??= CreateChoiceSource();
+            FirstLaunchAction choice = await source.Task;
             _choice = null;
-            if (choice != FirstLaunchChoice.Import) return choice;
+            if (choice != FirstLaunchAction.Import)
+                return choice == FirstLaunchAction.Direct ? FirstLaunchResult.StartDirectly : FirstLaunchResult.Cancelled;
 
             string? backupPath = PickBackupFile();
             if (backupPath is null)
@@ -111,7 +118,7 @@ public sealed partial class FirstLaunchWindow
                 result = FullBackupResult.Fail("SettingsPage_Other_FullRestore_Fail", e.Message);
             }
 
-            if (result?.Success == true) return FirstLaunchChoice.Imported;
+            if (result?.Success == true) return FirstLaunchResult.ImportSucceeded;
 
             SetBusy(false);
             _choice = CreateChoiceSource();
@@ -123,10 +130,10 @@ public sealed partial class FirstLaunchWindow
         }
     }
 
-    private TaskCompletionSource<FirstLaunchChoice> CreateChoiceSource()
+    private TaskCompletionSource<FirstLaunchAction> CreateChoiceSource()
     {
         SetBusy(false);
-        return new TaskCompletionSource<FirstLaunchChoice>(TaskCreationOptions.RunContinuationsAsynchronously);
+        return new TaskCompletionSource<FirstLaunchAction>(TaskCreationOptions.RunContinuationsAsynchronously);
     }
 
     private void SetBusy(bool isBusy)
@@ -173,15 +180,15 @@ public sealed partial class FirstLaunchWindow
     }
 
     private void DirectButton_Click(object sender, RoutedEventArgs e) =>
-        _choice?.TrySetResult(FirstLaunchChoice.Direct);
+        _choice?.TrySetResult(FirstLaunchAction.Direct);
 
     private void ImportButton_Click(object sender, RoutedEventArgs e) =>
-        _choice?.TrySetResult(FirstLaunchChoice.Import);
+        _choice?.TrySetResult(FirstLaunchAction.Import);
 
     private void CancelButton_Click(object sender, RoutedEventArgs e)
     {
         _allowClose = true;
-        _choice?.TrySetResult(FirstLaunchChoice.Cancel);
+        _choice?.TrySetResult(FirstLaunchAction.Cancel);
         Close();
     }
 }

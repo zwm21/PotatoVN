@@ -1,6 +1,8 @@
 using System.Diagnostics;
 using System.Runtime.InteropServices;
+using GalgameManager.Services;
 using GalgameManager.Test.Upgrade;
+using LiteDB;
 
 namespace GalgameManager.Test.Lifecycle;
 
@@ -22,8 +24,13 @@ public sealed class UnpackagedAppSingleInstanceTest
     public void SetUp()
     {
         _runRoot = Path.Combine(Path.GetTempPath(), "PotatoVN.E2E", "SingleInstance", Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(Path.Combine(_runRoot, "LocalData"));
+        string localDataPath = Path.Combine(_runRoot, "LocalData");
+        string settingsPath = LocalSettingsService.GetSettingsFolder(new DirectoryInfo(localDataPath)).FullName;
+        Directory.CreateDirectory(localDataPath);
+        Directory.CreateDirectory(settingsPath);
         Directory.CreateDirectory(Path.Combine(_runRoot, "Temp"));
+        using LiteDatabase dataDatabase = new(Path.Combine(localDataPath, "pvn_data.db"));
+        using LiteDatabase settingsDatabase = new(Path.Combine(settingsPath, "pvn_settings.db"));
     }
 
     [TearDown]
