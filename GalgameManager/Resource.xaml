@@ -10,9 +10,9 @@
 
     <tb:TaskbarIcon
         x:Key="TrayIcon"
-        DoubleClickCommand="{StaticResource SetWindowNormalCommand}"
         IconSource="/Assets/WindowIcon.ico"
         LeftClickCommand="{StaticResource SetWindowNormalCommand}"
+        NoLeftClickDelay="True"
         ToolTipText="PotatoVN">
         <tb:TaskbarIcon.ContextFlyout>
             <MenuFlyout>
