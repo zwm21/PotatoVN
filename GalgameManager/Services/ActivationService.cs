@@ -181,10 +181,15 @@ public class ActivationService : IActivationService
         {
             App.SetWindowMode(WindowMode.Normal);
         };
+        App.GetResource<XamlUICommand>("ToggleWindowCommand").ExecuteRequested += (_, _) =>
+        {
+            App.ToggleMainWindowFromTray();
+        };
         App.GetResource<XamlUICommand>("CloseAppCommand").ExecuteRequested += (_, _) =>
         {
             App.SetWindowMode(WindowMode.Close);
         };
+        App.InitTrayWindowTracking();
         App.SystemTray = App.GetResource<TaskbarIcon>("TrayIcon");
         App.SystemTray.ForceCreate(false);
         // 「最近游玩」区：菜单项由 TrayMenuService 自己动态维护（每次 Rebuild 先摘旧项再插新项），

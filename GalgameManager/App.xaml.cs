@@ -69,6 +69,10 @@ public partial class App : Application
     /// </summary>
     private static bool _wasMaximizedBeforeTray;
 
+    private static readonly TrayForegroundTracker ForegroundTracker = new();
+    private static nint _foregroundWinEventHook;
+    private static WinEventDelegate? _foregroundWinEventDelegate;
+
     public static UIElement? AppTitlebar { get; set; }
     public static WindowMode Status = WindowMode.Booting;
     public static event Action? OnAppClosing;
@@ -430,9 +434,12 @@ public partial class App : Application
                 GetService<IPageService>().InitAsync();
                 // 不用 WindowExtensions.Show：它的底层是 ShowWindow(hwnd, SW_NORMAL=1)，
                 // 而 SW_NORMAL 会把「最小化/最大化/排列中」的窗口还原成原始尺寸——
-                // 从托盘恢复时最大化会在一瞬间被打回普通窗口。改用 SW_SHOW(5)，
-                // 实测它能完整保留最大化状态。
-                ShowWindowSwShow(MainWindow!);
+                // 从托盘恢复时最大化会在一瞬间被打回普通窗口。未最小化时走 SW_SHOW(5) 保留最大化，
+                // 已最小化时必须走 SW_RESTORE(9) 才能解除最小化（SW_SHOW 不会取消最小化）。
+                if (IsWindowMinimized(MainWindow!))
+                    ShowWindowSwRestore(MainWindow!);
+                else
+                    ShowWindowSwShow(MainWindow!);
                 // WindowExtensions.Show 原本负责的解除 EcoQoS，这里手动补上
                 EfficiencyModeUtilities.SetEfficiencyMode(false);
                 // Hide 之前记下的最大化状态在这里补回来：SW_SHOW 不改变窗口状态，
@@ -443,9 +450,8 @@ public partial class App : Application
                     if (MainWindow?.AppWindow.Presenter is OverlappedPresenter restorePresenter)
                         restorePresenter.Maximize();
                 }
-                MainWindow!.Activate();
-                MainWindow!.BringToFront();
-                MainWindow.Content.Visibility = Visibility.Visible;
+                ForceBringToFront(MainWindow!);
+                MainWindow!.Content.Visibility = Visibility.Visible;
                 // 窗口位置恢复：必须放在这里——Activate/BringToFront/Visibility 之后，
                 // 窗口已确定激活并显示，MoveAndResize 才有 HWND 可作用。
                 // RestoreWindowPlacementOnce 内部有 _placementRestored 一次性守卫，
@@ -466,10 +472,12 @@ public partial class App : Application
                     // 崩溃通知是尽力而为，不能让它把恢复流程带崩。
                 }
                 Status = WindowMode.Normal;
+                ForegroundTracker.Reset(IsMainWindowOrOwned(GetForegroundWindow(), MainWindow));
                 break;
             case WindowMode.Minimize:
                 Status = WindowMode.Minimize;
                 MainWindow!.Minimize();
+                ForegroundTracker.OnMainWindowHiddenToTray();
                 break;
             case WindowMode.SystemTray:
                 // 只隐藏窗口，不再重启进程。托盘图标是随进程生灭的：旧实现走
@@ -489,10 +497,12 @@ public partial class App : Application
                 // 必须置位 Status：ShellPage 的 Closing 处理器只靠 Status == Close 做重入守卫，
                 // 少了这一行，Close() -> Closing -> SetWindowMode -> Close() 会无限递归。
                 Status = WindowMode.SystemTray;
+                ForegroundTracker.OnMainWindowHiddenToTray();
                 WindowExtensions.Hide(MainWindow!);
                 break;
             case WindowMode.Close:
                 Status = WindowMode.Close;
+                ShutdownTrayWindowTracking();
                 // 必须在 OnAppClosing 之前写盘。托盘右键退出走的是 CloseAppCommand ->
                 // SetWindowMode(Close)，完全绕过 ShellPage.MainWindowOnClosed 里的保存，
                 // 少了这一行，那条路径永远存不下窗口位置。OnAppClosing 会释放设置数据库，
@@ -554,6 +564,179 @@ public partial class App : Application
         await GetService<ILocalSettingsService>().SaveSettingAsync(KeyValues.WindowPlacement, toSave);
     }
 
+    public static void InitTrayWindowTracking()
+    {
+        ForegroundTracker.Reset(IsMainWindowOrOwned(GetForegroundWindow(), MainWindow));
+        if (_foregroundWinEventHook != 0) return;
+        _foregroundWinEventDelegate ??= OnForegroundWinEvent;
+        _foregroundWinEventHook = SetWinEventHook(
+            EventSystemForeground, EventSystemForeground, 0,
+            _foregroundWinEventDelegate, 0, 0, WineventOutofcontext);
+    }
+
+    private static void ShutdownTrayWindowTracking()
+    {
+        if (_foregroundWinEventHook == 0) return;
+        _ = UnhookWinEvent(_foregroundWinEventHook);
+        _foregroundWinEventHook = 0;
+    }
+
+    public static void OnMainWindowActivated(bool isActivated)
+    {
+        nint fgHwnd = GetForegroundWindow();
+        ForegroundTracker.OnMainWindowActivated(
+            isActivated: isActivated,
+            isForegroundMainOrOwned: IsMainWindowOrOwned(fgHwnd, MainWindow),
+            isForegroundTaskbarOrTrayOrEmpty: IsTaskbarOrTrayOrOwnToolWindow(fgHwnd, MainWindow));
+    }
+
+    public static void ToggleMainWindowFromTray()
+    {
+        nint mainHwnd = MainWindow is null ? 0 : WinRT.Interop.WindowNative.GetWindowHandle(MainWindow);
+        nint fgHwnd = GetForegroundWindow();
+        TrayLeftClickAction action = TrayWindowToggleHelper.DecideLeftClickAction(
+            status: Status,
+            hasMainWindow: MainWindow is not null && mainHwnd != 0,
+            isVisible: IsWindowVisibleOnScreen(mainHwnd),
+            isMinimized: MainWindow is not null && IsWindowMinimized(MainWindow),
+            isForegroundMainOrOwned: IsMainWindowOrOwned(fgHwnd, MainWindow),
+            isForegroundTaskbarOrEmpty: IsTaskbarOrTrayOrOwnToolWindow(fgHwnd, MainWindow),
+            wasMainWindowLastAppForeground: ForegroundTracker.WasMainWindowLastAppForeground,
+            canHideMainWindow: mainHwnd != 0 && IsWindowEnabled(mainHwnd));
+
+        switch (action)
+        {
+            case TrayLeftClickAction.BringToFront:
+                SetWindowMode(WindowMode.Normal);
+                break;
+            case TrayLeftClickAction.MinimizeToTray:
+                SetWindowMode(WindowMode.SystemTray);
+                break;
+        }
+    }
+
+    private static void OnForegroundWinEvent(
+        nint hWinEventHook,
+        uint eventType,
+        nint hwnd,
+        int idObject,
+        int idChild,
+        uint idEventThread,
+        uint dwmsEventTime)
+    {
+        try
+        {
+            if (eventType != EventSystemForeground || Status == WindowMode.Close) return;
+            ForegroundTracker.OnForegroundWindowChanged(
+                isMainOrOwned: IsMainWindowOrOwned(hwnd, MainWindow),
+                isTaskbarOrTrayOrEmpty: IsTaskbarOrTrayOrOwnToolWindow(hwnd, MainWindow));
+        }
+        catch (Exception)
+        {
+            // 绝不能让异常逃出 Win32 回调边界
+        }
+    }
+
+    private static void ForceBringToFront(WindowEx window)
+    {
+        nint mainHwnd = WinRT.Interop.WindowNative.GetWindowHandle(window);
+        if (mainHwnd == 0)
+        {
+            window.Activate();
+            return;
+        }
+
+        nint targetHwnd = IsWindowEnabled(mainHwnd) ? mainHwnd : GetLastActivePopup(mainHwnd);
+        if (targetHwnd == 0) targetHwnd = mainHwnd;
+
+        if (targetHwnd == mainHwnd)
+        {
+            window.Activate();
+            if (window.BringToFront() && GetForegroundWindow() == targetHwnd)
+                return;
+        }
+        else if (SetForegroundWindow(targetHwnd) && GetForegroundWindow() == targetHwnd)
+        {
+            return;
+        }
+
+        // 从后台或系统托盘溢出面板切回时，Explorer/原前台进程可能持有前景锁定权，
+        // 仅调 SetForegroundWindow 只会闪烁任务栏图标；临时附加线程输入队列可完成置前。
+        nint foregroundHwnd = GetForegroundWindow();
+        var currentThreadId = GetCurrentThreadId();
+        var foregroundThreadId = foregroundHwnd != 0
+            ? GetWindowThreadProcessId(foregroundHwnd, out _)
+            : 0;
+
+        var attached = false;
+        if (foregroundThreadId != 0 && foregroundThreadId != currentThreadId)
+            attached = AttachThreadInput(currentThreadId, foregroundThreadId, true);
+
+        try
+        {
+            _ = SetForegroundWindow(targetHwnd);
+            _ = BringWindowToTop(targetHwnd);
+        }
+        finally
+        {
+            if (attached)
+                _ = AttachThreadInput(currentThreadId, foregroundThreadId, false);
+        }
+    }
+
+    private static bool IsWindowMinimized(WindowEx window)
+    {
+        if (window.AppWindow.Presenter is OverlappedPresenter presenter
+            && presenter.State == OverlappedPresenterState.Minimized)
+            return true;
+
+        nint hwnd = WinRT.Interop.WindowNative.GetWindowHandle(window);
+        return hwnd != 0 && IsIconic(hwnd);
+    }
+
+    private static bool IsWindowVisibleOnScreen(nint hwnd)
+    {
+        if (hwnd == 0 || !IsWindowVisible(hwnd)) return false;
+        var hr = DwmGetWindowAttribute(hwnd, DwmwaCloaked, out var cloaked, sizeof(int));
+        return hr != 0 || cloaked == 0;
+    }
+
+    private static bool IsMainWindowOrOwned(nint hwnd, WindowEx? mainWindow)
+    {
+        if (hwnd == 0 || mainWindow is null) return false;
+        nint mainHwnd = WinRT.Interop.WindowNative.GetWindowHandle(mainWindow);
+        if (mainHwnd == 0) return false;
+        return hwnd == mainHwnd || GetAncestor(hwnd, GaRootOwner) == mainHwnd;
+    }
+
+    private static bool IsTaskbarOrTrayOrOwnToolWindow(nint hwnd, WindowEx? mainWindow)
+    {
+        if (hwnd == 0) return true;
+        if (IsTaskbarOrTrayWindowHandle(hwnd)) return true;
+
+        nint rootOwner = GetAncestor(hwnd, GaRootOwner);
+        if (rootOwner != 0 && rootOwner != hwnd && IsTaskbarOrTrayWindowHandle(rootOwner))
+            return true;
+
+        // H.NotifyIcon 右键菜单使用同进程独立 ToolWindow，右键后紧接左键点击不应误判主窗口已切入后台。
+        return !IsMainWindowOrOwned(hwnd, mainWindow) && IsOwnToolWindow(hwnd);
+    }
+
+    private static unsafe bool IsTaskbarOrTrayWindowHandle(nint hwnd)
+    {
+        char* buffer = stackalloc char[256];
+        var len = GetClassName(hwnd, buffer, 256);
+        if (len <= 0) return false;
+        return TrayWindowToggleHelper.IsTaskbarOrTrayWindowClass(new ReadOnlySpan<char>(buffer, len));
+    }
+
+    private static bool IsOwnToolWindow(nint hwnd)
+    {
+        _ = GetWindowThreadProcessId(hwnd, out var pid);
+        if (pid != (uint)Environment.ProcessId) return false;
+        return (GetWindowLong(hwnd, GwlExStyle) & WsExToolWindow) != 0;
+    }
+
     /// <summary>
     /// 以 SW_SHOW(5) 显示窗口。<br/>
     /// 不用 <see cref="WindowExtensions.Show(Microsoft.UI.Xaml.Window,bool)"/>：它底层是
@@ -565,10 +748,87 @@ public partial class App : Application
         _ = ShowWindow(hwnd, SwShow);
     }
 
+    private static void ShowWindowSwRestore(WindowEx window)
+    {
+        nint hwnd = WinRT.Interop.WindowNative.GetWindowHandle(window);
+        _ = ShowWindow(hwnd, SwRestore);
+    }
+
     private const int SwShow = 5; // SW_SHOW：激活并按当前尺寸位置显示，不改窗口状态
+    private const int SwRestore = 9; // SW_RESTORE：从最小化恢复并还原原状态（含最大化）
+    private const uint EventSystemForeground = 0x0003;
+    private const uint WineventOutofcontext = 0x0000;
+    private const uint GaRootOwner = 3;
+    private const int GwlExStyle = -20;
+    private const int WsExToolWindow = 0x00000080;
+    private const int DwmwaCloaked = 14;
+
+    private delegate void WinEventDelegate(
+        nint hWinEventHook,
+        uint eventType,
+        nint hwnd,
+        int idObject,
+        int idChild,
+        uint idEventThread,
+        uint dwmsEventTime);
 
     [DllImport("user32.dll", ExactSpelling = true)]
     private static extern bool ShowWindow(nint hWnd, int nCmdShow);
+
+    [DllImport("user32.dll", ExactSpelling = true)]
+    private static extern nint GetForegroundWindow();
+
+    [DllImport("user32.dll", ExactSpelling = true)]
+    private static extern bool SetForegroundWindow(nint hWnd);
+
+    [DllImport("user32.dll", ExactSpelling = true)]
+    private static extern bool BringWindowToTop(nint hWnd);
+
+    [DllImport("user32.dll", ExactSpelling = true)]
+    private static extern bool IsWindowVisible(nint hWnd);
+
+    [DllImport("user32.dll", ExactSpelling = true)]
+    private static extern bool IsIconic(nint hWnd);
+
+    [DllImport("user32.dll", ExactSpelling = true)]
+    private static extern bool IsWindowEnabled(nint hWnd);
+
+    [DllImport("user32.dll", ExactSpelling = true)]
+    private static extern nint GetLastActivePopup(nint hWnd);
+
+    [DllImport("user32.dll", ExactSpelling = true)]
+    private static extern nint GetAncestor(nint hWnd, uint gaFlags);
+
+    [DllImport("user32.dll", ExactSpelling = true)]
+    private static extern uint GetWindowThreadProcessId(nint hWnd, out uint lpdwProcessId);
+
+    [DllImport("user32.dll", EntryPoint = "GetWindowLongW", ExactSpelling = true)]
+    private static extern int GetWindowLong(nint hWnd, int nIndex);
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode, EntryPoint = "GetClassNameW", ExactSpelling = true)]
+    private static extern unsafe int GetClassName(nint hWnd, char* lpClassName, int nMaxCount);
+
+    [DllImport("user32.dll", ExactSpelling = true)]
+    private static extern bool AttachThreadInput(uint idAttach, uint idAttachTo, bool fAttach);
+
+    [DllImport("kernel32.dll", ExactSpelling = true)]
+    private static extern uint GetCurrentThreadId();
+
+    [DllImport("user32.dll", ExactSpelling = true)]
+    private static extern nint SetWinEventHook(
+        uint eventMin,
+        uint eventMax,
+        nint hmodWinEventProc,
+        WinEventDelegate lpfnWinEventProc,
+        uint idProcess,
+        uint idThread,
+        uint dwFlags);
+
+    [DllImport("user32.dll", ExactSpelling = true)]
+    private static extern bool UnhookWinEvent(nint hWinEventHook);
+
+    [DllImport("dwmapi.dll", ExactSpelling = true)]
+    private static extern int DwmGetWindowAttribute(nint hwnd, int dwAttribute, out int pvAttribute, int cbAttribute);
 
     /// <summary>
     /// 当前版本是否为微软应用商店版

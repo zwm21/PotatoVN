@@ -351,6 +351,7 @@ public sealed partial class ShellPage : Page
             AppTitleBarText.Opacity = 1.0;
             AppTitleBarIcon.Opacity = 1.0;
         }
+        App.OnMainWindowActivated(args.WindowActivationState != WindowActivationState.Deactivated);
     }
 
     private void NavigationViewControl_DisplayModeChanged(NavigationView sender, NavigationViewDisplayModeChangedEventArgs args)

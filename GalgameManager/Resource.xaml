@@ -6,12 +6,14 @@
 
     <XamlUICommand x:Key="SetWindowNormalCommand" />
 
+    <XamlUICommand x:Key="ToggleWindowCommand" />
+
     <XamlUICommand x:Key="CloseAppCommand" />
 
     <tb:TaskbarIcon
         x:Key="TrayIcon"
         IconSource="/Assets/WindowIcon.ico"
-        LeftClickCommand="{StaticResource SetWindowNormalCommand}"
+        LeftClickCommand="{StaticResource ToggleWindowCommand}"
         NoLeftClickDelay="True"
         ToolTipText="PotatoVN">
         <tb:TaskbarIcon.ContextFlyout>
