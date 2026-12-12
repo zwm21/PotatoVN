@@ -30,6 +30,7 @@ public class CategoryService : ICategoryService
     private readonly ILocalSettingsService _localSettings;
     private ILiteCollection<CategoryGroup> _groupDbSet = null!;
     private ILiteCollection<Category> _categoryDbSet = null!;
+    private ILiteCollection<BsonDocument> _rawCategoryDbSet = null!;
     private readonly IMessenger _bus;
 
     public CategoryGroup? GetGroup(Guid id)
@@ -66,6 +67,7 @@ public class CategoryService : ICategoryService
 
         _groupDbSet = _localSettings.Database.GetCollection<CategoryGroup>("category_group");
         _categoryDbSet = _localSettings.Database.GetCollection<Category>("category");
+        _rawCategoryDbSet = _localSettings.Database.GetCollection<BsonDocument>("category");
         await LiteDbUpgrade();
         await LoadDataAsync();
         await Upgrade();
@@ -183,6 +185,8 @@ public class CategoryService : ICategoryService
             await Task.Run(() =>
             {
                 List<Category> categories = _categoryDbSet.FindAll().ToList();
+                foreach (Category category in categories)
+                    ManagedPathHelper.HydrateCategory(category, AppStoragePaths.LocalDataPath);
                 foreach(Category category in categories)
                 foreach (Guid uuid in category.GetLoadedGalgameIds())
                 {
@@ -502,7 +506,7 @@ public class CategoryService : ICategoryService
         if (category is not null)
         {
             if (!IsProtectedVirtualCategory(category))
-                _categoryDbSet.Upsert(category);
+                _rawCategoryDbSet.Upsert(ManagedPathHelper.ToStorageDocument(category, AppStoragePaths.LocalDataPath));
         }
         else if (categoryGroup is not null && !IsVirtualGroup(categoryGroup))
         {
@@ -514,7 +518,7 @@ public class CategoryService : ICategoryService
             }
             _groupDbSet.Upsert(categoryGroup);
             foreach (Category c in categoriesToSave)
-                _categoryDbSet.Upsert(c);
+                _rawCategoryDbSet.Upsert(ManagedPathHelper.ToStorageDocument(c, AppStoragePaths.LocalDataPath));
         }
     }
 
@@ -553,7 +557,10 @@ public class CategoryService : ICategoryService
         await Task.Run(() =>
         {
             _groupDbSet.Upsert(persistedGroups);
-            _categoryDbSet.Upsert(persistedCategories);
+            List<BsonDocument> categoryDocuments = persistedCategories
+                .Select(category => ManagedPathHelper.ToStorageDocument(category, AppStoragePaths.LocalDataPath))
+                .ToList();
+            _rawCategoryDbSet.Upsert(categoryDocuments);
         }); //防止阻塞UI线程
     }
 
@@ -831,7 +838,12 @@ public class CategoryService : ICategoryService
             {
                 _groupDbSet.Upsert(_categoryGroups);
                 foreach (CategoryGroup group in _categoryGroups)
-                    _categoryDbSet.Upsert(group.Categories);
+                {
+                    List<BsonDocument> categoryDocuments = group.Categories
+                        .Select(category => ManagedPathHelper.ToStorageDocument(category, AppStoragePaths.LocalDataPath))
+                        .ToList();
+                    _rawCategoryDbSet.Upsert(categoryDocuments);
+                }
             });
             await _localSettings.RemoveSettingAsync(KeyValues.CategoryGroups, true);
         }
@@ -940,7 +952,7 @@ public class CategoryService : ICategoryService
         if (!_localSettings.IsDatabaseUsable) return;
 
         foreach (Category category in migratedCategories)
-            _categoryDbSet.Upsert(category);
+            _rawCategoryDbSet.Upsert(ManagedPathHelper.ToStorageDocument(category, AppStoragePaths.LocalDataPath));
         foreach (CategoryGroup group in dirtyGroups)
             _groupDbSet.Upsert(group);
 

@@ -26,6 +26,7 @@ public class LoadPluginTask : BgTaskBase
         for (var i = 0; i < plugins.Count; i++)
         {
             PluginX plugin = plugins[i];
+            ManagedPathHelper.HydratePlugin(plugin, AppStoragePaths.LocalDataPath);
             if (plugin.ToDelete)
             {
                 await DeletePlugin(plugin);

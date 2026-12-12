@@ -23,7 +23,10 @@ public class ImagePathConverter : IValueConverter
                 && parameter is "null_ignoreDefaultPotato") 
                 return new BitmapImage();
             if (value is string str && !string.IsNullOrEmpty(str))
-                return new BitmapImage(new Uri(str));
+            {
+                string resolved = ManagedPathHelper.ResolveOrRelocateManagedPath(str, AppStoragePaths.LocalDataPath) ?? str;
+                return new BitmapImage(new Uri(resolved));
+            }
             if (parameter is string para)
                 return para == "null" ? new BitmapImage() : new BitmapImage(new Uri(para));
         }

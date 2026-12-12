@@ -17,6 +17,7 @@ public class StaffService : IStaffService
     public event Action<Staff>? OnStaffSaved;
     public event Action<Staff>? OnStaffDeleted;
     private ILiteCollection<Staff> _dbSet = null!;
+    private ILiteCollection<BsonDocument> _rawDbSet = null!;
     private readonly ILocalSettingsService _settingsService;
     private readonly IGalgameCollectionService _galgameService;
     private readonly IBgTaskService _bgTaskService;
@@ -38,6 +39,7 @@ public class StaffService : IStaffService
     public async Task InitAsync()
     {
         _dbSet = _settingsService.Database.GetCollection<Staff>("staff");
+        _rawDbSet = _settingsService.Database.GetCollection<BsonDocument>("staff");
         LocalSettingStatus status =
             await _settingsService.ReadSettingAsync<LocalSettingStatus>(KeyValues.DataStatus, true) ?? new();
         await ImportAsync(status);
@@ -45,6 +47,7 @@ public class StaffService : IStaffService
         {
             foreach (Staff staff in _dbSet.FindAll())
             {
+                ManagedPathHelper.HydrateStaff(staff, AppStoragePaths.LocalDataPath);
                 _staffs[staff.Id] = staff;
                 List<StaffGame> toRemove = [];
                 var containNullGame = false;
@@ -139,7 +142,7 @@ public class StaffService : IStaffService
     public void Save(Staff staff, bool sync = true)
     {
         _staffs[staff.Id] = staff;
-        _dbSet.Upsert(staff);
+        _rawDbSet.Upsert(ManagedPathHelper.ToStorageDocument(staff, AppStoragePaths.LocalDataPath));
         if (sync) OnStaffSaved?.Invoke(staff);
     }
 

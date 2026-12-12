@@ -39,6 +39,7 @@ public partial class GalgameCollectionService : IGalgameCollectionService
     private readonly IBgTaskService _bgTaskService;
     private readonly IGalgameSourceCollectionService _galSrcService;
     private ILiteCollection<Galgame> _dbSet = null!;
+    private ILiteCollection<BsonDocument> _rawDbSet = null!;
     private readonly IMessenger _bus;
     public event EventHandler<GalgameMutationEventArgs>? GalgameMutated;
     public event Action<Galgame>? GalgameDeletedEvent; //当有galgame删除时触发
@@ -85,6 +86,7 @@ public partial class GalgameCollectionService : IGalgameCollectionService
     public async Task InitAsync()
     {
         _dbSet = LocalSettingsService.Database.GetCollection<Galgame>("galgame");
+        _rawDbSet = LocalSettingsService.Database.GetCollection<BsonDocument>("galgame");
         await LoadGalgames();
         await _jumpListService.CheckJumpListAsync(_galgames);
         await Upgrade();
@@ -136,6 +138,8 @@ public partial class GalgameCollectionService : IGalgameCollectionService
                 galgames = LocalSettingsService.ReadSettingAsync<List<Galgame>>(KeyValues.Galgames, true).Result ?? [];
         }); //用Task.Run运行，防止阻塞UI线程
         _galgames.SyncCollection(galgames);
+        foreach (Galgame galgame in _galgames)
+            ManagedPathHelper.HydrateGalgame(galgame, AppStoragePaths.LocalDataPath);
 
         foreach (Galgame g in _galgames)
         {
@@ -671,7 +675,10 @@ public partial class GalgameCollectionService : IGalgameCollectionService
                 List<Galgame> gamesToSave = _galgames
                     .Where(CanPersistGameLocked)
                     .ToList();
-                _dbSet.Upsert(gamesToSave);
+                List<BsonDocument> documents = gamesToSave
+                    .Select(game => ManagedPathHelper.ToStorageDocument(game, AppStoragePaths.LocalDataPath))
+                    .ToList();
+                _rawDbSet.Upsert(documents);
             }
         });
     }
@@ -681,7 +688,7 @@ public partial class GalgameCollectionService : IGalgameCollectionService
         lock (_gamePersistenceLock)
         {
             if (!CanPersistGameLocked(galgame)) return;
-            _dbSet.Upsert(galgame);
+            _rawDbSet.Upsert(ManagedPathHelper.ToStorageDocument(galgame, AppStoragePaths.LocalDataPath));
         }
         await SaveMetaAsync(galgame);
     }
@@ -1135,7 +1142,7 @@ public partial class GalgameCollectionService : IGalgameCollectionService
         try
         {
             foreach (Galgame game in _galgames)
-                _dbSet.Upsert(game);
+                _rawDbSet.Upsert(ManagedPathHelper.ToStorageDocument(game, AppStoragePaths.LocalDataPath));
             await LocalSettingsService.SaveSettingAsync(KeyValues.DataStatus, status, true);
             await LocalSettingsService.RemoveSettingAsync(KeyValues.Galgames, true); //先保存标识再删除，防止删除出错导致读取继续使用旧json方案
         }

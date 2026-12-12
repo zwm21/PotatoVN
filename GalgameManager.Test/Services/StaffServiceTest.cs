@@ -1,5 +1,6 @@
 using GalgameManager.Contracts.Phrase;
 using GalgameManager.Enums;
+using GalgameManager.Helpers;
 using GalgameManager.Models;
 using GalgameManager.Models.BgTasks;
 using GalgameManager.Services;
@@ -70,5 +71,21 @@ public class StaffServiceTest : ServiceTestBase
         Assert.That(service.GetStaffs(game), Has.Count.EqualTo(1));
         BgTaskService.Verify(x => x.AddBgTask(It.IsAny<GetStaffFromRssTask>()),
             downloadStaffs ? Times.Once() : Times.Never());
+    }
+
+    [Test]
+    public async Task Save_PersistsManagedImageAsRelative()
+    {
+        StaffService service = new(GalgameCollectionService.Object, BgTaskService.Object, Settings,
+            InfoService.Object);
+        await service.InitAsync();
+        Staff staff = new() { JapaneseName = "Staff" };
+        staff.ImagePath = Path.Combine(AppStoragePaths.LocalDataPath, "Images", "staff.jpg");
+
+        service.Save(staff, false);
+
+        Staff? stored = Settings.Database.GetCollection<Staff>("staff").FindById(staff.Id);
+        Assert.That(stored, Is.Not.Null);
+        Assert.That(stored!.ImagePath, Is.EqualTo("Images/staff.jpg"));
     }
 }

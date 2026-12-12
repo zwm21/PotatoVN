@@ -28,6 +28,21 @@ public class CategoryServiceTest : ServiceTestBase
     private CategoryService CreateService(FakeLocalSettingsService? settings = null, IStaffService? staffService = null) =>
         new(settings ?? Settings, GalgameCollectionService.Object, InfoService.Object, _bus, BgTaskService.Object, staffService);
 
+    [Test]
+    public async Task Save_PersistsManagedImageAsRelative()
+    {
+        CategoryService service = CreateService();
+        await service.Init();
+        Category category = new() { Name = "自定义分类" };
+        category.ImagePath = Path.Combine(AppStoragePaths.LocalDataPath, "Images", "category.jpg");
+
+        service.Save(category: category);
+
+        Category? stored = Settings.Database.GetCollection<Category>("category").FindById(category.Id);
+        Assert.That(stored, Is.Not.Null);
+        Assert.That(stored!.ImagePath, Is.EqualTo("Images/category.jpg"));
+    }
+
     // 验证全新数据库首次初始化：自动创建游玩状态/开发商/引擎三个内置分类组，
     // 游玩状态组内含6个固定Guid的状态分类，且全部分组与状态分类都写入LiteDB
     [Test]

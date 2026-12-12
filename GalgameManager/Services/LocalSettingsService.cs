@@ -10,7 +10,9 @@ using GalgameManager.Helpers.Phrase;
 using GalgameManager.Models;
 using Microsoft.Extensions.Options;
 using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 using LiteDB;
+using Serilog;
 using FileAttributes = System.IO.FileAttributes;
 
 namespace GalgameManager.Services;
@@ -160,7 +162,49 @@ public class LocalSettingsService : ILocalSettingsService
             await SaveSettingAsync(KeyValues.SortKeysUpgraded, true);
         }
 
+        await UpgradeManagedAccountPaths();
         _isUpgrade = true;
+    }
+
+    private async Task UpgradeManagedAccountPaths()
+    {
+        if (await ReadSettingAsync<bool>(KeyValues.ManagedSettingsPathsUpgraded)) return;
+        string dataRoot = AppStoragePaths.LocalDataPath;
+        string[] accountKeys = [KeyValues.BangumiAccount, KeyValues.BangumiOAuthState, KeyValues.PvnAccount];
+        bool success = true;
+
+        foreach (string key in accountKeys)
+        {
+            try
+            {
+                if (RuntimeHelper.IsMSIX)
+                {
+                    if (ApplicationData.Current.LocalSettings.Values.TryGetValue(key, out object? value) &&
+                        value is string json)
+                    {
+                        string normalized = ManagedPathHelper.NormalizeAccountJson(json, dataRoot);
+                        if (!string.Equals(json, normalized, StringComparison.Ordinal))
+                            ApplicationData.Current.LocalSettings.Values[key] = normalized;
+                    }
+                }
+                else
+                {
+                    SettingItem? item = _settingCollection?.FindById(key);
+                    if (item is null) continue;
+                    string normalized = ManagedPathHelper.NormalizeAccountJson(item.Value, dataRoot);
+                    if (string.Equals(item.Value, normalized, StringComparison.Ordinal)) continue;
+                    item.Value = normalized;
+                    _settingCollection!.Upsert(item);
+                }
+            }
+            catch (Exception e)
+            {
+                success = false;
+                Serilog.Log.Warning(e, "LocalSettingsService: 迁移账号托管路径失败 {Key}", key);
+            }
+        }
+
+        if (success) await SaveSettingAsync(KeyValues.ManagedSettingsPathsUpgraded, true);
     }
 
     public void InitDatabase()
@@ -203,23 +247,25 @@ public class LocalSettingsService : ILocalSettingsService
             {
                 if (ApplicationData.Current.LocalSettings.Values.TryGetValue(key, out var obj))
                 {
-                    return obj is string ? JsonConvert.DeserializeObject<T>(obj.ToString()!, _serializerSettings) : default;
+                    if (obj is not string json) return default;
+                    return HydrateSettingValue(key, JsonConvert.DeserializeObject<T>(json, _serializerSettings));
                 }
             }
             else if (!RuntimeHelper.IsMSIX && !isLarge)
             {
                 SettingItem? settingItem = _settingCollection?.FindById(key);
-                if (settingItem != null) return JsonConvert.DeserializeObject<T>(settingItem.Value, _serializerSettings);
+                if (settingItem != null)
+                    return HydrateSettingValue(key, JsonConvert.DeserializeObject<T>(settingItem.Value, _serializerSettings));
             }
             else
             {
                 await InitializeAsync();
                 if (_settings.TryGetValue(key, out var obj))
                 {
-                    if (obj is T value) return value;
+                    if (obj is T value) return HydrateSettingValue(key, value);
                     _settings[key] = JsonConvert.DeserializeObject<T>(obj.ToString()!, _serializerSettings)!;
                     obj = _settings[key];
-                    return (T?)obj;
+                    return HydrateSettingValue(key, (T?)obj);
                 }
             }
         }
@@ -231,6 +277,28 @@ public class LocalSettingsService : ILocalSettingsService
         }
 
         return TryGetDefaultValue<T>(key);
+    }
+
+    private static bool IsAccountSettingKey(string key) =>
+        key is KeyValues.BangumiAccount or KeyValues.BangumiOAuthState or KeyValues.PvnAccount;
+
+    private static T? HydrateSettingValue<T>(string key, T? value) =>
+        IsAccountSettingKey(key)
+            ? ManagedPathHelper.HydrateAccount(value, AppStoragePaths.LocalDataPath)
+            : value;
+
+    private static object? NormalizeSettingValueForPersistence(string key, object? value)
+    {
+        if (!IsAccountSettingKey(key) || value is null) return value;
+        JObject account = JObject.FromObject(value);
+        if (account["Avatar"] is not { Type: JTokenType.String }) return value;
+
+        string? avatar = account["Avatar"]!.Value<string>();
+        string? normalized = ManagedPathHelper.NormalizeForPersistence(avatar, AppStoragePaths.LocalDataPath);
+        if (string.Equals(avatar, normalized, StringComparison.Ordinal)) return value;
+
+        account["Avatar"] = normalized;
+        return account;
     }
 
     public Task<T?> ReadOldSettingAsync<T>(string key, T template, JsonSerializerSettings? settings = null)
@@ -418,14 +486,15 @@ public class LocalSettingsService : ILocalSettingsService
         {
             if (typeNameHandling) _serializerSettings.TypeNameHandling = TypeNameHandling.All;
             converters?.ForEach(c => _serializerSettings.Converters.Add(c));
+            object? serializableValue = NormalizeSettingValueForPersistence(key, value);
             if (RuntimeHelper.IsMSIX && !isLarge)
             {
-                ApplicationData.Current.LocalSettings.Values[key] = JsonConvert.SerializeObject(value, _serializerSettings);
+                ApplicationData.Current.LocalSettings.Values[key] = JsonConvert.SerializeObject(serializableValue, _serializerSettings);
             }
             else if(!RuntimeHelper.IsMSIX && !isLarge)
             {
                 SettingItem settingItem = _settingCollection?.FindById(key) ?? new SettingItem{Key = key};
-                settingItem.Value = JsonConvert.SerializeObject(value, _serializerSettings);
+                settingItem.Value = JsonConvert.SerializeObject(serializableValue, _serializerSettings);
                 _settingCollection?.Upsert(settingItem);
             }
             else if(value!=null)

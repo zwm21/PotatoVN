@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.Messaging;
 using GalgameManager.Contracts.Phrase;
 using GalgameManager.Contracts.Services;
 using GalgameManager.Enums;
+using GalgameManager.Helpers;
 using GalgameManager.Models;
 using GalgameManager.Models.BgTasks;
 using GalgameManager.Models.Sources;
@@ -665,6 +666,8 @@ public class GalgameCollectionServiceTest : ServiceTestBase
         GalgameCollectionService service = await CreateInitializedServiceAsync();
         Galgame game = CreateGame("待保存游戏");
         game.Developer.Value = "某开发商";
+        game.ImagePath = new LockableProperty<string>(
+            Path.Combine(AppStoragePaths.LocalDataPath, "Images", "cover.jpg"));
 
         await service.SaveGalgameAsync(game);
 
@@ -674,6 +677,7 @@ public class GalgameCollectionServiceTest : ServiceTestBase
             Assert.That(loaded, Is.Not.Null);
             Assert.That(loaded!.Name.Value, Is.EqualTo("待保存游戏"));
             Assert.That(loaded.Developer.Value, Is.EqualTo("某开发商"));
+            Assert.That(loaded.ImagePath.Value, Is.EqualTo("Images/cover.jpg"));
         });
     }
 

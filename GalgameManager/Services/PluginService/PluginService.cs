@@ -29,6 +29,7 @@ public partial class PluginService(
 {
     private ObservableCollection<PluginX> _plugins = [];
     private ILiteCollection<PluginX> _pluginsDb = null!;
+    private ILiteCollection<BsonDocument> _rawPluginsDb = null!;
     private ILiteCollection<PluginData> _pluginDataDb = null!;
 
     public bool PluginOffloadInProgress { get; private set; }
@@ -164,7 +165,7 @@ public partial class PluginService(
             await DeletePluginAsync(existPlugin, false);
         await LoadPluginAsync(plugin, true);
         // 使用 Insert 来做最后的判重，防止重复加载 Dev 插件。
-        _pluginsDb.Insert(plugin);
+        _rawPluginsDb.Insert(ManagedPathHelper.ToStorageDocument(plugin, AppStoragePaths.LocalDataPath));
     }
 
     public async Task InvokePluginOnUninstall(PluginX plugin)
@@ -254,6 +255,7 @@ public partial class PluginService(
     public async Task InitAsync()
     {
         _pluginsDb = settingService.Database.GetCollection<PluginX>("plugin");
+        _rawPluginsDb = settingService.Database.GetCollection<BsonDocument>("plugin");
         _pluginDataDb = settingService.Database.GetCollection<PluginData>("plugin_data");
         PluginDir = new DirectoryInfo((await FileHelper.GetFolderAsync(FileHelper.FolderType.Plugins)).Path);
         if (!PluginDir.Exists) PluginDir.Create();
@@ -329,6 +331,7 @@ public partial class PluginService(
 
     public async Task LoadPluginAsync(PluginX plugin, bool load)
     {
+        ManagedPathHelper.HydratePlugin(plugin, AppStoragePaths.LocalDataPath);
         if (plugin.IsLoaded) return;
         if (load)
         {
@@ -379,7 +382,7 @@ public partial class PluginService(
                     infoService.Info(InfoBarSeverity.Success, msg: "PluginService_PluginUnloaded".GetLocalized());
                     PluginOffloadInProgress = true;
                 }
-                _pluginsDb.Update(plugin);
+                _rawPluginsDb.Update(ManagedPathHelper.ToStorageDocument(plugin, AppStoragePaths.LocalDataPath));
             }
             catch (Exception e)
             {
@@ -405,7 +408,7 @@ public partial class PluginService(
         PluginX? plugin = _pluginsDb.FindById(pluginId);
         if (plugin is null) return; //不应该发生
         plugin.Version = version;
-        _pluginsDb.Update(plugin);
+        _rawPluginsDb.Update(ManagedPathHelper.ToStorageDocument(plugin, AppStoragePaths.LocalDataPath));
     }
 
     public void ThrowPluginExceptionEvent(PluginX plugin, Exception e, string msgHeader)
@@ -511,7 +514,8 @@ public partial class PluginService(
         return loadContext.LoadFromAssemblyPath(assemblyPath);
     }
 
-    public void SavePlugin(PluginX plugin) => _pluginsDb.Update(plugin);
+    public void SavePlugin(PluginX plugin) =>
+        _rawPluginsDb.Update(ManagedPathHelper.ToStorageDocument(plugin, AppStoragePaths.LocalDataPath));
 
     public class PluginData
     {
