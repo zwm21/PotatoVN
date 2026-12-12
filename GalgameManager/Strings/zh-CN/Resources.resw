@@ -5420,4 +5420,7 @@
   <data name="SettingsPage_Other_FullRestore_Incomplete" xml:space="preserve">
     <value>这不是完整的完整备份（缺少 UserData 或 Settings）：{0}</value>
   </data>
+  <data name="BgmOAuthService_RefreshTokenMissing" xml:space="preserve">
+    <value>当前Bangumi授权缺少刷新凭证，无法刷新；请退出后重新登录</value>
+  </data>
 </root>

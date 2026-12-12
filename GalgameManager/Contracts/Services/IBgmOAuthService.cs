@@ -17,7 +17,7 @@ public interface IBgmOAuthService
 
     /// <summary>
     /// 使用更新token获取新的token，并刷新缓存 <br/>
-    /// 如果没有refreshToken则什么都不做
+    /// 如果没有refreshToken则返回false并提示用户重新登录
     /// </summary>
     /// <returns>是否成功</returns>
     Task<bool> RefreshAccountAsync();

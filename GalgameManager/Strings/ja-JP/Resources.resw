@@ -4721,4 +4721,7 @@
   <data name="SettingsPage_Other_FullRestore_Incomplete" xml:space="preserve">
     <value>これは完全なバックアップではありません（UserData または Settings が不足しています）：{0}</value>
   </data>
+  <data name="BgmOAuthService_RefreshTokenMissing" xml:space="preserve">
+    <value>このBangumi認証には更新トークンが含まれていないため、更新できません。もう一度ログインしてください</value>
+  </data>
 </root>

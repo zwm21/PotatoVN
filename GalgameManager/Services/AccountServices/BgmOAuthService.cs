@@ -154,7 +154,13 @@ public class BgmOAuthService : IBgmOAuthService
     {
         _lastRefreshNetworkError = false;
         BgmAccount? account = await _localSettingsService.ReadSettingAsync<BgmAccount>(KeyValues.BangumiAccount);
-        if (string.IsNullOrEmpty(account?.BangumiRefreshToken)) return false;
+        if (account is null) return false;
+        if (string.IsNullOrEmpty(account.BangumiRefreshToken))
+        {
+            _infoService.Event(EventType.BgmOAuthEvent, InfoBarSeverity.Warning,
+                "BgmOAuthService_RefreshTokenMissing".GetLocalized());
+            return false;
+        }
         HttpClient client = GetHttpClient();
         try
         {
