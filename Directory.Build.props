@@ -1,5 +1,6 @@
 <Project>
-  <PropertyGroup Condition="'$(IsTestProject)' == 'true' and ('$(Platform)' == '' or '$(Platform)' == 'AnyCPU')">
+  <PropertyGroup Condition="('$(MSBuildProjectName)' == 'GalgameManager' or '$(MSBuildProjectName)' == 'GalgameManager.Test') and ('$(Platform)' == '' or '$(Platform)' == 'AnyCPU')">
+    <!-- 客户端发布 Profile 与应用宿主要求具体架构；插件 SDK 保持 AnyCPU。 -->
     <Platform>x64</Platform>
     <PlatformTarget>x64</PlatformTarget>
   </PropertyGroup>

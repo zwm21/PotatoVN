@@ -16,10 +16,11 @@
 - `GalgameManager.Test/`：NUnit 测试项目。
 - `PotatoVN.Doc/`：VitePress 文档 submodule，当前 checkout 可能未初始化；运行 npm 前先 `git submodule update --init PotatoVN.Doc`。
 - `AuthServer/`：已废弃的独立 Flask 组件；`GalgameManager.Tool/`：独立 C++ 工具，均不在解决方案内。
-- `.editorconfig` 是格式与命名权威；`.gitattributes` 规定文本文件使用 CRLF；`Directory.Build.props` 提供测试平台默认值。
+- `.editorconfig` 是格式与命名权威；`.gitattributes` 规定文本文件使用 CRLF；`Directory.Build.props` 为客户端与测试项目提供 x64 平台默认值。
 
 ## 构建、测试与分发
 - 还原：`dotnet restore GalgameManager.sln`；构建解决方案：`dotnet build GalgameManager.sln`；仅客户端：`dotnet build GalgameManager/GalgameManager.csproj`。
+- `Directory.Build.props` 将 `GalgameManager` 与 `GalgameManager.Test` 的空/`AnyCPU` 默认平台映射为 `x64`；`GalgameManager.WinApp.Base` 保持 `AnyCPU`，解决方案构建无需 `-m:1`。
 - 构建需要 Windows、.NET 8 SDK 以及 MSBuild/Windows SDK/WinUI/Windows App SDK 工具链；CI 显式安装 MSBuild，不要声称只装 .NET SDK 就足够。
 - 分发仅有自包含 portable 包，不再产 MSIX/Store 包，也没有 `UpdateService`；`Package.appxmanifest` 仍提供基础版本，`win10-<platform>.pubxml` 仍提供 SelfContained/RuntimeIdentifier 等发布设置，不得删除。
 - 工程里的 MSIX 工具属性是便携构建的遗留配置，当前不参与分发；不要据其恢复 MSIX 发布流程。
@@ -32,7 +33,7 @@
 - 清理 Windows App SDK AI 栈必须使用显式文件清单，不能用 `Microsoft.Windows.AI.*` 通配符；`Microsoft.Graphics.Imaging.Projection.dll` 等通用投影必须保留。
 - 纯语言目录只含 WinUI `.mui`；应用三语文案在 `resources.pri`，整理时只删纯 `.mui` 目录并保留 `zh-CN`、`en-us`、`ja-JP`。
 - `Assets/Data/vn_mapper.db` 是 `PhraseHelper` 的运行期依赖，不是死重，不得从发布布局删除。
-- `dotnet test GalgameManager.Test/GalgameManager.Test.csproj` 默认排除 `Phraser`，但包含 `E2E`；离线单测使用 `--filter "TestCategory!=E2E"`。
+- `dotnet test GalgameManager.Test/GalgameManager.Test.csproj` 默认排除 `Phraser`，但包含 `E2E`；离线单测使用 `--filter "TestCategory!=E2E&TestCategory!=Phraser"`。
 - 升级 UI E2E 需要已构建的 x64 unpackaged exe、WinApp CLI 和交互式桌面；缺 CLI 应做能力跳过，不能静默通过。
 - 迭代时运行最相关的最小范围测试；只有要求完整验证或声称 push-ready 时才运行完整验证。
 - `dotnet build` 是主要 analyzer/lint 通道；不要全局抑制 `IL2026/IL2104`，不要手改 `obj/**/*.g.cs`。
