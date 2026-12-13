@@ -174,6 +174,8 @@ public partial class App : Application
             services.AddTransient<GalgameCharacterViewModel>();
             services.AddTransient<StaffViewModel>();
             services.AddTransient<StaffPage>();
+            services.AddTransient<ProducerViewModel>();
+            services.AddTransient<ProducerPage>();
             services.AddTransient<ScanResultViewModel>();
             services.AddTransient<ScanResultPage>();
             services.AddTransient<PluginViewModel>();

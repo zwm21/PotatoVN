@@ -23,6 +23,11 @@
     </interactivity:Interaction.Behaviors>
 
     <Page.Resources>
+        <MenuFlyout Placement="Right" x:Key="CategoryFlyout">
+            <MenuFlyoutItem x:Uid="CategoryPage_Category_ViewRelatedGames"
+                            Command="{x:Bind ViewModel.ViewCategoryGamesCommand}"
+                            CommandParameter="{Binding}" />
+        </MenuFlyout>
         <viewModels:MultiStreamPageSelector x:Key="Selector">
             <!-- 游戏列表（最近游玩、分类里的游戏、源中的游戏）模板 -->
             <viewModels:MultiStreamPageSelector.GameListTemplate>
@@ -60,7 +65,8 @@
                                 <Button DataContext="{Binding}"
                                         Style="{StaticResource TransparentButtonWithHover}"
                                         HorizontalAlignment="Left" VerticalAlignment="Top"
-                                        Click="ClickCategory">
+                                        Click="ClickCategory"
+                                        ContextFlyout="{StaticResource CategoryFlyout}">
                                     <prefab:CategoryPrefab Category="{Binding}"
                                                            GameCntVisible="False" />
                                 </Button>

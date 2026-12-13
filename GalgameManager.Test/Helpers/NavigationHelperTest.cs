@@ -1,0 +1,102 @@
+using GalgameManager.Contracts.Services;
+using GalgameManager.Enums;
+using GalgameManager.Helpers;
+using GalgameManager.Models;
+using GalgameManager.ViewModels;
+using GalgameManager.WinApp.Base.Contracts.NavigationApi.NavigateParameters;
+using Moq;
+
+namespace GalgameManager.Test.Helpers;
+
+[TestFixture]
+public class NavigationHelperTest
+{
+    [Test]
+    public void TryNavigateToCategoryDetail_StaffNavigatesToStaffPage()
+    {
+        Staff staff = new() { JapaneseName = "画师" };
+        Category category = new("画师") { Id = staff.Id };
+        Mock<IStaffService> staffService = new();
+        staffService.Setup(x => x.GetStaff(staff.Id)).Returns(staff);
+        Mock<INavigationService> navigationService = new();
+
+        bool navigated = NavigationHelper.TryNavigateToCategoryDetail(
+            navigationService.Object, category, CategoryGroupType.Staff, null, staffService.Object);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(navigated, Is.True);
+            navigationService.Verify(x => x.NavigateTo(
+                typeof(StaffViewModel).FullName!,
+                It.Is<StaffPageNavParameter>(parameter => ReferenceEquals(parameter.Staff, staff)),
+                false, ""), Times.Once);
+        });
+    }
+
+    [Test]
+    public void TryNavigateToCategoryDetail_DeveloperNavigatesToProducerPage()
+    {
+        Category category = new("制作公司");
+        Mock<INavigationService> navigationService = new();
+
+        bool navigated = NavigationHelper.TryNavigateToCategoryDetail(
+            navigationService.Object, category, CategoryGroupType.Developer, null, null);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(navigated, Is.True);
+            navigationService.Verify(x => x.NavigateTo(
+                typeof(ProducerViewModel).FullName!,
+                It.Is<Category>(parameter => ReferenceEquals(parameter, category)),
+                false, ""), Times.Once);
+        });
+    }
+
+    [Test]
+    public void TryNavigateToCategoryDetail_InfersDeveloperGroupForMixedStream()
+    {
+        Category category = new("制作公司");
+        Mock<ICategoryService> categoryService = new();
+        categoryService.Setup(x => x.IsInCategoryGroup(category, CategoryGroupType.Developer)).Returns(true);
+        Mock<INavigationService> navigationService = new();
+
+        bool navigated = NavigationHelper.TryNavigateToCategoryDetail(
+            navigationService.Object, category, null, categoryService.Object, null);
+
+        Assert.That(navigated, Is.True);
+        navigationService.Verify(x => x.NavigateTo(
+            typeof(ProducerViewModel).FullName!,
+            It.Is<Category>(parameter => ReferenceEquals(parameter, category)),
+            false, ""), Times.Once);
+    }
+
+    [Test]
+    public void TryNavigateToCategoryDetail_MissingStaffReturnsFalse()
+    {
+        Category category = new("丢失人物");
+        Mock<IStaffService> staffService = new();
+        Mock<INavigationService> navigationService = new();
+
+        bool navigated = NavigationHelper.TryNavigateToCategoryDetail(
+            navigationService.Object, category, CategoryGroupType.Staff, null, staffService.Object);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(navigated, Is.False);
+            navigationService.Verify(x => x.NavigateTo(
+                It.IsAny<string>(), It.IsAny<object?>(), It.IsAny<bool>(), It.IsAny<string>()), Times.Never);
+        });
+    }
+
+    [Test]
+    public void TryNavigateToCategoryDetail_OtherGroupReturnsFalse()
+    {
+        Category category = new("自定义分类");
+        Mock<INavigationService> navigationService = new();
+
+        bool navigated = NavigationHelper.TryNavigateToCategoryDetail(
+            navigationService.Object, category, CategoryGroupType.Custom, null, null);
+
+        Assert.That(navigated, Is.False);
+    }
+}

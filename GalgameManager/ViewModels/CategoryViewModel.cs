@@ -8,8 +8,6 @@ using GalgameManager.Enums;
 using GalgameManager.Helpers;
 using GalgameManager.Models;
 using GalgameManager.Models.Filters;
-using GalgameManager.Services;
-using GalgameManager.WinApp.Base.Contracts.NavigationApi.NavigateParameters;
 using GalgameManager.WinApp.Base.Models.Filters;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -18,7 +16,7 @@ namespace GalgameManager.ViewModels;
 
 public partial class CategoryViewModel : ObservableObject, INavigationAware, ISearchSuggestionsProvider
 {
-    private readonly CategoryService _categoryService;
+    private readonly ICategoryService _categoryService;
     private readonly INavigationService _navigationService;
     private readonly ILocalSettingsService _localSettingsService;
     private readonly IFilterService _filterService;
@@ -58,6 +56,7 @@ public partial class CategoryViewModel : ObservableObject, INavigationAware, ISe
         CanDeleteCategory = !isVirtual && group.Type != CategoryGroupType.Status;
         CanEditCategory = !isVirtual;
         IsStaffGroup = group.Type == CategoryGroupType.Staff;
+        IsDeveloperGroup = group.Type == CategoryGroupType.Developer;
         
         _ = _localSettingsService.SaveSettingAsync(KeyValues.CategoryGroup, group.Name);
     }
@@ -67,7 +66,15 @@ public partial class CategoryViewModel : ObservableObject, INavigationAware, ISe
     [ObservableProperty] private bool _canCombineCategory; //能否组合分类
     [ObservableProperty] private bool _canDeleteCategory; //能否删除分类
     [ObservableProperty] private bool _canEditCategory; //能否编辑分类（派生分类组只读）
-    [ObservableProperty] private bool _isStaffGroup; //当前是否处于制作人员分类组
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanViewRelatedGames))]
+    private bool _isStaffGroup; //当前是否处于制作人员分类组
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanViewRelatedGames))]
+    private bool _isDeveloperGroup;
+
+    public bool CanViewRelatedGames => IsStaffGroup || IsDeveloperGroup;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanToggleDescending))]
@@ -85,7 +92,7 @@ public partial class CategoryViewModel : ObservableObject, INavigationAware, ISe
     public CategoryViewModel(ICategoryService categoryService, INavigationService navigationService,
         ILocalSettingsService localSettingsService, IFilterService filterService, IStaffService? staffService = null)
     {
-        _categoryService = (categoryService as CategoryService)!;
+        _categoryService = categoryService;
         _localSettingsService = localSettingsService;
         _navigationService = navigationService;
         _filterService = filterService;
@@ -121,6 +128,16 @@ public partial class CategoryViewModel : ObservableObject, INavigationAware, ISe
 
     [RelayCommand]
     private void OnItemClick(Category category)
+    {
+        category.LastClicked = DateTime.Now;
+        if (NavigationHelper.TryNavigateToCategoryDetail(_navigationService, category,
+                SelectedCategoryGroup?.Type, _categoryService, _staffService))
+            return;
+        ViewRelatedGames(category);
+    }
+
+    [RelayCommand]
+    private void ViewRelatedGames(Category category)
     {
         category.LastClicked = DateTime.Now;
         FilterBase filter = NavigationHelper.CreateCategoryNavigationFilter(
@@ -283,13 +300,6 @@ public partial class CategoryViewModel : ObservableObject, INavigationAware, ISe
     {
         _navigationService.NavigateTo(typeof(CategorySettingViewModel).FullName!, category);
         // _categoryService.UpdateCategory(category);
-    }
-
-    [RelayCommand]
-    private void ViewStaffDetail(Category? category)
-    {
-        if (category is null || _staffService?.GetStaff(category.Id) is not { } staff) return;
-        NavigationHelper.NavigateToStaffPage(_navigationService, new StaffPageNavParameter { Staff = staff });
     }
 
     /// <summary>

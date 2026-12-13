@@ -11,7 +11,8 @@
     xmlns:enums="using:GalgameManager.Enums"
     xmlns:local="using:GalgameManager.ViewModels"
     mc:Ignorable="d"
-    x:Name="Page">
+    x:Name="Page"
+    AutomationProperties.AutomationId="StaffPage">
 
     <Page.Resources>
         <converter:EnumToStringConverter x:Key="EnumToStringConverter" />

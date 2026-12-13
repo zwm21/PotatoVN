@@ -22,10 +22,13 @@
 
             <Border Grid.Row="0" CornerRadius="10" Background="Transparent"
                     VerticalAlignment="Center" HorizontalAlignment="Center">
-                <Image Height="{x:Bind CalcValue(55)}"
+                <Image Width="{x:Bind ImageWidth, Mode=OneWay}"
+                       Height="{x:Bind CalcValue(ImageHeight), Mode=OneWay}"
                        HorizontalAlignment="Center" VerticalAlignment="Center"
+                       AutomationProperties.AutomationId="CategoryImage"
                        Source="{x:Bind Category.ImagePath , Mode=OneWay, FallbackValue={x:Null},
-                        Converter={StaticResource ImagePathConverter}}" />
+                        Converter={StaticResource ImagePathConverter}}"
+                       Stretch="Uniform" />
             </Border>
 
             <TextBlock

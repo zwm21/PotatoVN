@@ -172,6 +172,17 @@ namespace GalgameManager.ViewModels
         private void ClickCategory(Category category)
         {
             category.LastClicked = DateTime.Now;
+            if (!NavigationHelper.TryNavigateToCategoryDetail(_navigationService, category,
+                    null, _categoryService, _staffService))
+                ViewCategoryGames(category);
+            else if (!_categoryService.IsVirtualCategory(category))
+                _categoryService.Save(category);
+        }
+
+        [RelayCommand]
+        private void ViewCategoryGames(Category category)
+        {
+            category.LastClicked = DateTime.Now;
             FilterBase filter = NavigationHelper.CreateCategoryNavigationFilter(
                 category, null, _categoryService, _staffService);
             NavigationHelper.NavigateToHomePage(_navigationService, _filterService, new[] { filter });

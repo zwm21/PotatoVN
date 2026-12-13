@@ -16,9 +16,9 @@
         <converters:BoolToVisibilityConverter x:Key="BoolToVisibilityConverter" />
         <converters:EnumEqualsConverter x:Key="EnumEqualsConverter" />
         <MenuFlyout Placement="Right" x:Key="Flyout">
-            <MenuFlyoutItem x:Uid="CategoryPage_Category_ViewStaff" Command="{x:Bind ViewModel.ViewStaffDetailCommand}"
+            <MenuFlyoutItem x:Uid="CategoryPage_Category_ViewRelatedGames" Command="{x:Bind ViewModel.ViewRelatedGamesCommand}"
                             CommandParameter="{Binding}"
-                            Visibility="{x:Bind ViewModel.IsStaffGroup, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}"/>
+                            Visibility="{x:Bind ViewModel.CanViewRelatedGames, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}"/>
             <MenuFlyoutItem x:Uid="CategoryPage_Category_Edit" Command="{x:Bind ViewModel.EditCategoryCommand}"
                             CommandParameter="{Binding}" IsEnabled="{x:Bind ViewModel.CanEditCategory, Mode=OneWay}"/>
             <MenuFlyoutItem x:Uid="CategoryPage_Category_Combine" Command="{x:Bind ViewModel.CombineCategoryCommand}"
@@ -142,15 +142,18 @@
                                 DataContextChanged="CategoryItem_DataContextChanged"
                                 Command="{Binding ElementName=Page, Path=ViewModel.ItemClickCommand}"
                                 CommandParameter="{x:Bind}"
-                                MinWidth="220" MinHeight="145"
+                                MinWidth="175" MinHeight="210"
                                 ContextFlyout="{StaticResource Flyout}">
                                 <prefab:CategoryPrefab Category="{x:Bind}"
+                                                       ImageWidth="150" ImageHeight="150"
                                                        HorizontalAlignment="Center" VerticalAlignment="Center" />
                             </Button>
                         </DataTemplate>
                     </ItemsRepeater.ItemTemplate>
                     <ItemsRepeater.Layout>
-                        <UniformGridLayout ItemsStretch="Fill" MinRowSpacing="1"/>
+                        <UniformGridLayout ItemsStretch="None" ItemsJustification="Center"
+                                          MinItemWidth="175" MinItemHeight="210"
+                                          MinRowSpacing="8" MinColumnSpacing="8"/>
                     </ItemsRepeater.Layout>
                 </ItemsRepeater>
             </ScrollViewer>

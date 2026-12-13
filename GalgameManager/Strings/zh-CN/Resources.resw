@@ -5344,9 +5344,7 @@
   <data name="PlayTimeBucket_Over30Hours" xml:space="preserve">
     <value>30 小时以上</value>
   </data>
-  <data name="CategoryPage_Category_ViewStaff.Text" xml:space="preserve">
-    <value>查看人物详情</value>
-  </data>
+
   <data name="CategoryPage_Sort.Label" xml:space="preserve">
     <value>排序</value>
   </data>
@@ -5630,5 +5628,29 @@
 
   <data name="AnnualReportPage_ShowTagList.Text" xml:space="preserve">
     <value>列表</value>
+  </data>
+  <data name="CategoryPage_Category_ViewRelatedGames.Text" xml:space="preserve">
+    <value>查看相关游戏</value>
+  </data>
+  <data name="ProducerPage_Name.Text" xml:space="preserve">
+    <value>制作公司</value>
+  </data>
+  <data name="ProducerPage_LatinName.Text" xml:space="preserve">
+    <value>拉丁名</value>
+  </data>
+  <data name="ProducerPage_Aliases.Text" xml:space="preserve">
+    <value>别名</value>
+  </data>
+  <data name="ProducerPage_Website.Text" xml:space="preserve">
+    <value>官网</value>
+  </data>
+  <data name="ProducerPage_Description.Text" xml:space="preserve">
+    <value>公司简介</value>
+  </data>
+  <data name="ProducerPage_Games.Content" xml:space="preserve">
+    <value>相关游戏</value>
+  </data>
+  <data name="ProducerPage_NoMatchingInfo" xml:space="preserve">
+    <value>未在随包资料中找到唯一匹配的制作公司；以下显示分类本身的信息和相关游戏。</value>
   </data>
 </root>

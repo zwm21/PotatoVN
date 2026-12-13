@@ -1,0 +1,112 @@
+<Page
+    x:Class="GalgameManager.Views.ProducerPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:converter="using:GalgameManager.Helpers.Converter"
+    xmlns:cmtkConverters="using:CommunityToolkit.WinUI.Converters"
+    xmlns:models="using:GalgameManager.Models"
+    xmlns:prefab="using:GalgameManager.Views.Prefab"
+    mc:Ignorable="d"
+    x:Name="Page"
+    AutomationProperties.AutomationId="ProducerPage">
+
+    <Page.Resources>
+        <converter:ImagePathConverter x:Key="ImagePathConverter" />
+        <cmtkConverters:StringVisibilityConverter x:Key="StringVisibilityConverter" />
+        <cmtkConverters:CollectionVisibilityConverter x:Key="CollectionVisibilityConverter" />
+        <converter:BoolToVisibilityConverter x:Key="BoolToVisibilityConverter" />
+    </Page.Resources>
+
+    <ScrollViewer IsTabStop="True">
+        <StackPanel Spacing="20" Margin="0 0 20 0">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*" MinWidth="300"/>
+                </Grid.ColumnDefinitions>
+
+                <Border Grid.Column="0" CornerRadius="20" Margin="0,0,20,0">
+                    <Image Width="250" Height="250"
+                           HorizontalAlignment="Center" VerticalAlignment="Center"
+                           Source="{x:Bind ViewModel.ImagePath, Mode=OneWay, FallbackValue={x:Null},
+                                    Converter={StaticResource ImagePathConverter}}"
+                           Stretch="Uniform"/>
+                </Border>
+
+                <StackPanel Grid.Column="1" Spacing="10">
+                    <TextBlock x:Uid="ProducerPage_Name"
+                               Style="{ThemeResource BodyStrongTextBlockStyle}"/>
+                    <TextBlock Style="{StaticResource SubtitleTextBlockStyle}"
+                               Text="{x:Bind ViewModel.DisplayName, Mode=OneWay}"
+                               IsTextSelectionEnabled="True"/>
+                    <StackPanel Style="{StaticResource KeyValue}"
+                                Visibility="{x:Bind ViewModel.LatinName, Mode=OneWay,
+                                             Converter={StaticResource StringVisibilityConverter}}">
+                        <TextBlock x:Uid="ProducerPage_LatinName"
+                                   Style="{ThemeResource BodyStrongTextBlockStyle}"/>
+                        <TextBlock Text="{x:Bind ViewModel.LatinName, Mode=OneWay}"
+                                   IsTextSelectionEnabled="True"/>
+                    </StackPanel>
+                    <StackPanel Style="{StaticResource KeyValue}"
+                                Visibility="{x:Bind ViewModel.Aliases, Mode=OneWay,
+                                             Converter={StaticResource StringVisibilityConverter}}">
+                        <TextBlock x:Uid="ProducerPage_Aliases"
+                                   Style="{ThemeResource BodyStrongTextBlockStyle}"/>
+                        <TextBlock Text="{x:Bind ViewModel.Aliases, Mode=OneWay}"
+                                   IsTextSelectionEnabled="True"/>
+                    </StackPanel>
+                    <StackPanel Style="{StaticResource KeyValue}"
+                                Visibility="{x:Bind ViewModel.HasWebsite, Mode=OneWay,
+                                             Converter={StaticResource BoolToVisibilityConverter}}">
+                        <TextBlock x:Uid="ProducerPage_Website"
+                                   Style="{ThemeResource BodyStrongTextBlockStyle}"/>
+                        <HyperlinkButton Content="{x:Bind ViewModel.Website, Mode=OneWay}"
+                                         NavigateUri="{x:Bind ViewModel.WebsiteUri, Mode=OneWay}"
+                                         Padding="0"/>
+                    </StackPanel>
+                </StackPanel>
+            </Grid>
+
+            <InfoBar Severity="Informational"
+                     Visibility="{x:Bind ViewModel.HasProducerInfo, Mode=OneWay,
+                                  Converter={StaticResource BoolToVisibilityConverter}, ConverterParameter=true}"
+                     Message="{x:Bind ViewModel.StatusMessage, Mode=OneWay}"/>
+
+            <StackPanel Visibility="{x:Bind ViewModel.Description, Mode=OneWay,
+                                     Converter={StaticResource StringVisibilityConverter}}">
+                <TextBlock x:Uid="ProducerPage_Description"
+                           Margin="{StaticResource SmallTopBottomMargin}"
+                           Style="{ThemeResource SubtitleTextBlockStyle}"/>
+                <TextBlock Text="{x:Bind ViewModel.Description, Mode=OneWay}"
+                           TextWrapping="Wrap"
+                           IsTextSelectionEnabled="True"/>
+            </StackPanel>
+
+            <StackPanel Visibility="{x:Bind ViewModel.Games, Mode=OneWay,
+                                     Converter={StaticResource CollectionVisibilityConverter}}">
+                <HyperlinkButton x:Uid="ProducerPage_Games"
+                                 Margin="{StaticResource SmallTopBottomMargin}"
+                                 Padding="0" FontSize="19" FontWeight="SemiBold"
+                                 Command="{x:Bind ViewModel.NaviToHomeCommand}"/>
+                <ItemsRepeater ItemsSource="{x:Bind ViewModel.Games, Mode=OneWay}">
+                    <ItemsRepeater.ItemTemplate>
+                        <DataTemplate x:DataType="models:Galgame">
+                            <Button Style="{ThemeResource TransparentButtonWithHover}"
+                                    Command="{Binding ElementName=Page, Path=ViewModel.NaviToGameCommand}"
+                                    CommandParameter="{x:Bind}">
+                                <prefab:GalgamePrefab Galgame="{x:Bind}"
+                                                      ImageStretch="UniformToFill"
+                                                      PlayTypeVisibility="Collapsed" />
+                            </Button>
+                        </DataTemplate>
+                    </ItemsRepeater.ItemTemplate>
+                    <ItemsRepeater.Layout>
+                        <UniformGridLayout ItemsStretch="Fill" MinItemWidth="175" MinRowSpacing="1"/>
+                    </ItemsRepeater.Layout>
+                </ItemsRepeater>
+            </StackPanel>
+        </StackPanel>
+    </ScrollViewer>
+</Page>
