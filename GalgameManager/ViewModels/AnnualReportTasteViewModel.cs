@@ -26,7 +26,7 @@ public partial class AnnualReportTasteViewModel : AnnualReportSubPageViewModelBa
     [ObservableProperty] private bool _hasTagPairs;
     [ObservableProperty] private string _untaggedText = string.Empty;
     [ObservableProperty] private string _metadataNote = string.Empty;
-    [ObservableProperty] private bool _showWordCloud;
+    [ObservableProperty] private bool _showWordCloud = true;
     [ObservableProperty] private Canvas? _wordCloudCanvas;
     [ObservableProperty] private bool _isWordTipOpen;
     [ObservableProperty] private FrameworkElement? _wordTipTarget;
