@@ -184,7 +184,7 @@ public class AnnualReportAggregatorTest
             "Game",
             new ReportPlayDaySnapshot(new DateOnly(2026, 1, 1), 60)) with
         {
-            Tags = ["A", "a", "B"],
+            Tags = ["A", "a", "B", "PC", "2026-01"],
             Developers = ["Dev", "dev"],
             Engine = "Engine"
         });
@@ -193,6 +193,7 @@ public class AnnualReportAggregatorTest
 
         Assert.Multiple(() =>
         {
+            Assert.That(result.Taste.Tags.Select(tag => tag.Name), Is.EquivalentTo(new[] { "A", "B" }));
             Assert.That(result.Taste.Tags.Single(tag => tag.Name == "A").GameCount, Is.EqualTo(1));
             Assert.That(result.Taste.Tags.Single(tag => tag.Name == "A").Minutes, Is.EqualTo(60));
             Assert.That(result.Taste.TagPairs.Single().GameCount, Is.EqualTo(1));

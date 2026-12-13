@@ -15,7 +15,7 @@ public class AnnualReportSnapshotServiceTest
         Galgame game = new()
         {
             Name = "Game",
-            Developer = "Dev, Second",
+            Developer = "Dev, Second、Third",
             Engine = "Engine",
             Tags = new ObservableCollection<string>(["Tag", "tag"])
         };
@@ -41,7 +41,7 @@ public class AnnualReportSnapshotServiceTest
             Assert.That(snapshot.Games.Single().PlayDays[0].Date, Is.EqualTo(new DateOnly(2026, 5, 1)));
             Assert.That(snapshot.Games.Single().PlayDays[0].Minutes, Is.EqualTo(15));
             Assert.That(snapshot.Games.Single().Tags, Is.EqualTo(new[] { "Tag" }));
-            Assert.That(snapshot.Games.Single().Developers, Is.EquivalentTo(new[] { "Dev", "Second" }));
+            Assert.That(snapshot.Games.Single().Developers, Is.EquivalentTo(new[] { "Dev", "Second", "Third" }));
             Assert.That(snapshot.Quality.InvalidDateRecords, Is.EqualTo(1));
             Assert.That(snapshot.Quality.NonPositiveRecords, Is.EqualTo(2));
             Assert.That(snapshot.Quality.MergedDateRecords, Is.EqualTo(1));

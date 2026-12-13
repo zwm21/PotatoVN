@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using GalgameManager.Enums;
 using GalgameManager.Models;
 using GalgameManager.Models.Sources;
@@ -6,6 +7,13 @@ namespace GalgameManager.Helpers;
 
 public static class AnnualReportAggregator
 {
+    private static readonly HashSet<string> BannedTags = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "PC", "汉化", "GAL", "galgame", "ADV", "R18", "AVG", "游戏", "生肉", "硬盘已存"
+    };
+
+    private static readonly Regex YearLikeTagPattern = new(@"(19|20)\d{2}(-\d{1,2})?", RegexOptions.Compiled);
+
     public static IReadOnlyList<int> GetAvailableYears(AnnualReportSnapshot snapshot)
     {
         HashSet<int> years = [];
@@ -205,6 +213,7 @@ public static class AnnualReportAggregator
             cancellationToken.ThrowIfCancellationRequested();
             IReadOnlyList<string> gameTags = game.Game.Tags
                 .Distinct(StringComparer.OrdinalIgnoreCase)
+                .Where(tag => !BannedTags.Contains(tag) && !YearLikeTagPattern.IsMatch(tag))
                 .OrderBy(tag => tag, StringComparer.OrdinalIgnoreCase)
                 .ToList();
             if (gameTags.Count == 0)

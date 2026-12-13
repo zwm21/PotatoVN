@@ -20,7 +20,8 @@
                                       IsEmpty="{x:Bind ViewModel.IsEmpty, Mode=OneWay}">
         <local:AnnualReportStatePanel.Content>
             <Grid Padding="16"
-                  RowDefinitions="Auto,Auto,*">
+                  RowDefinitions="Auto,Auto,*"
+                  ColumnSpacing="16">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition x:Name="BucketsColumn" Width="320"/>

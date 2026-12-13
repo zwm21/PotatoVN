@@ -61,7 +61,7 @@ public sealed class AnnualReportSnapshotService(
             string? rawDeveloper = NormalizeName(game.Developer.Value);
             if (rawDeveloper is not null)
             {
-                foreach (string name in rawDeveloper.Split(','))
+                foreach (string name in rawDeveloper.Split([',', '，', '、'], StringSplitOptions.RemoveEmptyEntries))
                 {
                     string? normalized = NormalizeName(name);
                     if (normalized is not null)
