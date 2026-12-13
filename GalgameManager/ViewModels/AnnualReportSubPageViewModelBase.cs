@@ -17,7 +17,7 @@ public abstract partial class AnnualReportSubPageViewModelBase : ObservableObjec
     public bool HasData => Result?.Overview.HasData == true;
     public virtual bool IsEmpty => !IsLoading && ErrorMessage is null && !HasData;
 
-    public void OnNavigatedTo(object parameter)
+    public virtual void OnNavigatedTo(object parameter)
     {
         Context = (AnnualReportPageContext)parameter;
         Result = Context.Result;
@@ -26,7 +26,7 @@ public abstract partial class AnnualReportSubPageViewModelBase : ObservableObjec
         ApplyResult(Result);
     }
 
-    public void OnNavigatedFrom()
+    public virtual void OnNavigatedFrom()
     {
     }
 

@@ -12,6 +12,7 @@ public sealed partial class AnnualReportTastePage : Page
     {
         ViewModel = new AnnualReportTasteViewModel();
         InitializeComponent();
+        ViewModel.WordCloudCanvas = CloudCanvas;
     }
 
     protected override void OnNavigatedTo(NavigationEventArgs e)
