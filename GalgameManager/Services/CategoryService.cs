@@ -598,39 +598,38 @@ public class CategoryService : ICategoryService
 
     private async Task MigrateCombinedDeveloperCategories()
     {
+        if (!await _localSettings.ReadSettingAsync<bool>(KeyValues.AutoCategory))
+            return;
+
         List<Category> combinedCategories = _developerGroup!.Categories
             .Where(category => SplitDevelopers(category.Name).Length > 1)
             .ToList();
         foreach (Category combinedCategory in combinedCategories)
         {
             string[] categoryDevelopers = SplitDevelopers(combinedCategory.Name);
-            List<Galgame> matchedGames = combinedCategory.GalgamesX
-                .Where(game =>
-                {
-                    string[] gameDevelopers = SplitDevelopers(game.Developer.Value);
-                    return gameDevelopers.Length > 1 &&
-                           gameDevelopers.SequenceEqual(categoryDevelopers, StringComparer.OrdinalIgnoreCase);
-                })
+            List<(Galgame Game, string[] Developers)> matchedGames = combinedCategory.GalgamesX
+                .Select(game => (Game: game, Developers: SplitDevelopers(game.Developer?.Value)))
+                .Where(item => item.Developers.Length > 1 &&
+                               item.Developers.SequenceEqual(categoryDevelopers, StringComparer.OrdinalIgnoreCase))
                 .ToList();
             if (matchedGames.Count == 0)
                 continue;
 
-            foreach (Galgame game in matchedGames)
-                combinedCategory.Remove(game);
-            if (combinedCategory.GalgamesX.Count == 0)
-                DeleteCategory(combinedCategory);
-            else
-                Save(combinedCategory);
-
-            foreach (Galgame game in matchedGames)
+            foreach ((Galgame game, string[] developers) in matchedGames)
             {
-                foreach (string developer in SplitDevelopers(game.Developer.Value))
+                foreach (string developer in developers)
                 {
                     Category developerCategory = await GetOrCreateDeveloperCategory(developer);
                     developerCategory.Add(game);
                     Save(developerCategory);
                 }
+                combinedCategory.Remove(game);
             }
+
+            if (combinedCategory.GalgamesX.Count == 0)
+                DeleteCategory(combinedCategory);
+            else
+                Save(combinedCategory);
         }
     }
 

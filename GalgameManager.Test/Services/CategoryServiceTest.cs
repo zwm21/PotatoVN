@@ -476,6 +476,34 @@ public class CategoryServiceTest : ServiceTestBase
         });
     }
 
+    [Test]
+    public async Task Init_AutoCategoryDisabled_DoesNotMigrateCombinedDeveloperCategory()
+    {
+        await Settings.SaveSettingAsync(KeyValues.AutoCategory, false);
+        Galgame game = new("测试游戏") { Developer = "虚构开发商甲、虚构开发商乙" };
+        GalgameCollectionService.SetupGet(x => x.Galgames)
+            .Returns(new ObservableCollection<Galgame> { game });
+        GalgameCollectionService.Setup(x => x.GetGalgameFromUuid(game.Uuid)).Returns(game);
+        CategoryGroup developerGroup = new("开发商", CategoryGroupType.Developer);
+        Category combinedCategory = new("虚构开发商甲、虚构开发商乙");
+        combinedCategory.Add(game);
+        developerGroup.Categories.Add(combinedCategory);
+        Settings.Database.GetCollection<CategoryGroup>("category_group").Upsert(developerGroup);
+        Settings.Database.GetCollection<Category>("category").Upsert(combinedCategory);
+        CategoryService service = CreateService();
+
+        await service.Init();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(service.DeveloperGroup.Categories.Any(c => c.Name == "虚构开发商甲、虚构开发商乙"), Is.True);
+            Assert.That(Settings.Database.GetCollection<Category>("category").FindById(combinedCategory.Id), Is.Not.Null);
+            Assert.That(service.DeveloperGroup.Categories.Any(c => c.Name is "虚构开发商甲" or "虚构开发商乙"), Is.False);
+            Assert.That(service.DeveloperGroup.Categories.First(c => c.Name == "虚构开发商甲、虚构开发商乙").GalgamesX
+                .Any(g => g.Uuid == game.Uuid), Is.True);
+        });
+    }
+
     // 验证手动编辑引擎字段：游戏挂入新引擎分类；再次修改后从旧分类移除、挂入新分类
     [Test]
     public async Task EngineEdited_MovesGameToNewEngineCategory()
