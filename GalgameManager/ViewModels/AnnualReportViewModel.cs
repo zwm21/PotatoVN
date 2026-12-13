@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Windows.Input;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using GalgameManager.Contracts.Services;
@@ -22,6 +23,8 @@ public partial class AnnualReportViewModel(
     : ObservableObject, INavigationAware, IAnnualReportPageNavigator
 {
     [ObservableProperty] private Frame? _contentFrame;
+    [ObservableProperty] private ICommand? _headerActionCommand;
+    [ObservableProperty] private bool _hasHeaderAction;
     [ObservableProperty] private Visibility _calculating = Visibility.Visible;
     [ObservableProperty] private Visibility _yearSelectorVisibility = Visibility.Collapsed;
     [ObservableProperty] private bool _isStatsLoading;
@@ -52,6 +55,7 @@ public partial class AnnualReportViewModel(
     {
         _isNavigated = false;
         _cancellation?.Cancel();
+        SetHeaderAction(null);
     }
 
     private async Task InitializeAsync()
@@ -169,11 +173,18 @@ public partial class AnnualReportViewModel(
             navigationService.NavigateTo(typeof(PlayedTimeViewModel).FullName!, game);
     }
 
+    public void SetHeaderAction(ICommand? command)
+    {
+        HeaderActionCommand = command;
+        HasHeaderAction = command is not null;
+    }
+
     private void NavigateToPage(int pageIndex, bool force = false)
     {
         if (ContentFrame is null || (!force && _currentPageIndex == pageIndex))
             return;
 
+        SetHeaderAction(null);
         Type pageType = pageIndex switch
         {
             0 => typeof(Views.AnnualReportSubPageHeatmap),

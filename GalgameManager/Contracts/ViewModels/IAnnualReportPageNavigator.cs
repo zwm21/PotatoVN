@@ -1,3 +1,4 @@
+using System.Windows.Input;
 using GalgameManager.Models;
 using GalgameManager.Models.Sources;
 
@@ -28,6 +29,7 @@ public interface IAnnualReportPageNavigator
 {
     void NavigateTo(AnnualReportPage page, AnnualReportSelection? selection = null);
     void OpenGame(Guid gameId);
+    void SetHeaderAction(ICommand? command);
 }
 
 public sealed record AnnualReportPageContext(

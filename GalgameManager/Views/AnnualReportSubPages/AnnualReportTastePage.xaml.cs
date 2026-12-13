@@ -20,4 +20,10 @@ public sealed partial class AnnualReportTastePage : Page
         base.OnNavigatedTo(e);
         ViewModel.OnNavigatedTo(e.Parameter);
     }
+
+    protected override void OnNavigatedFrom(NavigationEventArgs e)
+    {
+        ViewModel.OnNavigatedFrom();
+        base.OnNavigatedFrom(e);
+    }
 }

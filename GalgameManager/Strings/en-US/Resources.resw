@@ -4982,19 +4982,21 @@ Open the log folder now?</value>
   <data name="AnnualReportPage_WordCloudToggle.Header" xml:space="preserve">
     <value>Word cloud</value>
   </data>
-  <data name="AnnualReportPage_WordCloudHint.Text" xml:space="preserve">
-    <value>Click a word to copy it</value>
-  </data>
+
   <data name="AnnualReportPage_WordCloudEmpty" xml:space="preserve">
     <value>No tags available</value>
   </data>
   <data name="AnnualReportPage_WordTipContent" xml:space="preserve">
-    <value>{0}\nRelated games: {1}</value>
+    <value>Related games: {0}</value>
   </data>
   <data name="AnnualReportPage_WordCopied" xml:space="preserve">
     <value>Copied: {0}</value>
   </data>
   <data name="AnnualReportPage_WordTipTitle.Title" xml:space="preserve">
     <value>Tag details</value>
+  </data>
+
+  <data name="AnnualReportPage_ShowTagList.Text" xml:space="preserve">
+    <value>List</value>
   </data>
 </root>

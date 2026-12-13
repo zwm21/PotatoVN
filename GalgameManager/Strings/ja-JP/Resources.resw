@@ -4915,19 +4915,21 @@
   <data name="AnnualReportPage_WordCloudToggle.Header" xml:space="preserve">
     <value>ワードクラウド</value>
   </data>
-  <data name="AnnualReportPage_WordCloudHint.Text" xml:space="preserve">
-    <value>単語をクリックしてコピー</value>
-  </data>
+
   <data name="AnnualReportPage_WordCloudEmpty" xml:space="preserve">
     <value>表示できるタグがありません</value>
   </data>
   <data name="AnnualReportPage_WordTipContent" xml:space="preserve">
-    <value>{0}\n関連作品：{1}</value>
+    <value>関連作品：{0}</value>
   </data>
   <data name="AnnualReportPage_WordCopied" xml:space="preserve">
     <value>コピーしました：{0}</value>
   </data>
   <data name="AnnualReportPage_WordTipTitle.Title" xml:space="preserve">
     <value>タグ情報</value>
+  </data>
+
+  <data name="AnnualReportPage_ShowTagList.Text" xml:space="preserve">
+    <value>リスト</value>
   </data>
 </root>
