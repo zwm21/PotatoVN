@@ -149,6 +149,15 @@ public class CategoryService : ICategoryService
             MigrateCollidingPersistedCategories(cleanOrphans: true);
 
         _isInit = true;
+        // 迁移须在初始化完成后执行，避免 Save 触发的虚拟分类刷新清空尚未建立的游戏关系。
+        try
+        {
+            await MigrateCombinedDeveloperCategories();
+        }
+        catch (Exception e)
+        {
+            Serilog.Log.Error(e, "CategoryService: migrate combined developer categories failed");
+        }
         return;
 
         void HandleGalPropertyChanged(Galgame gal, string name, object? _)
@@ -406,27 +415,11 @@ public class CategoryService : ICategoryService
             && !string.IsNullOrWhiteSpace(galgame.Developer?.Value) && galgame.Developer.Value != Galgame.DefaultString)
         {
             //移除旧的开发商分类
-            Category? old = GetDeveloperCategory(galgame);
-            if (old is not null)
-            {
-                old.Remove(galgame);
-                Save(category: old);
-            }
+            RemoveDeveloperCategories(galgame);
 
-            var developerStrings = galgame.Developer.Value!.Split(',');
-            foreach (var developerStr in developerStrings)
+            foreach (string developerStr in SplitDevelopers(galgame.Developer.Value))
             {
-                Producer producer = ProducerDataHelper.Producers.FirstOrDefault(p =>
-                    p.Names.Any(name => string.Equals(name, developerStr, StringComparison.CurrentCultureIgnoreCase))) ?? new Producer(developerStr);
-                Category? developer = _developerGroup!.Categories.FirstOrDefault(c =>
-                        producer.Names.Any(name => string.Equals(name, c.Name, StringComparison.CurrentCultureIgnoreCase)));
-                if (developer is null)
-                {
-                    developer = new Category(producer.Name);
-                    Save(category: developer);
-                    AddCategoryToGroup(_developerGroup!, developer);
-                    await EnqueueCategoryImageDownloadAsync(developer);
-                }
+                Category developer = await GetOrCreateDeveloperCategory(developerStr);
                 developer.Add(galgame);
                 Save(category: developer);
             }
@@ -562,6 +555,83 @@ public class CategoryService : ICategoryService
                 .ToList();
             _rawCategoryDbSet.Upsert(categoryDocuments);
         }); //防止阻塞UI线程
+    }
+
+    private static string[] SplitDevelopers(string? value)
+    {
+        return (value ?? string.Empty)
+            .Split([',', '，', '、'], StringSplitOptions.RemoveEmptyEntries)
+            .Select(name => name.Trim())
+            .Where(name => name.Length > 0)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+    }
+
+    private void RemoveDeveloperCategories(Galgame galgame)
+    {
+        List<Category> oldCategories = galgame.Categories
+            .Where(category => _developerGroup!.Categories.Contains(category))
+            .ToList();
+        foreach (Category oldCategory in oldCategories)
+        {
+            oldCategory.Remove(galgame);
+            Save(oldCategory);
+        }
+    }
+
+    private async Task<Category> GetOrCreateDeveloperCategory(string developerStr)
+    {
+        Producer producer = ProducerDataHelper.Producers.FirstOrDefault(p =>
+            p.Names.Any(name => string.Equals(name, developerStr, StringComparison.CurrentCultureIgnoreCase)))
+            ?? new Producer(developerStr);
+        Category? developer = _developerGroup!.Categories.FirstOrDefault(category =>
+            producer.Names.Any(name => string.Equals(name, category.Name, StringComparison.CurrentCultureIgnoreCase)));
+        if (developer is not null)
+            return developer;
+
+        developer = new Category(producer.Name);
+        Save(developer);
+        AddCategoryToGroup(_developerGroup!, developer);
+        await EnqueueCategoryImageDownloadAsync(developer);
+        return developer;
+    }
+
+    private async Task MigrateCombinedDeveloperCategories()
+    {
+        List<Category> combinedCategories = _developerGroup!.Categories
+            .Where(category => SplitDevelopers(category.Name).Length > 1)
+            .ToList();
+        foreach (Category combinedCategory in combinedCategories)
+        {
+            string[] categoryDevelopers = SplitDevelopers(combinedCategory.Name);
+            List<Galgame> matchedGames = combinedCategory.GalgamesX
+                .Where(game =>
+                {
+                    string[] gameDevelopers = SplitDevelopers(game.Developer.Value);
+                    return gameDevelopers.Length > 1 &&
+                           gameDevelopers.SequenceEqual(categoryDevelopers, StringComparer.OrdinalIgnoreCase);
+                })
+                .ToList();
+            if (matchedGames.Count == 0)
+                continue;
+
+            foreach (Galgame game in matchedGames)
+                combinedCategory.Remove(game);
+            if (combinedCategory.GalgamesX.Count == 0)
+                DeleteCategory(combinedCategory);
+            else
+                Save(combinedCategory);
+
+            foreach (Galgame game in matchedGames)
+            {
+                foreach (string developer in SplitDevelopers(game.Developer.Value))
+                {
+                    Category developerCategory = await GetOrCreateDeveloperCategory(developer);
+                    developerCategory.Add(game);
+                    Save(developerCategory);
+                }
+            }
+        }
     }
 
     /// <summary>

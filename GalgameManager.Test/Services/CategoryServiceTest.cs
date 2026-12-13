@@ -394,6 +394,88 @@ public class CategoryServiceTest : ServiceTestBase
         });
     }
 
+    [Test]
+    public async Task DeveloperEdited_MultipleDevelopersWithJapaneseSeparator_CreatesCategoryForEach()
+    {
+        await Settings.SaveSettingAsync(KeyValues.AutoCategory, true);
+        Galgame game = new("测试游戏");
+        GalgameCollectionService.SetupGet(x => x.Galgames)
+            .Returns(new ObservableCollection<Galgame> { game });
+        CategoryService service = CreateService();
+        await service.Init();
+
+        game.Developer.Value = "虚构开发商甲、虚构开发商乙";
+
+        await WaitUntilAsync(() =>
+                service.DeveloperGroup.Categories.Any(c => c.Name == "虚构开发商甲") &&
+                service.DeveloperGroup.Categories.Any(c => c.Name == "虚构开发商乙"),
+            "等待日文顿号拆分后的开发商分类超时");
+        Assert.Multiple(() =>
+        {
+            Assert.That(service.DeveloperGroup.Categories.Any(c => c.Name == "虚构开发商甲、虚构开发商乙"), Is.False);
+            Assert.That(service.DeveloperGroup.Categories.First(c => c.Name == "虚构开发商甲").GalgamesX,
+                Does.Contain(game));
+            Assert.That(service.DeveloperGroup.Categories.First(c => c.Name == "虚构开发商乙").GalgamesX,
+                Does.Contain(game));
+        });
+    }
+
+    [Test]
+    public async Task DeveloperEdited_RemovesAllPreviousDeveloperCategories()
+    {
+        await Settings.SaveSettingAsync(KeyValues.AutoCategory, true);
+        Galgame game = new("测试游戏");
+        GalgameCollectionService.SetupGet(x => x.Galgames)
+            .Returns(new ObservableCollection<Galgame> { game });
+        CategoryService service = CreateService();
+        await service.Init();
+
+        game.Developer.Value = "虚构开发商甲,虚构开发商乙";
+        await WaitUntilAsync(() =>
+                service.DeveloperGroup.Categories.Any(c => c.Name == "虚构开发商甲") &&
+                service.DeveloperGroup.Categories.Any(c => c.Name == "虚构开发商乙"),
+            "等待初始开发商分类创建超时");
+        game.Developer.Value = "虚构开发商丙";
+        await WaitUntilAsync(() => service.DeveloperGroup.Categories.Any(c => c.Name == "虚构开发商丙"),
+            "等待新开发商分类创建超时");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(service.DeveloperGroup.Categories.First(c => c.Name == "虚构开发商丙").GalgamesX,
+                Does.Contain(game));
+            Assert.That(game.Categories.Any(c => c.Name is "虚构开发商甲" or "虚构开发商乙"), Is.False);
+        });
+    }
+
+    [Test]
+    public async Task Init_MigratesExistingCombinedDeveloperCategory()
+    {
+        await Settings.SaveSettingAsync(KeyValues.AutoCategory, true);
+        Galgame game = new("测试游戏") { Developer = "虚构开发商甲、虚构开发商乙" };
+        GalgameCollectionService.SetupGet(x => x.Galgames)
+            .Returns(new ObservableCollection<Galgame> { game });
+        GalgameCollectionService.Setup(x => x.GetGalgameFromUuid(game.Uuid)).Returns(game);
+        CategoryGroup developerGroup = new("开发商", CategoryGroupType.Developer);
+        Category combinedCategory = new("虚构开发商甲、虚构开发商乙");
+        combinedCategory.Add(game);
+        developerGroup.Categories.Add(combinedCategory);
+        Settings.Database.GetCollection<CategoryGroup>("category_group").Upsert(developerGroup);
+        Settings.Database.GetCollection<Category>("category").Upsert(combinedCategory);
+        CategoryService service = CreateService();
+
+        await service.Init();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(service.DeveloperGroup.Categories.Any(c => c.Name == "虚构开发商甲、虚构开发商乙"), Is.False);
+            Assert.That(Settings.Database.GetCollection<Category>("category").FindById(combinedCategory.Id), Is.Null);
+            Assert.That(service.DeveloperGroup.Categories.First(c => c.Name == "虚构开发商甲").GalgamesX
+                .Any(g => g.Uuid == game.Uuid), Is.True);
+            Assert.That(service.DeveloperGroup.Categories.First(c => c.Name == "虚构开发商乙").GalgamesX
+                .Any(g => g.Uuid == game.Uuid), Is.True);
+        });
+    }
+
     // 验证手动编辑引擎字段：游戏挂入新引擎分类；再次修改后从旧分类移除、挂入新分类
     [Test]
     public async Task EngineEdited_MovesGameToNewEngineCategory()
