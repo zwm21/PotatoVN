@@ -5626,7 +5626,7 @@
     <value>标签信息</value>
   </data>
 
-  <data name="AnnualReportPage_ShowTagList.Text" xml:space="preserve">
+  <data name="AnnualReportPage_ShowTagList.Content" xml:space="preserve">
     <value>列表</value>
   </data>
   <data name="CategoryPage_Category_ViewRelatedGames.Text" xml:space="preserve">
