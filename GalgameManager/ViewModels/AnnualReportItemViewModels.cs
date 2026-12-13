@@ -1,0 +1,90 @@
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using GalgameManager.Contracts.ViewModels;
+using GalgameManager.Enums;
+using GalgameManager.Helpers;
+using GalgameManager.Models;
+using GalgameManager.Models.Sources;
+
+namespace GalgameManager.ViewModels;
+
+public sealed record AnnualReportMetricViewModel(string Label, string Value, string Description);
+
+public sealed partial class AnnualReportMonthViewModel(ReportMonthStat stat, IAnnualReportPageNavigator navigator) : ObservableObject
+{
+    public ReportMonthStat Stat { get; } = stat;
+    public int Month => Stat.Month;
+    public string Label => new DateTime(2000, Month, 1).ToString("MMMM", System.Globalization.CultureInfo.CurrentCulture);
+    public string MinutesText => AnnualReportSubPageViewModelBase.FormatMinutes(Stat.Minutes);
+    public string GameCountText => "AnnualReportPage_GamesCount".GetLocalized(Stat.GameCount);
+    public AnnualReportGameViewModel? TopGame { get; init; }
+    public bool HasTopGame => TopGame is not null;
+    public string TopGameName => TopGame?.Game.Name ?? string.Empty;
+    public double BarValue { get; set; }
+
+    [RelayCommand]
+    private void ShowWorks()
+    {
+        navigator.NavigateTo(AnnualReportPage.Works, new AnnualReportSelection { Month = Month });
+    }
+}
+
+public sealed record AnnualReportQuarterViewModel(int Quarter, string MinutesText, string GameCountText);
+
+public sealed partial class AnnualReportTagViewModel(ReportTagStat stat, IAnnualReportPageNavigator navigator) : ObservableObject
+{
+    public ReportTagStat Stat { get; } = stat;
+    public string Name => Stat.Name;
+    public string GameCountText => "AnnualReportPage_GamesCount".GetLocalized(Stat.GameCount);
+    public string MinutesText => AnnualReportSubPageViewModelBase.FormatMinutes(Stat.Minutes);
+    public double BarValue { get; set; }
+
+    [RelayCommand]
+    private void ShowWorks()
+    {
+        navigator.NavigateTo(AnnualReportPage.Works, new AnnualReportSelection { Tag = Name });
+    }
+}
+
+public sealed record AnnualReportTagPairViewModel(string TagA, string TagB, string GameCountText);
+
+public sealed partial class AnnualReportProductionItemViewModel(
+    ReportProductionStat stat,
+    AnnualReportSelection selection,
+    IAnnualReportPageNavigator navigator) : ObservableObject
+{
+    public ReportProductionStat Stat { get; } = stat;
+    public string Name => Stat.Name;
+    public string GameCountText => "AnnualReportPage_GamesCount".GetLocalized(Stat.GameCount);
+    public string MinutesText => AnnualReportSubPageViewModelBase.FormatMinutes(Stat.Minutes);
+    public double BarValue { get; set; }
+
+    [RelayCommand]
+    private void ShowWorks()
+    {
+        navigator.NavigateTo(AnnualReportPage.Works, selection);
+    }
+}
+
+public sealed partial class AnnualReportSourceTypeViewModel(
+    ReportSourceTypeStat stat,
+    IAnnualReportPageNavigator navigator) : ObservableObject
+{
+    public ReportSourceTypeStat Stat { get; } = stat;
+    public string Label => Stat.SourceType.GetLocalized();
+    public string GameCountText => "AnnualReportPage_GamesCount".GetLocalized(Stat.GameCount);
+    public string EntryCountText => "AnnualReportPage_EntriesCount".GetLocalized(Stat.EntryCount);
+    public double BarValue { get; set; }
+
+    [RelayCommand]
+    private void ShowWorks()
+    {
+        navigator.NavigateTo(AnnualReportPage.Works, new AnnualReportSelection { SourceType = Stat.SourceType });
+    }
+}
+
+public sealed record AnnualReportRatingViewModel(int Rating, string GameCountText, double BarValue);
+
+public sealed record AnnualReportStatusViewModel(PlayType Status, string Label, string GameCountText, double BarValue);
+
+public sealed record AnnualReportDurationBucketViewModel(string Label, string GameCountText, double BarValue);

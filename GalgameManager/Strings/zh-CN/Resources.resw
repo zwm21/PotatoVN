@@ -5015,42 +5015,24 @@
   <data name="AnnualReportPage_NoData.Text" xml:space="preserve">
     <value>今年还没有游玩记录</value>
   </data>
-  <data name="AnnualReportPage_TagScope.Text" xml:space="preserve">
-    <value>统计范围</value>
-  </data>
-  <data name="AnnualReportTagScope_AddedInYear" xml:space="preserve">
-    <value>年度入库的游戏</value>
-  </data>
-  <data name="AnnualReportTagScope_PlayedInYear" xml:space="preserve">
-    <value>年度游玩过的游戏</value>
-  </data>
-  <data name="AnnualReportTagScope_AllLibrary" xml:space="preserve">
-    <value>整个游戏库</value>
-  </data>
+
+
+
+
   <data name="GalgameSettingPage_SavePositionNotSet" xml:space="preserve">
     <value>尚未设置存档位置，请手动选择存档文件夹</value>
   </data>
   <data name="AnnualReportPage_Tab_Overview.Text" xml:space="preserve">
     <value>总览</value>
   </data>
-  <data name="AnnualReportPage_Tab_WordCloud.Text" xml:space="preserve">
-    <value>词云</value>
-  </data>
-  <data name="AnnualReportPage_Tab_Favorite.Text" xml:space="preserve">
-    <value>最爱</value>
-  </data>
-  <data name="AnnualReportPage_Tab_Collector.Text" xml:space="preserve">
-    <value>鉴赏</value>
-  </data>
-  <data name="AnnualReportPage_Tab_Habit.Text" xml:space="preserve">
-    <value>习惯</value>
-  </data>
+
+
+
+
   <data name="AnnualReportPage_Tab_Heatmap.Text" xml:space="preserve">
     <value>足迹</value>
   </data>
-  <data name="AnnualReportPage_Tab_Monthly.Text" xml:space="preserve">
-    <value>月度</value>
-  </data>
+
 
   <data name="AnnualReportPage_Heatmap_RangeSummary" xml:space="preserve">
     <value>{0}共游玩 {1}</value>
@@ -5145,13 +5127,9 @@
   <data name="SettingsPage_Language_ChangeError" xml:space="preserve">
     <value>切换语言失败</value>
   </data>
-  <data name="AnnualReportPage_WordCloudHint.Text" xml:space="preserve">
-    <value>点击词语可复制</value>
-  </data>
 
-  <data name="AnnualReportPage_WordCopied" xml:space="preserve">
-    <value>已复制：{0}</value>
-  </data>
+
+
 
   <data name="Shell_SystemTray_RecentGamesLaunchFailed" xml:space="preserve">
     <value>启动失败，请从主窗口重试</value>
@@ -5422,5 +5400,215 @@
   </data>
   <data name="BgmOAuthService_RefreshTokenMissing" xml:space="preserve">
     <value>当前Bangumi授权缺少刷新凭证，无法刷新；请退出后重新登录</value>
+  </data>
+  <data name="AnnualReportPage_Tab_Rhythm.Text" xml:space="preserve">
+    <value>节奏</value>
+  </data>
+  <data name="AnnualReportPage_Tab_Works.Text" xml:space="preserve">
+    <value>作品</value>
+  </data>
+  <data name="AnnualReportPage_Tab_Taste.Text" xml:space="preserve">
+    <value>口味</value>
+  </data>
+  <data name="AnnualReportPage_Tab_Production.Text" xml:space="preserve">
+    <value>制作</value>
+  </data>
+  <data name="AnnualReportPage_Tab_Collection.Text" xml:space="preserve">
+    <value>收藏</value>
+  </data>
+  <data name="AnnualReportPage_Tab_Evaluation.Text" xml:space="preserve">
+    <value>评价</value>
+  </data>
+  <data name="AnnualReportPage_YearLabel.Text" xml:space="preserve">
+    <value>统计年份</value>
+  </data>
+
+  <data name="AnnualReportPage_OverviewTitle.Text" xml:space="preserve">
+    <value>年度总览</value>
+  </data>
+  <data name="AnnualReportPage_YearSummary" xml:space="preserve">
+    <value>{0} 年</value>
+  </data>
+  <data name="AnnualReportPage_TotalPlayTime" xml:space="preserve">
+    <value>总游玩时长</value>
+  </data>
+  <data name="AnnualReportPage_PlayedGames" xml:space="preserve">
+    <value>游玩作品</value>
+  </data>
+  <data name="AnnualReportPage_GamesUnit" xml:space="preserve">
+    <value>部</value>
+  </data>
+  <data name="AnnualReportPage_ActiveMonths" xml:space="preserve">
+    <value>活跃月份</value>
+  </data>
+  <data name="AnnualReportPage_MonthsUnit" xml:space="preserve">
+    <value>个月</value>
+  </data>
+  <data name="AnnualReportPage_TopGameShare" xml:space="preserve">
+    <value>头部作品占比</value>
+  </data>
+  <data name="AnnualReportPage_TopGameTitle.Text" xml:space="preserve">
+    <value>投入最多的作品</value>
+  </data>
+  <data name="AnnualReportPage_TopGameShareSummary" xml:space="preserve">
+    <value>占年度总时长的 {0}</value>
+  </data>
+  <data name="AnnualReportPage_QualitySummary" xml:space="preserve">
+    <value>发现 {0} 条数据质量提示，可在收藏页查看日期与来源信息。</value>
+  </data>
+  <data name="AnnualReportPage_LibraryScopeNote" xml:space="preserve">
+    <value>统计仅覆盖当前游戏库；已删除游戏不会计入历史。</value>
+  </data>
+  <data name="AnnualReportPage_RhythmTitle.Text" xml:space="preserve">
+    <value>月度节奏</value>
+  </data>
+  <data name="AnnualReportPage_QuarterTitle.Text" xml:space="preserve">
+    <value>季度汇总</value>
+  </data>
+  <data name="AnnualReportPage_WorksTitle.Text" xml:space="preserve">
+    <value>作品陪伴</value>
+  </data>
+
+
+  <data name="AnnualReportPage_DurationDistribution.Text" xml:space="preserve">
+    <value>年度时长分布</value>
+  </data>
+  <data name="AnnualReportPage_FilterGame" xml:space="preserve">
+    <value>指定作品</value>
+  </data>
+  <data name="AnnualReportPage_FilterMonth" xml:space="preserve">
+    <value>{0} 月</value>
+  </data>
+  <data name="AnnualReportPage_FilterTag" xml:space="preserve">
+    <value>标签：{0}</value>
+  </data>
+  <data name="AnnualReportPage_FilterDeveloper" xml:space="preserve">
+    <value>开发商：{0}</value>
+  </data>
+  <data name="AnnualReportPage_FilterEngine" xml:space="preserve">
+    <value>引擎：{0}</value>
+  </data>
+  <data name="AnnualReportPage_FilterSource" xml:space="preserve">
+    <value>来源：{0}</value>
+  </data>
+  <data name="AnnualReportPage_ResultCount" xml:space="preserve">
+    <value>共 {0} 部</value>
+  </data>
+  <data name="AnnualReportPage_DurationUnderTwoHours" xml:space="preserve">
+    <value>不足 2 小时</value>
+  </data>
+  <data name="AnnualReportPage_DurationTwoToTenHours" xml:space="preserve">
+    <value>2–10 小时</value>
+  </data>
+  <data name="AnnualReportPage_DurationTenToThirtyHours" xml:space="preserve">
+    <value>10–30 小时</value>
+  </data>
+  <data name="AnnualReportPage_DurationThirtyPlusHours" xml:space="preserve">
+    <value>30 小时以上</value>
+  </data>
+  <data name="AnnualReportPage_TasteTitle.Text" xml:space="preserve">
+    <value>标签口味</value>
+  </data>
+  <data name="AnnualReportPage_CurrentMetadataNote" xml:space="preserve">
+    <value>以下内容以当前标签、评分、状态和制作信息回看所选年份，不代表历史快照。</value>
+  </data>
+  <data name="AnnualReportPage_TagPairsTitle.Text" xml:space="preserve">
+    <value>常见标签组合</value>
+  </data>
+  <data name="AnnualReportPage_UntaggedGames" xml:space="preserve">
+    <value>未标注标签：{0} 部</value>
+  </data>
+  <data name="AnnualReportPage_ProductionTitle.Text" xml:space="preserve">
+    <value>制作与引擎</value>
+  </data>
+  <data name="AnnualReportPage_DevelopersTitle.Text" xml:space="preserve">
+    <value>开发商</value>
+  </data>
+  <data name="AnnualReportPage_EnginesTitle.Text" xml:space="preserve">
+    <value>引擎</value>
+  </data>
+  <data name="AnnualReportPage_UnknownDevelopers" xml:space="preserve">
+    <value>开发商未记录：{0} 部</value>
+  </data>
+  <data name="AnnualReportPage_UnknownEngines" xml:space="preserve">
+    <value>引擎未记录：{0} 部</value>
+  </data>
+  <data name="AnnualReportPage_CollectionTitle.Text" xml:space="preserve">
+    <value>收藏与来源</value>
+  </data>
+  <data name="AnnualReportPage_CurrentLibraryNote" xml:space="preserve">
+    <value>来源与多安装信息为当前库快照；年度新增仅统计加入日期有效的作品。</value>
+  </data>
+  <data name="AnnualReportPage_CurrentLibrary" xml:space="preserve">
+    <value>当前库规模</value>
+  </data>
+  <data name="AnnualReportPage_AddedInYear" xml:space="preserve">
+    <value>年度新增</value>
+  </data>
+  <data name="AnnualReportPage_UnknownAddedDate" xml:space="preserve">
+    <value>加入日期未知</value>
+  </data>
+  <data name="AnnualReportPage_MultiSourceGames" xml:space="preserve">
+    <value>多来源作品</value>
+  </data>
+  <data name="AnnualReportPage_GamesWithoutSource" xml:space="preserve">
+    <value>无来源作品</value>
+  </data>
+  <data name="AnnualReportPage_AddedDateQuality" xml:space="preserve">
+    <value>有 {0} 部作品的加入日期缺失，未计入年度新增。</value>
+  </data>
+  <data name="AnnualReportPage_SourcesTitle.Text" xml:space="preserve">
+    <value>当前来源构成</value>
+  </data>
+  <data name="AnnualReportPage_EntriesCount" xml:space="preserve">
+    <value>{0} 个条目</value>
+  </data>
+  <data name="AnnualReportPage_EvaluationTitle.Text" xml:space="preserve">
+    <value>评价与状态</value>
+  </data>
+  <data name="AnnualReportPage_RatingDistribution.Text" xml:space="preserve">
+    <value>评分分布</value>
+  </data>
+  <data name="AnnualReportPage_StatusDistribution.Text" xml:space="preserve">
+    <value>当前状态分布</value>
+  </data>
+  <data name="AnnualReportPage_RatedGamesTitle.Text" xml:space="preserve">
+    <value>已评分作品</value>
+  </data>
+  <data name="AnnualReportPage_RatedGames" xml:space="preserve">
+    <value>已评分作品</value>
+  </data>
+  <data name="AnnualReportPage_AverageRating" xml:space="preserve">
+    <value>平均评分</value>
+  </data>
+  <data name="AnnualReportPage_RatingCoverage" xml:space="preserve">
+    <value>评分覆盖率</value>
+  </data>
+  <data name="AnnualReportPage_GamesCount" xml:space="preserve">
+    <value>{0} 部</value>
+  </data>
+  <data name="AnnualReportPage_ZeroMinutes" xml:space="preserve">
+    <value>0 分钟</value>
+  </data>
+  <data name="AnnualReportPage_MinutesOnly" xml:space="preserve">
+    <value>{0} 分钟</value>
+  </data>
+  <data name="AnnualReportPage_HoursOnly" xml:space="preserve">
+    <value>{0} 小时</value>
+  </data>
+  <data name="AnnualReportPage_HoursMinutes" xml:space="preserve">
+    <value>{0} 小时 {1} 分钟</value>
+  </data>
+  <data name="AnnualReportPage_TopThreeShareSummary" xml:space="preserve">
+    <value>前三部作品占年度总时长的 {0}</value>
+  </data>
+  <data name="AnnualReportPage_Retry.Content" xml:space="preserve">
+    <value>重试</value>
+  </data>
+  <data name="AnnualReportPage_ClearFilters.Content" xml:space="preserve">
+    <value>清除筛选</value>
+  </data>
+  <data name="AnnualReportPage_WorksSearch.PlaceholderText" xml:space="preserve">
+    <value>搜索作品</value>
   </data>
 </root>

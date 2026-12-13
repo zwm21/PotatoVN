@@ -4380,18 +4380,10 @@ Open the log folder now?</value>
   <data name="AnnualReportPage_NoData.Text" xml:space="preserve">
     <value>No games played this year yet.</value>
   </data>
-  <data name="AnnualReportPage_TagScope.Text" xml:space="preserve">
-    <value>Scope</value>
-  </data>
-  <data name="AnnualReportTagScope_AddedInYear" xml:space="preserve">
-    <value>Games added this year</value>
-  </data>
-  <data name="AnnualReportTagScope_PlayedInYear" xml:space="preserve">
-    <value>Games played this year</value>
-  </data>
-  <data name="AnnualReportTagScope_AllLibrary" xml:space="preserve">
-    <value>Entire library</value>
-  </data>
+
+
+
+
   <data name="GalgameSettingPage_SavePositionNotSet" xml:space="preserve">
     <value>No save location set. Please select a save folder manually.</value>
   </data>
@@ -4401,24 +4393,14 @@ Open the log folder now?</value>
   <data name="AnnualReportPage_Tab_Overview.Text" xml:space="preserve">
     <value>Overview</value>
   </data>
-  <data name="AnnualReportPage_Tab_WordCloud.Text" xml:space="preserve">
-    <value>Word Cloud</value>
-  </data>
-  <data name="AnnualReportPage_Tab_Favorite.Text" xml:space="preserve">
-    <value>Favorites</value>
-  </data>
-  <data name="AnnualReportPage_Tab_Collector.Text" xml:space="preserve">
-    <value>Collection</value>
-  </data>
-  <data name="AnnualReportPage_Tab_Habit.Text" xml:space="preserve">
-    <value>Habits</value>
-  </data>
+
+
+
+
   <data name="AnnualReportPage_Tab_Heatmap.Text" xml:space="preserve">
     <value>Footprint</value>
   </data>
-  <data name="AnnualReportPage_Tab_Monthly.Text" xml:space="preserve">
-    <value>Monthly</value>
-  </data>
+
 
   <data name="AnnualReportPage_Heatmap_RangeSummary" xml:space="preserve">
     <value>{0}: {1} played</value>
@@ -4513,13 +4495,9 @@ Open the log folder now?</value>
   <data name="SettingsPage_Language_ChangeError" xml:space="preserve">
     <value>Failed to change language</value>
   </data>
-  <data name="AnnualReportPage_WordCloudHint.Text" xml:space="preserve">
-    <value>Click a word to copy</value>
-  </data>
 
-  <data name="AnnualReportPage_WordCopied" xml:space="preserve">
-    <value>Copied: {0}</value>
-  </data>
+
+
 
   <data name="Shell_SystemTray_RecentGamesLaunchFailed" xml:space="preserve">
     <value>Launch failed. Please retry from the main window.</value>
@@ -4790,5 +4768,215 @@ Open the log folder now?</value>
   </data>
   <data name="BgmOAuthService_RefreshTokenMissing" xml:space="preserve">
     <value>This Bangumi authorization does not include a refresh token and cannot be refreshed. Please log in again.</value>
+  </data>
+  <data name="AnnualReportPage_Tab_Rhythm.Text" xml:space="preserve">
+    <value>Rhythm</value>
+  </data>
+  <data name="AnnualReportPage_Tab_Works.Text" xml:space="preserve">
+    <value>Games</value>
+  </data>
+  <data name="AnnualReportPage_Tab_Taste.Text" xml:space="preserve">
+    <value>Taste</value>
+  </data>
+  <data name="AnnualReportPage_Tab_Production.Text" xml:space="preserve">
+    <value>Studios</value>
+  </data>
+  <data name="AnnualReportPage_Tab_Collection.Text" xml:space="preserve">
+    <value>Library</value>
+  </data>
+  <data name="AnnualReportPage_Tab_Evaluation.Text" xml:space="preserve">
+    <value>Ratings</value>
+  </data>
+  <data name="AnnualReportPage_YearLabel.Text" xml:space="preserve">
+    <value>Year</value>
+  </data>
+
+  <data name="AnnualReportPage_OverviewTitle.Text" xml:space="preserve">
+    <value>Annual overview</value>
+  </data>
+  <data name="AnnualReportPage_YearSummary" xml:space="preserve">
+    <value>{0}</value>
+  </data>
+  <data name="AnnualReportPage_TotalPlayTime" xml:space="preserve">
+    <value>Total play time</value>
+  </data>
+  <data name="AnnualReportPage_PlayedGames" xml:space="preserve">
+    <value>Games played</value>
+  </data>
+  <data name="AnnualReportPage_GamesUnit" xml:space="preserve">
+    <value>games</value>
+  </data>
+  <data name="AnnualReportPage_ActiveMonths" xml:space="preserve">
+    <value>Active months</value>
+  </data>
+  <data name="AnnualReportPage_MonthsUnit" xml:space="preserve">
+    <value>months</value>
+  </data>
+  <data name="AnnualReportPage_TopGameShare" xml:space="preserve">
+    <value>Top game share</value>
+  </data>
+  <data name="AnnualReportPage_TopGameTitle.Text" xml:space="preserve">
+    <value>Most-played game</value>
+  </data>
+  <data name="AnnualReportPage_TopGameShareSummary" xml:space="preserve">
+    <value>{0} of total play time</value>
+  </data>
+  <data name="AnnualReportPage_QualitySummary" xml:space="preserve">
+    <value>{0} data-quality notices. See Library for date and source details.</value>
+  </data>
+  <data name="AnnualReportPage_LibraryScopeNote" xml:space="preserve">
+    <value>Statistics cover the current library only; deleted games are not included.</value>
+  </data>
+  <data name="AnnualReportPage_RhythmTitle.Text" xml:space="preserve">
+    <value>Monthly rhythm</value>
+  </data>
+  <data name="AnnualReportPage_QuarterTitle.Text" xml:space="preserve">
+    <value>Quarterly summary</value>
+  </data>
+  <data name="AnnualReportPage_WorksTitle.Text" xml:space="preserve">
+    <value>Game breakdown</value>
+  </data>
+
+
+  <data name="AnnualReportPage_DurationDistribution.Text" xml:space="preserve">
+    <value>Annual play-time distribution</value>
+  </data>
+  <data name="AnnualReportPage_TopThreeShareSummary" xml:space="preserve">
+    <value>Top three games account for {0} of total play time</value>
+  </data>
+  <data name="AnnualReportPage_FilterGame" xml:space="preserve">
+    <value>Selected game</value>
+  </data>
+  <data name="AnnualReportPage_FilterMonth" xml:space="preserve">
+    <value>Month {0}</value>
+  </data>
+  <data name="AnnualReportPage_FilterTag" xml:space="preserve">
+    <value>Tag: {0}</value>
+  </data>
+  <data name="AnnualReportPage_FilterDeveloper" xml:space="preserve">
+    <value>Developer: {0}</value>
+  </data>
+  <data name="AnnualReportPage_FilterEngine" xml:space="preserve">
+    <value>Engine: {0}</value>
+  </data>
+  <data name="AnnualReportPage_FilterSource" xml:space="preserve">
+    <value>Source: {0}</value>
+  </data>
+  <data name="AnnualReportPage_ResultCount" xml:space="preserve">
+    <value>{0} games</value>
+  </data>
+  <data name="AnnualReportPage_DurationUnderTwoHours" xml:space="preserve">
+    <value>Under 2 hours</value>
+  </data>
+  <data name="AnnualReportPage_DurationTwoToTenHours" xml:space="preserve">
+    <value>2–10 hours</value>
+  </data>
+  <data name="AnnualReportPage_DurationTenToThirtyHours" xml:space="preserve">
+    <value>10–30 hours</value>
+  </data>
+  <data name="AnnualReportPage_DurationThirtyPlusHours" xml:space="preserve">
+    <value>30+ hours</value>
+  </data>
+  <data name="AnnualReportPage_TasteTitle.Text" xml:space="preserve">
+    <value>Tag preferences</value>
+  </data>
+  <data name="AnnualReportPage_CurrentMetadataNote" xml:space="preserve">
+    <value>These charts use current tags, ratings, status and production data to look back on the selected year; they are not historical snapshots.</value>
+  </data>
+  <data name="AnnualReportPage_TagPairsTitle.Text" xml:space="preserve">
+    <value>Common tag combinations</value>
+  </data>
+  <data name="AnnualReportPage_UntaggedGames" xml:space="preserve">
+    <value>Games without tags: {0}</value>
+  </data>
+  <data name="AnnualReportPage_ProductionTitle.Text" xml:space="preserve">
+    <value>Studios and engines</value>
+  </data>
+  <data name="AnnualReportPage_DevelopersTitle.Text" xml:space="preserve">
+    <value>Developers</value>
+  </data>
+  <data name="AnnualReportPage_EnginesTitle.Text" xml:space="preserve">
+    <value>Engines</value>
+  </data>
+  <data name="AnnualReportPage_UnknownDevelopers" xml:space="preserve">
+    <value>Developer unknown: {0}</value>
+  </data>
+  <data name="AnnualReportPage_UnknownEngines" xml:space="preserve">
+    <value>Engine unknown: {0}</value>
+  </data>
+  <data name="AnnualReportPage_CollectionTitle.Text" xml:space="preserve">
+    <value>Library and sources</value>
+  </data>
+  <data name="AnnualReportPage_CurrentLibraryNote" xml:space="preserve">
+    <value>Source and multi-install data are a current-library snapshot; annual additions include only games with a valid added date.</value>
+  </data>
+  <data name="AnnualReportPage_CurrentLibrary" xml:space="preserve">
+    <value>Current library</value>
+  </data>
+  <data name="AnnualReportPage_AddedInYear" xml:space="preserve">
+    <value>Added this year</value>
+  </data>
+  <data name="AnnualReportPage_UnknownAddedDate" xml:space="preserve">
+    <value>Added date unknown</value>
+  </data>
+  <data name="AnnualReportPage_MultiSourceGames" xml:space="preserve">
+    <value>Multi-source games</value>
+  </data>
+  <data name="AnnualReportPage_GamesWithoutSource" xml:space="preserve">
+    <value>Games without source</value>
+  </data>
+  <data name="AnnualReportPage_AddedDateQuality" xml:space="preserve">
+    <value>{0} games have no added date and are excluded from annual additions.</value>
+  </data>
+  <data name="AnnualReportPage_SourcesTitle.Text" xml:space="preserve">
+    <value>Current source composition</value>
+  </data>
+  <data name="AnnualReportPage_EntriesCount" xml:space="preserve">
+    <value>{0} entries</value>
+  </data>
+  <data name="AnnualReportPage_EvaluationTitle.Text" xml:space="preserve">
+    <value>Ratings and status</value>
+  </data>
+  <data name="AnnualReportPage_RatingDistribution.Text" xml:space="preserve">
+    <value>Rating distribution</value>
+  </data>
+  <data name="AnnualReportPage_StatusDistribution.Text" xml:space="preserve">
+    <value>Current status distribution</value>
+  </data>
+  <data name="AnnualReportPage_RatedGamesTitle.Text" xml:space="preserve">
+    <value>Rated games</value>
+  </data>
+  <data name="AnnualReportPage_RatedGames" xml:space="preserve">
+    <value>Rated games</value>
+  </data>
+  <data name="AnnualReportPage_AverageRating" xml:space="preserve">
+    <value>Average rating</value>
+  </data>
+  <data name="AnnualReportPage_RatingCoverage" xml:space="preserve">
+    <value>Rating coverage</value>
+  </data>
+  <data name="AnnualReportPage_GamesCount" xml:space="preserve">
+    <value>{0} games</value>
+  </data>
+  <data name="AnnualReportPage_ZeroMinutes" xml:space="preserve">
+    <value>0 minutes</value>
+  </data>
+  <data name="AnnualReportPage_MinutesOnly" xml:space="preserve">
+    <value>{0} minutes</value>
+  </data>
+  <data name="AnnualReportPage_HoursOnly" xml:space="preserve">
+    <value>{0} hours</value>
+  </data>
+  <data name="AnnualReportPage_HoursMinutes" xml:space="preserve">
+    <value>{0} h {1} min</value>
+  </data>
+  <data name="AnnualReportPage_Retry.Content" xml:space="preserve">
+    <value>Retry</value>
+  </data>
+  <data name="AnnualReportPage_ClearFilters.Content" xml:space="preserve">
+    <value>Clear filters</value>
+  </data>
+  <data name="AnnualReportPage_WorksSearch.PlaceholderText" xml:space="preserve">
+    <value>Search games</value>
   </data>
 </root>

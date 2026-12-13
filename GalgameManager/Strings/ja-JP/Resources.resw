@@ -4313,18 +4313,10 @@
   <data name="AnnualReportPage_NoData.Text" xml:space="preserve">
     <value>今年はまだプレイ記録がありません</value>
   </data>
-  <data name="AnnualReportPage_TagScope.Text" xml:space="preserve">
-    <value>範囲</value>
-  </data>
-  <data name="AnnualReportTagScope_AddedInYear" xml:space="preserve">
-    <value>今年追加されたゲーム</value>
-  </data>
-  <data name="AnnualReportTagScope_PlayedInYear" xml:space="preserve">
-    <value>今年プレイしたゲーム</value>
-  </data>
-  <data name="AnnualReportTagScope_AllLibrary" xml:space="preserve">
-    <value>ライブラリ全体</value>
-  </data>
+
+
+
+
   <data name="GalgameSettingPage_SavePositionNotSet" xml:space="preserve">
     <value>セーブ場所が未設定です。セーブフォルダーを手動で選択してください。</value>
   </data>
@@ -4334,24 +4326,14 @@
   <data name="AnnualReportPage_Tab_Overview.Text" xml:space="preserve">
     <value>概要</value>
   </data>
-  <data name="AnnualReportPage_Tab_WordCloud.Text" xml:space="preserve">
-    <value>ワードクラウド</value>
-  </data>
-  <data name="AnnualReportPage_Tab_Favorite.Text" xml:space="preserve">
-    <value>お気に入り</value>
-  </data>
-  <data name="AnnualReportPage_Tab_Collector.Text" xml:space="preserve">
-    <value>鑑賞</value>
-  </data>
-  <data name="AnnualReportPage_Tab_Habit.Text" xml:space="preserve">
-    <value>習慣</value>
-  </data>
+
+
+
+
   <data name="AnnualReportPage_Tab_Heatmap.Text" xml:space="preserve">
     <value>足跡</value>
   </data>
-  <data name="AnnualReportPage_Tab_Monthly.Text" xml:space="preserve">
-    <value>月別</value>
-  </data>
+
 
   <data name="AnnualReportPage_Heatmap_RangeSummary" xml:space="preserve">
     <value>{0}：{1}プレイ</value>
@@ -4446,13 +4428,9 @@
   <data name="SettingsPage_Language_ChangeError" xml:space="preserve">
     <value>言語の変更に失敗しました</value>
   </data>
-  <data name="AnnualReportPage_WordCloudHint.Text" xml:space="preserve">
-    <value>言葉をクリックでコピー</value>
-  </data>
 
-  <data name="AnnualReportPage_WordCopied" xml:space="preserve">
-    <value>コピーしました：{0}</value>
-  </data>
+
+
 
   <data name="Shell_SystemTray_RecentGamesLaunchFailed" xml:space="preserve">
     <value>起動に失敗しました。メインウィンドウから再試行してください。</value>
@@ -4723,5 +4701,215 @@
   </data>
   <data name="BgmOAuthService_RefreshTokenMissing" xml:space="preserve">
     <value>このBangumi認証には更新トークンが含まれていないため、更新できません。もう一度ログインしてください</value>
+  </data>
+  <data name="AnnualReportPage_Tab_Rhythm.Text" xml:space="preserve">
+    <value>リズム</value>
+  </data>
+  <data name="AnnualReportPage_Tab_Works.Text" xml:space="preserve">
+    <value>作品</value>
+  </data>
+  <data name="AnnualReportPage_Tab_Taste.Text" xml:space="preserve">
+    <value>好み</value>
+  </data>
+  <data name="AnnualReportPage_Tab_Production.Text" xml:space="preserve">
+    <value>制作</value>
+  </data>
+  <data name="AnnualReportPage_Tab_Collection.Text" xml:space="preserve">
+    <value>ライブラリ</value>
+  </data>
+  <data name="AnnualReportPage_Tab_Evaluation.Text" xml:space="preserve">
+    <value>評価</value>
+  </data>
+  <data name="AnnualReportPage_YearLabel.Text" xml:space="preserve">
+    <value>集計年</value>
+  </data>
+
+  <data name="AnnualReportPage_OverviewTitle.Text" xml:space="preserve">
+    <value>年間概要</value>
+  </data>
+  <data name="AnnualReportPage_YearSummary" xml:space="preserve">
+    <value>{0}年</value>
+  </data>
+  <data name="AnnualReportPage_TotalPlayTime" xml:space="preserve">
+    <value>総プレイ時間</value>
+  </data>
+  <data name="AnnualReportPage_PlayedGames" xml:space="preserve">
+    <value>プレイした作品</value>
+  </data>
+  <data name="AnnualReportPage_GamesUnit" xml:space="preserve">
+    <value>本</value>
+  </data>
+  <data name="AnnualReportPage_ActiveMonths" xml:space="preserve">
+    <value>プレイした月</value>
+  </data>
+  <data name="AnnualReportPage_MonthsUnit" xml:space="preserve">
+    <value>か月</value>
+  </data>
+  <data name="AnnualReportPage_TopGameShare" xml:space="preserve">
+    <value>最長作品の割合</value>
+  </data>
+  <data name="AnnualReportPage_TopGameTitle.Text" xml:space="preserve">
+    <value>最もプレイした作品</value>
+  </data>
+  <data name="AnnualReportPage_TopGameShareSummary" xml:space="preserve">
+    <value>年間プレイ時間の{0}</value>
+  </data>
+  <data name="AnnualReportPage_QualitySummary" xml:space="preserve">
+    <value>{0}件のデータ品質上の注意があります。ライブラリで日付とソースを確認できます。</value>
+  </data>
+  <data name="AnnualReportPage_LibraryScopeNote" xml:space="preserve">
+    <value>統計は現在のライブラリのみが対象です。削除した作品は含まれません。</value>
+  </data>
+  <data name="AnnualReportPage_RhythmTitle.Text" xml:space="preserve">
+    <value>月別のリズム</value>
+  </data>
+  <data name="AnnualReportPage_QuarterTitle.Text" xml:space="preserve">
+    <value>四半期の集計</value>
+  </data>
+  <data name="AnnualReportPage_WorksTitle.Text" xml:space="preserve">
+    <value>作品別の記録</value>
+  </data>
+
+
+  <data name="AnnualReportPage_DurationDistribution.Text" xml:space="preserve">
+    <value>年間プレイ時間の分布</value>
+  </data>
+  <data name="AnnualReportPage_TopThreeShareSummary" xml:space="preserve">
+    <value>上位3作品で年間プレイ時間の{0}</value>
+  </data>
+  <data name="AnnualReportPage_FilterGame" xml:space="preserve">
+    <value>選択した作品</value>
+  </data>
+  <data name="AnnualReportPage_FilterMonth" xml:space="preserve">
+    <value>{0}月</value>
+  </data>
+  <data name="AnnualReportPage_FilterTag" xml:space="preserve">
+    <value>タグ：{0}</value>
+  </data>
+  <data name="AnnualReportPage_FilterDeveloper" xml:space="preserve">
+    <value>開発元：{0}</value>
+  </data>
+  <data name="AnnualReportPage_FilterEngine" xml:space="preserve">
+    <value>エンジン：{0}</value>
+  </data>
+  <data name="AnnualReportPage_FilterSource" xml:space="preserve">
+    <value>ソース：{0}</value>
+  </data>
+  <data name="AnnualReportPage_ResultCount" xml:space="preserve">
+    <value>{0}本</value>
+  </data>
+  <data name="AnnualReportPage_DurationUnderTwoHours" xml:space="preserve">
+    <value>2時間未満</value>
+  </data>
+  <data name="AnnualReportPage_DurationTwoToTenHours" xml:space="preserve">
+    <value>2～10時間</value>
+  </data>
+  <data name="AnnualReportPage_DurationTenToThirtyHours" xml:space="preserve">
+    <value>10～30時間</value>
+  </data>
+  <data name="AnnualReportPage_DurationThirtyPlusHours" xml:space="preserve">
+    <value>30時間以上</value>
+  </data>
+  <data name="AnnualReportPage_TasteTitle.Text" xml:space="preserve">
+    <value>タグの好み</value>
+  </data>
+  <data name="AnnualReportPage_CurrentMetadataNote" xml:space="preserve">
+    <value>以下の内容は現在のタグ・評価・状態・制作情報で選択年を振り返ったもので、過去のスナップショットではありません。</value>
+  </data>
+  <data name="AnnualReportPage_TagPairsTitle.Text" xml:space="preserve">
+    <value>よくあるタグの組み合わせ</value>
+  </data>
+  <data name="AnnualReportPage_UntaggedGames" xml:space="preserve">
+    <value>タグ未設定：{0}本</value>
+  </data>
+  <data name="AnnualReportPage_ProductionTitle.Text" xml:space="preserve">
+    <value>制作元とエンジン</value>
+  </data>
+  <data name="AnnualReportPage_DevelopersTitle.Text" xml:space="preserve">
+    <value>開発元</value>
+  </data>
+  <data name="AnnualReportPage_EnginesTitle.Text" xml:space="preserve">
+    <value>エンジン</value>
+  </data>
+  <data name="AnnualReportPage_UnknownDevelopers" xml:space="preserve">
+    <value>開発元不明：{0}本</value>
+  </data>
+  <data name="AnnualReportPage_UnknownEngines" xml:space="preserve">
+    <value>エンジン不明：{0}本</value>
+  </data>
+  <data name="AnnualReportPage_CollectionTitle.Text" xml:space="preserve">
+    <value>ライブラリとソース</value>
+  </data>
+  <data name="AnnualReportPage_CurrentLibraryNote" xml:space="preserve">
+    <value>ソースと複数インストール情報は現在のライブラリのスナップショットです。年間追加は追加日が有効な作品のみを集計します。</value>
+  </data>
+  <data name="AnnualReportPage_CurrentLibrary" xml:space="preserve">
+    <value>現在のライブラリ</value>
+  </data>
+  <data name="AnnualReportPage_AddedInYear" xml:space="preserve">
+    <value>年間追加</value>
+  </data>
+  <data name="AnnualReportPage_UnknownAddedDate" xml:space="preserve">
+    <value>追加日不明</value>
+  </data>
+  <data name="AnnualReportPage_MultiSourceGames" xml:space="preserve">
+    <value>複数ソースの作品</value>
+  </data>
+  <data name="AnnualReportPage_GamesWithoutSource" xml:space="preserve">
+    <value>ソースなしの作品</value>
+  </data>
+  <data name="AnnualReportPage_AddedDateQuality" xml:space="preserve">
+    <value>{0}本の作品に追加日がなく、年間追加に含まれていません。</value>
+  </data>
+  <data name="AnnualReportPage_SourcesTitle.Text" xml:space="preserve">
+    <value>現在のソース構成</value>
+  </data>
+  <data name="AnnualReportPage_EntriesCount" xml:space="preserve">
+    <value>{0}件のエントリ</value>
+  </data>
+  <data name="AnnualReportPage_EvaluationTitle.Text" xml:space="preserve">
+    <value>評価と状態</value>
+  </data>
+  <data name="AnnualReportPage_RatingDistribution.Text" xml:space="preserve">
+    <value>評価分布</value>
+  </data>
+  <data name="AnnualReportPage_StatusDistribution.Text" xml:space="preserve">
+    <value>現在の状態分布</value>
+  </data>
+  <data name="AnnualReportPage_RatedGamesTitle.Text" xml:space="preserve">
+    <value>評価した作品</value>
+  </data>
+  <data name="AnnualReportPage_RatedGames" xml:space="preserve">
+    <value>評価した作品</value>
+  </data>
+  <data name="AnnualReportPage_AverageRating" xml:space="preserve">
+    <value>平均評価</value>
+  </data>
+  <data name="AnnualReportPage_RatingCoverage" xml:space="preserve">
+    <value>評価覆盖率</value>
+  </data>
+  <data name="AnnualReportPage_GamesCount" xml:space="preserve">
+    <value>{0}本</value>
+  </data>
+  <data name="AnnualReportPage_ZeroMinutes" xml:space="preserve">
+    <value>0分</value>
+  </data>
+  <data name="AnnualReportPage_MinutesOnly" xml:space="preserve">
+    <value>{0}分</value>
+  </data>
+  <data name="AnnualReportPage_HoursOnly" xml:space="preserve">
+    <value>{0}時間</value>
+  </data>
+  <data name="AnnualReportPage_HoursMinutes" xml:space="preserve">
+    <value>{0}時間{1}分</value>
+  </data>
+  <data name="AnnualReportPage_Retry.Content" xml:space="preserve">
+    <value>再試行</value>
+  </data>
+  <data name="AnnualReportPage_ClearFilters.Content" xml:space="preserve">
+    <value>フィルターを解除</value>
+  </data>
+  <data name="AnnualReportPage_WorksSearch.PlaceholderText" xml:space="preserve">
+    <value>作品を検索</value>
   </data>
 </root>

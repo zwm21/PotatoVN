@@ -24,9 +24,6 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.Windows.AppLifecycle;
 using UnhandledExceptionEventArgs = Microsoft.UI.Xaml.UnhandledExceptionEventArgs;
 using WindowExtensions = H.NotifyIcon.WindowExtensions;
-using LiveChartsCore;
-using LiveChartsCore.SkiaSharpView;
-using SkiaSharp;
 using AppInstance = Microsoft.Windows.AppLifecycle.AppInstance;
 
 namespace GalgameManager;
@@ -121,6 +118,7 @@ public partial class App : Application
             //
             services.AddSingleton<IFilterService, FilterService>();
             services.AddSingleton<ICategoryService, CategoryService>();
+            services.AddSingleton<AnnualReportSnapshotService>();
             services.AddSingleton<IStaffService, StaffService>();
             services.AddSingleton<IAuthenticationService, AuthenticationService>();
             services.AddSingleton<IBgmOAuthService, BgmOAuthService>();
@@ -364,8 +362,6 @@ public partial class App : Application
             }
         }
 
-        // 设置LiveCharts字体
-        LiveCharts.Configure(config => config.HasGlobalSKTypeface(SKFontManager.Default.MatchCharacter('汉')));
         _instance = this;
 #pragma warning disable CS0618 // 计划的一部分
         WinApp.Base.Helpers.UiThreadInvokeHelper.Init(DispatcherQueue);

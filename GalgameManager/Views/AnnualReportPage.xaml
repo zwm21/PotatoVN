@@ -9,35 +9,77 @@
     mc:Ignorable="d">
 
     <Page.Resources>
-        <converter:InverseVisibilityConverter x:Key="InverseVisibilityConverter"/>
+        <converter:BoolToVisibilityConverter x:Key="BoolToVisibilityConverter"/>
     </Page.Resources>
 
-    <Grid>
-        <Grid Visibility="{x:Bind ViewModel.Calculating, Mode=OneWay,
-                Converter={StaticResource InverseVisibilityConverter}}"
-              RowDefinitions="Auto,*,Auto">
+    <Grid RowDefinitions="Auto,Auto,*">
+        <controls:SelectorBar SelectionChanged="{x:Bind ViewModel.SelectorBar_SelectionChanged}"
+                              Grid.Row="0">
+            <controls:SelectorBarItem x:Uid="AnnualReportPage_Tab_Heatmap" IsSelected="True"/>
+            <controls:SelectorBarItem x:Uid="AnnualReportPage_Tab_Overview"/>
+            <controls:SelectorBarItem x:Uid="AnnualReportPage_Tab_Rhythm"/>
+            <controls:SelectorBarItem x:Uid="AnnualReportPage_Tab_Works"/>
+            <controls:SelectorBarItem x:Uid="AnnualReportPage_Tab_Taste"/>
+            <controls:SelectorBarItem x:Uid="AnnualReportPage_Tab_Production"/>
+            <controls:SelectorBarItem x:Uid="AnnualReportPage_Tab_Collection"/>
+            <controls:SelectorBarItem x:Uid="AnnualReportPage_Tab_Evaluation"/>
+        </controls:SelectorBar>
 
-            <controls:SelectorBar SelectionChanged="{x:Bind ViewModel.SelectorBar_SelectionChanged}"
-                                  Grid.Row="0">
-                <controls:SelectorBarItem x:Uid="AnnualReportPage_Tab_Heatmap" IsSelected="True"/>
-                <controls:SelectorBarItem x:Uid="AnnualReportPage_Tab_Overview"/>
-                <controls:SelectorBarItem x:Uid="AnnualReportPage_Tab_Habit"/>
-                <controls:SelectorBarItem x:Uid="AnnualReportPage_Tab_Monthly"/>
-                <controls:SelectorBarItem x:Uid="AnnualReportPage_Tab_Collector"/>
-                <controls:SelectorBarItem x:Uid="AnnualReportPage_Tab_WordCloud"/>
-                <controls:SelectorBarItem x:Uid="AnnualReportPage_Tab_Favorite"/>
-            </controls:SelectorBar>
-
-            <Frame x:Name="ContentFrame" Grid.Row="1"
-                   IsNavigationStackEnabled="False"/>
+        <Grid Grid.Row="1"
+              Visibility="{x:Bind ViewModel.YearSelectorVisibility, Mode=OneWay}"
+              Padding="12,8,12,4"
+              ColumnDefinitions="Auto,*,Auto,Auto"
+              ColumnSpacing="8">
+            <TextBlock x:Name="YearLabel"
+                       x:Uid="AnnualReportPage_YearLabel"
+                       Grid.Column="0"
+                       VerticalAlignment="Center"/>
+            <ComboBox Grid.Column="2"
+                      MinWidth="120"
+                      ItemsSource="{x:Bind ViewModel.AvailableYears, Mode=OneWay}"
+                      SelectedItem="{x:Bind ViewModel.SelectedYear, Mode=TwoWay}"
+                      AutomationProperties.LabeledBy="{x:Bind YearLabel}"/>
+            <ProgressRing Grid.Column="3"
+                          Width="20"
+                          Height="20"
+                          IsActive="{x:Bind ViewModel.IsStatsLoading, Mode=OneWay}"
+                          Visibility="{x:Bind ViewModel.IsStatsLoading, Mode=OneWay,
+                                              Converter={StaticResource BoolToVisibilityConverter}}"/>
         </Grid>
 
-        <!-- 正在计算年度数据，请稍后... -->
+        <Grid Grid.Row="2">
+            <Frame x:Name="ContentFrame"
+                   IsNavigationStackEnabled="False"/>
+
+            <Grid Visibility="{x:Bind ViewModel.IsError, Mode=OneWay,
+                                      Converter={StaticResource BoolToVisibilityConverter}}"
+                  HorizontalAlignment="Center"
+                  VerticalAlignment="Center"
+                  MaxWidth="520"
+                  RowDefinitions="Auto,Auto"
+                  RowSpacing="12">
+                <InfoBar Grid.Row="0"
+                         IsOpen="True"
+                         Severity="Error"
+                         Message="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}"/>
+                <Button Grid.Row="1"
+                        x:Uid="AnnualReportPage_Retry"
+                        HorizontalAlignment="Center"
+                        Command="{x:Bind ViewModel.RetryCommand}"/>
+            </Grid>
+        </Grid>
+
         <Grid Visibility="{x:Bind ViewModel.Calculating, Mode=OneWay}"
-              HorizontalAlignment="Center" VerticalAlignment="Center"
-              RowDefinitions="Auto, Auto" RowSpacing="20">
-            <ProgressRing Grid.Row="0" IsActive="True" Width="100" Height="100"/>
-            <TextBlock Grid.Row="1" x:Uid="AnnualReportPage_Calculating"
+              HorizontalAlignment="Center"
+              VerticalAlignment="Center"
+              RowDefinitions="Auto,Auto"
+              RowSpacing="20">
+            <ProgressRing Grid.Row="0"
+                          IsActive="True"
+                          Width="100"
+                          Height="100"/>
+            <TextBlock Grid.Row="1"
+                       x:Uid="AnnualReportPage_Calculating"
                        Style="{StaticResource SubtitleTextBlockStyle}"/>
         </Grid>
     </Grid>

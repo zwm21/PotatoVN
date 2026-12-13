@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Page
+    x:Class="GalgameManager.Views.AnnualReportProductionPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:controls="using:Microsoft.UI.Xaml.Controls"
+    xmlns:local="using:GalgameManager.Views.Control"
+    xmlns:vm="using:GalgameManager.ViewModels"
+    mc:Ignorable="d">
+
+    <local:AnnualReportStatePanel IsLoading="{x:Bind ViewModel.IsLoading, Mode=OneWay}"
+                                      IsEmpty="{x:Bind ViewModel.IsEmpty, Mode=OneWay}">
+        <local:AnnualReportStatePanel.Content>
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                <StackPanel Padding="16" Spacing="16">
+                    <TextBlock x:Uid="AnnualReportPage_ProductionTitle"
+                               Style="{StaticResource SubtitleTextBlockStyle}"/>
+                    <TextBlock Text="{x:Bind ViewModel.MetadataNote, Mode=OneWay}"
+                               Style="{StaticResource CaptionTextBlockStyle}"
+                               TextWrapping="Wrap"/>
+
+                    <TextBlock x:Uid="AnnualReportPage_DevelopersTitle"
+                               Style="{StaticResource SubtitleTextBlockStyle}"/>
+                    <ItemsControl ItemsSource="{x:Bind ViewModel.Developers, Mode=OneWay}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:AnnualReportProductionItemViewModel">
+                                <Button Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                                        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                                        BorderThickness="1"
+                                        CornerRadius="8"
+                                        Padding="12"
+                                        Margin="0,0,0,8"
+                                        HorizontalContentAlignment="Stretch"
+                                        Command="{x:Bind ShowWorksCommand}"
+                                        AutomationProperties.Name="{x:Bind Name}">
+                                    <StackPanel Spacing="6">
+                                        <Grid ColumnDefinitions="*,Auto">
+                                            <TextBlock Text="{x:Bind Name}"
+                                                       Style="{StaticResource SubtitleTextBlockStyle}"/>
+                                            <TextBlock Grid.Column="1"
+                                                       Text="{x:Bind GameCountText}"
+                                                       Style="{StaticResource CaptionTextBlockStyle}"/>
+                                        </Grid>
+                                        <ProgressBar Minimum="0"
+                                                     Maximum="100"
+                                                     Value="{x:Bind BarValue}"/>
+                                        <TextBlock Text="{x:Bind MinutesText}"
+                                                   Style="{StaticResource CaptionTextBlockStyle}"/>
+                                    </StackPanel>
+                                </Button>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <TextBlock Text="{x:Bind ViewModel.UnknownDevelopersText, Mode=OneWay}"
+                               Style="{StaticResource CaptionTextBlockStyle}"/>
+
+                    <TextBlock x:Uid="AnnualReportPage_EnginesTitle"
+                               Style="{StaticResource SubtitleTextBlockStyle}"
+                               Margin="0,12,0,0"/>
+                    <ItemsControl ItemsSource="{x:Bind ViewModel.Engines, Mode=OneWay}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:AnnualReportProductionItemViewModel">
+                                <Button Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                                        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                                        BorderThickness="1"
+                                        CornerRadius="8"
+                                        Padding="12"
+                                        Margin="0,0,0,8"
+                                        HorizontalContentAlignment="Stretch"
+                                        Command="{x:Bind ShowWorksCommand}"
+                                        AutomationProperties.Name="{x:Bind Name}">
+                                    <StackPanel Spacing="6">
+                                        <Grid ColumnDefinitions="*,Auto">
+                                            <TextBlock Text="{x:Bind Name}"
+                                                       Style="{StaticResource SubtitleTextBlockStyle}"/>
+                                            <TextBlock Grid.Column="1"
+                                                       Text="{x:Bind GameCountText}"
+                                                       Style="{StaticResource CaptionTextBlockStyle}"/>
+                                        </Grid>
+                                        <ProgressBar Minimum="0"
+                                                     Maximum="100"
+                                                     Value="{x:Bind BarValue}"/>
+                                        <TextBlock Text="{x:Bind MinutesText}"
+                                                   Style="{StaticResource CaptionTextBlockStyle}"/>
+                                    </StackPanel>
+                                </Button>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <TextBlock Text="{x:Bind ViewModel.UnknownEnginesText, Mode=OneWay}"
+                               Style="{StaticResource CaptionTextBlockStyle}"/>
+                </StackPanel>
+            </ScrollViewer>
+        </local:AnnualReportStatePanel.Content>
+    </local:AnnualReportStatePanel>
+</Page>
