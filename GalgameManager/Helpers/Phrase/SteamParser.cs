@@ -51,7 +51,7 @@ public class SteamParser : IGalInfoPhraser, IGalHeaderParser, IGalCoversParser, 
             Name = data.Name ?? string.Empty,
             Description = data.DetailedDescription ?? string.Empty,
             ImageUrl = data.HeaderImage,
-            Developer = data.Developers is { Count: > 0 } ? data.Developers[0] : Galgame.DefaultString,
+            Developer = ParseDevelopers(data.Developers),
             ReleaseDate = DateTimeExtensions.ToDateTime(data.ReleaseDate?.Date ?? string.Empty),
             Tags = new ObservableCollection<string>(data.Genres?.Select(g => g.Description ?? string.Empty) ?? []),
             Ids =
@@ -67,6 +67,9 @@ public class SteamParser : IGalInfoPhraser, IGalHeaderParser, IGalCoversParser, 
         result.ImageUrl = $"https://cdn.akamai.steamstatic.com/steam/apps/{appId}/library_600x900.jpg";
         return result;
     }
+
+    internal static string ParseDevelopers(List<string>? developers) =>
+        developers is { Count: > 0 } ? string.Join(",", developers) : Galgame.DefaultString;
 
     public RssType GetPhraseType() => RssType.Steam;
 

@@ -168,24 +168,7 @@ public class BgmPhraser : IGalInfoPhraser, IGalStatusSync, IGalCharacterPhraser,
         };
         // developer
         JToken? developerInfoBox = gameDto.infobox?.FirstOrDefault(x => x.key.Contains("开发"))?.value;
-        if (developerInfoBox is not null)
-        {
-            switch (developerInfoBox.Type)
-            {
-                case JTokenType.Array:
-                {
-                    IEnumerable<char> tmp = developerInfoBox.SelectMany(dev => dev["v"]!.ToString());
-                    result.Developer = string.Join(",", tmp);
-                    break;
-                }
-                case JTokenType.String:
-                    result.Developer = developerInfoBox.ToString();
-                    break;
-                default:
-                    result.Developer = Galgame.DefaultString;
-                    break;
-            }
-        }
+        result.Developer = ParseDeveloperInfo(developerInfoBox);
         // characters
         List<RelatedCharacterDto> characters = new();
         try
@@ -210,6 +193,18 @@ public class BgmPhraser : IGalInfoPhraser, IGalStatusSync, IGalCharacterPhraser,
             result.Characters.Add(c);
         }
         return result;
+    }
+
+    internal static string ParseDeveloperInfo(JToken? developerInfoBox)
+    {
+        if (developerInfoBox is null) return Galgame.DefaultString;
+
+        return developerInfoBox.Type switch
+        {
+            JTokenType.Array => string.Join(",", developerInfoBox.Select(dev => dev["v"]?.ToString() ?? string.Empty)),
+            JTokenType.String => developerInfoBox.ToString(),
+            _ => Galgame.DefaultString
+        };
     }
 
     /// <summary>

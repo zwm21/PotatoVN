@@ -23,6 +23,22 @@ public class DeveloperParserTest
     }
 
     [Test]
+    public void Parse_KnownCompanyNameContainingFullWidthCommaAndAnotherDeveloper_ReturnsBoth()
+    {
+        IReadOnlyList<string> result = DeveloperParser.Parse("Akabei Soft2 Co.， Ltd.、Daidai Inc.");
+
+        Assert.That(result, Is.EquivalentTo(new[] { "有限会社AKABEiSOFT2", "Daidai Inc." }));
+    }
+
+    [Test]
+    public void Parse_FullWidthLatinNameInMultipleDevelopers_ReturnsCanonicalNames()
+    {
+        IReadOnlyList<string> result = DeveloperParser.Parse("ＡＫＡＢＥＩ ＳＯＦＴ２ Co., Ltd.、Daidai Inc.");
+
+        Assert.That(result, Is.EquivalentTo(new[] { "有限会社AKABEiSOFT2", "Daidai Inc." }));
+    }
+
+    [Test]
     public void Parse_MultipleDevelopersWithMixedSeparators_ReturnsCanonicalNames()
     {
         IReadOnlyList<string> result = DeveloperParser.Parse("コットンソフト、Daidai Inc.，Whirlpool");

@@ -18,6 +18,9 @@ public static class DeveloperParser
             return [wholeProducer.Name];
 
         EnsureKnownNames();
+        string normalizedValue = value.Normalize(NormalizationForm.FormKC);
+        bool useNormalizedValue = normalizedValue.Length == value.Length;
+        string matchingValue = useNormalizedValue ? normalizedValue : value;
         List<string> result = [];
         HashSet<string> seen = new(StringComparer.OrdinalIgnoreCase);
         int index = 0;
@@ -26,18 +29,19 @@ public static class DeveloperParser
             index = SkipSeparatorsAndWhitespace(value, index);
             if (index >= value.Length) break;
 
-            KnownDeveloperName? match = FindKnownNameAt(value, index);
+            KnownDeveloperName? match = FindKnownNameAt(matchingValue, index);
             if (match is not null)
             {
-                string name = match.Producer?.Name ?? value.Substring(index, match.Name.Length);
+                string name = match.Producer?.Name ?? value.Substring(index, match.NormalizedName.Length);
                 Add(name);
-                index += match.Name.Length;
+                index += match.NormalizedName.Length;
                 continue;
             }
 
-            int next = value.IndexOfAny(Separators, index);
-            if (next < 0) next = value.Length;
-            string segment = value[index..next].Trim();
+            int next = matchingValue.IndexOfAny(Separators, index);
+            if (next < 0) next = matchingValue.Length;
+            string source = useNormalizedValue ? value : matchingValue;
+            string segment = source[index..next].Trim();
             if (segment.Length > 0)
                 Add(ProducerDataHelper.FindUniqueByName(segment)?.Name ?? segment);
             index = next;
@@ -57,7 +61,7 @@ public static class DeveloperParser
     {
         if (_knownNames is not null) return;
 
-        Dictionary<string, (string Name, Producer? Producer)> names = new(StringComparer.OrdinalIgnoreCase);
+        Dictionary<string, Producer?> names = new(StringComparer.OrdinalIgnoreCase);
         foreach (Producer producer in ProducerDataHelper.Producers)
         {
             foreach (string name in producer.Names)
@@ -65,21 +69,21 @@ public static class DeveloperParser
                 string normalized = name.Trim().Normalize(NormalizationForm.FormKC);
                 if (normalized.Length == 0) continue;
 
-                if (names.TryGetValue(normalized, out (string Name, Producer? Producer) existing))
+                if (names.TryGetValue(normalized, out Producer? existing))
                 {
-                    if (existing.Producer is not null && existing.Producer.Id != producer.Id)
-                        names[normalized] = (existing.Name, null);
+                    if (existing is not null && existing.Id != producer.Id)
+                        names[normalized] = null;
                 }
                 else
                 {
-                    names[normalized] = (name.Trim(), producer);
+                    names[normalized] = producer;
                 }
             }
         }
 
-        _knownNames = names.Values
-            .Select(item => new KnownDeveloperName(item.Name, item.Producer))
-            .OrderByDescending(item => item.Name.Length)
+        _knownNames = names
+            .Select(item => new KnownDeveloperName(item.Key, item.Value))
+            .OrderByDescending(item => item.NormalizedName.Length)
             .ToList();
     }
 
@@ -87,12 +91,12 @@ public static class DeveloperParser
     {
         foreach (KnownDeveloperName candidate in _knownNames!)
         {
-            if (candidate.Name.Length > value.Length - index) continue;
-            if (string.Compare(value, index, candidate.Name, 0, candidate.Name.Length,
+            if (candidate.NormalizedName.Length > value.Length - index) continue;
+            if (string.Compare(value, index, candidate.NormalizedName, 0, candidate.NormalizedName.Length,
                     StringComparison.OrdinalIgnoreCase) != 0)
                 continue;
 
-            int end = index + candidate.Name.Length;
+            int end = index + candidate.NormalizedName.Length;
             int boundary = end;
             while (boundary < value.Length && char.IsWhiteSpace(value[boundary]))
                 boundary++;
@@ -114,5 +118,5 @@ public static class DeveloperParser
 
     private static bool IsSeparator(char value) => value is ',' or '，' or '、';
 
-    private sealed record KnownDeveloperName(string Name, Producer? Producer);
+    private sealed record KnownDeveloperName(string NormalizedName, Producer? Producer);
 }
