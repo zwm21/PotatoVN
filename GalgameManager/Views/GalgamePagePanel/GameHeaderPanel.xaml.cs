@@ -21,7 +21,7 @@ public partial class GameHeaderPanel
     private readonly IStaffService _staffService = App.GetService<IStaffService>();
     private Galgame? _lastGame;
     private readonly ObservableCollection<GameHeaderPanelStaffList> _staffListSource = new();
-    private readonly ObservableCollection<GameHeaderPanelDeveloperList> _developerListSource = new();
+    private readonly ObservableCollection<GameHeaderPanelDeveloperItem> _developerListSource = new();
     
     // 标题属性
     public string PrimaryTitleText => GetTitleText(PrimaryTitleType);
@@ -207,8 +207,8 @@ public partial class GameHeaderPanel
 
     private void ClickDeveloper(object sender, RoutedEventArgs e)
     {
-        if (sender is not HyperlinkButton { DataContext: GameHeaderPanelDeveloperList developer }) return;
-        developer.Navigate(_navigationService, _categoryService);
+        if (sender is not HyperlinkButton { DataContext: GameHeaderPanelDeveloperItem developer }) return;
+        developer.NavigateToProducerDetail(_navigationService, _categoryService);
     }
 
     private void ClickEngine(object sender, RoutedEventArgs e)
@@ -269,15 +269,25 @@ public partial class GameHeaderPanel
         }
     }
 
-    internal static IEnumerable<GameHeaderPanelDeveloperList> CreateDeveloperItems(
+    internal static IEnumerable<GameHeaderPanelDeveloperItem> CreateDeveloperItems(
         Galgame game, ICategoryService categoryService)
     {
-        if (string.IsNullOrWhiteSpace(game.Developer.Value) || game.Developer.Value == Galgame.DefaultString)
-            return [];
+        IReadOnlyList<string> developerNames = DeveloperParser.Parse(game.Developer.Value);
+        if (developerNames.Count == 0) return [];
 
-        return game.Categories
+        List<Category> categories = game.Categories
             .Where(category => categoryService.IsInCategoryGroup(category, CategoryGroupType.Developer))
-            .Select(category => new GameHeaderPanelDeveloperList(category));
+            .ToList();
+
+        return developerNames.Select(name =>
+        {
+            Producer? producer = ProducerDataHelper.FindUniqueByName(name);
+            Category? category = categories.FirstOrDefault(candidate =>
+                producer is not null
+                    ? ProducerDataHelper.FindUniqueByName(candidate.Name)?.Id == producer.Id
+                    : string.Equals(candidate.Name, name, StringComparison.OrdinalIgnoreCase));
+            return new GameHeaderPanelDeveloperItem(category, category?.Name ?? name);
+        });
     }
 
     private void UpdateDevelopers()
@@ -285,7 +295,7 @@ public partial class GameHeaderPanel
         _developerListSource.Clear();
         if (Game is null) return;
 
-        foreach (GameHeaderPanelDeveloperList developer in CreateDeveloperItems(Game, _categoryService))
+        foreach (GameHeaderPanelDeveloperItem developer in CreateDeveloperItems(Game, _categoryService))
             _developerListSource.Add(developer);
     }
 
@@ -314,16 +324,19 @@ public class GameHeaderPanelStaffList (Career career, List<Staff> staffsList)
     public List<Staff> StaffsList { get; set; } = staffsList;
 }
 
-public class GameHeaderPanelDeveloperList(Category category)
+public class GameHeaderPanelDeveloperItem(Category? category, string name)
 {
-    public Category Category { get; } = category;
-    public string Name { get; } = category.Name;
+    public Category? Category { get; } = category;
+    public string Name { get; } = name;
+    public bool IsNavigable => Category is not null;
 
-    public void Navigate(INavigationService navigationService, ICategoryService categoryService)
+    public void NavigateToProducerDetail(INavigationService navigationService, ICategoryService categoryService)
     {
-        Category.LastClicked = DateTime.Now;
-        categoryService.Save(Category);
+        if (Category is null) return;
+
         NavigationHelper.TryNavigateToCategoryDetail(navigationService, Category,
             CategoryGroupType.Developer, categoryService, null);
+        Category.LastClicked = DateTime.Now;
+        categoryService.Save(Category);
     }
 }

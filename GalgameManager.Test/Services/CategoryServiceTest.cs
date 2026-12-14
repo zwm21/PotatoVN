@@ -421,6 +421,27 @@ public class CategoryServiceTest : ServiceTestBase
     }
 
     [Test]
+    public async Task DeveloperEdited_KnownCompanyNameContainingComma_CreatesSingleCanonicalCategory()
+    {
+        await Settings.SaveSettingAsync(KeyValues.AutoCategory, true);
+        Galgame game = new("测试游戏");
+        GalgameCollectionService.SetupGet(x => x.Galgames)
+            .Returns(new ObservableCollection<Galgame> { game });
+        CategoryService service = CreateService();
+        await service.Init();
+
+        game.Developer.Value = "Akabei Soft2 Co., Ltd.";
+        await WaitUntilAsync(() => service.DeveloperGroup.Categories.Any(c => c.Name == "有限会社AKABEiSOFT2"),
+            "等待含逗号公司名创建规范分类超时");
+        Assert.Multiple(() =>
+        {
+            Assert.That(service.DeveloperGroup.Categories.Any(c => c.Name == "Ltd."), Is.False);
+            Assert.That(service.DeveloperGroup.Categories.First(c => c.Name == "有限会社AKABEiSOFT2").GalgamesX,
+                Does.Contain(game));
+        });
+    }
+
+    [Test]
     public async Task DeveloperEdited_RemovesAllPreviousDeveloperCategories()
     {
         await Settings.SaveSettingAsync(KeyValues.AutoCategory, true);
@@ -444,6 +465,31 @@ public class CategoryServiceTest : ServiceTestBase
             Assert.That(service.DeveloperGroup.Categories.First(c => c.Name == "虚构开发商丙").GalgamesX,
                 Does.Contain(game));
             Assert.That(game.Categories.Any(c => c.Name is "虚构开发商甲" or "虚构开发商乙"), Is.False);
+        });
+    }
+
+    [Test]
+    public async Task DeveloperEdited_Cleared_RemovesAllPreviousDeveloperCategories()
+    {
+        await Settings.SaveSettingAsync(KeyValues.AutoCategory, true);
+        Galgame game = new("测试游戏");
+        GalgameCollectionService.SetupGet(x => x.Galgames)
+            .Returns(new ObservableCollection<Galgame> { game });
+        CategoryService service = CreateService();
+        await service.Init();
+
+        game.Developer.Value = "虚构开发商甲";
+        await WaitUntilAsync(() => service.DeveloperGroup.Categories.Any(c => c.Name == "虚构开发商甲"),
+            "等待初始开发商分类创建超时");
+        game.Developer.Value = Galgame.DefaultString;
+
+        await WaitUntilAsync(() => game.Categories.All(c =>
+            !service.DeveloperGroup.Categories.Contains(c)), "等待清空开发商后移除旧分类超时");
+        Assert.Multiple(() =>
+        {
+            Assert.That(service.DeveloperGroup.Categories.First(c => c.Name == "虚构开发商甲").GalgamesX,
+                Does.Not.Contain(game));
+            Assert.That(game.Categories.Any(c => c.Name == "虚构开发商甲"), Is.False);
         });
     }
 

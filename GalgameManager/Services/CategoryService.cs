@@ -411,17 +411,19 @@ public class CategoryService : ICategoryService
     {
         if (_isInit == false) await Init();
         // 更新开发商分类组
-        if (updateDeveloper && await _localSettings.ReadSettingAsync<bool>(KeyValues.AutoCategory)
-            && !string.IsNullOrWhiteSpace(galgame.Developer?.Value) && galgame.Developer.Value != Galgame.DefaultString)
+        if (updateDeveloper && await _localSettings.ReadSettingAsync<bool>(KeyValues.AutoCategory))
         {
             //移除旧的开发商分类
             RemoveDeveloperCategories(galgame);
 
-            foreach (string developerStr in SplitDevelopers(galgame.Developer.Value))
+            if (!string.IsNullOrWhiteSpace(galgame.Developer?.Value) && galgame.Developer.Value != Galgame.DefaultString)
             {
-                Category developer = await GetOrCreateDeveloperCategory(developerStr);
-                developer.Add(galgame);
-                Save(category: developer);
+                foreach (string developerStr in SplitDevelopers(galgame.Developer.Value))
+                {
+                    Category developer = await GetOrCreateDeveloperCategory(developerStr);
+                    developer.Add(galgame);
+                    Save(category: developer);
+                }
             }
         }
         // 更新游玩状态分类
@@ -557,15 +559,7 @@ public class CategoryService : ICategoryService
         }); //防止阻塞UI线程
     }
 
-    private static string[] SplitDevelopers(string? value)
-    {
-        return (value ?? string.Empty)
-            .Split([',', '，', '、'], StringSplitOptions.RemoveEmptyEntries)
-            .Select(name => name.Trim())
-            .Where(name => name.Length > 0)
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .ToArray();
-    }
+    private static string[] SplitDevelopers(string? value) => DeveloperParser.Parse(value).ToArray();
 
     private void RemoveDeveloperCategories(Galgame galgame)
     {
@@ -581,9 +575,7 @@ public class CategoryService : ICategoryService
 
     private async Task<Category> GetOrCreateDeveloperCategory(string developerStr)
     {
-        Producer producer = ProducerDataHelper.Producers.FirstOrDefault(p =>
-            p.Names.Any(name => string.Equals(name, developerStr, StringComparison.CurrentCultureIgnoreCase)))
-            ?? new Producer(developerStr);
+        Producer producer = ProducerDataHelper.FindUniqueByName(developerStr) ?? new Producer(developerStr);
         Category? developer = _developerGroup!.Categories.FirstOrDefault(category =>
             producer.Names.Any(name => string.Equals(name, category.Name, StringComparison.CurrentCultureIgnoreCase)));
         if (developer is not null)

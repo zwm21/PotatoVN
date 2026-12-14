@@ -71,9 +71,15 @@
                                        Style="{ThemeResource BodyStrongTextBlockStyle}" />
                             <ItemsControl x:Name="DeveloperList">
                                 <ItemsControl.ItemTemplate>
-                                    <DataTemplate x:DataType="local:GameHeaderPanelDeveloperList">
-                                        <HyperlinkButton Content="{x:Bind Name, Mode=OneTime}"
-                                                         Margin="0 0 0 1" Padding="0" Click="ClickDeveloper" />
+                                    <DataTemplate x:DataType="local:GameHeaderPanelDeveloperItem">
+                                        <StackPanel Orientation="Horizontal" Spacing="5">
+                                            <HyperlinkButton Content="{x:Bind Name, Mode=OneTime}"
+                                                             Margin="0 0 0 1" Padding="0" Click="ClickDeveloper"
+                                                             Visibility="{x:Bind IsNavigable, Mode=OneTime, Converter={StaticResource BoolToVisibilityConverter}}" />
+                                            <TextBlock Text="{x:Bind Name, Mode=OneTime}"
+                                                       VerticalAlignment="Center"
+                                                       Visibility="{x:Bind IsNavigable, Mode=OneTime, Converter={StaticResource BoolToVisibilityConverter}, ConverterParameter=true}" />
+                                        </StackPanel>
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
                                 <ItemsControl.ItemsPanel>

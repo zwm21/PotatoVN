@@ -52,20 +52,20 @@ public sealed class AnnualReportSnapshotService(
                 gamesWithoutTags++;
 
             HashSet<string> developers = new(StringComparer.OrdinalIgnoreCase);
-            foreach (Category category in game.Categories)
+            foreach (string name in DeveloperParser.Parse(game.Developer.Value))
             {
-                if (categoryService.DeveloperGroup.Categories.Contains(category))
-                    developers.Add(category.Name);
+                string resolvedName = ProducerDataHelper.FindUniqueByName(name)?.Name ?? name;
+                string? normalized = NormalizeName(resolvedName);
+                if (normalized is not null)
+                    developers.Add(normalized);
             }
 
-            string? rawDeveloper = NormalizeName(game.Developer.Value);
-            if (rawDeveloper is not null)
+            if (developers.Count == 0)
             {
-                foreach (string name in rawDeveloper.Split([',', '，', '、'], StringSplitOptions.RemoveEmptyEntries))
+                foreach (Category category in game.Categories)
                 {
-                    string? normalized = NormalizeName(name);
-                    if (normalized is not null)
-                        developers.Add(normalized);
+                    if (categoryService.DeveloperGroup.Categories.Contains(category))
+                        developers.Add(category.Name);
                 }
             }
 

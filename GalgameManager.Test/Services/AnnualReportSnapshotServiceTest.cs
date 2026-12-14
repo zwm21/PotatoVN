@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using GalgameManager.Contracts.Services;
+using GalgameManager.Enums;
 using GalgameManager.Models;
 using GalgameManager.Services;
 using Moq;
@@ -48,5 +49,66 @@ public class AnnualReportSnapshotServiceTest
             Assert.That(snapshot.Quality.UnknownAddedDateGames, Is.EqualTo(1));
             Assert.That(snapshot.Quality.GamesWithoutSources, Is.EqualTo(1));
         });
+    }
+
+    [Test]
+    public void Capture_CanonicalizesAliasesAndPreservesCommaInCompanyName()
+    {
+        Galgame game = new()
+        {
+            Name = "Game",
+            Developer = "Whirlpool、Akabei Soft2 Co., Ltd."
+        };
+        ObservableCollection<Galgame> games = [game];
+        Mock<IGalgameCollectionService> gameService = new();
+        gameService.SetupGet(service => service.Galgames).Returns(games);
+        Mock<ICategoryService> categoryService = new();
+        categoryService.SetupGet(service => service.DeveloperGroup).Returns(new CategoryGroup());
+        AnnualReportSnapshotService service = new(gameService.Object, categoryService.Object, TimeProvider.System);
+
+        AnnualReportSnapshot snapshot = service.Capture();
+
+        Assert.That(snapshot.Games.Single().Developers,
+            Is.EquivalentTo(new[] { "ワールプール", "有限会社AKABEiSOFT2" }));
+    }
+
+    [Test]
+    public void Capture_DoesNotDuplicateCanonicalCategoryAndRawAlias()
+    {
+        Galgame game = new() { Name = "Game", Developer = "Whirlpool" };
+        Category category = new("ワールプール");
+        category.Add(game);
+        CategoryGroup developerGroup = new("制作公司", CategoryGroupType.Developer);
+        developerGroup.Categories.Add(category);
+        ObservableCollection<Galgame> games = [game];
+        Mock<IGalgameCollectionService> gameService = new();
+        gameService.SetupGet(service => service.Galgames).Returns(games);
+        Mock<ICategoryService> categoryService = new();
+        categoryService.SetupGet(service => service.DeveloperGroup).Returns(developerGroup);
+        AnnualReportSnapshotService service = new(gameService.Object, categoryService.Object, TimeProvider.System);
+
+        AnnualReportSnapshot snapshot = service.Capture();
+
+        Assert.That(snapshot.Games.Single().Developers, Is.EqualTo(new[] { "ワールプール" }));
+    }
+
+    [Test]
+    public void Capture_IgnoresStaleCategoryWhenDeveloperFieldIsPresent()
+    {
+        Galgame game = new() { Name = "Game", Developer = "Daidai Inc." };
+        Category stale = new("コットンソフト");
+        stale.Add(game);
+        CategoryGroup developerGroup = new("制作公司", CategoryGroupType.Developer);
+        developerGroup.Categories.Add(stale);
+        ObservableCollection<Galgame> games = [game];
+        Mock<IGalgameCollectionService> gameService = new();
+        gameService.SetupGet(service => service.Galgames).Returns(games);
+        Mock<ICategoryService> categoryService = new();
+        categoryService.SetupGet(service => service.DeveloperGroup).Returns(developerGroup);
+        AnnualReportSnapshotService service = new(gameService.Object, categoryService.Object, TimeProvider.System);
+
+        AnnualReportSnapshot snapshot = service.Capture();
+
+        Assert.That(snapshot.Games.Single().Developers, Is.EqualTo(new[] { "Daidai Inc." }));
     }
 }
