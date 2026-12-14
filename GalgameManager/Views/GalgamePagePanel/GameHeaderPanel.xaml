@@ -72,7 +72,7 @@
                             <ItemsControl x:Name="DeveloperList">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate x:DataType="local:GameHeaderPanelDeveloperList">
-                                        <HyperlinkButton Content="{x:Bind Name, Mode=OneWay}"
+                                        <HyperlinkButton Content="{x:Bind Name, Mode=OneTime}"
                                                          Margin="0 0 0 1" Padding="0" Click="ClickDeveloper" />
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>

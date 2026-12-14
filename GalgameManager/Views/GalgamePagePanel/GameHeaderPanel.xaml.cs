@@ -1,6 +1,4 @@
 using System.Collections.ObjectModel;
-using System.ComponentModel;
-using System.Runtime.CompilerServices;
 using GalgameManager.Contracts.Services;
 using GalgameManager.Enums;
 using GalgameManager.Helpers;
@@ -209,16 +207,8 @@ public partial class GameHeaderPanel
 
     private void ClickDeveloper(object sender, RoutedEventArgs e)
     {
-        if (Game is null) return;
-        Category? category = _categoryService.GetDeveloperCategory(Game);
-        if (category is null)
-        {
-            _infoService.Info(InfoBarSeverity.Error, msg: "HomePage_NoDeveloperCategory".GetLocalized());
-            return;
-        }
-        _filterService.ClearFilters();
-        _filterService.AddFilter(new CategoryFilter(category));
-        _navigationService.NavigateTo(typeof(HomeViewModel).FullName!);
+        if (sender is not HyperlinkButton { DataContext: GameHeaderPanelDeveloperList developer }) return;
+        developer.Navigate(_navigationService, _categoryService);
     }
 
     private void ClickEngine(object sender, RoutedEventArgs e)
@@ -279,23 +269,24 @@ public partial class GameHeaderPanel
         }
     }
 
+    internal static IEnumerable<GameHeaderPanelDeveloperList> CreateDeveloperItems(
+        Galgame game, ICategoryService categoryService)
+    {
+        if (string.IsNullOrWhiteSpace(game.Developer.Value) || game.Developer.Value == Galgame.DefaultString)
+            return [];
+
+        return game.Categories
+            .Where(category => categoryService.IsInCategoryGroup(category, CategoryGroupType.Developer))
+            .Select(category => new GameHeaderPanelDeveloperList(category));
+    }
+
     private void UpdateDevelopers()
     {
-        if (Game is null || string.IsNullOrEmpty(Game.Developer.Value))
-        {
-            _developerListSource.Clear();
-            return;
-        }
-
         _developerListSource.Clear();
-        var developers = Game.Developer.Value.Split(new[] { "," }, StringSplitOptions.RemoveEmptyEntries)
-            .Select(s => s.Trim())
-            .Where(s => !string.IsNullOrEmpty(s));
+        if (Game is null) return;
 
-        foreach (var dev in developers)
-        {
-            _developerListSource.Add(new GameHeaderPanelDeveloperList { Name = dev });
-        }
+        foreach (GameHeaderPanelDeveloperList developer in CreateDeveloperItems(Game, _categoryService))
+            _developerListSource.Add(developer);
     }
 
     private async Task UpdateHeaderImgAndCoverImg()
@@ -323,13 +314,16 @@ public class GameHeaderPanelStaffList (Career career, List<Staff> staffsList)
     public List<Staff> StaffsList { get; set; } = staffsList;
 }
 
-public class GameHeaderPanelDeveloperList : INotifyPropertyChanged
+public class GameHeaderPanelDeveloperList(Category category)
 {
-    public string Name { get; set; } = string.Empty;
+    public Category Category { get; } = category;
+    public string Name { get; } = category.Name;
 
-    public event PropertyChangedEventHandler? PropertyChanged;
-    protected virtual void OnPropertyChanged([CallerMemberName] string? propertyName = null)
+    public void Navigate(INavigationService navigationService, ICategoryService categoryService)
     {
-        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
+        Category.LastClicked = DateTime.Now;
+        categoryService.Save(Category);
+        NavigationHelper.TryNavigateToCategoryDetail(navigationService, Category,
+            CategoryGroupType.Developer, categoryService, null);
     }
 }
