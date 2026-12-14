@@ -201,11 +201,18 @@ public class BgmPhraser : IGalInfoPhraser, IGalStatusSync, IGalCharacterPhraser,
 
         return developerInfoBox.Type switch
         {
-            JTokenType.Array => string.Join(",", developerInfoBox.Select(dev => dev["v"]?.ToString() ?? string.Empty)),
-            JTokenType.String => developerInfoBox.ToString(),
+            JTokenType.Array => DeveloperParser.Join(developerInfoBox.Select(ExtractDeveloperEntry)),
+            JTokenType.String => DeveloperParser.Join([developerInfoBox.ToString()]),
             _ => Galgame.DefaultString
         };
     }
+
+    private static string? ExtractDeveloperEntry(JToken dev) => dev switch
+    {
+        JObject obj => obj["v"]?.ToString(),
+        JValue val => val.Value?.ToString(),
+        _ => null
+    };
 
     /// <summary>
     /// 获取封面图片，只关注ImageUrl

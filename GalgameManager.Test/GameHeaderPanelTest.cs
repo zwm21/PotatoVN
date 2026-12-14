@@ -25,7 +25,7 @@ public class GameHeaderPanelTest
         categoryService.Setup(x => x.IsInCategoryGroup(daidai, CategoryGroupType.Developer)).Returns(true);
         categoryService.Setup(x => x.IsInCategoryGroup(status, CategoryGroupType.Developer)).Returns(false);
 
-        List<GameHeaderPanelDeveloperItem> items = GameHeaderPanel.CreateDeveloperItems(game, categoryService.Object).ToList();
+        IReadOnlyList<GameHeaderPanelDeveloperItem> items = GameHeaderPanel.CreateDeveloperItems(game, categoryService.Object);
 
         Assert.Multiple(() =>
         {
@@ -48,7 +48,7 @@ public class GameHeaderPanelTest
         Mock<ICategoryService> categoryService = new();
         categoryService.Setup(x => x.IsInCategoryGroup(category, CategoryGroupType.Developer)).Returns(true);
 
-        List<GameHeaderPanelDeveloperItem> items = GameHeaderPanel.CreateDeveloperItems(game, categoryService.Object).ToList();
+        IReadOnlyList<GameHeaderPanelDeveloperItem> items = GameHeaderPanel.CreateDeveloperItems(game, categoryService.Object);
 
         Assert.Multiple(() =>
         {
@@ -63,7 +63,7 @@ public class GameHeaderPanelTest
     {
         Galgame game = new("测试游戏") { Developer = "コットンソフト、Daidai Inc." };
 
-        List<GameHeaderPanelDeveloperItem> items = GameHeaderPanel.CreateDeveloperItems(game, Mock.Of<ICategoryService>()).ToList();
+        IReadOnlyList<GameHeaderPanelDeveloperItem> items = GameHeaderPanel.CreateDeveloperItems(game, Mock.Of<ICategoryService>());
 
         Assert.Multiple(() =>
         {
@@ -86,14 +86,14 @@ public class GameHeaderPanelTest
         Mock<ICategoryService> categoryService = new();
         categoryService.Setup(x => x.IsInCategoryGroup(stale, CategoryGroupType.Developer)).Returns(true);
 
-        List<GameHeaderPanelDeveloperItem> item = GameHeaderPanel.CreateDeveloperItems(game, categoryService.Object).ToList();
+        IReadOnlyList<GameHeaderPanelDeveloperItem> items = GameHeaderPanel.CreateDeveloperItems(game, categoryService.Object);
 
         Assert.Multiple(() =>
         {
-            Assert.That(item, Has.Count.EqualTo(1));
-            Assert.That(item[0].Name, Is.EqualTo("Daidai Inc."));
-            Assert.That(item[0].Category, Is.Null);
-            Assert.That(item[0].IsNavigable, Is.False);
+            Assert.That(items, Has.Count.EqualTo(1));
+            Assert.That(items[0].Name, Is.EqualTo("Daidai Inc."));
+            Assert.That(items[0].Category, Is.Null);
+            Assert.That(items[0].IsNavigable, Is.False);
         });
     }
 
@@ -106,7 +106,7 @@ public class GameHeaderPanelTest
         Category category = new("制作公司");
         category.Add(game);
 
-        List<GameHeaderPanelDeveloperItem> items = GameHeaderPanel.CreateDeveloperItems(game, Mock.Of<ICategoryService>()).ToList();
+        IReadOnlyList<GameHeaderPanelDeveloperItem> items = GameHeaderPanel.CreateDeveloperItems(game, Mock.Of<ICategoryService>());
 
         Assert.That(items, Is.Empty);
     }
@@ -128,7 +128,7 @@ public class GameHeaderPanelTest
         categoryService.Setup(x => x.Save(second, null))
             .Callback(() => Assert.That(navigated, Is.True));
 
-        item.NavigateToProducerDetail(navigationService.Object, categoryService.Object);
+        GameHeaderPanel.NavigateToProducerDetail(item, navigationService.Object, categoryService.Object);
 
         Assert.Multiple(() =>
         {
@@ -154,7 +154,7 @@ public class GameHeaderPanelTest
         Mock<INavigationService> navigationService = new();
         Mock<ICategoryService> categoryService = new();
 
-        item.NavigateToProducerDetail(navigationService.Object, categoryService.Object);
+        GameHeaderPanel.NavigateToProducerDetail(item, navigationService.Object, categoryService.Object);
 
         navigationService.Verify(x => x.NavigateTo(
             It.IsAny<string>(), It.IsAny<object?>(), It.IsAny<bool>(), It.IsAny<string>()), Times.Never);

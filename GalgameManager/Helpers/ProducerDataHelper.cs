@@ -7,72 +7,64 @@ namespace GalgameManager.Helpers;
 public static class ProducerDataHelper
 {
     private const string ProducerFile = @"Assets\Data\producers.json.gz";
-    private static bool _isInit = false;
-    private static List<Producer> _producers = new ();
+    private static readonly Lazy<ProducerIndex> Index =
+        new(LoadIndex, LazyThreadSafetyMode.ExecutionAndPublication);
 
-    private static void Init()
+    public static List<Producer> Producers => Index.Value.Producers;
+
+    internal static IReadOnlyDictionary<string, Producer?> NormalizedNames => Index.Value.ByNormalizedName;
+
+    public static Producer? FindUniqueByName(string? name) =>
+        NormalizeName(name) is { } normalized ? Index.Value.ByNormalizedName.GetValueOrDefault(normalized) : null;
+
+    private static ProducerIndex LoadIndex()
     {
+        List<Producer> producers = [];
+        Dictionary<string, Producer?> byNormalizedName = new(StringComparer.OrdinalIgnoreCase);
+
         // 数据文件不在就跳过（与旧的 File.Exists 短路一致）；GzipJsonFile.Parse 负责解压
         JToken? json = GzipJsonFile.Parse(ProducerFile);
-        if (json is null) return;
+        if (json is null)
+            return new ProducerIndex(producers, byNormalizedName);
 
         List<JToken>? producersJson = json.ToObject<List<JToken>>();
         producersJson!.ForEach(dev =>
         {
-            if (!string.IsNullOrEmpty(dev["name"]!.ToString()))
-            {
-                List<string> aliases = (ReadString(dev, "alias") ?? string.Empty)
-                    .Split('\n')
-                    .Select(alias => alias.Trim())
-                    .Where(alias => alias.Length > 0 && !IsNullLiteral(alias))
-                    .ToList();
-                _producers.Add(new Producer(
-                    dev["id"]!.ToString(),
-                    dev["name"]!.ToString(),
-                    ReadString(dev, "latin") ?? string.Empty,
-                    aliases,
-                    ReadString(dev, "website") ?? string.Empty,
-                    ReadString(dev, "description") ?? string.Empty
-                ));
-            }
-        });
-        _isInit = true;
-    }
+            if (string.IsNullOrEmpty(dev["name"]!.ToString())) return;
 
-    public static List<Producer> Producers
-    {
-        get
-        {
-            if (!_isInit) Init();
-            return _producers;
-        }
-    }
+            List<string> aliases = (ReadString(dev, "alias") ?? string.Empty)
+                .Split('\n')
+                .Select(alias => alias.Trim())
+                .Where(alias => alias.Length > 0 && !IsNullLiteral(alias))
+                .ToList();
+            Producer producer = new(
+                dev["id"]!.ToString(),
+                dev["name"]!.ToString(),
+                ReadString(dev, "latin") ?? string.Empty,
+                aliases,
+                ReadString(dev, "website") ?? string.Empty,
+                ReadString(dev, "description") ?? string.Empty
+            );
+            producers.Add(producer);
 
-    public static Producer? FindUniqueByName(string? name)
-    {
-        string? normalizedName = NormalizeName(name);
-        if (normalizedName is null) return null;
-
-        Producer? result = null;
-        foreach (Producer producer in Producers)
-        {
-            bool matched = false;
             foreach (string producerName in producer.Names)
             {
-                if (string.Equals(NormalizeName(producerName), normalizedName, StringComparison.OrdinalIgnoreCase))
+                string? normalized = NormalizeName(producerName);
+                if (normalized is null) continue;
+
+                if (byNormalizedName.TryGetValue(normalized, out Producer? existing))
                 {
-                    matched = true;
-                    break;
+                    if (existing is not null && !string.Equals(existing.Id, producer.Id, StringComparison.Ordinal))
+                        byNormalizedName[normalized] = null;
+                }
+                else
+                {
+                    byNormalizedName[normalized] = producer;
                 }
             }
+        });
 
-            if (!matched) continue;
-            if (result is not null && !string.Equals(result.Id, producer.Id, StringComparison.Ordinal))
-                return null;
-            result = producer;
-        }
-
-        return result;
+        return new ProducerIndex(producers, byNormalizedName);
     }
 
     private static string? ReadString(JToken token, string property)
@@ -86,12 +78,14 @@ public static class ProducerDataHelper
     private static string? NormalizeName(string? value)
     {
         if (string.IsNullOrWhiteSpace(value)) return null;
-        string normalized = value.Trim().Normalize(NormalizationForm.FormKC);
+        var normalized = value.Trim().Normalize(NormalizationForm.FormKC);
         return IsNullLiteral(normalized) ? null : normalized;
     }
 
     private static bool IsNullLiteral(string value) =>
         string.Equals(value.Trim(), "null", StringComparison.OrdinalIgnoreCase);
+
+    private sealed record ProducerIndex(List<Producer> Producers, Dictionary<string, Producer?> ByNormalizedName);
 }
 
 public class Producer

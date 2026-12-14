@@ -68,8 +68,7 @@ public class SteamParser : IGalInfoPhraser, IGalHeaderParser, IGalCoversParser, 
         return result;
     }
 
-    internal static string ParseDevelopers(List<string>? developers) =>
-        developers is { Count: > 0 } ? string.Join(",", developers) : Galgame.DefaultString;
+    internal static string ParseDevelopers(List<string>? developers) => DeveloperParser.Join(developers);
 
     public RssType GetPhraseType() => RssType.Steam;
 

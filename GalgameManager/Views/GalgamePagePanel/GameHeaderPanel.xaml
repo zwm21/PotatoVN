@@ -10,12 +10,11 @@
     xmlns:converter="using:GalgameManager.Helpers.Converter"
     xmlns:cmtkControls="using:CommunityToolkit.WinUI.Controls"
     xmlns:models="using:GalgameManager.Models"
-    xmlns:converters="using:CommunityToolkit.WinUI.Converters"
     mc:Ignorable="d">
 
     <UserControl.Resources>
         <converter:DateTimeToStringConverter x:Key="DateTimeToStringConverter" />
-        <converters:BoolToVisibilityConverter x:Key="BoolToVisibilityConverter" />
+        <converter:BoolToVisibilityConverter x:Key="BoolToVisibilityConverter" />
         <converter:ImagePathConverter x:Key="ImagePathConverter"/>
         <converter:DefaultStringToVisibilityConverter x:Key="DefaultStringToVisibilityConverter" />
         <converter:ReleaseDateToVisibilityConverter x:Key="ReleaseDateToVisibilityConverter" />
@@ -72,14 +71,15 @@
                             <ItemsControl x:Name="DeveloperList">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate x:DataType="local:GameHeaderPanelDeveloperItem">
-                                        <StackPanel Orientation="Horizontal" Spacing="5">
+                                        <Grid>
                                             <HyperlinkButton Content="{x:Bind Name, Mode=OneTime}"
                                                              Margin="0 0 0 1" Padding="0" Click="ClickDeveloper"
                                                              Visibility="{x:Bind IsNavigable, Mode=OneTime, Converter={StaticResource BoolToVisibilityConverter}}" />
-                                            <TextBlock Text="{x:Bind Name, Mode=OneTime}"
+                                            <TextBlock Style="{ThemeResource BodyTextBlockStyle}"
+                                                       Text="{x:Bind Name, Mode=OneTime}"
                                                        VerticalAlignment="Center"
                                                        Visibility="{x:Bind IsNavigable, Mode=OneTime, Converter={StaticResource BoolToVisibilityConverter}, ConverterParameter=true}" />
-                                        </StackPanel>
+                                        </Grid>
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
                                 <ItemsControl.ItemsPanel>

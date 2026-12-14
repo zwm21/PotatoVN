@@ -594,7 +594,8 @@ public class CategoryService : ICategoryService
             return;
 
         List<Category> combinedCategories = _developerGroup!.Categories
-            .Where(category => SplitDevelopers(category.Name).Length > 1)
+            .Where(category => DeveloperParser.ContainsSeparator(category.Name) &&
+                               SplitDevelopers(category.Name).Length > 1)
             .ToList();
         foreach (Category combinedCategory in combinedCategories)
         {

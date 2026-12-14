@@ -13,6 +13,7 @@ public sealed class AnnualReportSnapshotService(
     public AnnualReportSnapshot Capture()
     {
         DateTime now = timeProvider.GetLocalNow().DateTime;
+        HashSet<Category> developerCategories = [.. categoryService.DeveloperGroup?.Categories ?? []];
         List<ReportGameSnapshot> games = [];
         var invalidDateRecords = 0;
         var nonPositiveRecords = 0;
@@ -54,8 +55,7 @@ public sealed class AnnualReportSnapshotService(
             HashSet<string> developers = new(StringComparer.OrdinalIgnoreCase);
             foreach (string name in DeveloperParser.Parse(game.Developer.Value))
             {
-                string resolvedName = ProducerDataHelper.FindUniqueByName(name)?.Name ?? name;
-                string? normalized = NormalizeName(resolvedName);
+                string? normalized = NormalizeName(name);
                 if (normalized is not null)
                     developers.Add(normalized);
             }
@@ -64,7 +64,7 @@ public sealed class AnnualReportSnapshotService(
             {
                 foreach (Category category in game.Categories)
                 {
-                    if (categoryService.DeveloperGroup.Categories.Contains(category))
+                    if (developerCategories.Contains(category))
                         developers.Add(category.Name);
                 }
             }

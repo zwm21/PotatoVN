@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using GalgameManager.Models;
 
@@ -6,7 +7,8 @@ namespace GalgameManager.Helpers;
 public static class DeveloperParser
 {
     private static readonly char[] Separators = [',', '，', '、'];
-    private static IReadOnlyList<KnownDeveloperName>? _knownNames;
+    private static readonly Lazy<IReadOnlyDictionary<char, IReadOnlyList<KnownDeveloperName>>> SeparatorKnownNames =
+        new(BuildSeparatorKnownNames, LazyThreadSafetyMode.ExecutionAndPublication);
 
     public static IReadOnlyList<string> Parse(string? value)
     {
@@ -17,33 +19,37 @@ public static class DeveloperParser
         if (wholeProducer is not null)
             return [wholeProducer.Name];
 
-        EnsureKnownNames();
-        string normalizedValue = value.Normalize(NormalizationForm.FormKC);
-        bool useNormalizedValue = normalizedValue.Length == value.Length;
-        string matchingValue = useNormalizedValue ? normalizedValue : value;
+        var normalizedWhole = value.Normalize(NormalizationForm.FormKC);
+        if (normalizedWhole.IndexOfAny(Separators) < 0)
+            return [value.Trim()];
+
+        (string normalized, int[] origStarts, int[] origEnds) = NormalizeWithOriginalBounds(value);
         List<string> result = [];
         HashSet<string> seen = new(StringComparer.OrdinalIgnoreCase);
-        int index = 0;
-        while (index < value.Length)
+        var index = 0;
+        while (index < normalized.Length)
         {
-            index = SkipSeparatorsAndWhitespace(value, index);
-            if (index >= value.Length) break;
+            index = SkipSeparatorsAndWhitespace(normalized, index);
+            if (index >= normalized.Length) break;
 
-            KnownDeveloperName? match = FindKnownNameAt(matchingValue, index);
+            KnownDeveloperName? match = FindSeparatorNameAt(normalized, index);
             if (match is not null)
             {
-                string name = match.Producer?.Name ?? value.Substring(index, match.NormalizedName.Length);
+                var name = match.Producer?.Name ??
+                           SliceOriginal(value, origStarts, origEnds, index, index + match.NormalizedName.Length);
                 Add(name);
                 index += match.NormalizedName.Length;
                 continue;
             }
 
-            int next = matchingValue.IndexOfAny(Separators, index);
-            if (next < 0) next = matchingValue.Length;
-            string source = useNormalizedValue ? value : matchingValue;
-            string segment = source[index..next].Trim();
-            if (segment.Length > 0)
-                Add(ProducerDataHelper.FindUniqueByName(segment)?.Name ?? segment);
+            var next = normalized.IndexOfAny(Separators, index);
+            if (next < 0) next = normalized.Length;
+            var normalizedSegment = normalized[index..next].Trim();
+            if (normalizedSegment.Length > 0)
+            {
+                var rawSegment = SliceOriginal(value, origStarts, origEnds, index, next).Trim();
+                Add(ProducerDataHelper.FindUniqueByName(normalizedSegment)?.Name ?? rawSegment);
+            }
             index = next;
         }
 
@@ -51,53 +57,101 @@ public static class DeveloperParser
 
         void Add(string name)
         {
-            string trimmed = name.Trim();
+            var trimmed = name.Trim();
             if (trimmed.Length > 0 && seen.Add(trimmed))
                 result.Add(trimmed);
         }
     }
 
-    private static void EnsureKnownNames()
+    public static string Join(IEnumerable<string?>? developers)
     {
-        if (_knownNames is not null) return;
+        if (developers is null) return Galgame.DefaultString;
 
-        Dictionary<string, Producer?> names = new(StringComparer.OrdinalIgnoreCase);
-        foreach (Producer producer in ProducerDataHelper.Producers)
+        List<string> items = [];
+        foreach (string? developer in developers)
         {
-            foreach (string name in producer.Names)
-            {
-                string normalized = name.Trim().Normalize(NormalizationForm.FormKC);
-                if (normalized.Length == 0) continue;
-
-                if (names.TryGetValue(normalized, out Producer? existing))
-                {
-                    if (existing is not null && existing.Id != producer.Id)
-                        names[normalized] = null;
-                }
-                else
-                {
-                    names[normalized] = producer;
-                }
-            }
+            if (string.IsNullOrWhiteSpace(developer)) continue;
+            var trimmed = developer.Trim();
+            if (trimmed.Length > 0 && trimmed != Galgame.DefaultString)
+                items.Add(trimmed);
         }
 
-        _knownNames = names
-            .Select(item => new KnownDeveloperName(item.Key, item.Value))
-            .OrderByDescending(item => item.NormalizedName.Length)
-            .ToList();
+        return items.Count > 0 ? string.Join(",", items) : Galgame.DefaultString;
     }
 
-    private static KnownDeveloperName? FindKnownNameAt(string value, int index)
+    internal static bool ContainsSeparator(string? value) =>
+        !string.IsNullOrWhiteSpace(value) && value.Normalize(NormalizationForm.FormKC).IndexOfAny(Separators) >= 0;
+
+    private static IReadOnlyDictionary<char, IReadOnlyList<KnownDeveloperName>> BuildSeparatorKnownNames()
     {
-        foreach (KnownDeveloperName candidate in _knownNames!)
+        Dictionary<char, List<KnownDeveloperName>> buckets = new();
+        foreach (KeyValuePair<string, Producer?> item in ProducerDataHelper.NormalizedNames)
+        {
+            // 仅内部含分隔符的公司名才可能被 IndexOfAny 错误拆分，其余名称可切分后直接 O(1) 查表。
+            if (item.Key.IndexOfAny(Separators) < 0) continue;
+
+            var keyChar = char.ToUpperInvariant(item.Key[0]);
+            if (!buckets.TryGetValue(keyChar, out List<KnownDeveloperName>? bucket))
+            {
+                bucket = [];
+                buckets[keyChar] = bucket;
+            }
+            bucket.Add(new KnownDeveloperName(item.Key, item.Value));
+        }
+
+        return buckets.ToDictionary(
+            pair => pair.Key,
+            pair => (IReadOnlyList<KnownDeveloperName>)pair.Value
+                .OrderByDescending(item => item.NormalizedName.Length)
+                .ToList());
+    }
+
+    private static (string Normalized, int[] OrigStarts, int[] OrigEnds) NormalizeWithOriginalBounds(string value)
+    {
+        StringBuilder normalized = new(value.Length);
+        List<int> origStarts = new(value.Length);
+        List<int> origEnds = new(value.Length);
+        var index = 0;
+        while (index < value.Length)
+        {
+            var elemLength = StringInfo.GetNextTextElementLength(value, index);
+            var origEnd = index + elemLength;
+            var normElem = value.Substring(index, elemLength).Normalize(NormalizationForm.FormKC);
+            normalized.Append(normElem);
+            for (var i = 0; i < normElem.Length; i++)
+            {
+                origStarts.Add(index);
+                origEnds.Add(origEnd);
+            }
+            index = origEnd;
+        }
+
+        return (normalized.ToString(), origStarts.ToArray(), origEnds.ToArray());
+    }
+
+    private static string SliceOriginal(string value, int[] origStarts, int[] origEnds, int normStart, int normEnd)
+    {
+        if (normStart >= normEnd || normStart >= origStarts.Length) return string.Empty;
+        var origStart = origStarts[normStart];
+        var origEnd = origEnds[Math.Min(normEnd, origEnds.Length) - 1];
+        return value[origStart..origEnd];
+    }
+
+    private static KnownDeveloperName? FindSeparatorNameAt(string value, int index)
+    {
+        if (!SeparatorKnownNames.Value.TryGetValue(char.ToUpperInvariant(value[index]),
+                out IReadOnlyList<KnownDeveloperName>? candidates))
+            return null;
+
+        foreach (KnownDeveloperName candidate in candidates)
         {
             if (candidate.NormalizedName.Length > value.Length - index) continue;
             if (string.Compare(value, index, candidate.NormalizedName, 0, candidate.NormalizedName.Length,
                     StringComparison.OrdinalIgnoreCase) != 0)
                 continue;
 
-            int end = index + candidate.NormalizedName.Length;
-            int boundary = end;
+            var end = index + candidate.NormalizedName.Length;
+            var boundary = end;
             while (boundary < value.Length && char.IsWhiteSpace(value[boundary]))
                 boundary++;
             if (boundary < value.Length && !IsSeparator(value[boundary]))
