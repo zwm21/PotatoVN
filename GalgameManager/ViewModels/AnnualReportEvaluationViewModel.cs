@@ -10,8 +10,12 @@ public partial class AnnualReportEvaluationViewModel : AnnualReportSubPageViewMo
     [ObservableProperty] private ObservableCollection<AnnualReportMetricViewModel> _metrics = [];
     [ObservableProperty] private ObservableCollection<AnnualReportRatingViewModel> _ratings = [];
     [ObservableProperty] private ObservableCollection<AnnualReportStatusViewModel> _statuses = [];
-    [ObservableProperty] private ObservableCollection<AnnualReportGameViewModel> _ratedGames = [];
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasRatedGames))]
+    private ObservableCollection<AnnualReportGameViewModel> _ratedGames = [];
     [ObservableProperty] private string _metadataNote = string.Empty;
+
+    public bool HasRatedGames => RatedGames.Count > 0;
 
     protected override void ApplyResult(AnnualReportResult? result)
     {
