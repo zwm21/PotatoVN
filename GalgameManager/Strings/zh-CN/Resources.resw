@@ -5650,4 +5650,13 @@
   <data name="AnnualReportPage_ActiveDaysSummary" xml:space="preserve">
     <value>这一年，有 {0} 天留下游玩记录</value>
   </data>
+  <data name="AnnualReportPage_MonthlyDurationTitle.Text" xml:space="preserve">
+    <value>月度游玩时长</value>
+  </data>
+  <data name="AnnualReportPage_MonthChartHint.Text" xml:space="preserve">
+    <value>点击月份查看详情</value>
+  </data>
+  <data name="AnnualReportPage_MonthTopGameTitle.Text" xml:space="preserve">
+    <value>当月投入最多的作品</value>
+  </data>
 </root>

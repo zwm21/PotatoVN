@@ -62,40 +62,73 @@
                             Grid.Column="0"
                             Style="{StaticResource RhythmCardStyle}"
                             Padding="16">
-                        <ItemsControl ItemsSource="{x:Bind ViewModel.Months, Mode=OneWay}">
-                            <ItemsControl.ItemsPanel>
-                                <ItemsPanelTemplate>
-                                    <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Bottom"/>
-                                </ItemsPanelTemplate>
-                            </ItemsControl.ItemsPanel>
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate x:DataType="vm:AnnualReportMonthViewModel">
-                                    <Button Width="36"
-                                            Height="150"
-                                            Padding="0"
-                                            Background="Transparent"
-                                            BorderThickness="0"
-                                            CornerRadius="4"
-                                            Tapped="Month_Tapped"
-                                            AutomationProperties.Name="{x:Bind Label}"
-                                            ToolTipService.ToolTip="{x:Bind MinutesText}">
-                                        <StackPanel VerticalAlignment="Bottom" Spacing="6">
-                                            <Border Width="18"
-                                                    Height="{x:Bind BarHeight}"
-                                                    CornerRadius="2"
-                                                    HorizontalAlignment="Center"
-                                                    Background="{ThemeResource SystemControlForegroundAccentBrush}"
-                                                    Opacity="{x:Bind BarOpacity}"/>
-                                            <TextBlock Text="{x:Bind Month}"
-                                                       FontSize="11"
-                                                       HorizontalAlignment="Center"
-                                                       Style="{StaticResource CaptionTextBlockStyle}"
-                                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
-                                        </StackPanel>
-                                    </Button>
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
+                        <StackPanel Spacing="12">
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                                <TextBlock x:Uid="AnnualReportPage_MonthlyDurationTitle"
+                                           Style="{StaticResource BodyStrongTextBlockStyle}"
+                                           VerticalAlignment="Center"/>
+                                <TextBlock Grid.Column="1"
+                                           x:Uid="AnnualReportPage_MonthChartHint"
+                                           Style="{StaticResource CaptionTextBlockStyle}"
+                                           Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                           HorizontalAlignment="Right"
+                                           VerticalAlignment="Center"
+                                           TextWrapping="Wrap"/>
+                            </Grid>
+                            <ItemsControl ItemsSource="{x:Bind ViewModel.Months, Mode=OneWay}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Bottom"/>
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:AnnualReportMonthViewModel">
+                                        <Button Width="36"
+                                                Height="150"
+                                                Padding="0"
+                                                Background="Transparent"
+                                                BorderThickness="0"
+                                                CornerRadius="4"
+                                                Tapped="Month_Tapped"
+                                                AutomationProperties.Name="{x:Bind Label}"
+                                                ToolTipService.ToolTip="{x:Bind MinutesText}">
+                                            <Grid Width="20" Height="120">
+                                                <StackPanel VerticalAlignment="Bottom" Spacing="4">
+                                                    <Border Width="18"
+                                                            Height="{x:Bind BarHeight}"
+                                                            CornerRadius="2"
+                                                            HorizontalAlignment="Center"
+                                                            Background="{ThemeResource SystemControlForegroundAccentBrush}"
+                                                            Opacity="{x:Bind BarOpacity}"
+                                                            Visibility="{x:Bind IsActive, Mode=OneWay,
+                                                                        Converter={StaticResource BoolToVisibilityConverter}}"/>
+                                                    <Border Width="18"
+                                                            Height="{x:Bind BarHeight}"
+                                                            CornerRadius="2"
+                                                            HorizontalAlignment="Center"
+                                                            Background="{ThemeResource ControlStrokeColorDefaultBrush}"
+                                                            Visibility="{x:Bind IsActive, Mode=OneWay,
+                                                                        Converter={StaticResource BoolToVisibilityConverter},
+                                                                        ConverterParameter=True}"/>
+                                                    <TextBlock Text="{x:Bind Month}"
+                                                               FontSize="11"
+                                                               HorizontalAlignment="Center"
+                                                               Style="{StaticResource CaptionTextBlockStyle}"
+                                                               Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                                                    <Border Width="10"
+                                                            Height="2"
+                                                            CornerRadius="1"
+                                                            HorizontalAlignment="Center"
+                                                            Background="{ThemeResource SystemControlForegroundAccentBrush}"
+                                                            Visibility="{x:Bind IsSelected, Mode=OneWay,
+                                                                        Converter={StaticResource BoolToVisibilityConverter}}"/>
+                                                </StackPanel>
+                                            </Grid>
+                                        </Button>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
                     </Border>
 
                     <Border x:Name="MonthDetailCard"
@@ -150,7 +183,7 @@
                                     <StackPanel Grid.Column="1"
                                                 VerticalAlignment="Center"
                                                 Spacing="6">
-                                        <TextBlock x:Uid="AnnualReportPage_TopGameTitle"
+                                        <TextBlock x:Uid="AnnualReportPage_MonthTopGameTitle"
                                                    Style="{StaticResource CaptionTextBlockStyle}"
                                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
                                         <Button Command="{x:Bind ViewModel.OpenSelectedTopGameCommand}"
@@ -194,7 +227,7 @@
                                     <StackPanel Spacing="4">
                                         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                                             <TextBlock Grid.Column="0"
-                                                       Text="{x:Bind Quarter}"
+                                                       Text="{x:Bind QuarterLabel}"
                                                        Style="{StaticResource BodyTextBlockStyle}"
                                                        FontWeight="SemiBold"/>
                                             <TextBlock Grid.Column="1"

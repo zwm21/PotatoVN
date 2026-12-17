@@ -16,6 +16,7 @@ public sealed partial class AnnualReportMonthViewModel(ReportMonthStat stat, IAn
 {
     public ReportMonthStat Stat { get; } = stat;
     public int Month => Stat.Month;
+    public bool IsActive => Stat.Minutes > 0;
     public string Label => new DateTime(2000, Month, 1).ToString("MMMM", System.Globalization.CultureInfo.CurrentCulture);
     public string MinutesText => AnnualReportSubPageViewModelBase.FormatMinutes(Stat.Minutes);
     public string GameCountText => "AnnualReportPage_GamesCount".GetLocalized(Stat.GameCount);
@@ -34,7 +35,10 @@ public sealed partial class AnnualReportMonthViewModel(ReportMonthStat stat, IAn
     }
 }
 
-public sealed record AnnualReportQuarterViewModel(int Quarter, string MinutesText, string GameCountText, double BarValue);
+public sealed record AnnualReportQuarterViewModel(int Quarter, string MinutesText, string GameCountText, double BarValue)
+{
+    public string QuarterLabel => $"Q{Quarter}";
+}
 
 public sealed partial class AnnualReportTagViewModel(ReportTagStat stat, IAnnualReportPageNavigator navigator) : ObservableObject
 {

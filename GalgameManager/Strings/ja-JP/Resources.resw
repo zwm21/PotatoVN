@@ -4951,4 +4951,13 @@
   <data name="AnnualReportPage_ActiveDaysSummary" xml:space="preserve">
     <value>この年には {0} 日、プレイの記録が残りました</value>
   </data>
+  <data name="AnnualReportPage_MonthlyDurationTitle.Text" xml:space="preserve">
+    <value>月間プレイ時間</value>
+  </data>
+  <data name="AnnualReportPage_MonthChartHint.Text" xml:space="preserve">
+    <value>月を選択して詳細を表示</value>
+  </data>
+  <data name="AnnualReportPage_MonthTopGameTitle.Text" xml:space="preserve">
+    <value>今月最もプレイした作品</value>
+  </data>
 </root>

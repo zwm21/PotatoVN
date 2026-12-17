@@ -5018,4 +5018,13 @@ Open the log folder now?</value>
   <data name="AnnualReportPage_ActiveDaysSummary" xml:space="preserve">
     <value>You played on {0} days this year</value>
   </data>
+  <data name="AnnualReportPage_MonthlyDurationTitle.Text" xml:space="preserve">
+    <value>Monthly play time</value>
+  </data>
+  <data name="AnnualReportPage_MonthChartHint.Text" xml:space="preserve">
+    <value>Select a month to inspect</value>
+  </data>
+  <data name="AnnualReportPage_MonthTopGameTitle.Text" xml:space="preserve">
+    <value>Most played this month</value>
+  </data>
 </root>
