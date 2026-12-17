@@ -31,18 +31,22 @@
                   Visibility="{x:Bind ViewModel.ShowWordCloud, Mode=OneWay,
                                       Converter={StaticResource BoolToVisibilityConverter},
                                       ConverterParameter=True}">
-                <Grid RowDefinitions="Auto,Auto,*"
+                <Grid RowDefinitions="Auto,*"
                       RowSpacing="12">
-                    <TextBlock x:Uid="AnnualReportPage_TasteTitle"
-                               Style="{StaticResource SubtitleTextBlockStyle}"
-                               VerticalAlignment="Center"/>
-                    <TextBlock Grid.Row="1"
-                               Text="{x:Bind ViewModel.MetadataNote, Mode=OneWay}"
-                               Style="{StaticResource CaptionTextBlockStyle}"
-                               Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                               TextWrapping="Wrap"/>
+                    <Grid ColumnDefinitions="Auto,*"
+                          ColumnSpacing="16">
+                        <TextBlock x:Uid="AnnualReportPage_TasteTitle"
+                                   Style="{StaticResource SubtitleTextBlockStyle}"
+                                   VerticalAlignment="Center"/>
+                        <TextBlock Grid.Column="1"
+                                   Text="{x:Bind ViewModel.MetadataNote, Mode=OneWay}"
+                                   Style="{StaticResource CaptionTextBlockStyle}"
+                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                   VerticalAlignment="Center"
+                                   TextWrapping="Wrap"/>
+                    </Grid>
 
-                    <Border Grid.Row="2"
+                    <Border Grid.Row="1"
                             Style="{StaticResource TasteCardStyle}"
                             Padding="16">
                         <Grid RowDefinitions="Auto,*" RowSpacing="12">
