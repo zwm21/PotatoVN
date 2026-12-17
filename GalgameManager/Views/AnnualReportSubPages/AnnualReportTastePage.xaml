@@ -13,6 +13,12 @@
 
     <Page.Resources>
         <converter:BoolToVisibilityConverter x:Key="BoolToVisibilityConverter"/>
+        <Style x:Key="TasteCardStyle" TargetType="Border">
+            <Setter Property="Background" Value="{ThemeResource CardBackgroundFillColorDefaultBrush}"/>
+            <Setter Property="BorderBrush" Value="{ThemeResource CardStrokeColorDefaultBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="5"/>
+        </Style>
     </Page.Resources>
 
     <Grid>
@@ -20,7 +26,7 @@
                                   IsEmpty="{x:Bind ViewModel.IsEmpty, Mode=OneWay}">
         <local:AnnualReportStatePanel.Content>
             <Grid>
-            <Grid Padding="16"
+            <Grid Padding="20"
                   Visibility="{x:Bind ViewModel.ShowWordCloud, Mode=OneWay,
                                       Converter={StaticResource BoolToVisibilityConverter},
                                       ConverterParameter=True}">
@@ -39,77 +45,67 @@
                     <TextBlock Grid.Row="1"
                                Text="{x:Bind ViewModel.MetadataNote, Mode=OneWay}"
                                Style="{StaticResource CaptionTextBlockStyle}"
+                               Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                                TextWrapping="Wrap"/>
 
-                    <ScrollViewer Grid.Row="2"
-                                  HorizontalScrollBarVisibility="Disabled"
-                                  VerticalScrollBarVisibility="Auto">
-                        <StackPanel Spacing="16">
-                            <ItemsControl ItemsSource="{x:Bind ViewModel.Tags, Mode=OneWay}">
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate x:DataType="vm:AnnualReportTagViewModel">
-                                        <Button Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-                                                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-                                                BorderThickness="1"
-                                                CornerRadius="8"
-                                                Padding="12"
-                                                Margin="0,0,0,8"
-                                                HorizontalContentAlignment="Stretch"
-                                                Command="{x:Bind ShowWorksCommand}"
-                                                AutomationProperties.Name="{x:Bind Name}">
-                                            <StackPanel Spacing="6">
-                                                <Grid ColumnDefinitions="*,Auto">
-                                                    <TextBlock Text="{x:Bind Name}"
-                                                               Style="{StaticResource SubtitleTextBlockStyle}"/>
-                                                    <TextBlock Grid.Column="1"
-                                                               Text="{x:Bind GameCountText}"
-                                                               Style="{StaticResource CaptionTextBlockStyle}"/>
-                                                </Grid>
-                                                <ProgressBar Minimum="0"
-                                                             Maximum="100"
-                                                             Value="{x:Bind BarValue}"/>
-                                                <TextBlock Text="{x:Bind MinutesText}"
-                                                           Style="{StaticResource CaptionTextBlockStyle}"/>
-                                            </StackPanel>
-                                        </Button>
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
-
+                    <Border Grid.Row="2"
+                            Style="{StaticResource TasteCardStyle}"
+                            Padding="16">
+                        <Grid RowDefinitions="Auto,*" RowSpacing="12">
                             <TextBlock Text="{x:Bind ViewModel.UntaggedText, Mode=OneWay}"
-                                       Style="{StaticResource CaptionTextBlockStyle}"/>
-
-                            <StackPanel Visibility="{x:Bind ViewModel.HasTagPairs, Mode=OneWay,
-                                                           Converter={StaticResource BoolToVisibilityConverter}}"
-                                        Spacing="8">
-                                <TextBlock x:Uid="AnnualReportPage_TagPairsTitle"
-                                           Style="{StaticResource SubtitleTextBlockStyle}"/>
-                                <ItemsControl ItemsSource="{x:Bind ViewModel.TagPairs, Mode=OneWay}">
+                                       Style="{StaticResource CaptionTextBlockStyle}"
+                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                            <ScrollViewer Grid.Row="1"
+                                          VerticalScrollBarVisibility="Auto"
+                                          HorizontalScrollBarVisibility="Disabled">
+                                <ItemsControl ItemsSource="{x:Bind ViewModel.Tags, Mode=OneWay}">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <ItemsWrapGrid Orientation="Horizontal"
+                                                           ItemWidth="240"
+                                                           ItemHeight="64"/>
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
                                     <ItemsControl.ItemTemplate>
-                                        <DataTemplate x:DataType="vm:AnnualReportTagPairViewModel">
-                                            <Border Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                                        <DataTemplate x:DataType="vm:AnnualReportTagViewModel">
+                                            <Button Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
                                                     BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
                                                     BorderThickness="1"
-                                                    CornerRadius="8"
-                                                    Padding="10"
-                                                    Margin="0,0,0,6">
-                                                <Grid ColumnDefinitions="*,Auto">
-                                                    <StackPanel>
-                                                        <TextBlock Text="{x:Bind TagA}"/>
-                                                        <TextBlock Text="{x:Bind TagB}"
-                                                                   Margin="0,4,0,0"/>
-                                                    </StackPanel>
-                                                    <TextBlock Grid.Column="1"
-                                                               Text="{x:Bind GameCountText}"
-                                                               Style="{StaticResource CaptionTextBlockStyle}"/>
-                                                </Grid>
-                                            </Border>
+                                                    CornerRadius="5"
+                                                    Padding="8,6"
+                                                    Margin="4"
+                                                    HorizontalContentAlignment="Stretch"
+                                                    Command="{x:Bind ShowWorksCommand}"
+                                                    AutomationProperties.Name="{x:Bind Name}">
+                                                <StackPanel Spacing="2">
+                                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                                        <TextBlock Grid.Column="0"
+                                                                   Text="{x:Bind Name}"
+                                                                   Style="{StaticResource BodyTextBlockStyle}"
+                                                                   FontWeight="SemiBold"
+                                                                   MaxLines="1"
+                                                                   TextTrimming="CharacterEllipsis"/>
+                                                        <TextBlock Grid.Column="1"
+                                                                   Text="{x:Bind GameCountText}"
+                                                                   Style="{StaticResource CaptionTextBlockStyle}"
+                                                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                                                   VerticalAlignment="Center"/>
+                                                    </Grid>
+                                                    <TextBlock Text="{x:Bind MinutesText}"
+                                                               Style="{StaticResource CaptionTextBlockStyle}"
+                                                               Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                                                    <ProgressBar Minimum="0"
+                                                                 Maximum="100"
+                                                                 Value="{x:Bind BarValue}"
+                                                                 Height="2"/>
+                                                </StackPanel>
+                                            </Button>
                                         </DataTemplate>
                                     </ItemsControl.ItemTemplate>
                                 </ItemsControl>
-                            </StackPanel>
-                        </StackPanel>
-                    </ScrollViewer>
+                            </ScrollViewer>
+                        </Grid>
+                    </Border>
                 </Grid>
             </Grid>
 

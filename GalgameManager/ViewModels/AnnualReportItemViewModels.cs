@@ -63,8 +63,6 @@ public sealed partial class AnnualReportTagViewModel(ReportTagStat stat, IAnnual
     }
 }
 
-public sealed record AnnualReportTagPairViewModel(string TagA, string TagB, string GameCountText);
-
 public sealed partial class AnnualReportProductionItemViewModel(
     ReportProductionStat stat,
     AnnualReportSelection selection,

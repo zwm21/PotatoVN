@@ -4875,9 +4875,7 @@ Open the log folder now?</value>
   <data name="AnnualReportPage_CurrentMetadataNote" xml:space="preserve">
     <value>These charts use current tags, ratings, status and production data to look back on the selected year; they are not historical snapshots.</value>
   </data>
-  <data name="AnnualReportPage_TagPairsTitle.Text" xml:space="preserve">
-    <value>Common tag combinations</value>
-  </data>
+
   <data name="AnnualReportPage_UntaggedGames" xml:space="preserve">
     <value>Games without tags: {0}</value>
   </data>

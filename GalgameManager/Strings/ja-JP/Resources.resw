@@ -4808,9 +4808,7 @@
   <data name="AnnualReportPage_CurrentMetadataNote" xml:space="preserve">
     <value>以下の内容は現在のタグ・評価・状態・制作情報で選択年を振り返ったもので、過去のスナップショットではありません。</value>
   </data>
-  <data name="AnnualReportPage_TagPairsTitle.Text" xml:space="preserve">
-    <value>よくあるタグの組み合わせ</value>
-  </data>
+
   <data name="AnnualReportPage_UntaggedGames" xml:space="preserve">
     <value>タグ未設定：{0}本</value>
   </data>

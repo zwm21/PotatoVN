@@ -5504,9 +5504,7 @@
   <data name="AnnualReportPage_CurrentMetadataNote" xml:space="preserve">
     <value>以下内容以当前标签、评分、状态和制作信息回看所选年份，不代表历史快照。</value>
   </data>
-  <data name="AnnualReportPage_TagPairsTitle.Text" xml:space="preserve">
-    <value>常见标签组合</value>
-  </data>
+
   <data name="AnnualReportPage_UntaggedGames" xml:space="preserve">
     <value>未标注标签：{0} 部</value>
   </data>

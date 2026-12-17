@@ -22,8 +22,6 @@ namespace GalgameManager.ViewModels;
 public partial class AnnualReportTasteViewModel : AnnualReportSubPageViewModelBase
 {
     [ObservableProperty] private ObservableCollection<AnnualReportTagViewModel> _tags = [];
-    [ObservableProperty] private ObservableCollection<AnnualReportTagPairViewModel> _tagPairs = [];
-    [ObservableProperty] private bool _hasTagPairs;
     [ObservableProperty] private string _untaggedText = string.Empty;
     [ObservableProperty] private string _metadataNote = string.Empty;
     [ObservableProperty] private bool _showWordCloud = true;
@@ -65,8 +63,6 @@ public partial class AnnualReportTasteViewModel : AnnualReportSubPageViewModelBa
     {
         base.ApplyResult(result);
         Tags = new ObservableCollection<AnnualReportTagViewModel>();
-        TagPairs = new ObservableCollection<AnnualReportTagPairViewModel>();
-        HasTagPairs = false;
         UntaggedText = string.Empty;
         MetadataNote = "AnnualReportPage_CurrentMetadataNote".GetLocalized();
         WordCloudEmptyText = "AnnualReportPage_WordCloudEmpty".GetLocalized();
@@ -84,16 +80,7 @@ public partial class AnnualReportTasteViewModel : AnnualReportSubPageViewModelBa
             });
         }
 
-        foreach (ReportTagPairStat pair in result.Taste.TagPairs.Take(12))
-        {
-            TagPairs.Add(new AnnualReportTagPairViewModel(
-                pair.TagA,
-                pair.TagB,
-                "AnnualReportPage_GamesCount".GetLocalized(pair.GameCount)));
-        }
-
         UntaggedText = "AnnualReportPage_UntaggedGames".GetLocalized(result.Taste.UntaggedGameCount);
-        HasTagPairs = TagPairs.Count > 0;
         HasWordCloudData = Tags.Count > 0;
         ScheduleWordCloudGeneration();
     }
