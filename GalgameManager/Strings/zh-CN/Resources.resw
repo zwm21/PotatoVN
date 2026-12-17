@@ -5421,12 +5421,6 @@
     <value>统计年份</value>
   </data>
 
-  <data name="AnnualReportPage_OverviewTitle.Text" xml:space="preserve">
-    <value>年度总览</value>
-  </data>
-  <data name="AnnualReportPage_YearSummary" xml:space="preserve">
-    <value>{0} 年</value>
-  </data>
   <data name="AnnualReportPage_TotalPlayTime" xml:space="preserve">
     <value>总游玩时长</value>
   </data>
@@ -5652,5 +5646,8 @@
   </data>
   <data name="ProducerPage_NoMatchingInfo" xml:space="preserve">
     <value>未在随包资料中找到唯一匹配的制作公司；以下显示分类本身的信息和相关游戏。</value>
+  </data>
+  <data name="AnnualReportPage_ActiveDaysSummary" xml:space="preserve">
+    <value>这一年，有 {0} 天留下游玩记录</value>
   </data>
 </root>

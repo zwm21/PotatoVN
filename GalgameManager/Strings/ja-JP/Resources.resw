@@ -4722,12 +4722,6 @@
     <value>集計年</value>
   </data>
 
-  <data name="AnnualReportPage_OverviewTitle.Text" xml:space="preserve">
-    <value>年間概要</value>
-  </data>
-  <data name="AnnualReportPage_YearSummary" xml:space="preserve">
-    <value>{0}年</value>
-  </data>
   <data name="AnnualReportPage_TotalPlayTime" xml:space="preserve">
     <value>総プレイ時間</value>
   </data>
@@ -4953,5 +4947,8 @@
   </data>
   <data name="ProducerPage_NoMatchingInfo" xml:space="preserve">
     <value>同梱データに一意に一致する制作会社が見つかりませんでした。分類自体の情報と関連ゲームを表示します。</value>
+  </data>
+  <data name="AnnualReportPage_ActiveDaysSummary" xml:space="preserve">
+    <value>この年には {0} 日、プレイの記録が残りました</value>
   </data>
 </root>

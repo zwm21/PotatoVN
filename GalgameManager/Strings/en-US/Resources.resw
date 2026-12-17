@@ -4789,12 +4789,6 @@ Open the log folder now?</value>
     <value>Year</value>
   </data>
 
-  <data name="AnnualReportPage_OverviewTitle.Text" xml:space="preserve">
-    <value>Annual overview</value>
-  </data>
-  <data name="AnnualReportPage_YearSummary" xml:space="preserve">
-    <value>{0}</value>
-  </data>
   <data name="AnnualReportPage_TotalPlayTime" xml:space="preserve">
     <value>Total play time</value>
   </data>
@@ -5020,5 +5014,8 @@ Open the log folder now?</value>
   </data>
   <data name="ProducerPage_NoMatchingInfo" xml:space="preserve">
     <value>No unique matching production company was found in the bundled data. The category information and related games are shown below.</value>
+  </data>
+  <data name="AnnualReportPage_ActiveDaysSummary" xml:space="preserve">
+    <value>You played on {0} days this year</value>
   </data>
 </root>
