@@ -735,7 +735,6 @@
                                     <local:SettingToggleSwitch x:Uid="SettingsPage_Notification_Pvn"
                                                                IsOn="{x:Bind ViewModel.EventPvnSync, Mode=TwoWay}"/>
                                     <local:SettingToggleSwitch x:Uid="SettingsPage_Notification_Pvn_Empty"
-                                                               Margin="{ThemeResource SmallTopMargin}"
                                                                Visibility="{x:Bind ViewModel.EventPvnSync, Mode=OneWay}"
                                                                IsOn="{x:Bind ViewModel.EventPvnSyncEmpty, Mode=TwoWay}"/>
                                 </StackPanel>
