@@ -23,10 +23,18 @@ public sealed partial class AnnualReportMonthViewModel(ReportMonthStat stat, IAn
     public AnnualReportGameViewModel? TopGame { get; init; }
     public bool HasTopGame => TopGame is not null;
     public string TopGameName => TopGame?.Game.Name ?? string.Empty;
+    public Action<AnnualReportMonthViewModel>? SelectMonthCallback { get; init; }
     [ObservableProperty] private double _barValue;
     [ObservableProperty] private double _barHeight;
-    [ObservableProperty][NotifyPropertyChangedFor(nameof(BarOpacity))] private bool _isSelected;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(BarOpacity))]
+    [NotifyPropertyChangedFor(nameof(SelectedIndicatorOpacity))]
+    private bool _isSelected;
     public double BarOpacity => Stat.Minutes <= 0 ? 0.16 : IsSelected ? 1 : 0.55;
+    public double SelectedIndicatorOpacity => IsSelected ? 1 : 0;
+
+    [RelayCommand]
+    private void Select() => SelectMonthCallback?.Invoke(this);
 
     [RelayCommand]
     private void ShowWorks()

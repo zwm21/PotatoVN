@@ -49,8 +49,9 @@ public partial class AnnualReportRhythmViewModel : AnnualReportSubPageViewModelB
                 TopGame = month.TopGame is null
                     ? null
                     : new AnnualReportGameViewModel(month.TopGame, Context.Navigator),
+                SelectMonthCallback = OnMonthSelected,
                 BarValue = maxMinutes > 0 ? (double)month.Minutes / maxMinutes * 100 : 0,
-                BarHeight = month.Minutes <= 0 ? 4 : 12 + 76 * (double)month.Minutes / maxMinutes
+                BarHeight = month.Minutes <= 0 ? 4 : 16 + 124 * (double)month.Minutes / maxMinutes
             };
             Months.Add(item);
         }
@@ -78,6 +79,8 @@ public partial class AnnualReportRhythmViewModel : AnnualReportSubPageViewModelB
         if (value is not null)
             value.IsSelected = true;
     }
+
+    private void OnMonthSelected(AnnualReportMonthViewModel month) => SelectedMonth = month;
 
     [RelayCommand]
     private void OpenSelectedTopGame() => SelectedMonth?.TopGame?.OpenCommand.Execute(null);

@@ -36,6 +36,7 @@
                                 <Setter Target="RhythmRoot.Padding" Value="12"/>
                                 <Setter Target="RhythmRoot.RowSpacing" Value="8"/>
                                 <Setter Target="MonthCard.Padding" Value="12"/>
+                                <Setter Target="MonthChartHeader.Visibility" Value="Collapsed"/>
                                 <Setter Target="MonthDetailCard.Padding" Value="12"/>
                                 <Setter Target="SelectedCover.Height" Value="84"/>
                             </VisualState.Setters>
@@ -48,6 +49,7 @@
                                 <Setter Target="RhythmRoot.Padding" Value="20"/>
                                 <Setter Target="RhythmRoot.RowSpacing" Value="12"/>
                                 <Setter Target="MonthCard.Padding" Value="16"/>
+                                <Setter Target="MonthChartHeader.Visibility" Value="Visible"/>
                                 <Setter Target="MonthDetailCard.Padding" Value="16"/>
                                 <Setter Target="SelectedCover.Height" Value="108"/>
                             </VisualState.Setters>
@@ -63,7 +65,9 @@
                             Style="{StaticResource RhythmCardStyle}"
                             Padding="16">
                         <StackPanel Spacing="12">
-                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                            <Grid x:Name="MonthChartHeader"
+                                  ColumnDefinitions="*,Auto"
+                                  ColumnSpacing="12">
                                 <TextBlock x:Uid="AnnualReportPage_MonthlyDurationTitle"
                                            Style="{StaticResource BodyStrongTextBlockStyle}"
                                            VerticalAlignment="Center"/>
@@ -84,15 +88,15 @@
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate x:DataType="vm:AnnualReportMonthViewModel">
                                         <Button Width="36"
-                                                Height="150"
+                                                Height="190"
                                                 Padding="0"
                                                 Background="Transparent"
                                                 BorderThickness="0"
                                                 CornerRadius="4"
-                                                Tapped="Month_Tapped"
+                                                Command="{x:Bind SelectCommand}"
                                                 AutomationProperties.Name="{x:Bind Label}"
                                                 ToolTipService.ToolTip="{x:Bind MinutesText}">
-                                            <Grid Width="20" Height="120">
+                                            <Grid Width="20" Height="170">
                                                 <StackPanel VerticalAlignment="Bottom" Spacing="4">
                                                     <Border Width="18"
                                                             Height="{x:Bind BarHeight}"
@@ -120,8 +124,7 @@
                                                             CornerRadius="1"
                                                             HorizontalAlignment="Center"
                                                             Background="{ThemeResource SystemControlForegroundAccentBrush}"
-                                                            Visibility="{x:Bind IsSelected, Mode=OneWay,
-                                                                        Converter={StaticResource BoolToVisibilityConverter}}"/>
+                                                            Opacity="{x:Bind SelectedIndicatorOpacity, Mode=OneWay}"/>
                                                 </StackPanel>
                                             </Grid>
                                         </Button>
