@@ -764,19 +764,18 @@
                             </control:Panel>
                             <!-- 完整备份（UserData + Settings 整包） -->
                             <control:Panel>
-                                <control:Setting x:Uid="SettingsPage_Other_FullBackup">
-                                    <Button x:Uid="SettingsPage_Other_FullBackup_Button"
-                                            MinWidth="{StaticResource ButtonMinWidth}"
-                                            Command="{x:Bind ViewModel.FullBackupCommand}"/>
-                                </control:Setting>
-                            </control:Panel>
-                            <!-- 恢复完整备份 -->
-                            <control:Panel>
-                                <control:Setting x:Uid="SettingsPage_Other_FullRestore">
-                                    <Button x:Uid="SettingsPage_Other_FullRestore_Button"
-                                            MinWidth="{StaticResource ButtonMinWidth}"
-                                            Command="{x:Bind ViewModel.FullRestoreCommand}"/>
-                                </control:Setting>
+                                <StackPanel Style="{StaticResource SettingStackPanelStyle}">
+                                    <control:Setting x:Uid="SettingsPage_Other_FullBackup">
+                                        <Button x:Uid="SettingsPage_Other_FullBackup_Button"
+                                                MinWidth="{StaticResource ButtonMinWidth}"
+                                                Command="{x:Bind ViewModel.FullBackupCommand}"/>
+                                    </control:Setting>
+                                    <control:Setting x:Uid="SettingsPage_Other_FullRestore">
+                                        <Button x:Uid="SettingsPage_Other_FullRestore_Button"
+                                                MinWidth="{StaticResource ButtonMinWidth}"
+                                                Command="{x:Bind ViewModel.FullRestoreCommand}"/>
+                                    </control:Setting>
+                                </StackPanel>
                             </control:Panel>
                             <!-- 优化内存占用 -->
                             <control:Panel>
@@ -790,39 +789,37 @@
                             </control:Panel>
                             <!-- 添加插件：无插件时侧边栏插件页签隐藏，这里是始终可达的安装入口 -->
                             <control:Panel>
-                                <control:Setting x:Uid="SettingsPage_Other_AddPlugin">
-                                    <StackPanel Orientation="Horizontal" Spacing="8">
-                                        <Button x:Uid="SettingsPage_Other_AddPluginStore"
-                                                MinWidth="{StaticResource ButtonMinWidth}"
-                                                Command="{x:Bind ViewModel.AddPluginFromStoreCommand}"/>
-                                        <Button x:Uid="SettingsPage_Other_AddPluginZip"
-                                                MinWidth="{StaticResource ButtonMinWidth}"
-                                                Command="{x:Bind ViewModel.AddPluginFromLocalZipCommand}"/>
-                                    </StackPanel>
-                                </control:Setting>
-                            </control:Panel>
-                            <!-- 始终显示插件页签 -->
-                            <control:Panel>
-                                <local:SettingToggleSwitch x:Uid="SettingsPage_Other_PluginTabAlwaysVisible"
-                                                           IsOn="{x:Bind ViewModel.PluginTabAlwaysVisible, Mode=TwoWay}"/>
+                                <StackPanel Style="{StaticResource SettingStackPanelStyle}">
+                                    <control:Setting x:Uid="SettingsPage_Other_AddPlugin">
+                                        <StackPanel Orientation="Horizontal" Spacing="8">
+                                            <Button x:Uid="SettingsPage_Other_AddPluginStore"
+                                                    MinWidth="{StaticResource ButtonMinWidth}"
+                                                    Command="{x:Bind ViewModel.AddPluginFromStoreCommand}"/>
+                                            <Button x:Uid="SettingsPage_Other_AddPluginZip"
+                                                    MinWidth="{StaticResource ButtonMinWidth}"
+                                                    Command="{x:Bind ViewModel.AddPluginFromLocalZipCommand}"/>
+                                        </StackPanel>
+                                    </control:Setting>
+                                    <local:SettingToggleSwitch x:Uid="SettingsPage_Other_PluginTabAlwaysVisible"
+                                                               IsOn="{x:Bind ViewModel.PluginTabAlwaysVisible, Mode=TwoWay}"/>
+                                </StackPanel>
                             </control:Panel>
                             <!-- 开发者模式 -->
                             <control:Panel>
-                                <RelativePanel HorizontalAlignment="Stretch">
-                                    <StackPanel Orientation="Vertical">
-                                        <HyperlinkButton x:Uid="SettingsPage_Other_DevelopmentMode" Padding="0"/>
-                                        <TextBlock x:Uid="SettingsPage_Other_DevelopmentMode_Description"
-                                                   FontSize="12" Opacity="0.6" />
-                                    </StackPanel>
-                                    <ToggleSwitch IsOn="{x:Bind ViewModel.DevelopmentMode, Mode=TwoWay}"
-                                                  Margin="0,0,-80,0"
-                                                  RelativePanel.AlignRightWithPanel="True" />
-                                </RelativePanel>
-                            </control:Panel>
-                            <!-- 显示控制台页签 -->
-                            <control:Panel>
-                                <local:SettingToggleSwitch x:Uid="SettingsPage_Other_ConsoleTabVisible"
-                                                           IsOn="{x:Bind ViewModel.ConsoleTabVisible, Mode=TwoWay}" />
+                                <StackPanel Style="{StaticResource SettingStackPanelStyle}">
+                                    <RelativePanel HorizontalAlignment="Stretch">
+                                        <StackPanel Orientation="Vertical">
+                                            <HyperlinkButton x:Uid="SettingsPage_Other_DevelopmentMode" Padding="0"/>
+                                            <TextBlock x:Uid="SettingsPage_Other_DevelopmentMode_Description"
+                                                       FontSize="12" Opacity="0.6" />
+                                        </StackPanel>
+                                        <ToggleSwitch IsOn="{x:Bind ViewModel.DevelopmentMode, Mode=TwoWay}"
+                                                      Margin="0,0,-80,0"
+                                                      RelativePanel.AlignRightWithPanel="True" />
+                                    </RelativePanel>
+                                    <local:SettingToggleSwitch x:Uid="SettingsPage_Other_ConsoleTabVisible"
+                                                               IsOn="{x:Bind ViewModel.ConsoleTabVisible, Mode=TwoWay}" />
+                                </StackPanel>
                             </control:Panel>
                         </StackPanel>
                     </control:SettingExpander.SettingContent>
