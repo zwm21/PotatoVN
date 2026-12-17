@@ -10,13 +10,18 @@ namespace GalgameManager.ViewModels;
 public partial class AnnualReportWorksViewModel : AnnualReportSubPageViewModelBase
 {
     [ObservableProperty] private string _searchText = string.Empty;
-    [ObservableProperty] private ObservableCollection<AnnualReportGameViewModel> _games = [];
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasResults))]
+    private ObservableCollection<AnnualReportGameViewModel> _games = [];
     [ObservableProperty] private ObservableCollection<AnnualReportDurationBucketViewModel> _buckets = [];
     [ObservableProperty] private string _filterSummary = string.Empty;
     [ObservableProperty] private bool _hasFilter;
     [ObservableProperty] private bool _showRanking;
     [ObservableProperty] private string _topThreeShareText = string.Empty;
+    [ObservableProperty] private string _topThreeShareValue = "—";
     [ObservableProperty] private string _resultCountText = string.Empty;
+
+    public bool HasResults => Games.Count > 0;
 
     private List<ReportGameStat> _allGames = [];
 
@@ -30,6 +35,9 @@ public partial class AnnualReportWorksViewModel : AnnualReportSubPageViewModelBa
         TopThreeShareText = result?.Works.TopThreeSharePercent is { } share
             ? "AnnualReportPage_TopThreeShareSummary".GetLocalized(FormatPercent(share))
             : string.Empty;
+        TopThreeShareValue = result?.Works.TopThreeSharePercent is { } percent
+            ? FormatPercent(percent)
+            : "—";
         if (result is not null)
         {
             int maxCount = result.Works.DurationBuckets.Max(bucket => bucket.GameCount);
