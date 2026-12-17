@@ -6,6 +6,7 @@
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:controls="using:Microsoft.UI.Xaml.Controls"
+    xmlns:control="using:GalgameManager.Views.Control"
     xmlns:local="using:GalgameManager.Views.Control"
     xmlns:vm="using:GalgameManager.ViewModels"
     xmlns:converter="using:GalgameManager.Helpers.Converter"
@@ -61,9 +62,7 @@
                                 <ItemsControl ItemsSource="{x:Bind ViewModel.Tags, Mode=OneWay}">
                                     <ItemsControl.ItemsPanel>
                                         <ItemsPanelTemplate>
-                                            <ItemsWrapGrid Orientation="Horizontal"
-                                                           ItemWidth="240"
-                                                           ItemHeight="64"/>
+                                            <control:TagWrapPanel Spacing="6"/>
                                         </ItemsPanelTemplate>
                                     </ItemsControl.ItemsPanel>
                                     <ItemsControl.ItemTemplate>
@@ -73,8 +72,9 @@
                                                     BorderThickness="1"
                                                     CornerRadius="5"
                                                     Padding="8,6"
-                                                    Margin="4"
-                                                    HorizontalContentAlignment="Stretch"
+                                                    HorizontalAlignment="Left"
+                                                    MaxWidth="360"
+                                                    HorizontalContentAlignment="Center"
                                                     Command="{x:Bind ShowWorksCommand}"
                                                     AutomationProperties.Name="{x:Bind Name}">
                                                 <StackPanel Spacing="2">
