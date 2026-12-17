@@ -5601,9 +5601,7 @@
   <data name="AnnualReportPage_WorksSearch.PlaceholderText" xml:space="preserve">
     <value>搜索作品</value>
   </data>
-  <data name="AnnualReportPage_WordCloudToggle.Header" xml:space="preserve">
-    <value>词云视图</value>
-  </data>
+
 
   <data name="AnnualReportPage_WordCloudEmpty" xml:space="preserve">
     <value>没有可显示的标签</value>
@@ -5656,5 +5654,8 @@
   </data>
   <data name="AnnualReportPage_MonthTopGameTitle.Text" xml:space="preserve">
     <value>当月投入最多的作品</value>
+  </data>
+  <data name="AnnualReportPage_WordCloudLabel.Text" xml:space="preserve">
+    <value>词云视图</value>
   </data>
 </root>

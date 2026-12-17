@@ -4902,9 +4902,7 @@
   <data name="AnnualReportPage_WorksSearch.PlaceholderText" xml:space="preserve">
     <value>作品を検索</value>
   </data>
-  <data name="AnnualReportPage_WordCloudToggle.Header" xml:space="preserve">
-    <value>ワードクラウド</value>
-  </data>
+
 
   <data name="AnnualReportPage_WordCloudEmpty" xml:space="preserve">
     <value>表示できるタグがありません</value>
@@ -4957,5 +4955,8 @@
   </data>
   <data name="AnnualReportPage_MonthTopGameTitle.Text" xml:space="preserve">
     <value>今月最もプレイした作品</value>
+  </data>
+  <data name="AnnualReportPage_WordCloudLabel.Text" xml:space="preserve">
+    <value>ワードクラウド</value>
   </data>
 </root>

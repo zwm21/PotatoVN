@@ -25,6 +25,8 @@ public partial class AnnualReportViewModel(
     [ObservableProperty] private Frame? _contentFrame;
     [ObservableProperty] private ICommand? _headerActionCommand;
     [ObservableProperty] private bool _hasHeaderAction;
+    [ObservableProperty] private bool _isWordCloudToggleVisible;
+    [ObservableProperty] private bool _isWordCloudView = true;
     [ObservableProperty] private Visibility _calculating = Visibility.Visible;
     [ObservableProperty] private Visibility _yearSelectorVisibility = Visibility.Collapsed;
     [ObservableProperty] private bool _isStatsLoading;
@@ -44,6 +46,8 @@ public partial class AnnualReportViewModel(
     private int _loadedYear;
     private bool _isInitializing;
     private bool _isNavigated;
+    private bool _syncingWordCloudToggle;
+    private Action<bool>? _wordCloudViewChanged;
 
     public void OnNavigatedTo(object parameter)
     {
@@ -56,6 +60,7 @@ public partial class AnnualReportViewModel(
         _isNavigated = false;
         _cancellation?.Cancel();
         SetHeaderAction(null);
+        ClearWordCloudToggle();
     }
 
     private async Task InitializeAsync()
@@ -179,12 +184,34 @@ public partial class AnnualReportViewModel(
         HasHeaderAction = command is not null;
     }
 
+    public void SetWordCloudToggle(bool isVisible, bool isOn, Action<bool> onChanged)
+    {
+        IsWordCloudToggleVisible = isVisible;
+        _wordCloudViewChanged = onChanged;
+        _syncingWordCloudToggle = true;
+        IsWordCloudView = isOn;
+        _syncingWordCloudToggle = false;
+    }
+
+    public void ClearWordCloudToggle()
+    {
+        IsWordCloudToggleVisible = false;
+        _wordCloudViewChanged = null;
+    }
+
+    partial void OnIsWordCloudViewChanged(bool value)
+    {
+        if (!_syncingWordCloudToggle)
+            _wordCloudViewChanged?.Invoke(value);
+    }
+
     private void NavigateToPage(int pageIndex, bool force = false)
     {
         if (ContentFrame is null || (!force && _currentPageIndex == pageIndex))
             return;
 
         SetHeaderAction(null);
+        ClearWordCloudToggle();
         Type pageType = pageIndex switch
         {
             0 => typeof(Views.AnnualReportSubPageHeatmap),

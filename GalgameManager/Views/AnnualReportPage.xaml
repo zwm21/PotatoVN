@@ -27,7 +27,7 @@
 
         <Grid Grid.Row="1"
               Visibility="{x:Bind ViewModel.YearSelectorVisibility, Mode=OneWay}"
-              Padding="12,8,12,4"
+              Padding="12,4,12,0"
               ColumnDefinitions="Auto,*,Auto"
               ColumnSpacing="8">
             <StackPanel Grid.Column="0"
@@ -47,17 +47,33 @@
                               Visibility="{x:Bind ViewModel.IsStatsLoading, Mode=OneWay,
                                                   Converter={StaticResource BoolToVisibilityConverter}}"/>
             </StackPanel>
-            <Button Grid.Column="2"
-                    x:Uid="AnnualReportPage_ShowTagList"
-                    Command="{x:Bind ViewModel.HeaderActionCommand, Mode=OneWay}"
-                    Visibility="{x:Bind ViewModel.HasHeaderAction, Mode=OneWay,
-                                        Converter={StaticResource BoolToVisibilityConverter}}"
-                    HorizontalAlignment="Right"
-                    VerticalAlignment="Center"
-                    MinHeight="28"
-                    Padding="8,4"
-                    Background="Transparent"
-                    BorderThickness="0"/>
+            <StackPanel Grid.Column="2"
+                        Orientation="Horizontal"
+                        Spacing="8"
+                        VerticalAlignment="Center">
+                <Button x:Uid="AnnualReportPage_ShowTagList"
+                        Command="{x:Bind ViewModel.HeaderActionCommand, Mode=OneWay}"
+                        Visibility="{x:Bind ViewModel.HasHeaderAction, Mode=OneWay,
+                                    Converter={StaticResource BoolToVisibilityConverter}}"
+                        VerticalAlignment="Center"
+                        MinHeight="28"
+                        Padding="8,4"
+                        Background="Transparent"
+                        BorderThickness="0"/>
+                <StackPanel Orientation="Horizontal"
+                            Spacing="6"
+                            VerticalAlignment="Center"
+                            Visibility="{x:Bind ViewModel.IsWordCloudToggleVisible, Mode=OneWay,
+                                        Converter={StaticResource BoolToVisibilityConverter}}">
+                    <TextBlock x:Uid="AnnualReportPage_WordCloudLabel"
+                               Style="{StaticResource BodyTextBlockStyle}"
+                               VerticalAlignment="Center"/>
+                    <ToggleSwitch IsOn="{x:Bind ViewModel.IsWordCloudView, Mode=TwoWay}"
+                                  MinWidth="0"
+                                  Width="40"
+                                  VerticalAlignment="Center"/>
+                </StackPanel>
+            </StackPanel>
         </Grid>
 
         <Grid Grid.Row="2">

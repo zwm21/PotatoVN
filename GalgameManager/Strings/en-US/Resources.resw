@@ -4969,9 +4969,7 @@ Open the log folder now?</value>
   <data name="AnnualReportPage_WorksSearch.PlaceholderText" xml:space="preserve">
     <value>Search games</value>
   </data>
-  <data name="AnnualReportPage_WordCloudToggle.Header" xml:space="preserve">
-    <value>Word cloud</value>
-  </data>
+
 
   <data name="AnnualReportPage_WordCloudEmpty" xml:space="preserve">
     <value>No tags available</value>
@@ -5024,5 +5022,8 @@ Open the log folder now?</value>
   </data>
   <data name="AnnualReportPage_MonthTopGameTitle.Text" xml:space="preserve">
     <value>Most played this month</value>
+  </data>
+  <data name="AnnualReportPage_WordCloudLabel.Text" xml:space="preserve">
+    <value>Word cloud</value>
   </data>
 </root>

@@ -42,7 +42,7 @@ public partial class AnnualReportTasteViewModel : AnnualReportSubPageViewModelBa
         base.OnNavigatedTo(parameter);
         InitializeTimers();
         _dataReady = true;
-        UpdateHeaderAction();
+        UpdateViewControls();
         ScheduleWordCloudGeneration();
     }
 
@@ -53,6 +53,7 @@ public partial class AnnualReportTasteViewModel : AnnualReportSubPageViewModelBa
         _wordCloudResizeTimer?.Stop();
         ClearWordCloud();
         Context?.Navigator.SetHeaderAction(null);
+        Context?.Navigator.ClearWordCloudToggle();
         base.OnNavigatedFrom();
     }
 
@@ -87,7 +88,7 @@ public partial class AnnualReportTasteViewModel : AnnualReportSubPageViewModelBa
 
     partial void OnShowWordCloudChanged(bool value)
     {
-        UpdateHeaderAction();
+        UpdateViewControls();
         ScheduleWordCloudGeneration();
     }
 
@@ -122,13 +123,24 @@ public partial class AnnualReportTasteViewModel : AnnualReportSubPageViewModelBa
         ScheduleWordCloudGeneration();
     }
 
-    private void UpdateHeaderAction()
+    private void UpdateViewControls()
     {
         if (!_dataReady || Context is null)
             return;
 
-        Context.Navigator.SetHeaderAction(ShowWordCloud ? ShowTagListCommand : null);
+        if (ShowWordCloud)
+        {
+            Context.Navigator.SetHeaderAction(ShowTagListCommand);
+            Context.Navigator.ClearWordCloudToggle();
+        }
+        else
+        {
+            Context.Navigator.SetHeaderAction(null);
+            Context.Navigator.SetWordCloudToggle(true, false, SetWordCloudView);
+        }
     }
+
+    private void SetWordCloudView(bool value) => ShowWordCloud = value;
 
     private void InitializeTimers()
     {
