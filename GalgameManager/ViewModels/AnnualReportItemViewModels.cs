@@ -10,6 +10,8 @@ namespace GalgameManager.ViewModels;
 
 public sealed record AnnualReportMetricViewModel(string Label, string Value, string Description);
 
+public sealed record AnnualReportMonthActivityViewModel(int Month, string MinutesText, double BarHeight, double BarOpacity);
+
 public sealed partial class AnnualReportMonthViewModel(ReportMonthStat stat, IAnnualReportPageNavigator navigator) : ObservableObject
 {
     public ReportMonthStat Stat { get; } = stat;

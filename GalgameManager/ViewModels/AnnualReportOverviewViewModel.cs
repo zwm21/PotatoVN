@@ -9,6 +9,7 @@ public partial class AnnualReportOverviewViewModel : AnnualReportSubPageViewMode
 {
     [ObservableProperty] private AnnualReportMetricViewModel _primaryMetric = new(string.Empty, string.Empty, string.Empty);
     [ObservableProperty] private ObservableCollection<AnnualReportMetricViewModel> _secondaryMetrics = [];
+    [ObservableProperty] private ObservableCollection<AnnualReportMonthActivityViewModel> _monthActivity = [];
     [ObservableProperty] private AnnualReportGameViewModel? _topGame;
     [ObservableProperty] private bool _hasTopGame;
     [ObservableProperty] private double _topGameSharePercent;
@@ -22,6 +23,7 @@ public partial class AnnualReportOverviewViewModel : AnnualReportSubPageViewMode
         base.ApplyResult(result);
         PrimaryMetric = new AnnualReportMetricViewModel(string.Empty, string.Empty, string.Empty);
         SecondaryMetrics = new ObservableCollection<AnnualReportMetricViewModel>();
+        MonthActivity = new ObservableCollection<AnnualReportMonthActivityViewModel>();
         TopGame = null;
         HasTopGame = false;
         TopGameSharePercent = 0;
@@ -49,6 +51,18 @@ public partial class AnnualReportOverviewViewModel : AnnualReportSubPageViewMode
             "AnnualReportPage_TopGameShare".GetLocalized(),
             overview.ShowTopGame ? FormatPercent(overview.TopGameSharePercent) : "—",
             string.Empty));
+
+        List<ReportMonthStat> months = result.Rhythm.Months.OrderBy(month => month.Month).ToList();
+        double maxMinutes = months.Count == 0 ? 0 : months.Max(month => month.Minutes);
+        foreach (ReportMonthStat month in months)
+        {
+            double barHeight = month.Minutes <= 0 ? 3 : 8 + 40 * month.Minutes / maxMinutes;
+            MonthActivity.Add(new AnnualReportMonthActivityViewModel(
+                month.Month,
+                FormatMinutes(month.Minutes),
+                barHeight,
+                month.Minutes > 0 ? 1 : 0.16));
+        }
 
         if (overview.ShowTopGame && overview.TopGame is not null)
         {
