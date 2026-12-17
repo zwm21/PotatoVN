@@ -64,8 +64,9 @@
                             Grid.Column="0"
                             Style="{StaticResource RhythmCardStyle}"
                             Padding="16">
-                        <StackPanel Spacing="12">
+                        <Grid RowDefinitions="Auto,*" RowSpacing="12">
                             <Grid x:Name="MonthChartHeader"
+                                  Grid.Row="0"
                                   ColumnDefinitions="*,Auto"
                                   ColumnSpacing="12">
                                 <TextBlock x:Uid="AnnualReportPage_MonthlyDurationTitle"
@@ -79,35 +80,37 @@
                                            VerticalAlignment="Center"
                                            TextWrapping="Wrap"/>
                             </Grid>
-                            <ItemsControl ItemsSource="{x:Bind ViewModel.Months, Mode=OneWay}">
-                                <ItemsControl.ItemsPanel>
-                                    <ItemsPanelTemplate>
-                                        <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Bottom"/>
-                                    </ItemsPanelTemplate>
-                                </ItemsControl.ItemsPanel>
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate x:DataType="vm:AnnualReportMonthViewModel">
-                                        <Button Width="36"
-                                                Height="190"
-                                                Padding="0"
-                                                Background="Transparent"
-                                                BorderThickness="0"
-                                                CornerRadius="4"
-                                                Command="{x:Bind SelectCommand}"
-                                                AutomationProperties.Name="{x:Bind Label}"
-                                                ToolTipService.ToolTip="{x:Bind MinutesText}">
-                                            <Grid Width="20" Height="170">
+                            <Grid x:Name="MonthChartHost"
+                                  Grid.Row="1"
+                                  SizeChanged="MonthChartHost_SizeChanged">
+                                <ItemsControl ItemsSource="{x:Bind ViewModel.Months, Mode=OneWay}">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Bottom"/>
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:AnnualReportMonthViewModel">
+                                            <Button Width="36"
+                                                    Padding="0"
+                                                    Background="Transparent"
+                                                    BorderThickness="0"
+                                                    CornerRadius="4"
+                                                    VerticalAlignment="Bottom"
+                                                    Command="{x:Bind SelectCommand}"
+                                                    AutomationProperties.Name="{x:Bind Label}"
+                                                    ToolTipService.ToolTip="{x:Bind MinutesText}">
                                                 <StackPanel VerticalAlignment="Bottom" Spacing="4">
                                                     <Border Width="18"
-                                                            Height="{x:Bind BarHeight}"
+                                                            Height="{x:Bind BarHeight, Mode=OneWay}"
                                                             CornerRadius="2"
                                                             HorizontalAlignment="Center"
                                                             Background="{ThemeResource SystemControlForegroundAccentBrush}"
-                                                            Opacity="{x:Bind BarOpacity}"
+                                                            Opacity="{x:Bind BarOpacity, Mode=OneWay}"
                                                             Visibility="{x:Bind IsActive, Mode=OneWay,
                                                                         Converter={StaticResource BoolToVisibilityConverter}}"/>
                                                     <Border Width="18"
-                                                            Height="{x:Bind BarHeight}"
+                                                            Height="{x:Bind BarHeight, Mode=OneWay}"
                                                             CornerRadius="2"
                                                             HorizontalAlignment="Center"
                                                             Background="{ThemeResource ControlStrokeColorDefaultBrush}"
@@ -126,12 +129,12 @@
                                                             Background="{ThemeResource SystemControlForegroundAccentBrush}"
                                                             Opacity="{x:Bind SelectedIndicatorOpacity, Mode=OneWay}"/>
                                                 </StackPanel>
-                                            </Grid>
-                                        </Button>
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
-                        </StackPanel>
+                                            </Button>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </Grid>
+                        </Grid>
                     </Border>
 
                     <Border x:Name="MonthDetailCard"

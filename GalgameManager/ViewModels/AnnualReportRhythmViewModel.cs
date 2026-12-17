@@ -19,6 +19,7 @@ public partial class AnnualReportRhythmViewModel : AnnualReportSubPageViewModelB
     [NotifyPropertyChangedFor(nameof(SelectedCoverPath))]
     private AnnualReportMonthViewModel? _selectedMonth;
     [ObservableProperty] private bool _showInsights;
+    [ObservableProperty] private double _chartMaxBarHeight = 140;
     private AnnualReportMonthViewModel? _previousSelectedMonth;
 
     public string SelectedMonthLabel => SelectedMonth?.Label ?? string.Empty;
@@ -50,12 +51,12 @@ public partial class AnnualReportRhythmViewModel : AnnualReportSubPageViewModelB
                     ? null
                     : new AnnualReportGameViewModel(month.TopGame, Context.Navigator),
                 SelectMonthCallback = OnMonthSelected,
-                BarValue = maxMinutes > 0 ? (double)month.Minutes / maxMinutes * 100 : 0,
-                BarHeight = month.Minutes <= 0 ? 4 : 16 + 124 * (double)month.Minutes / maxMinutes
+                BarValue = maxMinutes > 0 ? (double)month.Minutes / maxMinutes * 100 : 0
             };
             Months.Add(item);
         }
 
+        RecalculateBarHeights();
         SelectedMonth = Months.FirstOrDefault(month => month.Stat.Minutes > 0) ?? Months.FirstOrDefault();
 
         long maxQuarterMinutes = result.Rhythm.Quarters.Max(quarter => quarter.Minutes);
@@ -81,6 +82,27 @@ public partial class AnnualReportRhythmViewModel : AnnualReportSubPageViewModelB
     }
 
     private void OnMonthSelected(AnnualReportMonthViewModel month) => SelectedMonth = month;
+
+    public void UpdateChartMaxBarHeight(double height)
+    {
+        double clamped = Math.Max(40, height);
+        if (Math.Abs(clamped - ChartMaxBarHeight) < 0.5)
+            return;
+        ChartMaxBarHeight = clamped;
+        RecalculateBarHeights();
+    }
+
+    private void RecalculateBarHeights()
+    {
+        long maxMinutes = Months.Count == 0 ? 0 : Months.Max(month => month.Stat.Minutes);
+        if (maxMinutes <= 0)
+            return;
+        double usableHeight = Math.Max(16, ChartMaxBarHeight - 16);
+        foreach (AnnualReportMonthViewModel month in Months)
+            month.BarHeight = month.Stat.Minutes <= 0
+                ? 4
+                : 16 + usableHeight * month.Stat.Minutes / maxMinutes;
+    }
 
     [RelayCommand]
     private void OpenSelectedTopGame() => SelectedMonth?.TopGame?.OpenCommand.Execute(null);

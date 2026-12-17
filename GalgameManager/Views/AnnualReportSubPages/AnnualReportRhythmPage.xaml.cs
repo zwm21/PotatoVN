@@ -1,4 +1,5 @@
 using GalgameManager.ViewModels;
+using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Navigation;
 
@@ -18,5 +19,10 @@ public sealed partial class AnnualReportRhythmPage : Page
     {
         base.OnNavigatedTo(e);
         ViewModel.OnNavigatedTo(e.Parameter);
+    }
+
+    private void MonthChartHost_SizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        ViewModel.UpdateChartMaxBarHeight(e.NewSize.Height - 28);
     }
 }
