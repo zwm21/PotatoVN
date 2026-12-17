@@ -76,7 +76,7 @@
                                               FontSize="26"
                                               Foreground="{ThemeResource TextOnAccentFillColorPrimaryBrush}"/>
                                 </Border>
-                                <StackPanel VerticalAlignment="Center" Spacing="4">
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="4">
                                     <TextBlock Text="{x:Bind ViewModel.PrimaryMetric.Label, Mode=OneWay}"
                                                Style="{StaticResource CaptionTextBlockStyle}"/>
                                     <TextBlock x:Name="HeroValue"
@@ -162,7 +162,7 @@
                                            Stretch="Uniform"/>
                                 </Border>
                             </Button>
-                            <StackPanel VerticalAlignment="Center" Spacing="8">
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="8">
                                 <TextBlock x:Uid="AnnualReportPage_TopGameTitle"
                                            Style="{StaticResource CaptionTextBlockStyle}"/>
                                 <Button Command="{x:Bind ViewModel.TopGame.OpenCommand}"
