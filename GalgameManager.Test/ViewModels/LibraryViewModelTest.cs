@@ -1,0 +1,114 @@
+using System.Collections.ObjectModel;
+using GalgameManager.Contracts.Services;
+using GalgameManager.Models;
+using GalgameManager.Models.Sources;
+using GalgameManager.ViewModels;
+using Microsoft.UI.Xaml.Navigation;
+using Moq;
+
+namespace GalgameManager.Test.ViewModels;
+
+[TestFixture]
+public class LibraryViewModelTest : ServiceTestBase
+{
+    private Mock<INavigationService> _navigationService = null!;
+    private Mock<IGalgameSourceCollectionService> _galSourceService = null!;
+    private Mock<ISourceScanResultService> _scanResultService = null!;
+    private ObservableCollection<GalgameSourceBase> _sources = null!;
+    private GalgameFolderSource _rootSource = null!;
+    private GalgameFolderSource _childSource = null!;
+    private GalgameFolderSource _otherSource = null!;
+
+    [SetUp]
+    public void SetUp()
+    {
+        LibraryViewModel.ResetRememberedSourceForTest();
+        _navigationService = new Mock<INavigationService>();
+        _galSourceService = new Mock<IGalgameSourceCollectionService>();
+        _scanResultService = new Mock<ISourceScanResultService>();
+
+        _rootSource = new GalgameFolderSource(CreateDir("Root"));
+        _childSource = new GalgameFolderSource(CreateDir("Root/Child"))
+        {
+            ParentSource = _rootSource
+        };
+        _rootSource.SubSources.Add(_childSource);
+        _otherSource = new GalgameFolderSource(CreateDir("Other"));
+
+        _sources = [_rootSource, _childSource, _otherSource];
+        _galSourceService.Setup(x => x.GetGalgameSources()).Returns(_sources);
+    }
+
+    private LibraryViewModel CreateViewModel() => new(
+        _navigationService.Object,
+        _galSourceService.Object,
+        InfoService.Object,
+        BgTaskService.Object,
+        GalgameCollectionService.Object,
+        Settings,
+        _scanResultService.Object);
+
+    [Test]
+    public void TryGoBack_ClimbsParentSourcesAndRaisesCanGoBackChanged()
+    {
+        LibraryViewModel vm = CreateViewModel();
+        int canGoBackChangedCount = 0;
+        vm.CanGoBackChanged += (_, _) => canGoBackChangedCount++;
+
+        vm.OnNavigatedTo(null!, NavigationMode.New);
+        Assert.That(vm.CanGoBack, Is.False);
+
+        vm.NavigateToCommand.Execute(_rootSource);
+        vm.NavigateToCommand.Execute(_childSource);
+        Assert.Multiple(() =>
+        {
+            Assert.That(vm.CurrentSource, Is.SameAs(_childSource));
+            Assert.That(vm.CanGoBack, Is.True);
+        });
+
+        Assert.That(vm.TryGoBack(), Is.True);
+        Assert.Multiple(() =>
+        {
+            Assert.That(vm.CurrentSource, Is.SameAs(_rootSource));
+            Assert.That(vm.CanGoBack, Is.True);
+        });
+
+        Assert.That(vm.TryGoBack(), Is.True);
+        Assert.Multiple(() =>
+        {
+            Assert.That(vm.CurrentSource, Is.Null);
+            Assert.That(vm.CanGoBack, Is.False);
+            Assert.That(vm.TryGoBack(), Is.False);
+            Assert.That(canGoBackChangedCount, Is.EqualTo(4));
+        });
+
+        vm.OnNavigatedFrom();
+    }
+
+    [Test]
+    public void OnNavigatedTo_NewModeWithExplicitTargetIgnoresRememberedSource_WhileBackModeRestoresIt()
+    {
+        LibraryViewModel vm = CreateViewModel();
+        vm.OnNavigatedTo(null!, NavigationMode.New);
+        vm.NavigateToCommand.Execute(_childSource);
+        vm.OnNavigatedFrom();
+
+        // 外部显式导航到 _otherSource（正向新导航）时，不能被上次记忆的 _childSource 覆盖
+        vm.OnNavigatedTo(_otherSource, NavigationMode.New);
+        Assert.That(vm.CurrentSource, Is.SameAs(_otherSource));
+
+        // 停留在 _childSource 时进入游戏详情，再 Back 回到 LibraryViewModel（参数是 _rootSource）应恢复到 _childSource
+        vm.NavigateToCommand.Execute(_childSource);
+        vm.OnNavigatedFrom();
+        vm.OnNavigatedTo(_rootSource, NavigationMode.Back);
+        Assert.That(vm.CurrentSource, Is.SameAs(_childSource));
+
+        vm.OnNavigatedFrom();
+    }
+
+    [TearDown]
+    public void TearDown()
+    {
+        LibraryViewModel.ResetRememberedSourceForTest();
+    }
+}

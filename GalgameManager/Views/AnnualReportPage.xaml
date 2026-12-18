@@ -6,14 +6,16 @@
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:controls="using:Microsoft.UI.Xaml.Controls"
     xmlns:converter="using:GalgameManager.Helpers.Converter"
-    mc:Ignorable="d">
+    mc:Ignorable="d"
+    NavigationCacheMode="Enabled">
 
     <Page.Resources>
         <converter:BoolToVisibilityConverter x:Key="BoolToVisibilityConverter"/>
     </Page.Resources>
 
     <Grid RowDefinitions="Auto,Auto,*">
-        <controls:SelectorBar SelectionChanged="{x:Bind ViewModel.SelectorBar_SelectionChanged}"
+        <controls:SelectorBar x:Name="TabSelectorBar"
+                              SelectionChanged="{x:Bind ViewModel.SelectorBar_SelectionChanged}"
                               Grid.Row="0">
             <controls:SelectorBarItem x:Uid="AnnualReportPage_Tab_Heatmap" IsSelected="True"/>
             <controls:SelectorBarItem x:Uid="AnnualReportPage_Tab_Overview"/>

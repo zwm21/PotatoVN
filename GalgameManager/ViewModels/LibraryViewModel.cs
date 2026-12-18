@@ -14,6 +14,7 @@ using GalgameManager.Models.BgTasks;
 using GalgameManager.Models.Sources;
 using GalgameManager.Views.Dialog;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Navigation;
 
 namespace GalgameManager.ViewModels;
 
@@ -26,12 +27,13 @@ public partial class LibraryViewModel(
     ILocalSettingsService settingsService,
     ISourceScanResultService scanResultService
     )
-    : ObservableObject, INavigationAware
+    : ObservableObject, INavigationBackHandler, INavigationModeAware
 {
     [ObservableProperty, NotifyPropertyChangedFor(nameof(IsBackEnabled))]
     private GalgameSourceBase? _currentSource;
     private GalgameSourceBase? _lastBackSource;
     private static GalgameSourceBase? _beforeNavigateFromSource; //用于从该页跳转到Galgame详情界面后返回时直接回到某个库的界面
+    internal static void ResetRememberedSourceForTest() => _beforeNavigateFromSource = null;
     private static readonly List<GetGalgameInfoFromRssTask> RssTasks = [];
     [ObservableProperty] private int _animateTick; // 用于触发目录动画
     [ObservableProperty]
@@ -42,6 +44,8 @@ public partial class LibraryViewModel(
 
     public readonly string UiSearch = "Search".GetLocalized();
     public bool IsBackEnabled => CurrentSource != null;
+    public bool CanGoBack => IsBackEnabled;
+    public event EventHandler? CanGoBackChanged;
     [ObservableProperty] private bool _sourceVisible;
     [ObservableProperty] private bool _galgamesVisible;
     [ObservableProperty] private bool _isPhrasing;
@@ -98,7 +102,9 @@ public partial class LibraryViewModel(
         StatisticsText = string.Format("LibraryPage_Statistics".GetLocalized(), sourceCount, galgameCount);
     }
 
-    public void OnNavigatedTo(object parameter)
+    public void OnNavigatedTo(object parameter) => OnNavigatedTo(parameter, NavigationMode.New);
+
+    public void OnNavigatedTo(object parameter, NavigationMode navigationMode)
     {
         // 加载排序设置
         CurrentSortKey = (SortKeys)settingsService.ReadSettingAsync<int>(KeyValues.LibrarySortKey).Result;
@@ -121,7 +127,10 @@ public partial class LibraryViewModel(
         IsStatisticsVisible = settingsService.ReadSettingAsync<bool>(KeyValues.LibraryStatistics).Result;
         IsNavBarVisible = settingsService.ReadSettingAsync<bool>(KeyValues.LibraryNavBar).Result;
         DisplayPlayTypePolygon = settingsService.ReadSettingAsync<bool>(KeyValues.DisplayPlayTypePolygon).Result;
-        if (_beforeNavigateFromSource is not null) parameter = _beforeNavigateFromSource;
+        // 仅在从子页面返回或无显式目标库（如侧边栏切回）时恢复记忆库，避免覆盖外部直达指定库的参数。
+        bool hasExplicitTarget = navigationMode != NavigationMode.Back && parameter is GalgameSourceBase;
+        if (!hasExplicitTarget && _beforeNavigateFromSource is not null)
+            parameter = _beforeNavigateFromSource;
         NavigateTo(parameter as GalgameSourceBase); //显示根库 / 指定库
         _beforeNavigateFromSource = null;
         galSourceService.OnSourceChanged += HandleSourceCollectionChanged;
@@ -223,6 +232,13 @@ public partial class LibraryViewModel(
             }
         }
         LogExists = CurrentSource is not null && scanResultService.GetScanResult(CurrentSource.Id) is not null;
+    }
+
+    public bool TryGoBack()
+    {
+        if (!IsBackEnabled) return false;
+        Back();
+        return true;
     }
 
     [RelayCommand]
@@ -576,6 +592,8 @@ public partial class LibraryViewModel(
             newValue.GalgamesChanged += HandleGalgamesChanged;
             if (newValue is VirtualSource virtualSource) virtualSource.UpdateGames(galgameService.Galgames);
         }
+
+        CanGoBackChanged?.Invoke(this, EventArgs.Empty);
     }
 
     private void HandleGalgamesChanged(Galgame galgame, bool isRemoved)

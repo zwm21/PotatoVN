@@ -12,6 +12,7 @@ using GalgameManager.ViewModels;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media.Animation;
+using Microsoft.UI.Xaml.Navigation;
 
 namespace GalgameManager.ViewModels;
 
@@ -20,7 +21,7 @@ public partial class AnnualReportViewModel(
     IGalgameCollectionService gameService,
     INavigationService navigationService,
     IInfoService infoService)
-    : ObservableObject, INavigationAware, IAnnualReportPageNavigator
+    : ObservableObject, INavigationBackHandler, INavigationModeAware, IAnnualReportPageNavigator
 {
     [ObservableProperty] private Frame? _contentFrame;
     [ObservableProperty] private ICommand? _headerActionCommand;
@@ -35,7 +36,9 @@ public partial class AnnualReportViewModel(
     [ObservableProperty] private ObservableCollection<int> _availableYears = [];
     [ObservableProperty] private int _selectedYear = DateTime.Now.Year;
     [ObservableProperty] private AnnualReportSelection _selection = new();
+    [ObservableProperty] private int _selectedTabIndex = -1;
 
+    private readonly Stack<AnnualReportNavigationEntry> _backStack = new();
     private int _currentPageIndex = -1;
     private int _previousPageIndex = -1;
     private readonly AnnualReportData _annualReportData = new();
@@ -46,12 +49,32 @@ public partial class AnnualReportViewModel(
     private int _loadedYear;
     private bool _isInitializing;
     private bool _isNavigated;
+    private bool _isSyncingTabIndex;
     private bool _syncingWordCloudToggle;
     private Action<bool>? _wordCloudViewChanged;
 
-    public void OnNavigatedTo(object parameter)
+    public bool CanGoBack => _backStack.Count > 0;
+    public event EventHandler? CanGoBackChanged;
+
+    public void OnNavigatedTo(object parameter) => OnNavigatedTo(parameter, NavigationMode.New);
+
+    public void OnNavigatedTo(object parameter, NavigationMode navigationMode)
     {
         _isNavigated = true;
+        if (navigationMode == NavigationMode.Back && _snapshot is not null && _currentPageIndex >= 0)
+        {
+            _ = RefreshOnBackAsync();
+            CanGoBackChanged?.Invoke(this, EventArgs.Empty);
+            return;
+        }
+
+        _backStack.Clear();
+        Selection = new AnnualReportSelection();
+        _currentPageIndex = -1;
+        _previousPageIndex = -1;
+        _loadedYear = 0;
+        SetSelectedTabIndex(-1);
+        CanGoBackChanged?.Invoke(this, EventArgs.Empty);
         _ = InitializeAsync();
     }
 
@@ -70,17 +93,19 @@ public partial class AnnualReportViewModel(
         ErrorMessage = string.Empty;
         try
         {
-            _snapshot = snapshotService.Capture();
-            IReadOnlyList<int> years = AnnualReportAggregator.GetAvailableYears(_snapshot);
-            List<int> yearOptions = years.ToList();
-            if (!yearOptions.Contains(_snapshot.Today.Year))
-                yearOptions.Add(_snapshot.Today.Year);
-            AvailableYears = new ObservableCollection<int>(yearOptions.OrderByDescending(year => year));
+            List<int> orderedYears = CaptureOrderedYears();
+            AvailableYears = new ObservableCollection<int>(orderedYears);
 
             _isInitializing = true;
-            SelectedYear = AnnualReportAggregator.ResolveYear(_snapshot);
-            _annualReportData.Year = SelectedYear;
-            _isInitializing = false;
+            try
+            {
+                SelectedYear = AnnualReportAggregator.ResolveYear(_snapshot!);
+                _annualReportData.Year = SelectedYear;
+            }
+            finally
+            {
+                _isInitializing = false;
+            }
 
             Calculating = Visibility.Collapsed;
             NavigateToPage(0);
@@ -94,6 +119,50 @@ public partial class AnnualReportViewModel(
             ErrorMessage = e.Message;
             infoService.DeveloperEvent(e: e);
         }
+    }
+
+    private async Task RefreshOnBackAsync()
+    {
+        try
+        {
+            List<int> orderedYears = CaptureOrderedYears();
+            int targetYear = orderedYears.Contains(SelectedYear)
+                ? SelectedYear
+                : AnnualReportAggregator.ResolveYear(_snapshot!);
+
+            _isInitializing = true;
+            try
+            {
+                if (!AvailableYears.SequenceEqual(orderedYears))
+                    AvailableYears = new ObservableCollection<int>(orderedYears);
+                SelectedYear = targetYear;
+                _annualReportData.Year = targetYear;
+            }
+            finally
+            {
+                _isInitializing = false;
+            }
+
+            if (_currentPageIndex == 0)
+                NavigateToPage(0, force: true);
+            await LoadYearAsync(SelectedYear);
+        }
+        catch (Exception e)
+        {
+            IsStatsLoading = false;
+            IsError = true;
+            ErrorMessage = e.Message;
+            infoService.DeveloperEvent(e: e);
+        }
+    }
+
+    private List<int> CaptureOrderedYears()
+    {
+        _snapshot = snapshotService.Capture();
+        List<int> yearOptions = AnnualReportAggregator.GetAvailableYears(_snapshot).ToList();
+        if (!yearOptions.Contains(_snapshot.Today.Year))
+            yearOptions.Add(_snapshot.Today.Year);
+        return yearOptions.OrderByDescending(year => year).ToList();
     }
 
     partial void OnSelectedYearChanged(int value)
@@ -162,13 +231,47 @@ public partial class AnnualReportViewModel(
 
     public void SelectorBar_SelectionChanged(SelectorBar sender, SelectorBarSelectionChangedEventArgs args)
     {
-        NavigateToPage(sender.Items.IndexOf(sender.SelectedItem));
+        int pageIndex = sender.Items.IndexOf(sender.SelectedItem);
+        if (!_isNavigated || _isSyncingTabIndex || pageIndex < 0 || pageIndex == _currentPageIndex)
+            return;
+        SelectTab(pageIndex);
+    }
+
+    internal void SelectTab(int pageIndex)
+    {
+        if (pageIndex < 0 || pageIndex == _currentPageIndex)
+            return;
+        if (_currentPageIndex >= 0)
+        {
+            _backStack.Push(new AnnualReportNavigationEntry(_currentPageIndex, Selection));
+            CanGoBackChanged?.Invoke(this, EventArgs.Empty);
+        }
+        NavigateToPage(pageIndex);
     }
 
     public void NavigateTo(AnnualReportPage page, AnnualReportSelection? selection = null)
     {
-        Selection = selection ?? new AnnualReportSelection();
-        NavigateToPage((int)page, force: true);
+        AnnualReportSelection resolvedSelection = selection ?? new AnnualReportSelection();
+        int targetIndex = (int)page;
+        if (_currentPageIndex >= 0 && (_currentPageIndex != targetIndex || Selection != resolvedSelection))
+        {
+            _backStack.Push(new AnnualReportNavigationEntry(_currentPageIndex, Selection));
+            CanGoBackChanged?.Invoke(this, EventArgs.Empty);
+        }
+        Selection = resolvedSelection;
+        NavigateToPage(targetIndex, force: true);
+    }
+
+    public bool TryGoBack()
+    {
+        if (_backStack.Count == 0)
+            return false;
+
+        AnnualReportNavigationEntry previous = _backStack.Pop();
+        Selection = previous.Selection;
+        NavigateToPage(previous.PageIndex, force: true, transitionEffect: SlideNavigationTransitionEffect.FromLeft);
+        CanGoBackChanged?.Invoke(this, EventArgs.Empty);
+        return true;
     }
 
     public void OpenGame(Guid gameId)
@@ -205,9 +308,9 @@ public partial class AnnualReportViewModel(
             _wordCloudViewChanged?.Invoke(value);
     }
 
-    private void NavigateToPage(int pageIndex, bool force = false)
+    private void NavigateToPage(int pageIndex, bool force = false, SlideNavigationTransitionEffect? transitionEffect = null)
     {
-        if (ContentFrame is null || (!force && _currentPageIndex == pageIndex))
+        if (!force && _currentPageIndex == pageIndex)
             return;
 
         SetHeaderAction(null);
@@ -227,7 +330,11 @@ public partial class AnnualReportViewModel(
 
         _previousPageIndex = _currentPageIndex;
         _currentPageIndex = pageIndex;
+        SetSelectedTabIndex(pageIndex);
         YearSelectorVisibility = pageIndex == 0 ? Visibility.Collapsed : Visibility.Visible;
+
+        if (ContentFrame is null)
+            return;
 
         object parameter = pageIndex == 0
             ? _annualReportData
@@ -238,11 +345,26 @@ public partial class AnnualReportViewModel(
                 Selection,
                 this);
 
-        SlideNavigationTransitionEffect effect = pageIndex - _previousPageIndex > 0
+        SlideNavigationTransitionEffect effect = transitionEffect ?? (pageIndex - _previousPageIndex > 0
             ? SlideNavigationTransitionEffect.FromRight
-            : SlideNavigationTransitionEffect.FromLeft;
+            : SlideNavigationTransitionEffect.FromLeft);
         ContentFrame.Navigate(pageType, parameter, new SlideNavigationTransitionInfo { Effect = effect });
     }
+
+    private void SetSelectedTabIndex(int index)
+    {
+        _isSyncingTabIndex = true;
+        try
+        {
+            SelectedTabIndex = index;
+        }
+        finally
+        {
+            _isSyncingTabIndex = false;
+        }
+    }
+
+    private sealed record AnnualReportNavigationEntry(int PageIndex, AnnualReportSelection Selection);
 }
 
 /// <summary>

@@ -1,10 +1,12 @@
 ﻿using System.Diagnostics.CodeAnalysis;
 
 using GalgameManager.Contracts.Services;
+using GalgameManager.Contracts.ViewModels;
 using GalgameManager.Helpers;
 using GalgameManager.ViewModels;
 
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Navigation;
 
 namespace GalgameManager.Services;
 
@@ -14,12 +16,29 @@ public class NavigationViewService : INavigationViewService
 
     private readonly IPageService _pageService;
 
+    private readonly Func<INavigationBackHandler?>? _backHandlerResolver;
+
     private NavigationView? _navigationView;
 
+    private INavigationBackHandler? _currentBackHandler;
+
+    private bool _isListeningNavigation;
+
+    public event EventHandler? CanGoBackChanged;
+
+    public bool CanGoBack => ResolveCurrentBackHandler()?.CanGoBack == true || _navigationService.CanGoBack;
+
     public NavigationViewService(INavigationService navigationService, IPageService pageService)
+        : this(navigationService, pageService, null)
+    {
+    }
+
+    internal NavigationViewService(INavigationService navigationService, IPageService pageService,
+        Func<INavigationBackHandler?>? backHandlerResolver)
     {
         _navigationService = navigationService;
         _pageService = pageService;
+        _backHandlerResolver = backHandlerResolver;
     }
 
     [MemberNotNull(nameof(_navigationView))]
@@ -28,6 +47,18 @@ public class NavigationViewService : INavigationViewService
         _navigationView = navigationView;
         _navigationView.BackRequested += OnBackRequested;
         _navigationView.ItemInvoked += OnItemInvoked;
+        AttachNavigationEvents();
+    }
+
+    internal void AttachNavigationEvents()
+    {
+        if (!_isListeningNavigation)
+        {
+            _navigationService.Navigated += OnFrameNavigated;
+            _isListeningNavigation = true;
+        }
+        AttachBackHandler(ResolveCurrentBackHandler());
+        CanGoBackChanged?.Invoke(this, EventArgs.Empty);
     }
 
     public void UnregisterEvents()
@@ -37,6 +68,14 @@ public class NavigationViewService : INavigationViewService
             _navigationView.BackRequested -= OnBackRequested;
             _navigationView.ItemInvoked -= OnItemInvoked;
         }
+
+        if (_isListeningNavigation)
+        {
+            _navigationService.Navigated -= OnFrameNavigated;
+            _isListeningNavigation = false;
+        }
+
+        AttachBackHandler(null);
     }
 
     public NavigationViewItem? GetSelectedItem(Type pageType)
@@ -49,21 +88,52 @@ public class NavigationViewService : INavigationViewService
         return null;
     }
 
-    private void OnBackRequested(NavigationView sender, NavigationViewBackRequestedEventArgs args)
+    public bool GoBack()
     {
-        // 检查当前页面是否为库页面
-        if (_navigationService.Frame?.Content is Microsoft.UI.Xaml.Controls.Page page && 
-            page.DataContext is LibraryViewModel viewModel && 
-            viewModel.IsBackEnabled)
-            {
-                // 如果是库页面且可以返回上级，则调用库视图模型的Back方法
-                viewModel.Back();
-                return;
-            }
-            
-        // 其他页面或无法在库中返回上级时，执行常规的导航返回
-        _navigationService.GoBack();
+        INavigationBackHandler? handler = ResolveCurrentBackHandler();
+        if (handler is { CanGoBack: true } && handler.TryGoBack())
+            return true;
+
+        return _navigationService.GoBack();
     }
+
+    private void OnBackRequested(NavigationView sender, NavigationViewBackRequestedEventArgs args) => GoBack();
+
+    private void OnFrameNavigated(object sender, NavigationEventArgs e)
+    {
+        AttachBackHandler(ResolveCurrentBackHandler());
+        CanGoBackChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    private INavigationBackHandler? ResolveCurrentBackHandler()
+    {
+        if (_backHandlerResolver != null)
+            return _backHandlerResolver();
+
+        object? content = _navigationService.Frame?.Content;
+        if (content is INavigationBackHandler pageHandler)
+            return pageHandler;
+        if (content is Page { DataContext: INavigationBackHandler dcHandler })
+            return dcHandler;
+        return _navigationService.Frame?.GetPageViewModel() as INavigationBackHandler;
+    }
+
+    private void AttachBackHandler(INavigationBackHandler? handler)
+    {
+        if (ReferenceEquals(_currentBackHandler, handler))
+            return;
+
+        if (_currentBackHandler != null)
+            _currentBackHandler.CanGoBackChanged -= OnHandlerCanGoBackChanged;
+
+        _currentBackHandler = handler;
+
+        if (_currentBackHandler != null)
+            _currentBackHandler.CanGoBackChanged += OnHandlerCanGoBackChanged;
+    }
+
+    private void OnHandlerCanGoBackChanged(object? sender, EventArgs e) =>
+        CanGoBackChanged?.Invoke(this, EventArgs.Empty);
 
     private void OnItemInvoked(NavigationView sender, NavigationViewItemInvokedEventArgs args)
     {

@@ -365,7 +365,7 @@ public sealed partial class ShellPage : Page
         };
     }
 
-    private static KeyboardAccelerator BuildKeyboardAccelerator(VirtualKey key, VirtualKeyModifiers? modifiers = null)
+    private KeyboardAccelerator BuildKeyboardAccelerator(VirtualKey key, VirtualKeyModifiers? modifiers = null)
     {
         var keyboardAccelerator = new KeyboardAccelerator() { Key = key };
 
@@ -379,20 +379,16 @@ public sealed partial class ShellPage : Page
         return keyboardAccelerator;
     }
 
-    private static void OnKeyboardAcceleratorInvoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
+    private void OnKeyboardAcceleratorInvoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
     {
-        var navigationService = App.GetService<INavigationService>();
-
-        var result = navigationService.GoBack();
-
-        args.Handled = result;
+        args.Handled = ViewModel.GoBack();
     }
 
     private void NavigationViewControl_OnPointerPressed(object sender, PointerRoutedEventArgs e)
     {
         PointerPointProperties? properties = e.GetCurrentPoint(sender as UIElement).Properties;
-        if (properties.IsXButton1Pressed)
-            App.GetService<INavigationService>().GoBack();
+        if (properties.IsXButton1Pressed && ViewModel.GoBack())
+            e.Handled = true;
     }
 
     private async void NavigationViewControl_OnItemInvoked(NavigationView sender, NavigationViewItemInvokedEventArgs args)

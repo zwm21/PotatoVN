@@ -103,8 +103,11 @@ public sealed partial class LibraryPage : Page
         PointerPointProperties? properties = e.GetCurrentPoint(sender as UIElement).Properties;
         if (properties.IsXButton1Pressed)
         {
-            ViewModel.BackCommand.Execute(null);
-            e.Handled = true;
+            if (ViewModel.IsBackEnabled)
+            {
+                ViewModel.BackCommand.Execute(null);
+                e.Handled = true;
+            }
         }
         else if (properties.IsXButton2Pressed)
         {

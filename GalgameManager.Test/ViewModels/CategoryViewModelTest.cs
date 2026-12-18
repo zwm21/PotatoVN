@@ -1,9 +1,11 @@
 using GalgameManager.Contracts.Services;
+using GalgameManager.Enums;
 using GalgameManager.Helpers;
 using GalgameManager.Models;
 using GalgameManager.Models.Filters;
 using GalgameManager.ViewModels;
 using GalgameManager.WinApp.Base.Models.Filters;
+using Microsoft.UI.Xaml.Navigation;
 using Moq;
 
 namespace GalgameManager.Test.ViewModels;
@@ -15,6 +17,7 @@ public class CategoryViewModelTest
     private Mock<IFilterService> _filterService = null!;
     private Mock<ICategoryService> _categoryService = null!;
     private Mock<IStaffService> _staffService = null!;
+    private Mock<ILocalSettingsService> _localSettingsService = null!;
     private CategoryViewModel _viewModel = null!;
 
     [SetUp]
@@ -24,10 +27,15 @@ public class CategoryViewModelTest
         _filterService = new Mock<IFilterService>();
         _categoryService = new Mock<ICategoryService>();
         _staffService = new Mock<IStaffService>();
+        _localSettingsService = new Mock<ILocalSettingsService>();
+        _localSettingsService.Setup(x => x.SaveSettingAsync(
+                It.IsAny<string>(), It.IsAny<object?>(), It.IsAny<bool>(), It.IsAny<bool>(),
+                It.IsAny<List<Newtonsoft.Json.JsonConverter>?>(), It.IsAny<bool>()))
+            .Returns(Task.CompletedTask);
         _viewModel = new CategoryViewModel(
             _categoryService.Object,
             _navigationService.Object,
-            Mock.Of<ILocalSettingsService>(),
+            _localSettingsService.Object,
             _filterService.Object,
             _staffService.Object);
     }
@@ -102,5 +110,94 @@ public class CategoryViewModelTest
             Times.Once);
         _navigationService.Verify(x => x.NavigateTo(
             typeof(HomeViewModel).FullName!, null, false, ""), Times.Once);
+    }
+
+    [Test]
+    public async Task SelectedCategoryGroup_SwitchingTracksHistoryAndTryGoBackRestoresOrder()
+    {
+        CategoryGroup statusGroup = new("状态", CategoryGroupType.Status);
+        CategoryGroup devGroup = new("开发商", CategoryGroupType.Developer);
+        CategoryGroup tagGroup = new("标签", CategoryGroupType.Tag);
+        _categoryService.SetupGet(x => x.StatusGroup).Returns(statusGroup);
+        _categoryService.Setup(x => x.GetCategoryGroupsAsync())
+            .ReturnsAsync([statusGroup, devGroup, tagGroup]);
+
+        await _viewModel.OnNavigatedToAsync(null!, NavigationMode.New);
+        Assert.Multiple(() =>
+        {
+            Assert.That(_viewModel.SelectedCategoryGroup, Is.SameAs(statusGroup));
+            Assert.That(_viewModel.CanGoBack, Is.False);
+        });
+
+        _viewModel.SelectedCategoryGroup = devGroup;
+        _viewModel.SelectedCategoryGroup = tagGroup;
+        Assert.That(_viewModel.CanGoBack, Is.True);
+
+        Assert.That(_viewModel.TryGoBack(), Is.True);
+        Assert.Multiple(() =>
+        {
+            Assert.That(_viewModel.SelectedCategoryGroup, Is.SameAs(devGroup));
+            Assert.That(_viewModel.CanGoBack, Is.True);
+        });
+
+        Assert.That(_viewModel.TryGoBack(), Is.True);
+        Assert.Multiple(() =>
+        {
+            Assert.That(_viewModel.SelectedCategoryGroup, Is.SameAs(statusGroup));
+            Assert.That(_viewModel.CanGoBack, Is.False);
+            Assert.That(_viewModel.TryGoBack(), Is.False);
+        });
+    }
+
+    [Test]
+    public async Task OnNavigatedTo_BackModePreservesHistoryWhileNewModeClearsIt()
+    {
+        CategoryGroup statusGroup = new("状态", CategoryGroupType.Status);
+        CategoryGroup devGroup = new("开发商", CategoryGroupType.Developer);
+        CategoryGroup tagGroup = new("标签", CategoryGroupType.Tag);
+        _categoryService.SetupGet(x => x.StatusGroup).Returns(statusGroup);
+        _categoryService.Setup(x => x.GetCategoryGroupsAsync())
+            .ReturnsAsync([statusGroup, devGroup, tagGroup]);
+
+        await _viewModel.OnNavigatedToAsync(devGroup, NavigationMode.New);
+        _viewModel.SelectedCategoryGroup = tagGroup;
+        _viewModel.OnNavigatedFrom();
+
+        // 返回分类页时 Frame 仍携带最初的导航参数 devGroup，不能覆盖用户在页面内切换后的 tagGroup
+        await _viewModel.OnNavigatedToAsync(devGroup, NavigationMode.Back);
+        Assert.Multiple(() =>
+        {
+            Assert.That(_viewModel.SelectedCategoryGroup, Is.SameAs(tagGroup));
+            Assert.That(_viewModel.CanGoBack, Is.True);
+        });
+
+        // 经侧边栏新进入分类页应清空上一次访问残留的页内历史
+        await _viewModel.OnNavigatedToAsync(null!, NavigationMode.New);
+        Assert.That(_viewModel.CanGoBack, Is.False);
+    }
+
+    [Test]
+    public async Task TryGoBack_SkipsDeletedCategoryGroup()
+    {
+        CategoryGroup statusGroup = new("状态", CategoryGroupType.Status);
+        CategoryGroup customGroup = new("自定义", CategoryGroupType.Custom);
+        CategoryGroup tagGroup = new("标签", CategoryGroupType.Tag);
+        List<CategoryGroup> groups = [statusGroup, customGroup, tagGroup];
+        _categoryService.SetupGet(x => x.StatusGroup).Returns(statusGroup);
+        _categoryService.Setup(x => x.GetCategoryGroupsAsync()).ReturnsAsync(() => [.. groups]);
+
+        await _viewModel.OnNavigatedToAsync(null!, NavigationMode.New);
+        _viewModel.SelectedCategoryGroup = customGroup;
+        _viewModel.SelectedCategoryGroup = tagGroup;
+
+        groups.Remove(customGroup);
+        await _viewModel.OnNavigatedToAsync(null!, NavigationMode.Back);
+
+        Assert.That(_viewModel.TryGoBack(), Is.True);
+        Assert.Multiple(() =>
+        {
+            Assert.That(_viewModel.SelectedCategoryGroup, Is.SameAs(statusGroup));
+            Assert.That(_viewModel.CanGoBack, Is.False);
+        });
     }
 }

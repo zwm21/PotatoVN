@@ -72,6 +72,7 @@ public partial class ShellViewModel : ObservableObject
         _isDeveloperMode = localSettingsService.ReadSettingAsync<bool>(KeyValues.DevelopmentMode).Result;
 
         NavigationService.Navigated += OnNavigated;
+        NavigationViewService.CanGoBackChanged += OnCanGoBackChanged;
         _bgTaskService.BgTaskAdded += _ => UpdateInfoPageBadge();
         _bgTaskService.BgTaskRemoved += _ => UpdateInfoPageBadge();
         infoService.Infos.CollectionChanged += (_, _) =>
@@ -90,9 +91,16 @@ public partial class ShellViewModel : ObservableObject
         UpdateInfoPageBadge();
     }
 
+    public bool GoBack() => NavigationViewService.GoBack();
+
+    private void OnCanGoBackChanged(object? sender, EventArgs e)
+    {
+        IsBackEnabled = NavigationViewService.CanGoBack;
+    }
+
     private void OnNavigated(object sender, NavigationEventArgs e)
     {
-        IsBackEnabled = NavigationService.CanGoBack;
+        IsBackEnabled = NavigationViewService.CanGoBack;
         _forcedTitle = NavigationService.Title;
         var selectedItem = NavigationViewService.GetSelectedItem(e.SourcePageType);
         if (selectedItem != null) Selected = selectedItem;

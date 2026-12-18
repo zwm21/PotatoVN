@@ -11,10 +11,11 @@ using GalgameManager.Models.Filters;
 using GalgameManager.WinApp.Base.Models.Filters;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Navigation;
 
 namespace GalgameManager.ViewModels;
 
-public partial class CategoryViewModel : ObservableObject, INavigationAware, ISearchSuggestionsProvider
+public partial class CategoryViewModel : ObservableObject, INavigationBackHandler, INavigationModeAware, ISearchSuggestionsProvider
 {
     private readonly ICategoryService _categoryService;
     private readonly INavigationService _navigationService;
@@ -22,10 +23,17 @@ public partial class CategoryViewModel : ObservableObject, INavigationAware, ISe
     private readonly IFilterService _filterService;
     private readonly IStaffService? _staffService;
     private readonly ObservableCollection<Category> _sourceItems = new();
+    private readonly Stack<CategoryGroup> _groupHistory = new();
     private bool _suppressSettingSave;
+    private bool _isSuppressingHistory;
     // ReSharper disable once CollectionNeverQueried.Global
     // 必须用new ObservableCollection<Category>()初始化
     public readonly AdvancedCollectionView Source;
+
+    public bool CanGoBack => _groupHistory.Any(group =>
+        CategoryGroups.Contains(group) && !ReferenceEquals(group, SelectedCategoryGroup));
+
+    public event EventHandler? CanGoBackChanged;
     
     [ObservableProperty] private ObservableCollection<CategoryGroup> _categoryGroups = new();
     
@@ -35,8 +43,14 @@ public partial class CategoryViewModel : ObservableObject, INavigationAware, ISe
         get => _selectedCategoryGroup;
         set
         {
+            CategoryGroup? previous = _selectedCategoryGroup;
             if (SetProperty(ref _selectedCategoryGroup, value) && value != null)
             {
+                if (!_isSuppressingHistory && previous != null && !ReferenceEquals(previous, value))
+                {
+                    _groupHistory.Push(previous);
+                    CanGoBackChanged?.Invoke(this, EventArgs.Empty);
+                }
                 UpdateSourceFromSelectedGroup(value);
             }
         }
@@ -169,7 +183,12 @@ public partial class CategoryViewModel : ObservableObject, INavigationAware, ISe
         SelectCategoryGroup(await GetCategoryGroup());
     }
 
-    public async void OnNavigatedTo(object parameter)
+    public async void OnNavigatedTo(object parameter) => await OnNavigatedToAsync(parameter, NavigationMode.New);
+
+    public async void OnNavigatedTo(object parameter, NavigationMode navigationMode) =>
+        await OnNavigatedToAsync(parameter, navigationMode);
+
+    internal async Task OnNavigatedToAsync(object parameter, NavigationMode navigationMode = NavigationMode.New)
     {
         _suppressSettingSave = true;
         try
@@ -194,25 +213,80 @@ public partial class CategoryViewModel : ObservableObject, INavigationAware, ISe
 
             return false;
         };
-        CategoryGroups = await _categoryService.GetCategoryGroupsAsync();
-        
-        // 仅在首次进入或显式传参时更新分组，避免返回页面时重建集合导致滚动位置丢失；
-        // 返回已选分组时通过 SyncCollection 原地刷新，以反映发售年份/标签等最新变更。
-        if (parameter is CategoryGroup paramGroup)
+
+        _isSuppressingHistory = true;
+        try
         {
-            if (SelectedCategoryGroup != paramGroup)
-                SelectedCategoryGroup = paramGroup;
+            if (navigationMode != NavigationMode.Back)
+                _groupHistory.Clear();
+
+            CategoryGroups = await _categoryService.GetCategoryGroupsAsync();
+            PruneGroupHistory();
+
+            // 仅在首次进入或显式传参时更新分组，避免返回页面时重建集合导致滚动位置丢失；
+            // 从子页面返回时保留用户在页面内切换后的分组与页内返回栈。
+            if (parameter is CategoryGroup paramGroup &&
+                (navigationMode != NavigationMode.Back || SelectedCategoryGroup is null ||
+                 !CategoryGroups.Contains(SelectedCategoryGroup)))
+            {
+                if (SelectedCategoryGroup != paramGroup)
+                    SelectedCategoryGroup = paramGroup;
+                else
+                    UpdateSourceFromSelectedGroup(paramGroup);
+            }
+            else if (SelectedCategoryGroup is null || !CategoryGroups.Contains(SelectedCategoryGroup))
+            {
+                SelectedCategoryGroup = await GetCategoryGroup();
+            }
             else
-                UpdateSourceFromSelectedGroup(paramGroup);
+            {
+                UpdateSourceFromSelectedGroup(SelectedCategoryGroup);
+            }
         }
-        else if (SelectedCategoryGroup is null || !CategoryGroups.Contains(SelectedCategoryGroup))
+        finally
         {
-            SelectedCategoryGroup = await GetCategoryGroup();
+            _isSuppressingHistory = false;
         }
-        else
+
+        CanGoBackChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    public bool TryGoBack()
+    {
+        while (_groupHistory.Count > 0)
         {
-            UpdateSourceFromSelectedGroup(SelectedCategoryGroup);
+            CategoryGroup previous = _groupHistory.Pop();
+            if (!CategoryGroups.Contains(previous) || ReferenceEquals(previous, SelectedCategoryGroup))
+                continue;
+
+            _isSuppressingHistory = true;
+            try
+            {
+                SelectedCategoryGroup = previous;
+            }
+            finally
+            {
+                _isSuppressingHistory = false;
+            }
+
+            CanGoBackChanged?.Invoke(this, EventArgs.Empty);
+            return true;
         }
+
+        CanGoBackChanged?.Invoke(this, EventArgs.Empty);
+        return false;
+    }
+
+    private void PruneGroupHistory(CategoryGroup? removedGroup = null)
+    {
+        if (_groupHistory.Count == 0) return;
+        List<CategoryGroup> valid = _groupHistory
+            .Reverse()
+            .Where(g => !ReferenceEquals(g, removedGroup) && CategoryGroups.Contains(g))
+            .ToList();
+        _groupHistory.Clear();
+        foreach (CategoryGroup group in valid)
+            _groupHistory.Push(group);
     }
 
     /// <summary>
@@ -365,10 +439,24 @@ public partial class CategoryViewModel : ObservableObject, INavigationAware, ISe
         };
         dialog.PrimaryButtonClick += async (_, _) =>
         {
+            CategoryGroup? previousGroup = SelectedCategoryGroup;
             name = (dialog.Content as TextBox)!.Text;
             CategoryGroup group = _categoryService.AddCategoryGroup(name);
-            CategoryGroups = await _categoryService.GetCategoryGroupsAsync();
-            SelectCategoryGroup(group);
+            _isSuppressingHistory = true;
+            try
+            {
+                CategoryGroups = await _categoryService.GetCategoryGroupsAsync();
+                SelectCategoryGroup(group);
+            }
+            finally
+            {
+                _isSuppressingHistory = false;
+            }
+            if (previousGroup is not null && !ReferenceEquals(previousGroup, group))
+            {
+                _groupHistory.Push(previousGroup);
+                CanGoBackChanged?.Invoke(this, EventArgs.Empty);
+            }
         };
         
         await dialog.ShowAsync();
@@ -390,9 +478,20 @@ public partial class CategoryViewModel : ObservableObject, INavigationAware, ISe
         dialog.PrimaryButtonClick += async (_, _) =>
         {
             if (SelectedCategoryGroup == null) return;
-            _categoryService.DeleteCategoryGroup(SelectedCategoryGroup);
-            CategoryGroups = await _categoryService.GetCategoryGroupsAsync();
-            SelectCategoryGroup(_categoryService.StatusGroup);
+            CategoryGroup deleted = SelectedCategoryGroup;
+            _categoryService.DeleteCategoryGroup(deleted);
+            _isSuppressingHistory = true;
+            try
+            {
+                CategoryGroups = await _categoryService.GetCategoryGroupsAsync();
+                PruneGroupHistory(deleted);
+                SelectCategoryGroup(_categoryService.StatusGroup);
+            }
+            finally
+            {
+                _isSuppressingHistory = false;
+            }
+            CanGoBackChanged?.Invoke(this, EventArgs.Empty);
         };
         
         await dialog.ShowAsync();

@@ -87,7 +87,7 @@ public class NavigationService : INavigationService
     {
         if (CanGoBack)
         {
-            _historyTitles.Pop();
+            if (_historyTitles.Count > 0) _historyTitles.Pop();
             Title = _historyTitles.Count > 0 ? _historyTitles.Peek() : null;
             var vmBeforeNavigation = _frame.GetPageViewModel();
             Type? backPageType = _frame.BackStack.LastOrDefault()?.SourcePageType;
@@ -149,14 +149,22 @@ public class NavigationService : INavigationService
     {
         if (sender is Frame frame)
         {
-            var clearNavigation = (bool)frame.Tag;
+            var clearNavigation = frame.Tag is true;
+            frame.Tag = false;
             if (clearNavigation)
             {
                 frame.BackStack.Clear();
+                _historyTitles.Clear();
             }
 
+            _lastParameterUsed = e.Parameter;
             CrashDiagnostics.AddBreadcrumb($"Navigated to {e.SourcePageType?.FullName}");
-            if (frame.GetPageViewModel() is INavigationAware navigationAware)
+            object? vm = frame.GetPageViewModel();
+            if (vm is INavigationModeAware modeAware)
+            {
+                modeAware.OnNavigatedTo(e.Parameter, e.NavigationMode);
+            }
+            else if (vm is INavigationAware navigationAware)
             {
                 navigationAware.OnNavigatedTo(e.Parameter);
             }
