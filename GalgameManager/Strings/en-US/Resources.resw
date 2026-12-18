@@ -5026,4 +5026,16 @@ Open the log folder now?</value>
   <data name="AnnualReportPage_WordCloudLabel.Text" xml:space="preserve">
     <value>Word cloud</value>
   </data>
+  <data name="AnnualReportPage_OverviewTitle.Text" xml:space="preserve">
+    <value>Annual overview</value>
+  </data>
+  <data name="AnnualReportPage_NoFilteredWorks.Text" xml:space="preserve">
+    <value>No matching games</value>
+  </data>
+  <data name="AnnualReportPage_NoRatedGames.Text" xml:space="preserve">
+    <value>No rated games yet</value>
+  </data>
+  <data name="AnnualReportPage_NoSourceData.Text" xml:space="preserve">
+    <value>No source records</value>
+  </data>
 </root>

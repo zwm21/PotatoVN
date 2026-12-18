@@ -5658,4 +5658,16 @@
   <data name="AnnualReportPage_WordCloudLabel.Text" xml:space="preserve">
     <value>词云视图</value>
   </data>
+  <data name="AnnualReportPage_OverviewTitle.Text" xml:space="preserve">
+    <value>年度总览</value>
+  </data>
+  <data name="AnnualReportPage_NoFilteredWorks.Text" xml:space="preserve">
+    <value>没有符合筛选条件的作品</value>
+  </data>
+  <data name="AnnualReportPage_NoRatedGames.Text" xml:space="preserve">
+    <value>暂无已评分作品</value>
+  </data>
+  <data name="AnnualReportPage_NoSourceData.Text" xml:space="preserve">
+    <value>暂无来源记录</value>
+  </data>
 </root>

@@ -7,22 +7,26 @@ namespace GalgameManager.ViewModels;
 
 public partial class AnnualReportOverviewViewModel : AnnualReportSubPageViewModelBase
 {
-    [ObservableProperty] private AnnualReportMetricViewModel _primaryMetric = new(string.Empty, string.Empty, string.Empty);
-    [ObservableProperty] private ObservableCollection<AnnualReportMetricViewModel> _secondaryMetrics = [];
+    [ObservableProperty] private ObservableCollection<AnnualReportMetricViewModel> _metrics = [];
+    [ObservableProperty] private string _activeDaysSummary = string.Empty;
     [ObservableProperty] private ObservableCollection<AnnualReportMonthActivityViewModel> _monthActivity = [];
     [ObservableProperty] private AnnualReportGameViewModel? _topGame;
-    [ObservableProperty] private bool _hasTopGame;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(MonthCardColumnSpan))]
+    private bool _hasTopGame;
     [ObservableProperty] private double _topGameSharePercent;
     [ObservableProperty] private string _topGameShareText = string.Empty;
     [ObservableProperty] private string _qualityText = string.Empty;
     [ObservableProperty] private bool _hasQualityIssues;
     [ObservableProperty] private string _libraryScopeText = string.Empty;
 
+    public int MonthCardColumnSpan => HasTopGame ? 1 : 2;
+
     protected override void ApplyResult(AnnualReportResult? result)
     {
         base.ApplyResult(result);
-        PrimaryMetric = new AnnualReportMetricViewModel(string.Empty, string.Empty, string.Empty);
-        SecondaryMetrics = new ObservableCollection<AnnualReportMetricViewModel>();
+        Metrics = new ObservableCollection<AnnualReportMetricViewModel>();
+        ActiveDaysSummary = string.Empty;
         MonthActivity = new ObservableCollection<AnnualReportMonthActivityViewModel>();
         TopGame = null;
         HasTopGame = false;
@@ -35,33 +39,39 @@ public partial class AnnualReportOverviewViewModel : AnnualReportSubPageViewMode
             return;
 
         AnnualReportOverview overview = result.Overview;
-        PrimaryMetric = new AnnualReportMetricViewModel(
+        Metrics.Add(new AnnualReportMetricViewModel(
             "AnnualReportPage_TotalPlayTime".GetLocalized(),
             FormatMinutes(overview.TotalMinutes),
-            "AnnualReportPage_ActiveDaysSummary".GetLocalized(overview.ActiveDayCount));
-        SecondaryMetrics.Add(new AnnualReportMetricViewModel(
+            string.Empty));
+        Metrics.Add(new AnnualReportMetricViewModel(
             "AnnualReportPage_PlayedGames".GetLocalized(),
             overview.PlayedGameCount.ToString(),
             "AnnualReportPage_GamesUnit".GetLocalized()));
-        SecondaryMetrics.Add(new AnnualReportMetricViewModel(
+        Metrics.Add(new AnnualReportMetricViewModel(
             "AnnualReportPage_ActiveMonths".GetLocalized(),
             overview.ActiveMonthCount.ToString(),
             "AnnualReportPage_MonthsUnit".GetLocalized()));
-        SecondaryMetrics.Add(new AnnualReportMetricViewModel(
+        Metrics.Add(new AnnualReportMetricViewModel(
             "AnnualReportPage_TopGameShare".GetLocalized(),
             overview.ShowTopGame ? FormatPercent(overview.TopGameSharePercent) : "—",
             string.Empty));
+        ActiveDaysSummary = "AnnualReportPage_ActiveDaysSummary".GetLocalized(overview.ActiveDayCount);
 
         List<ReportMonthStat> months = result.Rhythm.Months.OrderBy(month => month.Month).ToList();
         double maxMinutes = months.Count == 0 ? 0 : months.Max(month => month.Minutes);
         foreach (ReportMonthStat month in months)
         {
-            double barHeight = month.Minutes <= 0 ? 3 : 8 + 40 * month.Minutes / maxMinutes;
+            double barHeight = month.Minutes <= 0 || maxMinutes <= 0
+                ? 4
+                : 12 + 84 * month.Minutes / maxMinutes;
+            string minutesText = FormatMinutes(month.Minutes);
+            string monthLabel = "AnnualReportPage_FilterMonth".GetLocalized(month.Month);
             MonthActivity.Add(new AnnualReportMonthActivityViewModel(
                 month.Month,
-                FormatMinutes(month.Minutes),
+                minutesText,
+                $"{monthLabel} · {minutesText}",
                 barHeight,
-                month.Minutes > 0 ? 1 : 0.16));
+                month.Minutes > 0));
         }
 
         if (overview.ShowTopGame && overview.TopGame is not null)

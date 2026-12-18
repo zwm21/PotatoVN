@@ -96,12 +96,17 @@ public partial class AnnualReportRhythmViewModel : AnnualReportSubPageViewModelB
     {
         long maxMinutes = Months.Count == 0 ? 0 : Months.Max(month => month.Stat.Minutes);
         if (maxMinutes <= 0)
+        {
+            foreach (AnnualReportMonthViewModel month in Months)
+                month.BarHeight = 4;
             return;
-        double usableHeight = Math.Max(16, ChartMaxBarHeight - 16);
+        }
+
+        double usableHeight = Math.Max(12, ChartMaxBarHeight - 12);
         foreach (AnnualReportMonthViewModel month in Months)
             month.BarHeight = month.Stat.Minutes <= 0
                 ? 4
-                : 16 + usableHeight * month.Stat.Minutes / maxMinutes;
+                : 12 + usableHeight * month.Stat.Minutes / maxMinutes;
     }
 
     [RelayCommand]

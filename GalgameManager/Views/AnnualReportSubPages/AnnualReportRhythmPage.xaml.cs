@@ -23,6 +23,6 @@ public sealed partial class AnnualReportRhythmPage : Page
 
     private void MonthChartHost_SizeChanged(object sender, SizeChangedEventArgs e)
     {
-        ViewModel.UpdateChartMaxBarHeight(e.NewSize.Height - 28);
+        ViewModel.UpdateChartMaxBarHeight(e.NewSize.Height - 40);
     }
 }

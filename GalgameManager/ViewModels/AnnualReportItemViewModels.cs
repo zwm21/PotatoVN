@@ -8,9 +8,17 @@ using GalgameManager.Models.Sources;
 
 namespace GalgameManager.ViewModels;
 
-public sealed record AnnualReportMetricViewModel(string Label, string Value, string Description);
+public sealed record AnnualReportMetricViewModel(string Label, string Value, string Description)
+{
+    public bool HasDescription => !string.IsNullOrEmpty(Description);
+}
 
-public sealed record AnnualReportMonthActivityViewModel(int Month, string MinutesText, double BarHeight, double BarOpacity);
+public sealed record AnnualReportMonthActivityViewModel(
+    int Month,
+    string MinutesText,
+    string ToolTipText,
+    double BarHeight,
+    bool IsActive);
 
 public sealed partial class AnnualReportMonthViewModel(ReportMonthStat stat, IAnnualReportPageNavigator navigator) : ObservableObject
 {
@@ -19,6 +27,7 @@ public sealed partial class AnnualReportMonthViewModel(ReportMonthStat stat, IAn
     public bool IsActive => Stat.Minutes > 0;
     public string Label => new DateTime(2000, Month, 1).ToString("MMMM", System.Globalization.CultureInfo.CurrentCulture);
     public string MinutesText => AnnualReportSubPageViewModelBase.FormatMinutes(Stat.Minutes);
+    public string ToolTipText => $"{Label} · {MinutesText}";
     public string GameCountText => "AnnualReportPage_GamesCount".GetLocalized(Stat.GameCount);
     public AnnualReportGameViewModel? TopGame { get; init; }
     public bool HasTopGame => TopGame is not null;
@@ -29,9 +38,13 @@ public sealed partial class AnnualReportMonthViewModel(ReportMonthStat stat, IAn
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(BarOpacity))]
     [NotifyPropertyChangedFor(nameof(SelectedIndicatorOpacity))]
+    [NotifyPropertyChangedFor(nameof(SelectedBackgroundOpacity))]
+    [NotifyPropertyChangedFor(nameof(LabelOpacity))]
     private bool _isSelected;
-    public double BarOpacity => Stat.Minutes <= 0 ? 0.16 : IsSelected ? 1 : 0.55;
+    public double BarOpacity => Stat.Minutes <= 0 ? 1 : IsSelected ? 1 : 0.6;
     public double SelectedIndicatorOpacity => IsSelected ? 1 : 0;
+    public double SelectedBackgroundOpacity => IsSelected ? 1 : 0;
+    public double LabelOpacity => IsSelected ? 1 : 0.7;
 
     [RelayCommand]
     private void Select() => SelectMonthCallback?.Invoke(this);

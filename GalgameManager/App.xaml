@@ -11,6 +11,7 @@
                 <ResourceDictionary Source="/Styles/TextBlock.xaml" />
                 <ResourceDictionary Source="/Styles/Button.xaml" />
                 <ResourceDictionary Source="/Styles/StackPanel.xaml" />
+                <ResourceDictionary Source="/Styles/AnnualReport.xaml" />
                 <ResourceDictionary Source="Resource.xaml" />
             </ResourceDictionary.MergedDictionaries>
         </ResourceDictionary>

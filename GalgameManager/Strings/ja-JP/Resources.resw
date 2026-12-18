@@ -4959,4 +4959,16 @@
   <data name="AnnualReportPage_WordCloudLabel.Text" xml:space="preserve">
     <value>ワードクラウド</value>
   </data>
+  <data name="AnnualReportPage_OverviewTitle.Text" xml:space="preserve">
+    <value>年間概要</value>
+  </data>
+  <data name="AnnualReportPage_NoFilteredWorks.Text" xml:space="preserve">
+    <value>条件に一致する作品はありません</value>
+  </data>
+  <data name="AnnualReportPage_NoRatedGames.Text" xml:space="preserve">
+    <value>評価済みの作品はありません</value>
+  </data>
+  <data name="AnnualReportPage_NoSourceData.Text" xml:space="preserve">
+    <value>ソース記録はありません</value>
+  </data>
 </root>

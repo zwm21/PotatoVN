@@ -8,36 +8,48 @@ namespace GalgameManager.ViewModels;
 public partial class AnnualReportEvaluationViewModel : AnnualReportSubPageViewModelBase
 {
     [ObservableProperty] private ObservableCollection<AnnualReportMetricViewModel> _metrics = [];
-    [ObservableProperty] private ObservableCollection<AnnualReportRatingViewModel> _ratings = [];
-    [ObservableProperty] private ObservableCollection<AnnualReportStatusViewModel> _statuses = [];
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasRatings))]
+    private ObservableCollection<AnnualReportRatingViewModel> _ratings = [];
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasStatuses))]
+    private ObservableCollection<AnnualReportStatusViewModel> _statuses = [];
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasRatedGames))]
     private ObservableCollection<AnnualReportGameViewModel> _ratedGames = [];
     [ObservableProperty] private string _metadataNote = string.Empty;
 
+    public bool HasRatings => Ratings.Count > 0;
+    public bool HasStatuses => Statuses.Count > 0;
     public bool HasRatedGames => RatedGames.Count > 0;
 
     protected override void ApplyResult(AnnualReportResult? result)
     {
         base.ApplyResult(result);
-        Metrics = new ObservableCollection<AnnualReportMetricViewModel>();
-        Ratings = new ObservableCollection<AnnualReportRatingViewModel>();
-        Statuses = new ObservableCollection<AnnualReportStatusViewModel>();
-        RatedGames = new ObservableCollection<AnnualReportGameViewModel>();
+        ObservableCollection<AnnualReportMetricViewModel> metrics = [];
+        ObservableCollection<AnnualReportRatingViewModel> ratings = [];
+        ObservableCollection<AnnualReportStatusViewModel> statuses = [];
+        ObservableCollection<AnnualReportGameViewModel> ratedGames = [];
         MetadataNote = "AnnualReportPage_CurrentMetadataNote".GetLocalized();
         if (result is null)
+        {
+            Metrics = metrics;
+            Ratings = ratings;
+            Statuses = statuses;
+            RatedGames = ratedGames;
             return;
+        }
 
         AnnualReportEvaluation evaluation = result.Evaluation;
-        Metrics.Add(new AnnualReportMetricViewModel(
+        metrics.Add(new AnnualReportMetricViewModel(
             "AnnualReportPage_RatedGames".GetLocalized(),
             evaluation.RatedGameCount.ToString(),
             "AnnualReportPage_GamesUnit".GetLocalized()));
-        Metrics.Add(new AnnualReportMetricViewModel(
+        metrics.Add(new AnnualReportMetricViewModel(
             "AnnualReportPage_AverageRating".GetLocalized(),
             evaluation.AverageRating?.ToString("0.#") ?? "—",
             string.Empty));
-        Metrics.Add(new AnnualReportMetricViewModel(
+        metrics.Add(new AnnualReportMetricViewModel(
             "AnnualReportPage_RatingCoverage".GetLocalized(),
             FormatPercent(evaluation.RatingCoveragePercent),
             string.Empty));
@@ -45,7 +57,7 @@ public partial class AnnualReportEvaluationViewModel : AnnualReportSubPageViewMo
         int maxRatingCount = evaluation.Ratings.DefaultIfEmpty().Max(item => item?.GameCount ?? 0);
         foreach (ReportRatingStat rating in evaluation.Ratings)
         {
-            Ratings.Add(new AnnualReportRatingViewModel(
+            ratings.Add(new AnnualReportRatingViewModel(
                 rating.Rating,
                 "AnnualReportPage_GamesCount".GetLocalized(rating.GameCount),
                 maxRatingCount > 0 ? (double)rating.GameCount / maxRatingCount * 100 : 0));
@@ -54,7 +66,7 @@ public partial class AnnualReportEvaluationViewModel : AnnualReportSubPageViewMo
         int maxStatusCount = evaluation.Statuses.DefaultIfEmpty().Max(item => item?.GameCount ?? 0);
         foreach (ReportStatusStat status in evaluation.Statuses)
         {
-            Statuses.Add(new AnnualReportStatusViewModel(
+            statuses.Add(new AnnualReportStatusViewModel(
                 status.Status,
                 status.Status.GetLocalized(),
                 "AnnualReportPage_GamesCount".GetLocalized(status.GameCount),
@@ -62,6 +74,11 @@ public partial class AnnualReportEvaluationViewModel : AnnualReportSubPageViewMo
         }
 
         foreach (ReportGameStat game in evaluation.RatedGames)
-            RatedGames.Add(new AnnualReportGameViewModel(game, Context.Navigator));
+            ratedGames.Add(new AnnualReportGameViewModel(game, Context.Navigator));
+
+        Metrics = metrics;
+        Ratings = ratings;
+        Statuses = statuses;
+        RatedGames = ratedGames;
     }
 }
