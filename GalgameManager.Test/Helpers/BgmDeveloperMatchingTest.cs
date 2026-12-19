@@ -70,4 +70,29 @@ public class BgmDeveloperMatchingTest
             Assert.That(BgmPhraser.MatchSearchedDeveloperId(ambiguous, candidates), Is.Null);
         });
     }
+
+    [TestCase(PersonTypeDto.company, "开发", true)]
+    [TestCase(PersonTypeDto.company, "发行", true)]
+    [TestCase(PersonTypeDto.company, "音乐", true)]
+    [TestCase(PersonTypeDto.combination, "开发", true)]
+    [TestCase(PersonTypeDto.combination, "发行", true)]
+    [TestCase(PersonTypeDto.combination, "音乐", false)]
+    [TestCase(PersonTypeDto.combination, "主题歌演出", false)]
+    [TestCase(PersonTypeDto.combination, "", false)]
+    [TestCase(PersonTypeDto.person, "开发", false)]
+    [TestCase(PersonTypeDto.person, "剧本", false)]
+    public void IsCompanyStaffEntry_FiltersCompaniesWithoutDroppingGroupsOrPeople(
+        PersonTypeDto type, string relation, bool expected)
+    {
+        RelatedPersonDto dto = new()
+        {
+            id = 1,
+            name = "Test",
+            type = type,
+            career = [PersonCareerDto.producer],
+            relation = relation,
+        };
+
+        Assert.That(BgmPhraser.IsCompanyStaffEntry(dto), Is.EqualTo(expected));
+    }
 }

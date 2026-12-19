@@ -705,7 +705,9 @@ public class BgmPhraser : IGalInfoPhraser, IGalStatusSync, IGalCharacterPhraser,
         if (gameId is null) return [];
         List<StaffRelation> result = [];
         List<RelatedPersonDto> staffs = await _bgmApi.GetGamePersonsAsync(gameId.Value);
-        result.AddRange(staffs.Select(person => new StaffRelation
+        result.AddRange(staffs
+            .Where(person => !IsCompanyStaffEntry(person))
+            .Select(person => new StaffRelation
         {
             ChineseName = person.name,
             ImageUrl = person.images?.large,
@@ -732,6 +734,13 @@ public class BgmPhraser : IGalInfoPhraser, IGalStatusSync, IGalCharacterPhraser,
             }));
         return result;
     }
+
+    internal static bool IsCompanyStaffEntry(RelatedPersonDto person) =>
+        person.type == PersonTypeDto.company
+        || (person.type == PersonTypeDto.combination
+            && !string.IsNullOrEmpty(person.relation)
+            && (person.relation.Contains("开发", StringComparison.Ordinal)
+                || person.relation.Contains("发行", StringComparison.Ordinal)));
 
     private async Task<int?> GetStaffIdAsync(Staff staff)
     {
