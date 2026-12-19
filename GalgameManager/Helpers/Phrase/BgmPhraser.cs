@@ -252,6 +252,134 @@ public class BgmPhraser : IGalInfoPhraser, IGalStatusSync, IGalCharacterPhraser,
         return await GetCharacterById(id);
     }
 
+    public async Task<int?> ResolveDeveloperIdAsync(Category category, Producer? producer = null)
+    {
+        HashSet<string> candidateNames = BuildDeveloperCandidateNames(category, producer);
+        if (candidateNames.Count == 0) return null;
+
+        // 优先经关联游戏的 Bangumi 制作人员表匹配“开发”条目，能准确处理译名差异（如“ゆずソフト”↔“柚子软件”）。
+        foreach ((int gameId, bool allowSingleDeveloperFallback) in category.GalgamesX
+                     .Select(g => (
+                         Id: ExternalWebsiteHelper.TryParseBangumiId(
+                             ExternalWebsiteHelper.GetIdSafely(g.Ids, RssType.Bangumi)),
+                         AllowSingleFallback: DeveloperParser.Parse(g.Developer?.Value).Count <= 1))
+                     .Where(item => item.Id.HasValue)
+                     .GroupBy(item => item.Id!.Value)
+                     .Select(group => (group.Key, group.All(x => x.AllowSingleFallback)))
+                     .Take(3))
+        {
+            try
+            {
+                List<RelatedPersonDto> persons = await _bgmApi.GetGamePersonsAsync(gameId);
+                if (MatchDeveloperPersonId(persons, candidateNames, allowSingleDeveloperFallback) is { } matchedId)
+                    return matchedId;
+            }
+            catch (Exception)
+            {
+                // 单条游戏请求失败时继续尝试后续关联游戏或精确搜索
+            }
+        }
+
+        if (string.IsNullOrWhiteSpace(category.Name)) return null;
+        try
+        {
+            Paged<PersonDto> searchResult = await _bgmApi.SearchPersonAsync(
+                new SearchPersonPayload { keyword = category.Name.Trim() });
+            return MatchSearchedDeveloperId(searchResult.data ?? [], candidateNames);
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+    }
+
+    public async Task<string?> GetDeveloperImageUrlByIdAsync(int id)
+    {
+        try
+        {
+            PersonDetailDto person = await _bgmApi.GetPersonAsync(id);
+            return person.images?.large;
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+    }
+
+    internal static HashSet<string> BuildDeveloperCandidateNames(Category category, Producer? producer)
+    {
+        HashSet<string> result = new(StringComparer.OrdinalIgnoreCase);
+        if (NormalizeDeveloperLookupName(category.Name) is { } categoryName)
+            result.Add(categoryName);
+        if (producer is not null)
+        {
+            foreach (string name in producer.Names)
+            {
+                if (NormalizeDeveloperLookupName(name) is { } normalized)
+                    result.Add(normalized);
+            }
+        }
+        return result;
+    }
+
+    internal static int? MatchDeveloperPersonId(
+        IEnumerable<RelatedPersonDto> persons,
+        IReadOnlySet<string> candidateNames,
+        bool allowSingleDeveloperFallback = true)
+    {
+        List<RelatedPersonDto> valid = persons.Where(p => p.id > 0).ToList();
+        List<RelatedPersonDto> developers = valid
+            .Where(p => !string.IsNullOrEmpty(p.relation) && p.relation.Contains("开发", StringComparison.Ordinal))
+            .ToList();
+
+        if (GetUniqueMatchingId(developers, candidateNames) is { } matchedDevId)
+            return matchedDevId;
+        if (allowSingleDeveloperFallback && developers.Count == 1)
+            return developers[0].id;
+        if (developers.Count > 1)
+            return null;
+
+        List<RelatedPersonDto> orgs = valid
+            .Where(p => p.type is PersonTypeDto.company or PersonTypeDto.combination)
+            .ToList();
+        return GetUniqueMatchingId(orgs, candidateNames);
+    }
+
+    internal static int? MatchSearchedDeveloperId(IEnumerable<PersonDto> persons, IReadOnlySet<string> candidateNames)
+    {
+        List<int> ids = persons
+            .Where(p => p.id > 0 && p.type is PersonTypeDto.company or PersonTypeDto.combination)
+            .Where(p => NormalizeDeveloperLookupName(p.name) is { } name && candidateNames.Contains(name))
+            .Select(p => p.id)
+            .Distinct()
+            .ToList();
+        return ids.Count == 1 ? ids[0] : null;
+    }
+
+    private static int? GetUniqueMatchingId(IEnumerable<RelatedPersonDto> candidates, IReadOnlySet<string> candidateNames)
+    {
+        List<RelatedPersonDto> matched = candidates
+            .Where(p => NormalizeDeveloperLookupName(p.name) is { } name && candidateNames.Contains(name))
+            .ToList();
+        List<int> orgIds = matched
+            .Where(p => p.type is PersonTypeDto.company or PersonTypeDto.combination)
+            .Select(p => p.id)
+            .Distinct()
+            .ToList();
+        if (orgIds.Count == 1) return orgIds[0];
+        if (orgIds.Count > 1) return null;
+
+        List<int> allIds = matched.Select(p => p.id).Distinct().ToList();
+        return allIds.Count == 1 ? allIds[0] : null;
+    }
+
+    private static string? NormalizeDeveloperLookupName(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value)) return null;
+        string normalized = value.Trim().Normalize(NormalizationForm.FormKC);
+        return string.Equals(normalized, "null", StringComparison.OrdinalIgnoreCase) ? null : normalized;
+    }
+
     /// <summary>
     /// 获取开发商的图片链接
     /// </summary>

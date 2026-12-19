@@ -284,6 +284,8 @@ public class CategoryService : ICategoryService
         EnsureVirtualGroupsUpToDate();
         if (target == source || IsProtectedVirtualCategory(target) || IsProtectedVirtualCategory(source)) return;
         target.Add(source);
+        if (source.Ids is not null)
+            target.Ids = ExternalWebsiteHelper.MergeIds(target.Ids, source.Ids);
         Save(target);
         DeleteCategory(source);
     }

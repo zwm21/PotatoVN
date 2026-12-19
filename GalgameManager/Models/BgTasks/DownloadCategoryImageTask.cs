@@ -49,7 +49,22 @@ public class DownloadCategoryImageTask : QueueTaskBase<Category>
             if (string.IsNullOrWhiteSpace(item.Name)) return;
             if (_categoryService.GetCategory(item.Id) is null) return;
 
-            var imageUrl = await _bgmPhraser.GetDeveloperImageUrlAsync(item.Name);
+            var bgmId = ExternalWebsiteHelper.TryParseBangumiId(
+                ExternalWebsiteHelper.GetIdSafely(item.Ids, RssType.Bangumi));
+            if (bgmId is null)
+            {
+                bgmId = await _bgmPhraser.ResolveDeveloperIdAsync(item, ProducerDataHelper.FindUniqueByName(item.Name));
+                if (bgmId is not null && _categoryService.GetCategory(item.Id) is not null)
+                {
+                    item.Ids = ExternalWebsiteHelper.SetId(item.Ids, RssType.Bangumi, bgmId.Value.ToString());
+                    _categoryService.Save(category: item);
+                }
+            }
+
+            var imageUrl = bgmId is not null
+                ? await _bgmPhraser.GetDeveloperImageUrlByIdAsync(bgmId.Value)
+                : null;
+            imageUrl ??= await _bgmPhraser.GetDeveloperImageUrlAsync(item.Name);
             if (imageUrl is null) return;
 
             var imagePath = await DownloadHelper.DownloadAndSaveImageWithDiffThread(imageUrl);

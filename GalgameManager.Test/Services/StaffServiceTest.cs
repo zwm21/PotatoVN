@@ -88,4 +88,65 @@ public class StaffServiceTest : ServiceTestBase
         Assert.That(stored, Is.Not.Null);
         Assert.That(stored!.ImagePath, Is.EqualTo("Images/staff.jpg"));
     }
+
+    [Test]
+    public async Task ParseStaffAsync_MergesIdsWithoutWipingOtherSources()
+    {
+        Mock<IGalInfoPhraser> phraser = new();
+        Mock<IGalStaffParser> staffParser = phraser.As<IGalStaffParser>();
+        Staff parsed = new() { JapaneseName = "テスト" };
+        parsed.Ids[(int)RssType.Bangumi] = "1173";
+        staffParser.Setup(x => x.GetStaffAsync(It.IsAny<Staff>())).ReturnsAsync(parsed);
+        GalgameCollectionService.SetupGet(x => x.PhraserList).Returns(new Dictionary<int, IGalInfoPhraser>
+        {
+            [(int)RssType.Bangumi] = phraser.Object,
+        });
+        StaffService service = new(GalgameCollectionService.Object, BgTaskService.Object, Settings, InfoService.Object);
+        await service.InitAsync();
+        Staff staff = new() { JapaneseName = "テスト" };
+        staff.Ids[(int)RssType.Vndb] = "s123";
+        staff.Ids[(int)RssType.Bangumi] = "100";
+
+        await service.ParseStaffAsync(staff, RssType.Bangumi);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(staff.Ids[(int)RssType.Vndb], Is.EqualTo("s123"));
+            Assert.That(staff.Ids[(int)RssType.Bangumi], Is.EqualTo("1173"));
+        });
+    }
+
+    [Test]
+    public async Task RefreshGameStaffAsync_MergesNewSourceIdIntoExistingStaff()
+    {
+        Mock<IGalInfoPhraser> phraser = new();
+        Mock<IGalStaffParser> staffParser = phraser.As<IGalStaffParser>();
+        StaffRelation incoming = new() { JapaneseName = "共通スタッフ" };
+        incoming.Ids[(int)RssType.Vndb] = "s456";
+        staffParser.Setup(x => x.GetStaffsAsync(It.IsAny<Galgame>())).ReturnsAsync([incoming]);
+        GalgameCollectionService.SetupGet(x => x.PhraserList).Returns(new Dictionary<int, IGalInfoPhraser>
+        {
+            [(int)RssType.Mixed] = phraser.Object,
+        });
+        await Settings.SaveSettingAsync(KeyValues.DownloadStaffs, false);
+        StaffService service = new(GalgameCollectionService.Object, BgTaskService.Object, Settings, InfoService.Object);
+        await service.InitAsync();
+        Staff existing = new() { JapaneseName = "共通スタッフ" };
+        existing.Ids[(int)RssType.Bangumi] = "1173";
+        service.Save(existing, false);
+
+        Galgame game = new("测试游戏");
+        var staffChanged = false;
+        service.OnGameStaffChanged += _ => staffChanged = true;
+        GalgameCollectionService.Raise(x => x.GalgameMutated += null,
+            new GalgameMutationEventArgs(game, GalgameChangeKind.Metadata, GalgameChangeOrigin.Parser,
+                GameParseType.GameInfo));
+
+        await WaitUntilAsync(() => staffChanged, "staff list was not refreshed");
+        Assert.Multiple(() =>
+        {
+            Assert.That(existing.Ids[(int)RssType.Bangumi], Is.EqualTo("1173"));
+            Assert.That(existing.Ids[(int)RssType.Vndb], Is.EqualTo("s456"));
+        });
+    }
 }

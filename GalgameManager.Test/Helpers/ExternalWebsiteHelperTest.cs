@@ -97,4 +97,51 @@ public class ExternalWebsiteHelperTest
             Assert.That(ExternalWebsiteHelper.TryGetProducerVndbUri(null), Is.Null);
         });
     }
+
+    [Test]
+    public void CategoryUris_PreferStoredVndbAndReadBangumiId()
+    {
+        Category category = new("SMEE")
+        {
+            Ids = ExternalWebsiteHelper.SetId(null, RssType.Bangumi, "7418"),
+        };
+        Producer producer = new("p328", "SMEE", "SMEE", []);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(ExternalWebsiteHelper.TryGetCategoryBangumiUri(category)?.AbsoluteUri,
+                Is.EqualTo("https://bgm.tv/person/7418"));
+            Assert.That(ExternalWebsiteHelper.TryGetCategoryVndbUri(category, producer)?.AbsoluteUri,
+                Is.EqualTo("https://vndb.org/p328"));
+            category.Ids = ExternalWebsiteHelper.SetId(category.Ids, RssType.Vndb, "p999");
+            Assert.That(ExternalWebsiteHelper.TryGetCategoryVndbUri(category, producer)?.AbsoluteUri,
+                Is.EqualTo("https://vndb.org/p999"));
+        });
+    }
+
+    [Test]
+    public void MergeIds_PreservesOtherSourcesAndHonorsOverwriteFlag()
+    {
+        string?[] existing = ExternalWebsiteHelper.SetId(null, RssType.Vndb, "s123");
+        existing = ExternalWebsiteHelper.SetId(existing, RssType.Bangumi, "100");
+        string?[] incoming = ExternalWebsiteHelper.SetId(null, RssType.Bangumi, "200");
+        incoming = ExternalWebsiteHelper.SetId(incoming, RssType.Ymgal, "300");
+
+        string?[] keepExisting = ExternalWebsiteHelper.MergeIds(existing, incoming, overwriteExisting: false);
+        string?[] overwrite = ExternalWebsiteHelper.MergeIds(existing, incoming, overwriteExisting: true);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(keepExisting[(int)RssType.Vndb], Is.EqualTo("s123"));
+            Assert.That(keepExisting[(int)RssType.Bangumi], Is.EqualTo("100"));
+            Assert.That(keepExisting[(int)RssType.Ymgal], Is.EqualTo("300"));
+
+            Assert.That(overwrite[(int)RssType.Vndb], Is.EqualTo("s123"));
+            Assert.That(overwrite[(int)RssType.Bangumi], Is.EqualTo("200"));
+            Assert.That(overwrite[(int)RssType.Ymgal], Is.EqualTo("300"));
+
+            Assert.That(ExternalWebsiteHelper.AreIdsEqual(null, new string?[2]), Is.True);
+            Assert.That(ExternalWebsiteHelper.AreIdsEqual(existing, keepExisting), Is.False);
+        });
+    }
 }

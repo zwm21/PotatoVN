@@ -18,6 +18,8 @@ public partial class Category : ObservableObject
     [JsonIgnore][BsonIgnore] public int GamesCount => GalgamesX.Count;
     [JsonIgnore][BsonIgnore] public string DisplayCountText => $"×{GalgamesX.Count}";
     [ObservableProperty] private string _imagePath = string.Empty;
+    /// <summary>外部资料站 ID（下标对应 RssType），可空以兼容历史数据。</summary>
+    public string?[]? Ids { get; set; }
     [ObservableProperty] private DateTime _lastPlayed = DateTime.MinValue; // 所有游戏中最后一次玩的时间
     [ObservableProperty] private DateTime _lastClicked = DateTime.MinValue; // 上次点击该分类的时间
 

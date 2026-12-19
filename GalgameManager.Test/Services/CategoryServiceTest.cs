@@ -43,6 +43,27 @@ public class CategoryServiceTest : ServiceTestBase
         Assert.That(stored!.ImagePath, Is.EqualTo("Images/category.jpg"));
     }
 
+    [Test]
+    public async Task SaveAndMerge_PersistsAndMergesCategoryIds()
+    {
+        CategoryService service = CreateService();
+        await service.Init();
+        Category target = new("SMEE") { Ids = ExternalWebsiteHelper.SetId(null, RssType.Vndb, "p328") };
+        Category source = new("SMEE_old") { Ids = ExternalWebsiteHelper.SetId(null, RssType.Bangumi, "7418") };
+        service.AddCategoryToGroup(service.DeveloperGroup, target);
+        service.AddCategoryToGroup(service.DeveloperGroup, source);
+
+        service.Merge(target, source);
+
+        Category? stored = Settings.Database.GetCollection<Category>("category").FindById(target.Id);
+        Assert.Multiple(() =>
+        {
+            Assert.That(stored, Is.Not.Null);
+            Assert.That(stored!.Ids?[(int)RssType.Vndb], Is.EqualTo("p328"));
+            Assert.That(stored.Ids?[(int)RssType.Bangumi], Is.EqualTo("7418"));
+        });
+    }
+
     // 验证全新数据库首次初始化：自动创建游玩状态/开发商/引擎三个内置分类组，
     // 游玩状态组内含6个固定Guid的状态分类，且全部分组与状态分类都写入LiteDB
     [Test]

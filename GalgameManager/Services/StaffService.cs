@@ -112,7 +112,7 @@ public class StaffService : IStaffService
             var imagePath = await DownloadHelper.DownloadAndSaveImageWithDiffThread(result.ImageUrl);
             await UiThreadInvokeHelper.InvokeAsync(() =>
             {
-                staff.Ids = result.Ids;
+                staff.Ids = ExternalWebsiteHelper.MergeIds(staff.Ids, result.Ids, overwriteExisting: true);
                 staff.JapaneseName = result.JapaneseName;
                 staff.EnglishName = result.EnglishName;
                 staff.ChineseName = result.ChineseName;
@@ -200,7 +200,13 @@ public class StaffService : IStaffService
                     tmp = staff;
                     toFetch.Add(tmp);
                 }
-                else if (tmp.ImagePath is null) toFetch.Add(tmp);
+                else
+                {
+                    string?[] mergedIds = ExternalWebsiteHelper.MergeIds(tmp.Ids, staff.Ids);
+                    if (!ExternalWebsiteHelper.AreIdsEqual(tmp.Ids, mergedIds))
+                        tmp.Ids = mergedIds;
+                    if (tmp.ImagePath is null) toFetch.Add(tmp);
+                }
                 tmp.AddGame(galgame, staff.Relation);
                 Save(tmp);
             }
