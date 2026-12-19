@@ -104,7 +104,8 @@ public class StaffService : IStaffService
 
     public async Task<Staff> ParseStaffAsync(Staff staff, RssType rss)
     {
-        if (_galgameService.PhraserList[(int)rss] is not IGalStaffParser phraser) return staff;
+        if (!_galgameService.PhraserList.TryGetValue((int)rss, out IGalInfoPhraser? rawPhraser) ||
+            rawPhraser is not IGalStaffParser phraser) return staff;
         try
         {
             Staff? result = await phraser.GetStaffAsync(staff);
@@ -166,11 +167,41 @@ public class StaffService : IStaffService
     {
         try
         {
-            IGalStaffParser? phraser = _galgameService.PhraserList[(int)RssType.Mixed] as IGalStaffParser;
+            IGalStaffParser? phraser = null;
+            RssType resolvedRss = galgame.RssType;
             if (_galgameService.PhraserList.TryGetValue((int)galgame.RssType, out IGalInfoPhraser? tmpPhraser)
                 && tmpPhraser is IGalStaffParser tmpStaffPhraser)
+            {
                 phraser = tmpStaffPhraser;
-            if (phraser is null) return; //按理来说根本不会发生
+            }
+            else
+            {
+                foreach (RssType candidate in new[] { RssType.Bangumi, RssType.Vndb })
+                {
+                    if (!string.IsNullOrEmpty(galgame.Ids[(int)candidate]) &&
+                        _galgameService.PhraserList.TryGetValue((int)candidate, out IGalInfoPhraser? idPhraser) &&
+                        idPhraser is IGalStaffParser idStaffPhraser)
+                    {
+                        phraser = idStaffPhraser;
+                        resolvedRss = candidate;
+                        break;
+                    }
+                }
+                if (phraser is null)
+                {
+                    foreach (RssType candidate in new[] { RssType.Bangumi, RssType.Vndb })
+                    {
+                        if (_galgameService.PhraserList.TryGetValue((int)candidate, out IGalInfoPhraser? fallbackPhraser) &&
+                            fallbackPhraser is IGalStaffParser fallbackStaffPhraser)
+                        {
+                            phraser = fallbackStaffPhraser;
+                            resolvedRss = candidate;
+                            break;
+                        }
+                    }
+                }
+            }
+            if (phraser is null) return;
             List<StaffRelation> tmpStaffs = await phraser.GetStaffsAsync(galgame);
             {
                 // 一个人可能身兼多职，需要合并
@@ -234,7 +265,7 @@ public class StaffService : IStaffService
                 _ =  _bgTaskService.AddBgTask(task);
             }
             foreach (Staff staff in toFetch)
-                task.AddStaff(staff, galgame.RssType);
+                task.AddStaff(staff, resolvedRss);
         }
         catch (Exception e)
         {

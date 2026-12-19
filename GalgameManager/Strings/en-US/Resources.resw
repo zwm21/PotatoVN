@@ -521,12 +521,8 @@ Disable: Data is only saved internally by the software and can be manually backe
   <data name="GalgamePage_OpenInVndb.Label" xml:space="preserve">
     <value>Open in VNDB</value>
   </data>
-  <data name="GalgamePage_OpenInYmgal.Label" xml:space="preserve">
-    <value>Open in Ymgal</value>
-  </data>
-  <data name="GalgamePage_OpenInCngal.Label" xml:space="preserve">
-    <value>Open in CNGal</value>
-  </data>
+
+
   <data name="GalgamePage_SyncFromVndb.Label" xml:space="preserve">
     <value>Sync Play Status from VNDB</value>
   </data>
@@ -568,22 +564,15 @@ Disable: Data is only saved internally by the software and can be manually backe
   <data name="SettingsPage_Rss_VNDB.NavigateUri" xml:space="preserve">
     <value>https://github.com/GoldenPotato137/PotatoVN/wiki/%E4%BF%A1%E6%81%AF%E6%BA%90#vndb</value>
   </data>
-  <data name="SettingsPage_Rss_Mixed.NavigateUri" xml:space="preserve">
-    <value>https://github.com/GoldenPotato137/PotatoVN/wiki/%E4%BF%A1%E6%81%AF%E6%BA%90#mixed</value>
-  </data>
-  <data name="SettingsPage_Rss_Mixed.Content" xml:space="preserve">
-    <value>Mixed Feeds</value>
-  </data>
+
+
   <data name="SettingsPage_Rss_Bangumi_Description.Text" xml:space="preserve">
     <value>The Bangumi Pu programme is a Chinese-language ACGN-Internet sharing and exchange project, under the CC BY-SA agreement, which keeps information from users on various ACG related events and figures, films, television theatres, etc., accessible to users and provides a BBC forum and message version for exchanges.</value>
   </data>
   <data name="SettingsPage_Rss_VNDB_Description.Text" xml:space="preserve">
     <value>The visual novelty database (known as VNDB) is a web-based database, wiki and Web English language forum oriented to visual novels. As of May 2021, the visual novelty database contains some 29,000 visual novels, and its section also has approximately 190,000 registered users.</value>
   </data>
-  <data name="SettingsPage_Rss_Mixed_Description.Text" xml:space="preserve">
-    <value>Mixed is a mixed scraper that combines data from multiple sources and takes optimal values. Currently, it combines data from VNDB, Bangumi, and Ymgal.
-Since multiple data sources are involved, you need to configure relevant settings for each source.</value>
-  </data>
+
   <data name="SettingsPage_Theme_Color.Text" xml:space="preserve">
     <value>Theme</value>
   </data>
@@ -1739,51 +1728,21 @@ If play time can record correctly, just cancel this popup.
   <data name="LocalFolderSourceMoveTask_MoveOut_Success" xml:space="preserve">
     <value>Successfully deleted folder {0}</value>
   </data>
-  <data name="MixedPhraserOrderDialog_Title" xml:space="preserve">
-    <value>Set Feeds Priority</value>
-  </data>
-  <data name="MixedPhraserOrderDialog_Description.Text" xml:space="preserve">
-    <value>Drag to set priority</value>
-  </data>
-  <data name="MixedPhraserOrderDialog_It_Name" xml:space="preserve">
-    <value>Name of the game</value>
-  </data>
-  <data name="MixedPhraserOrderDialog_It_Des" xml:space="preserve">
-    <value>Description</value>
-  </data>
-  <data name="SettingsPage_Rss_Mixed_Order.Title" xml:space="preserve">
-    <value>Information Mixing Method</value>
-  </data>
-  <data name="SettingsPage_Rss_Mixed_Order.Description" xml:space="preserve">
-    <value>Configure the priority of each source when the mixed scraper combines data scraped from different data sources.</value>
-  </data>
-  <data name="MixedPhraserOrderDialog_It_Exp" xml:space="preserve">
-    <value>Estimated Playtime</value>
-  </data>
-  <data name="MixedPhraserOrderDialog_It_Rating" xml:space="preserve">
-    <value>Rating</value>
-  </data>
-  <data name="MixedPhraserOrderDialog_It_Image" xml:space="preserve">
-    <value>Cover Image</value>
-  </data>
-  <data name="MixedPhraserOrderDialog_It_ReleaseDate" xml:space="preserve">
-    <value>Release Date</value>
-  </data>
-  <data name="MixedPhraserOrderDialog_It_Character" xml:space="preserve">
-    <value>Character</value>
-  </data>
-  <data name="MixedPhraserOrderDialog_It_CnName" xml:space="preserve">
-    <value>Chinese Name</value>
-  </data>
-  <data name="MixedPhraserOrderDialog_It_Dev" xml:space="preserve">
-    <value>Developer</value>
-  </data>
-  <data name="MixedPhraserOrderDialog_It_Tag" xml:space="preserve">
-    <value>Tag</value>
-  </data>
-  <data name="MixedPhraserOrderDialog_It_Staff" xml:space="preserve">
-    <value>Staff</value>
-  </data>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
   <data name="BgmAuthDialog_Title" xml:space="preserve">
     <value>Select Login Method</value>
   </data>
@@ -2843,9 +2802,7 @@ If play time can record correctly, just cancel this popup.
   <data name="SettingsPage_Start_DesktopShortcut_AlreadyExists" xml:space="preserve">
     <value>Desktop shortcut already exists</value>
   </data>
-  <data name="MixedPhraserOrderDialog_ResetButton.Content" xml:space="preserve">
-    <value>Reset</value>
-  </data>
+
   <data name="ManageGalgamePageLayoutDialog_PrimaryTitle.Text" xml:space="preserve">
     <value>Primary title</value>
   </data>
@@ -3110,69 +3067,27 @@ If play time can record correctly, just cancel this popup.
   <data name="GalgamePage_OpenInSteam.Label" xml:space="preserve">
     <value>Open in Steam</value>
   </data>
-  <data name="MixedPhraserEnabledDialog.Title" xml:space="preserve">
-    <value>Mixed Scraper Enable Settings</value>
-  </data>
-  <data name="MixedPhraserEnabledDialog.PrimaryButtonText" xml:space="preserve">
-    <value>OK</value>
-  </data>
-  <data name="MixedPhraserEnabledDialog.SecondaryButtonText" xml:space="preserve">
-    <value>Cancel</value>
-  </data>
-  <data name="MixedPhraserEnabledDialog_BangumiCheckBox.Content" xml:space="preserve">
-    <value>Enable Bangumi Scraper</value>
-  </data>
-  <data name="MixedPhraserEnabledDialog_VndbCheckBox.Content" xml:space="preserve">
-    <value>Enable VNDB Scraper</value>
-  </data>
-  <data name="MixedPhraserEnabledDialog_YmgalCheckBox.Content" xml:space="preserve">
-    <value>Enable Ymgal Scraper</value>
-  </data>
-  <data name="MixedPhraserEnabledDialog_SteamCheckBox.Content" xml:space="preserve">
-    <value>Enable Steam Scraper</value>
-  </data>
-  <data name="MixedPhraserEnabledDialog_ScraperSourcesHeader.Text" xml:space="preserve">
-    <value>Scraper Sources</value>
-  </data>
-  <data name="MixedPhraserEnabledDialog_InfoTypesHeader.Text" xml:space="preserve">
-    <value>Information Types</value>
-  </data>
-  <data name="MixedPhraserEnabledDialog_NameCheckBox.Content" xml:space="preserve">
-    <value>Fetch Name</value>
-  </data>
-  <data name="MixedPhraserEnabledDialog_DescriptionCheckBox.Content" xml:space="preserve">
-    <value>Fetch Description</value>
-  </data>
-  <data name="MixedPhraserEnabledDialog_DeveloperCheckBox.Content" xml:space="preserve">
-    <value>Fetch Developer</value>
-  </data>
-  <data name="MixedPhraserEnabledDialog_TagsCheckBox.Content" xml:space="preserve">
-    <value>Fetch Tags</value>
-  </data>
-  <data name="MixedPhraserEnabledDialog_RatingCheckBox.Content" xml:space="preserve">
-    <value>Fetch Rating</value>
-  </data>
-  <data name="MixedPhraserEnabledDialog_ExpectedPlayTimeCheckBox.Content" xml:space="preserve">
-    <value>Fetch Expected Play Time</value>
-  </data>
-  <data name="MixedPhraserEnabledDialog_ReleaseDateCheckBox.Content" xml:space="preserve">
-    <value>Fetch Release Date</value>
-  </data>
-  <data name="MixedPhraserEnabledDialog_CnNameCheckBox.Content" xml:space="preserve">
-    <value>Fetch Chinese Name</value>
-  </data>
-  <data name="MixedPhraserEnabledDialog_ImageUrlCheckBox.Content" xml:space="preserve">
-    <value>Fetch Cover Image</value>
-  </data>
-  <data name="MixedPhraserEnabledDialog_CharactersCheckBox.Content" xml:space="preserve">
-    <value>Fetch Characters</value>
-  </data>
-  <data name="SettingsPage_Rss_Mixed_Enable.Title" xml:space="preserve">
-    <value>Mixed Scraper Enable Settings</value>
-  </data>
-  <data name="SettingsPage_Rss_Mixed_Enable.Description" xml:space="preserve">
-    <value>Configure which scrapers are enabled for mixed scraping</value>
-  </data>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
   <data name="SettingsPage_Other_AutoExport.Title" xml:space="preserve">
     <value>Auto Export Data</value>
   </data>
@@ -3233,9 +3148,7 @@ If play time can record correctly, just cancel this popup.
   <data name="SettingsPage_Rss_VNDB_TranslateTags.Title" xml:space="preserve">
     <value>Translate VNDB tags</value>
   </data>
-  <data name="SettingsPage_Rss_Mixed_TranslateVndbTags.Title" xml:space="preserve">
-    <value>Translate VNDB tags</value>
-  </data>
+
   <data name="KeyMappingDialog_Title" xml:space="preserve">
     <value>Key Mapping Settings</value>
   </data>
@@ -3713,12 +3626,8 @@ If play time can record correctly, just cancel this popup.
   <data name="HomePage_NoEngineCategory" xml:space="preserve">
     <value>No engine category contains this game</value>
   </data>
-  <data name="MixedPhraserOrderDialog_It_Engine" xml:space="preserve">
-    <value>Game Engine</value>
-  </data>
-  <data name="MixedPhraserEnabledDialog_EngineCheckBox.Content" xml:space="preserve">
-    <value>Fetch Game Engine</value>
-  </data>
+
+
   <data name="DownloadCategoryImageTask_Title" xml:space="preserve">
     <value>Download category image task</value>
   </data>
@@ -3913,12 +3822,8 @@ If play time can record correctly, just cancel this popup.
   <data name="LibraryPage_FolderSortByCustom.Text" xml:space="preserve">
     <value>Custom Order</value>
   </data>
-  <data name="SettingsPage_Rss_Mixed_Timeout.Title" xml:space="preserve">
-    <value>Max scrape time</value>
-  </data>
-  <data name="SettingsPage_Rss_Mixed_Timeout.Description" xml:space="preserve">
-    <value>Maximum wait time in seconds for all sources combined. 0 means no limit.</value>
-  </data>
+
+
   <data name="RecordPlayTimeTask_WaitingForProcess" xml:space="preserve">
     <value>Process exited. Waiting for the game process of {0} to appear... ({1}s)</value>
   </data>
@@ -3928,33 +3833,19 @@ If play time can record correctly, just cancel this popup.
   <data name="HomeFilterPanelVisibilityDialog_CategoryPanelCheckBox.Content" xml:space="preserve">
     <value>Category</value>
   </data>
-  <data name="RssType_Hikarinagi" xml:space="preserve">
-    <value>Hikarinagi</value>
-  </data>
-  <data name="SettingsPage_Rss_Hikarinagi.Content" xml:space="preserve">
-    <value>Hikarinagi</value>
-  </data>
-  <data name="SettingsPage_Rss_Hikarinagi.NavigateUri" xml:space="preserve">
-    <value>https://www.hikarinagi.org</value>
-  </data>
-  <data name="SettingsPage_Rss_Hikarinagi_Description.Text" xml:space="preserve">
-    <value>Hikarinagi is a Chinese ACGN community and database providing galgame, light novel, manga and other entry information. This source is proxied through the PotatoVN sync server and requires no login (rate limited to 360 requests/minute when not logged in).</value>
-  </data>
-  <data name="HikarinagiPhraser_RateLimitWaiting" xml:space="preserve">
-    <value>Too many requests, retrying in {0}s (attempt {1}/{2})</value>
-  </data>
-  <data name="MixedPhraserEnabledDialog_HikarinagiCheckBox.Content" xml:space="preserve">
-    <value>Enable Hikarinagi Scraper</value>
-  </data>
+
+
+
+
+
+
   <data name="Shell_Staff.Content" xml:space="preserve">
     <value>Staff</value>
   </data>
   <data name="Shell_SourceScanResult.Content" xml:space="preserve">
     <value>Scan history</value>
   </data>
-  <data name="GalgamePage_OpenInHikarinagi.Label" xml:space="preserve">
-    <value>Open in Hikarinagi</value>
-  </data>
+
   <data name="GalgamePage_OpenInExternalWebsite.Label" xml:space="preserve">
     <value>Open on external website</value>
   </data>
@@ -3965,15 +3856,9 @@ If play time can record correctly, just cancel this popup.
   <data name="GalgamePage_OpenInVndbMenu.Text" xml:space="preserve">
     <value>Open in VNDB</value>
   </data>
-  <data name="GalgamePage_OpenInYmgalMenu.Text" xml:space="preserve">
-    <value>Open in Ymgal</value>
-  </data>
-  <data name="GalgamePage_OpenInCngalMenu.Text" xml:space="preserve">
-    <value>Open in CNGal</value>
-  </data>
-  <data name="GalgamePage_OpenInHikarinagiMenu.Text" xml:space="preserve">
-    <value>Open in Hikarinagi</value>
-  </data>
+
+
+
   <data name="GalgamePage_OpenInSteamMenu.Text" xml:space="preserve">
     <value>Open in Steam</value>
   </data>

@@ -139,11 +139,11 @@ public partial class SettingsViewModel : ObservableObject, INavigationAware
         MagpieHotkeyKeys = new List<int>(_magpieHotkeys);
         PlayingWindowModes = new[] { WindowMode.Minimize, WindowMode.SystemTray, WindowMode.None };
         //RSS
-        RssType = _localSettingsService.ReadSettingAsync<RssType>(KeyValues.RssType).Result;
+        RssType savedRssType = _localSettingsService.ReadSettingAsync<RssType>(KeyValues.RssType).Result;
+        RssType = RssTypes.Contains(savedRssType) ? savedRssType : RssType.Bangumi;
         _vndbTranslateTags = _localSettingsService.ReadSettingAsync<bool>(KeyValues.VndbTranslateTags).Result;
         _vndbCensorTags = _localSettingsService.ReadSettingAsync<bool>(KeyValues.VndbCensorTags).Result;
         _vndbRemoveSpoilerTags = _localSettingsService.ReadSettingAsync<bool>(KeyValues.VndbRemoveSpoilerTags).Result;
-        _mixedPhraserTimeout = _localSettingsService.ReadSettingAsync<int>(KeyValues.MixedPhraserTimeout).Result;
         //DOWNLOAD_BEHAVIOR
         _autoCategory = _localSettingsService.ReadSettingAsync<bool>(KeyValues.AutoCategory).Result;
         _downloadPlayStatusWhenPhrasing = _localSettingsService.ReadSettingAsync<bool>(KeyValues.SyncPlayStatusWhenPhrasing).Result;
@@ -669,36 +669,10 @@ public partial class SettingsViewModel : ObservableObject, INavigationAware
     [ObservableProperty] private bool _vndbTranslateTags;
     [ObservableProperty] private bool _vndbCensorTags;
     [ObservableProperty] private bool _vndbRemoveSpoilerTags;
-    [ObservableProperty] private int _mixedPhraserTimeout;
 
     partial void OnRssTypeChanged(RssType value)
     {
         _localSettingsService.SaveSettingAsync(KeyValues.RssType, value);
-    }
-
-    partial void OnMixedPhraserTimeoutChanged(int value) =>
-        _localSettingsService.SaveSettingAsync(KeyValues.MixedPhraserTimeout, value);
-
-    [RelayCommand]
-    public async Task SetMixedPhraserOrderAsync()
-    {
-        MixedPhraserOrder order = (await _localSettingsService.
-            ReadSettingAsync<MixedPhraserOrder>(KeyValues.MixedPhraserOrder))!;
-        MixedPhraserOrderDialog dialog = new(order);
-        ContentDialogResult result = await dialog.ShowAsync();
-        if (result != ContentDialogResult.Primary) return;
-        await _localSettingsService.SaveSettingAsync(KeyValues.MixedPhraserOrder, order);
-    }
-
-    [RelayCommand]
-    public async Task SetMixedPhraserEnabledAsync()
-    {
-        MixedPhraserEnabled enabled = await _localSettingsService.
-            ReadSettingAsync<MixedPhraserEnabled>(KeyValues.MixedPhraserEnabled) ?? new MixedPhraserEnabled();
-        MixedPhraserEnabledDialog dialog = new(enabled);
-        ContentDialogResult result = await dialog.ShowAsync();
-        if (result != ContentDialogResult.Primary) return;
-        await _localSettingsService.SaveSettingAsync(KeyValues.MixedPhraserEnabled, dialog.Result);
     }
 
 

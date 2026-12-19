@@ -29,7 +29,7 @@ public class LocalSettingsServiceTest
     private static IEnumerable<TestCaseData> DefaultCases()
     {
         // ---- 枚举 ----
-        yield return Case(KeyValues.RssType, RssType.Mixed, LocalSettingsService.TryGetDefaultValue<RssType>);
+        yield return Case(KeyValues.RssType, RssType.Bangumi, LocalSettingsService.TryGetDefaultValue<RssType>);
         yield return Case(KeyValues.PrimarySortKey, SortKeys.LastPlay, LocalSettingsService.TryGetDefaultValue<SortKeys>);
         yield return Case(KeyValues.SecondarySortKey, SortKeys.Name, LocalSettingsService.TryGetDefaultValue<SortKeys>);
         yield return Case(KeyValues.LibrarySortKey, SortKeys.LastPlay, LocalSettingsService.TryGetDefaultValue<SortKeys>);
@@ -63,8 +63,6 @@ public class LocalSettingsServiceTest
         yield return Case(KeyValues.MinPlayTimeRecordThreshold, 5,
             LocalSettingsService.TryGetDefaultValue<int>);
         yield return Case(KeyValues.BreakReminderInterval, 0,
-            LocalSettingsService.TryGetDefaultValue<int>);
-        yield return Case(KeyValues.MixedPhraserTimeout, 12,
             LocalSettingsService.TryGetDefaultValue<int>);
 
         // ---- 字符串 ----
@@ -182,20 +180,5 @@ public class LocalSettingsServiceTest
             Environment.SetEnvironmentVariable("OneDriveConsumer", originalConsumer);
             Environment.SetEnvironmentVariable("OneDrive", original);
         }
-    }
-
-    /// <summary>
-    /// MixedPhraserOrder 的默认值需要从 DI 取 ILocalSettingsService 读语言设置，
-    /// 测试进程里没有宿主，因此这里只钉住「它确实走 DI」这一契约：
-    /// 调用应因取不到服务而抛异常，而不是静默返回一个错误类型的默认值。<br/>
-    /// 用 Assert.Catch 而非 Assert.Throws&lt;Exception&gt;：无 WinAppSDK bootstrap 时
-    /// App.GetService 实际抛的是 COMException(REGDB_E_CLASSNOTREG)，
-    /// Assert.Throws 要求精确类型匹配，这里关心的是「会抛」而不是「抛哪种」。
-    /// </summary>
-    [Test]
-    public void TryGetDefaultValue_MixedPhraserOrder_RequiresDiContainer()
-    {
-        Assert.Catch(() =>
-            LocalSettingsService.TryGetDefaultValue<MixedPhraserOrder>(KeyValues.MixedPhraserOrder));
     }
 }

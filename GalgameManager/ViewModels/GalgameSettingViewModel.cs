@@ -75,10 +75,6 @@ public partial class GalgameSettingViewModel : ObservableObject, INavigationAwar
         _bus = bus;
         _searchUrlList[(int)RssType.Bangumi] = "https://bgm.tv/subject_search/";
         _searchUrlList[(int)RssType.Vndb] = "https://vndb.org/v/all?sq=";
-        _searchUrlList[(int)RssType.Mixed] = "https://bgm.tv/subject_search/";
-        _searchUrlList[(int)RssType.Ymgal] = "https://www.ymgal.games/search?type=ga&keyword=";
-        _searchUrlList[(int)RssType.Cngal] = "https://www.cngal.org/search?Types=Game&Text=";
-        _searchUrlList[(int)RssType.Hikarinagi] = "https://www.hikarinagi.org/search?types=galgame&q=";
         SearchUri = _searchUrlList[(int)RssType.Vndb]; // default
         foreach (RssType type in RssHelperX.GetAvailableTypes(_galService)) RssTypes.Add(type);
     }
@@ -111,7 +107,7 @@ public partial class GalgameSettingViewModel : ObservableObject, INavigationAwar
             KeyMappingMergeHelper.BuildEffectiveMappings(Gal.KeyMappings, globalMappings));
 
         Gal.PropertyChanged += HandleGalPropertyChanged;
-        SelectedRss = Gal.RssType;
+        SelectedRss = Gal.RssType == RssType.None || RssTypes.Contains(Gal.RssType) ? Gal.RssType : RssType.Bangumi;
         if (Gal.ReleaseDate.Value > DateTime.MinValue)
             ReleasedDate = Gal.ReleaseDate.Value;
         _bus.Register(this);

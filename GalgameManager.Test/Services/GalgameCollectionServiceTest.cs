@@ -859,16 +859,47 @@ public class GalgameCollectionServiceTest : ServiceTestBase
 
     #region 游玩状态同步
 
+    [Test]
+    public void PhraserList_ContainsOnlyBangumiAndVndb()
+    {
+        GalgameCollectionService service = CreateService();
+
+        Assert.That(service.PhraserList.Keys.Select(k => (RssType)k),
+            Is.EquivalentTo(new[] { RssType.Bangumi, RssType.Vndb }));
+    }
+
+    [TestCase(RssType.Mixed)]
+    [TestCase(RssType.Ymgal)]
+    [TestCase(RssType.Cngal)]
+    [TestCase(RssType.Steam)]
+    [TestCase(RssType.Hikarinagi)]
+    public async Task ParseGalInfoOnlyAsync_RemovedBuiltInRssType_FallsBackToBangumi(RssType legacyType)
+    {
+        GalgameCollectionService service = await CreateInitializedServiceAsync();
+        Galgame parsed = new() { RssType = RssType.Bangumi, Id = "bgm-fallback", Name = { Value = "Fallback Game" } };
+        SetupPhraser(service, RssType.Bangumi, parsed);
+        Galgame game = CreateGame("Legacy Game");
+
+        await service.ParseGalInfoOnlyAsync(game, legacyType);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(game.RssType, Is.EqualTo(RssType.Bangumi));
+            Assert.That(game.Ids[(int)RssType.Bangumi], Is.EqualTo("bgm-fallback"));
+            Assert.That(game.Ids[(int)RssType.Mixed], Is.EqualTo("bgm:bgm-fallback,vndb:null"));
+        });
+    }
+
     // 验证下载游玩状态：搜刮器不支持状态同步时返回Other与提示信息
     [Test]
     public async Task DownLoadPlayStatusAsync_WithoutSyncSupport_ReturnsOther()
     {
         GalgameCollectionService service = await CreateInitializedServiceAsync();
         // 默认mock只实现IGalInfoPhraser，不实现IGalStatusSync
-        SetupPhraser(service, RssType.Ymgal, null);
+        SetupPhraser(service, RssType.Vndb, null);
 
         (GalStatusSyncResult result, string? msg) =
-            await service.DownLoadPlayStatusAsync(CreateGame("游戏甲"), RssType.Ymgal);
+            await service.DownLoadPlayStatusAsync(CreateGame("游戏甲"), RssType.Vndb);
 
         Assert.Multiple(() =>
         {
@@ -904,10 +935,10 @@ public class GalgameCollectionServiceTest : ServiceTestBase
     public async Task UploadPlayStatusAsync_WithoutSyncSupport_ThrowsNotSupported()
     {
         GalgameCollectionService service = await CreateInitializedServiceAsync();
-        SetupPhraser(service, RssType.Ymgal, null);
+        SetupPhraser(service, RssType.Vndb, null);
 
         Assert.ThrowsAsync<NotSupportedException>(async () =>
-            await service.UploadPlayStatusAsync(CreateGame("游戏甲"), RssType.Ymgal));
+            await service.UploadPlayStatusAsync(CreateGame("游戏甲"), RssType.Vndb));
     }
 
     #endregion

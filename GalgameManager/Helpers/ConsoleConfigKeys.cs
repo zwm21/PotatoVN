@@ -86,7 +86,6 @@ public static class ConsoleConfigKeys
 
         // ---- 整数 ----
         new(Enums.KeyValues.MinPlayTimeRecordThreshold, ConsoleConfigValueKind.Int, "计入游玩次数的最小时长（分钟）"),
-        new(Enums.KeyValues.MixedPhraserTimeout, ConsoleConfigValueKind.Int, "混合搜刮器统一超时（秒）"),
         new(Enums.KeyValues.BreakReminderInterval, ConsoleConfigValueKind.Int, "定时休息提醒间隔（分钟，0 关闭）"),
         new(Enums.KeyValues.GlassAlpha, ConsoleConfigValueKind.Int, "透明玻璃透明度 0-255"),
 

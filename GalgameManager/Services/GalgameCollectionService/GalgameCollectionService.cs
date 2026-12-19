@@ -1,6 +1,5 @@
 using System.Collections.ObjectModel;
 using System.Diagnostics.CodeAnalysis;
-using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using CommunityToolkit.Mvvm.Messaging;
@@ -68,19 +67,8 @@ public partial class GalgameCollectionService : IGalgameCollectionService
 
         BgmPhraser bgmPhraser = new(GetBgmData().Result);
         VndbPhraser vndbPhraser = new(GetVndbData().Result);
-        YmgalPhraser ymgalPhraser = new();
-        CngalPhraser cngalPhraser = new();
-        HikarinagiPhraser hikarinagiPhraser = new(bus);
-        SteamParser steamParser = new(localSettingsService
-            .ReadSettingAsync<LanguageEnum>(KeyValues.Language).Result.ToSteamApiString());
-        MixedPhraser mixedPhraser = new(bgmPhraser, vndbPhraser, ymgalPhraser, steamParser, hikarinagiPhraser, GetMixData(), bus);
         PhraserList[(int)RssType.Bangumi] = bgmPhraser;
         PhraserList[(int)RssType.Vndb] = vndbPhraser;
-        PhraserList[(int)RssType.Ymgal] = ymgalPhraser;
-        PhraserList[(int)RssType.Cngal] = cngalPhraser;
-        PhraserList[(int)RssType.Mixed] = mixedPhraser;
-        PhraserList[(int)RssType.Steam] = steamParser;
-        PhraserList[(int)RssType.Hikarinagi] = hikarinagiPhraser;
     }
 
     public async Task InitAsync()
@@ -172,11 +160,6 @@ public partial class GalgameCollectionService : IGalgameCollectionService
             await LocalSettingsService.SaveSettingAsync(KeyValues.SavePathUpgraded, true);
         }
 
-        // 给混合搜刮器设置的搜刮优先级添加新添加的搜刮器
-        if (await LocalSettingsService.ReadSettingAsync<int>(KeyValues.MixedPhraserOrderVersion) !=
-            MixedPhraserOrder.Version)
-            await MixedPhraserOrderUpdate();
-
         // 游戏列表数据库化
         await UpgradeToLiteDb();
     }
@@ -250,6 +233,7 @@ public partial class GalgameCollectionService : IGalgameCollectionService
         RssType selectedRss = rssType;
         if(selectedRss == RssType.None)
             selectedRss = galgame.RssType == RssType.None ? await LocalSettingsService.ReadSettingAsync<RssType>(KeyValues.RssType) : galgame.RssType;
+        selectedRss = ResolvePhraserType(selectedRss);
         Galgame result = galgame;
         if (type.HasFlag(GameParseType.GameInfo) || type.HasFlag(GameParseType.Character) || type.HasFlag(GameParseType.Image))
             result = await ParseAsync(galgame, PhraserList[(int)selectedRss], type);
@@ -340,6 +324,7 @@ public partial class GalgameCollectionService : IGalgameCollectionService
             selectedRss = galgame.RssType == RssType.None
                 ? LocalSettingsService.ReadSettingAsync<RssType>(KeyValues.RssType).Result
                 : galgame.RssType;
+        selectedRss = ResolvePhraserType(selectedRss);
         Galgame result = await ParseAsync(galgame, PhraserList[(int)selectedRss], GameParseType.All);
         if (requireConfirm && await ShowConfirmGalInfoDialogAsync(galgame, result) != ContentDialogResult.Primary)
             throw new PvnUserCanceledException("Canceled".GetLocalized());
@@ -352,7 +337,8 @@ public partial class GalgameCollectionService : IGalgameCollectionService
     {
         gameUuid ??= _galgames.FirstOrDefault(g => g.Characters.Contains(galgameCharacter))?.Uuid;
         // 插件可能解析尚未加入游戏的角色，此时使用临时图片命名空间，避免覆盖已有图片。
-        return await PhraserCharacterAsync(galgameCharacter, PhraserList[(int)rssType], gameUuid ?? Guid.NewGuid());
+        RssType resolvedRss = ResolvePhraserType(rssType);
+        return await PhraserCharacterAsync(galgameCharacter, PhraserList[(int)resolvedRss], gameUuid ?? Guid.NewGuid());
     }
 
     public async Task<List<string>> ParserGalImagesAsync(Galgame galgame, GameParseType parseType)
@@ -384,7 +370,6 @@ public partial class GalgameCollectionService : IGalgameCollectionService
             {
                 if (phraser is IGalCoversParser coverParser)
                 {
-                    if (phraser is MixedPhraser) continue; // 混合搜刮器是所有搜刮器并集的真子集，没必要再调用一次
                     tasks.Add(Task.Run(async () => await coverParser.GetGalCoversAsync(game)));
                 }
             }
@@ -1034,14 +1019,11 @@ public partial class GalgameCollectionService : IGalgameCollectionService
         return data;
     }
 
-    private MixedPhraserData GetMixData()
+    private RssType ResolvePhraserType(RssType candidate)
     {
-        return new MixedPhraserData
-        {
-            Order = LocalSettingsService.ReadSettingAsync<MixedPhraserOrder>(KeyValues.MixedPhraserOrder).Result!,
-            Enabled = LocalSettingsService.ReadSettingAsync<MixedPhraserEnabled>(KeyValues.MixedPhraserEnabled).Result ?? new MixedPhraserEnabled(),
-            TimeoutSeconds = LocalSettingsService.ReadSettingAsync<int>(KeyValues.MixedPhraserTimeout).Result,
-        };
+        if (PhraserList.ContainsKey((int)candidate)) return candidate;
+        // 兼容旧存档里保存的 Mixed/Ymgal/Cngal/Steam/Hikarinagi/None 值。
+        return PhraserList.ContainsKey((int)RssType.Bangumi) ? RssType.Bangumi : RssType.Vndb;
     }
 
     private async Task OnSettingChanged(string key)
@@ -1058,11 +1040,6 @@ public partial class GalgameCollectionService : IGalgameCollectionService
             case KeyValues.VndbCensorTags:
             case KeyValues.VndbRemoveSpoilerTags:
                 PhraserList[(int)RssType.Vndb].UpdateData(await GetVndbData());
-                break;
-            case KeyValues.MixedPhraserOrder:
-            case KeyValues.MixedPhraserEnabled:
-            case KeyValues.MixedPhraserTimeout:
-                PhraserList[(int)RssType.Mixed].UpdateData(GetMixData());
                 break;
         }
     }
@@ -1090,47 +1067,6 @@ public partial class GalgameCollectionService : IGalgameCollectionService
     }
 
     #region UPGRADE
-    private async Task MixedPhraserOrderUpdate()
-    {
-        try
-        {
-            MixedPhraserOrder orders =
-                (await LocalSettingsService.ReadSettingAsync<MixedPhraserOrder>(KeyValues.MixedPhraserOrder))!;
-            IEnumerable<PropertyInfo> properties = typeof(MixedPhraserOrder)
-                .GetProperties(BindingFlags.Public | BindingFlags.Instance)
-                .Where(p => p.PropertyType == typeof(ObservableCollection<RssType>));
-
-            LanguageEnum language = LocalSettingsService.ReadSettingAsync<LanguageEnum>(KeyValues.Language).Result;
-            var isChineseCulture = language == LanguageEnum.ChineseSimplified ||
-                                    (language == LanguageEnum.Auto &&
-                                        System.Globalization.CultureInfo.CurrentUICulture.Name.StartsWith("zh"));
-
-            MixedPhraserOrder defOrder = new MixedPhraserOrder().SetToDefault(isChineseCulture);
-            foreach (PropertyInfo prop in properties)
-            {
-                ObservableCollection<RssType> order = (ObservableCollection<RssType>)prop.GetValue(orders)!;
-                ObservableCollection<RssType> target = (ObservableCollection<RssType>)prop.GetValue(defOrder)!;
-                foreach (RssType type in target.Where(type => !order.Contains(type)))
-                {
-                    // 尽量插入到默认顺序中紧随其后的已有元素之前，使新增搜刮器的相对位置与默认配置一致（如Hikarinagi位于Bangumi前）
-                    int insertIndex = -1;
-                    for (int i = target.IndexOf(type) + 1; i < target.Count && insertIndex < 0; i++)
-                        insertIndex = order.IndexOf(target[i]);
-                    if (insertIndex >= 0) order.Insert(insertIndex, type);
-                    else order.Add(type);
-                }
-            }
-
-            await LocalSettingsService.SaveSettingAsync(KeyValues.MixedPhraserOrderVersion,
-                MixedPhraserOrder.Version);
-            await LocalSettingsService.SaveSettingAsync(KeyValues.MixedPhraserOrder, orders);
-        }
-        catch (Exception e) //不应该发生
-        {
-            _infoService.Event(EventType.AppError, InfoBarSeverity.Error, "Upgrade failed", e);
-        }
-    }
-
     /// <summary>
     /// 升级存储格式到LiteDB
     /// </summary>

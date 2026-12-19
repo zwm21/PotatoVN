@@ -289,18 +289,6 @@
                                                 Icon="{ui:FontIcon Glyph=&#xE8AD;}"
                                                 Command="{x:Bind ViewModel.OpenInVndbCommand}"
                                                 Visibility="{x:Bind ViewModel.CanOpenInVndb, Mode=OneWay}" />
-                                <MenuFlyoutItem x:Uid="GalgamePage_OpenInYmgalMenu"
-                                                Icon="{ui:FontIcon Glyph=&#xE8AD;}"
-                                                Command="{x:Bind ViewModel.OpenInYmgalCommand}"
-                                                Visibility="{x:Bind ViewModel.CanOpenInYmgal, Mode=OneWay}" />
-                                <MenuFlyoutItem x:Uid="GalgamePage_OpenInCngalMenu"
-                                                Icon="{ui:FontIcon Glyph=&#xE8AD;}"
-                                                Command="{x:Bind ViewModel.OpenInCngalCommand}"
-                                                Visibility="{x:Bind ViewModel.CanOpenInCngal, Mode=OneWay}" />
-                                <MenuFlyoutItem x:Uid="GalgamePage_OpenInHikarinagiMenu"
-                                                Icon="{ui:FontIcon Glyph=&#xE8AD;}"
-                                                Command="{x:Bind ViewModel.OpenInHikarinagiCommand}"
-                                                Visibility="{x:Bind ViewModel.CanOpenInHikarinagi, Mode=OneWay}" />
                                 <MenuFlyoutItem x:Uid="GalgamePage_OpenInSteamMenu"
                                                 Icon="{ui:FontIcon Glyph=&#xE8AD;}"
                                                 Command="{x:Bind ViewModel.OpenInSteamCommand}"

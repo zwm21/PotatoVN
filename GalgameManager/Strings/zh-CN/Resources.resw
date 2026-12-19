@@ -558,18 +558,10 @@
   <data name="GalgamePage_OpenInVndb.ToolTipService.ToolTip" xml:space="preserve">
     <value>在Vndb中打开当前游戏</value>
   </data>
-  <data name="GalgamePage_OpenInYmgal.Label" xml:space="preserve">
-    <value>在月幕Galgame中打开</value>
-  </data>
-  <data name="GalgamePage_OpenInYmgal.ToolTipService.ToolTip" xml:space="preserve">
-    <value>在月幕Galgame中打开当前游戏</value>
-  </data>
-  <data name="GalgamePage_OpenInCngal.Label" xml:space="preserve">
-    <value>在CNGal中打开</value>
-  </data>
-  <data name="GalgamePage_OpenInCngal.ToolTipService.ToolTip" xml:space="preserve">
-    <value>在CNGal中打开当前游戏</value>
-  </data>
+
+
+
+
   <data name="GalgamePage_SyncFromVndb.Label" xml:space="preserve">
     <value>下载Vndb游玩状态</value>
   </data>
@@ -620,22 +612,15 @@
   <data name="SettingsPage_Rss_VNDB.NavigateUri" xml:space="preserve">
     <value>https://github.com/GoldenPotato137/PotatoVN/wiki/%E4%BF%A1%E6%81%AF%E6%BA%90#vndb</value>
   </data>
-  <data name="SettingsPage_Rss_Mixed.NavigateUri" xml:space="preserve">
-    <value>https://github.com/GoldenPotato137/PotatoVN/wiki/%E4%BF%A1%E6%81%AF%E6%BA%90#mixed</value>
-  </data>
-  <data name="SettingsPage_Rss_Mixed.Content" xml:space="preserve">
-    <value>混合信息源</value>
-  </data>
+
+
   <data name="SettingsPage_Rss_Bangumi_Description.Text" xml:space="preserve">
     <value>Bangumi 番组计划是一个中文ACGN互联网分享与交流项目，基于CC BY-SA协议，保存由用户提供的各类ACG相关事物和人物、电影、电视剧等的相关资料，可以让用户查阅，并提供BBS论坛和留言版供交流探讨。</value>
   </data>
   <data name="SettingsPage_Rss_VNDB_Description.Text" xml:space="preserve">
     <value>视觉小说数据库（英语：Visual Novel Database，简称VNDB）是一个面向视觉小说的网络数据库、wiki和网络英语论坛。截至2021年5月，视觉小说数据库一共收录了约29,000部视觉小说，其论坛部分也有约19万名注册用户。</value>
   </data>
-  <data name="SettingsPage_Rss_Mixed_Description.Text" xml:space="preserve">
-    <value>Mixed为一个混合搜刮器，结合多个数据源的数据并取用最优值。目前结合了VNDB,Bangumi和Ymgal的数据。
-由于涉及多个数据源，你需要为每个源配置相关的设置。</value>
-  </data>
+
   <data name="SettingsPage_Theme_Color.Text" xml:space="preserve">
     <value>应用主题</value>
   </data>
@@ -1842,51 +1827,21 @@
   <data name="LocalFolderSourceMoveTask_MoveOut_Success" xml:space="preserve">
     <value>成功删除文件夹 {0}</value>
   </data>
-  <data name="MixedPhraserOrderDialog_Title" xml:space="preserve">
-    <value>设置信息源优先级</value>
-  </data>
-  <data name="MixedPhraserOrderDialog_Description.Text" xml:space="preserve">
-    <value>拖动设置优先级</value>
-  </data>
-  <data name="MixedPhraserOrderDialog_It_Name" xml:space="preserve">
-    <value>游戏名</value>
-  </data>
-  <data name="MixedPhraserOrderDialog_It_Des" xml:space="preserve">
-    <value>简介</value>
-  </data>
-  <data name="SettingsPage_Rss_Mixed_Order.Title" xml:space="preserve">
-    <value>信息混合方法</value>
-  </data>
-  <data name="SettingsPage_Rss_Mixed_Order.Description" xml:space="preserve">
-    <value>设置混合搜刮器从不同数据源混合搜刮下来的数据时各个源的优先级</value>
-  </data>
-  <data name="MixedPhraserOrderDialog_It_Exp" xml:space="preserve">
-    <value>预计游玩时长</value>
-  </data>
-  <data name="MixedPhraserOrderDialog_It_Rating" xml:space="preserve">
-    <value>评分</value>
-  </data>
-  <data name="MixedPhraserOrderDialog_It_Image" xml:space="preserve">
-    <value>封面图</value>
-  </data>
-  <data name="MixedPhraserOrderDialog_It_ReleaseDate" xml:space="preserve">
-    <value>发布日期</value>
-  </data>
-  <data name="MixedPhraserOrderDialog_It_Character" xml:space="preserve">
-    <value>角色</value>
-  </data>
-  <data name="MixedPhraserOrderDialog_It_CnName" xml:space="preserve">
-    <value>中文名</value>
-  </data>
-  <data name="MixedPhraserOrderDialog_It_Dev" xml:space="preserve">
-    <value>制作公司</value>
-  </data>
-  <data name="MixedPhraserOrderDialog_It_Tag" xml:space="preserve">
-    <value>Tag</value>
-  </data>
-  <data name="MixedPhraserOrderDialog_It_Staff" xml:space="preserve">
-    <value>制作人员</value>
-  </data>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
   <data name="BgmAuthDialog_Title" xml:space="preserve">
     <value>选择登录方式</value>
   </data>
@@ -3010,9 +2965,7 @@
   <data name="SettingsPage_Start_DesktopShortcut_AlreadyExists" xml:space="preserve">
     <value>桌面快捷方式已存在</value>
   </data>
-  <data name="MixedPhraserOrderDialog_ResetButton.Content" xml:space="preserve">
-    <value>重置</value>
-  </data>
+
   <data name="ManageGalgamePageLayoutDialog_PrimaryTitle.Text" xml:space="preserve">
     <value>主标题</value>
   </data>
@@ -3520,69 +3473,27 @@
   <data name="GalgamePage_Play_SteamLaunchError" xml:space="preserve">
     <value>调用steam启动游戏失败</value>
   </data>
-  <data name="MixedPhraserEnabledDialog.Title" xml:space="preserve">
-    <value>混合搜刮器启用设置</value>
-  </data>
-  <data name="MixedPhraserEnabledDialog.PrimaryButtonText" xml:space="preserve">
-    <value>确定</value>
-  </data>
-  <data name="MixedPhraserEnabledDialog.SecondaryButtonText" xml:space="preserve">
-    <value>取消</value>
-  </data>
-  <data name="MixedPhraserEnabledDialog_BangumiCheckBox.Content" xml:space="preserve">
-    <value>启用 Bangumi 搜刮器</value>
-  </data>
-  <data name="MixedPhraserEnabledDialog_VndbCheckBox.Content" xml:space="preserve">
-    <value>启用 VNDB 搜刮器</value>
-  </data>
-  <data name="MixedPhraserEnabledDialog_YmgalCheckBox.Content" xml:space="preserve">
-    <value>启用 Ymgal 搜刮器</value>
-  </data>
-  <data name="MixedPhraserEnabledDialog_SteamCheckBox.Content" xml:space="preserve">
-    <value>启用 Steam 搜刮器</value>
-  </data>
-  <data name="MixedPhraserEnabledDialog_ScraperSourcesHeader.Text" xml:space="preserve">
-    <value>搜刮器来源</value>
-  </data>
-  <data name="MixedPhraserEnabledDialog_InfoTypesHeader.Text" xml:space="preserve">
-    <value>信息类型</value>
-  </data>
-  <data name="MixedPhraserEnabledDialog_NameCheckBox.Content" xml:space="preserve">
-    <value>获取游戏名</value>
-  </data>
-  <data name="MixedPhraserEnabledDialog_DescriptionCheckBox.Content" xml:space="preserve">
-    <value>获取简介</value>
-  </data>
-  <data name="MixedPhraserEnabledDialog_DeveloperCheckBox.Content" xml:space="preserve">
-    <value>获取制作人</value>
-  </data>
-  <data name="MixedPhraserEnabledDialog_TagsCheckBox.Content" xml:space="preserve">
-    <value>获取标签</value>
-  </data>
-  <data name="MixedPhraserEnabledDialog_RatingCheckBox.Content" xml:space="preserve">
-    <value>获取评分</value>
-  </data>
-  <data name="MixedPhraserEnabledDialog_ExpectedPlayTimeCheckBox.Content" xml:space="preserve">
-    <value>获取预计游玩时长</value>
-  </data>
-  <data name="MixedPhraserEnabledDialog_ReleaseDateCheckBox.Content" xml:space="preserve">
-    <value>获取发布日期</value>
-  </data>
-  <data name="MixedPhraserEnabledDialog_CnNameCheckBox.Content" xml:space="preserve">
-    <value>获取中文名</value>
-  </data>
-  <data name="MixedPhraserEnabledDialog_ImageUrlCheckBox.Content" xml:space="preserve">
-    <value>获取封面图</value>
-  </data>
-  <data name="MixedPhraserEnabledDialog_CharactersCheckBox.Content" xml:space="preserve">
-    <value>获取角色信息</value>
-  </data>
-  <data name="SettingsPage_Rss_Mixed_Enable.Title" xml:space="preserve">
-    <value>混合搜刮器启用设置</value>
-  </data>
-  <data name="SettingsPage_Rss_Mixed_Enable.Description" xml:space="preserve">
-    <value>配置混合搜刮中启用哪些搜刮器</value>
-  </data>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
   <data name="GalgamePage_Play_SteamDialog_Title" xml:space="preserve">
     <value>启动Steam游戏注意事项</value>
   </data>
@@ -3599,10 +3510,7 @@
   <data name="GalgamePage_Play_StartingSteam" xml:space="preserve">
     <value>启动steam游戏需要一点时间，请稍安勿躁</value>
   </data>
-  <data name="MixedParser_WaitingMsg" xml:space="preserve">
-    <value>正在从下列源获取信息：
-    </value>
-  </data>
+
   <data name="GalgameCollectionService_ParseAsync_GettingImg" xml:space="preserve">
     <value>正在下载封面图</value>
   </data>
@@ -3726,9 +3634,7 @@
   <data name="SettingsPage_Rss_VNDB_TranslateTags.Title" xml:space="preserve">
     <value>翻译VNDB标签</value>
   </data>
-  <data name="SettingsPage_Rss_Mixed_TranslateVndbTags.Title" xml:space="preserve">
-    <value>翻译VNDB标签</value>
-  </data>
+
   <data name="SettingsPage_Rss_VNDB_TranslateTags.Description" xml:space="preserve">
     <value>是否把英文的VNDB标签翻译为中文</value>
   </data>
@@ -4131,24 +4037,16 @@
   <data name="RssType_Bangumi" xml:space="preserve">
     <value>Bangumi</value>
   </data>
-  <data name="RssType_Mixed" xml:space="preserve">
-    <value>混合源</value>
-  </data>
+
   <data name="RssType_None" xml:space="preserve">
     <value>尚未设置</value>
   </data>
   <data name="RssType_PotatoVn" xml:space="preserve">
     <value>PotatoVN</value>
   </data>
-  <data name="RssType_Ymgal" xml:space="preserve">
-    <value>月暮Galgame</value>
-  </data>
-  <data name="RssType_Cngal" xml:space="preserve">
-    <value>Cngal</value>
-  </data>
-  <data name="RssType_Steam" xml:space="preserve">
-    <value>Steam</value>
-  </data>
+
+
+
   <data name="PluginPage_PluginStatus.OnContent" xml:space="preserve">
     <value>已启用</value>
   </data>
@@ -4464,12 +4362,8 @@
   <data name="HomePage_NoEngineCategory" xml:space="preserve">
     <value>无任何引擎分类包含本游戏</value>
   </data>
-  <data name="MixedPhraserOrderDialog_It_Engine" xml:space="preserve">
-    <value>游戏引擎</value>
-  </data>
-  <data name="MixedPhraserEnabledDialog_EngineCheckBox.Content" xml:space="preserve">
-    <value>获取游戏引擎</value>
-  </data>
+
+
   <data name="DownloadCategoryImageTask_Title" xml:space="preserve">
     <value>下载分类图片任务</value>
   </data>
@@ -4664,12 +4558,8 @@
   <data name="LibraryPage_FolderSortByCustom.Text" xml:space="preserve">
     <value>按手动排序</value>
   </data>
-  <data name="SettingsPage_Rss_Mixed_Timeout.Title" xml:space="preserve">
-    <value>最长搜刮时间</value>
-  </data>
-  <data name="SettingsPage_Rss_Mixed_Timeout.Description" xml:space="preserve">
-    <value>所有源共用的最长等待秒数。0 表示不限制。</value>
-  </data>
+
+
   <data name="RecordPlayTimeTask_WaitingForProcess" xml:space="preserve">
     <value>进程已退出，正在等待 {0} 的游戏进程出现…（剩余 {1} 秒）</value>
   </data>
@@ -4679,30 +4569,16 @@
   <data name="HomeFilterPanelVisibilityDialog_CategoryPanelCheckBox.Content" xml:space="preserve">
     <value>分类</value>
   </data>
-  <data name="RssType_Hikarinagi" xml:space="preserve">
-    <value>Hikarinagi</value>
-  </data>
-  <data name="SettingsPage_Rss_Hikarinagi.Content" xml:space="preserve">
-    <value>Hikarinagi</value>
-  </data>
-  <data name="SettingsPage_Rss_Hikarinagi.NavigateUri" xml:space="preserve">
-    <value>https://www.hikarinagi.org</value>
-  </data>
-  <data name="SettingsPage_Rss_Hikarinagi_Description.Text" xml:space="preserve">
-    <value>Hikarinagi是一个中文ACGN社区与条目数据库，提供Galgame、轻小说、漫画等条目信息。该数据源经由PotatoVN同步服务器代理访问，无需登录即可使用（未登录限速360次/分钟）。</value>
-  </data>
-  <data name="HikarinagiPhraser_RateLimitWaiting" xml:space="preserve">
-    <value>请求过于频繁，{0} 秒后重试（第 {1}/{2} 次）</value>
-  </data>
-  <data name="MixedPhraserEnabledDialog_HikarinagiCheckBox.Content" xml:space="preserve">
-    <value>启用 Hikarinagi 搜刮器</value>
-  </data>
+
+
+
+
+
+
   <data name="Shell_Staff.Content" xml:space="preserve">
     <value>制作人员</value>
   </data>
-  <data name="GalgamePage_OpenInHikarinagi.Label" xml:space="preserve">
-    <value>在Hikarinagi中打开</value>
-  </data>
+
   <data name="GalgamePage_OpenInExternalWebsite.Label" xml:space="preserve">
     <value>在外部网站中打开</value>
   </data>
@@ -4713,15 +4589,9 @@
   <data name="GalgamePage_OpenInVndbMenu.Text" xml:space="preserve">
     <value>在Vndb中打开</value>
   </data>
-  <data name="GalgamePage_OpenInYmgalMenu.Text" xml:space="preserve">
-    <value>在月幕Galgame中打开</value>
-  </data>
-  <data name="GalgamePage_OpenInCngalMenu.Text" xml:space="preserve">
-    <value>在CNGal中打开</value>
-  </data>
-  <data name="GalgamePage_OpenInHikarinagiMenu.Text" xml:space="preserve">
-    <value>在Hikarinagi中打开</value>
-  </data>
+
+
+
   <data name="GalgamePage_OpenInSteamMenu.Text" xml:space="preserve">
     <value>在Steam中打开</value>
   </data>

@@ -521,12 +521,8 @@
   <data name="GalgamePage_OpenInVndb.Label" xml:space="preserve">
     <value>Vndbで開く</value>
   </data>
-  <data name="GalgamePage_OpenInYmgal.Label" xml:space="preserve">
-    <value>月幕Galgameで開く</value>
-  </data>
-  <data name="GalgamePage_OpenInCngal.Label" xml:space="preserve">
-    <value>CNGalで開く</value>
-  </data>
+
+
   <data name="GalgamePage_SyncFromVndb.Label" xml:space="preserve">
     <value>Vndbのプレイ状況をダウンロード</value>
   </data>
@@ -568,22 +564,15 @@
   <data name="SettingsPage_Rss_VNDB.NavigateUri" xml:space="preserve">
     <value>https://github.com/GoldenPotato137/PotatoVN/wiki/%E4%BF%A1%E6%81%AF%E6%BA%90#vndb</value>
   </data>
-  <data name="SettingsPage_Rss_Mixed.NavigateUri" xml:space="preserve">
-    <value>https://github.com/GoldenPotato137/PotatoVN/wiki/%E4%BF%A1%E6%81%AF%E6%BA%90#mixed</value>
-  </data>
-  <data name="SettingsPage_Rss_Mixed.Content" xml:space="preserve">
-    <value>混合情報源</value>
-  </data>
+
+
   <data name="SettingsPage_Rss_Bangumi_Description.Text" xml:space="preserve">
     <value>Bangumi 番組計画は、CC BY-SAライセンスに基づき、ユーザーから提供された様々なACGN関連の事物、人物、映画、テレビドラマなどの資料を保存し、ユーザーが閲覧できるようにする中国語のACGNインターネット共有・交流プロジェクトです。また、交流や議論のためのBBSフォーラムや掲示板も提供しています。</value>
   </data>
   <data name="SettingsPage_Rss_VNDB_Description.Text" xml:space="preserve">
     <value>ビジュアルノベルデータベース（英語：Visual Novel Database、略称VNDB）は、ビジュアルノベル向けのオンラインデータベース、Wiki、および英語のオンラインフォーラムです。2021年5月現在、ビジュアルノベルデータベースには約29,000本のビジュアルノベルが登録されており、そのフォーラムには約19万人の登録ユーザーがいます。</value>
   </data>
-  <data name="SettingsPage_Rss_Mixed_Description.Text" xml:space="preserve">
-    <value>Mixedは、複数のデータソースのデータを組み合わせて最適な値を取得するハイブリッドスクレーパーです。現在、VNDB、Bangumi、Ymgalのデータを組み合わせています。
-複数のデータソースが関与するため、各ソースに関連する設定を構成する必要があります。</value>
-  </data>
+
   <data name="SettingsPage_Theme_Color.Text" xml:space="preserve">
     <value>アプリのテーマ</value>
   </data>
@@ -1739,51 +1728,21 @@
   <data name="LocalFolderSourceMoveTask_MoveOut_Success" xml:space="preserve">
     <value>フォルダー {0} を正常に削除しました</value>
   </data>
-  <data name="MixedPhraserOrderDialog_Title" xml:space="preserve">
-    <value>情報源の優先順位を設定</value>
-  </data>
-  <data name="MixedPhraserOrderDialog_Description.Text" xml:space="preserve">
-    <value>ドラッグして優先順位を設定</value>
-  </data>
-  <data name="MixedPhraserOrderDialog_It_Name" xml:space="preserve">
-    <value>ゲーム名</value>
-  </data>
-  <data name="MixedPhraserOrderDialog_It_Des" xml:space="preserve">
-    <value>概要</value>
-  </data>
-  <data name="SettingsPage_Rss_Mixed_Order.Title" xml:space="preserve">
-    <value>情報混合方法</value>
-  </data>
-  <data name="SettingsPage_Rss_Mixed_Order.Description" xml:space="preserve">
-    <value>混合スクレイパーが異なるデータソースから取得したデータを混合する際の各ソースの優先順位を設定します。</value>
-  </data>
-  <data name="MixedPhraserOrderDialog_It_Exp" xml:space="preserve">
-    <value>推定プレイ時間</value>
-  </data>
-  <data name="MixedPhraserOrderDialog_It_Rating" xml:space="preserve">
-    <value>評価</value>
-  </data>
-  <data name="MixedPhraserOrderDialog_It_Image" xml:space="preserve">
-    <value>カバー画像</value>
-  </data>
-  <data name="MixedPhraserOrderDialog_It_ReleaseDate" xml:space="preserve">
-    <value>発売日</value>
-  </data>
-  <data name="MixedPhraserOrderDialog_It_Character" xml:space="preserve">
-    <value>キャラクター</value>
-  </data>
-  <data name="MixedPhraserOrderDialog_It_CnName" xml:space="preserve">
-    <value>中国語名</value>
-  </data>
-  <data name="MixedPhraserOrderDialog_It_Dev" xml:space="preserve">
-    <value>制作会社</value>
-  </data>
-  <data name="MixedPhraserOrderDialog_It_Tag" xml:space="preserve">
-    <value>タグ</value>
-  </data>
-  <data name="MixedPhraserOrderDialog_It_Staff" xml:space="preserve">
-    <value>スタッフ</value>
-  </data>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
   <data name="BgmAuthDialog_Title" xml:space="preserve">
     <value>ログイン方法を選択</value>
   </data>
@@ -2848,9 +2807,7 @@
   <data name="SettingsPage_Start_DesktopShortcut_AlreadyExists" xml:space="preserve">
     <value>デスクトップショートカットは既に存在します。</value>
   </data>
-  <data name="MixedPhraserOrderDialog_ResetButton.Content" xml:space="preserve">
-    <value>リセット</value>
-  </data>
+
   <data name="ManageGalgamePageLayoutDialog_PrimaryTitle.Text" xml:space="preserve">
     <value>メインタイトル</value>
   </data>
@@ -3108,69 +3065,27 @@
   <data name="GalgamePage_OpenInSteam.Label" xml:space="preserve">
     <value>Steamで開く</value>
   </data>
-  <data name="MixedPhraserEnabledDialog.Title" xml:space="preserve">
-    <value>混合スクレイパー有効設定</value>
-  </data>
-  <data name="MixedPhraserEnabledDialog.PrimaryButtonText" xml:space="preserve">
-    <value>OK</value>
-  </data>
-  <data name="MixedPhraserEnabledDialog.SecondaryButtonText" xml:space="preserve">
-    <value>キャンセル</value>
-  </data>
-  <data name="MixedPhraserEnabledDialog_BangumiCheckBox.Content" xml:space="preserve">
-    <value>Bangumiスクレイパーを有効にする</value>
-  </data>
-  <data name="MixedPhraserEnabledDialog_VndbCheckBox.Content" xml:space="preserve">
-    <value>VNDBスクレイパーを有効にする</value>
-  </data>
-  <data name="MixedPhraserEnabledDialog_YmgalCheckBox.Content" xml:space="preserve">
-    <value>Ymgalスクレイパーを有効にする</value>
-  </data>
-  <data name="MixedPhraserEnabledDialog_SteamCheckBox.Content" xml:space="preserve">
-    <value>Steamスクレイパーを有効にする</value>
-  </data>
-  <data name="MixedPhraserEnabledDialog_ScraperSourcesHeader.Text" xml:space="preserve">
-    <value>スクレイパーソース</value>
-  </data>
-  <data name="MixedPhraserEnabledDialog_InfoTypesHeader.Text" xml:space="preserve">
-    <value>情報タイプ</value>
-  </data>
-  <data name="MixedPhraserEnabledDialog_NameCheckBox.Content" xml:space="preserve">
-    <value>ゲーム名を取得</value>
-  </data>
-  <data name="MixedPhraserEnabledDialog_DescriptionCheckBox.Content" xml:space="preserve">
-    <value>説明を取得</value>
-  </data>
-  <data name="MixedPhraserEnabledDialog_DeveloperCheckBox.Content" xml:space="preserve">
-    <value>開発者を取得</value>
-  </data>
-  <data name="MixedPhraserEnabledDialog_TagsCheckBox.Content" xml:space="preserve">
-    <value>タグを取得</value>
-  </data>
-  <data name="MixedPhraserEnabledDialog_RatingCheckBox.Content" xml:space="preserve">
-    <value>評価を取得</value>
-  </data>
-  <data name="MixedPhraserEnabledDialog_ExpectedPlayTimeCheckBox.Content" xml:space="preserve">
-    <value>予想プレイ時間を取得</value>
-  </data>
-  <data name="MixedPhraserEnabledDialog_ReleaseDateCheckBox.Content" xml:space="preserve">
-    <value>発売日を取得</value>
-  </data>
-  <data name="MixedPhraserEnabledDialog_CnNameCheckBox.Content" xml:space="preserve">
-    <value>中国語名を取得</value>
-  </data>
-  <data name="MixedPhraserEnabledDialog_ImageUrlCheckBox.Content" xml:space="preserve">
-    <value>カバー画像を取得</value>
-  </data>
-  <data name="MixedPhraserEnabledDialog_CharactersCheckBox.Content" xml:space="preserve">
-    <value>キャラクター情報を取得</value>
-  </data>
-  <data name="SettingsPage_Rss_Mixed_Enable.Title" xml:space="preserve">
-    <value>混合スクレイパー有効設定</value>
-  </data>
-  <data name="SettingsPage_Rss_Mixed_Enable.Description" xml:space="preserve">
-    <value>混合スクレイピングで有効にするスクレイパーを設定</value>
-  </data>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
   <data name="SettingsPage_Other_FingerprintPlan.Title" xml:space="preserve">
     <value>指紋共有プランに参加する</value>
   </data>
@@ -3198,9 +3113,7 @@
   <data name="SettingsPage_Rss_VNDB_TranslateTags.Title" xml:space="preserve">
     <value>VNDBのタグを翻訳</value>
   </data>
-  <data name="SettingsPage_Rss_Mixed_TranslateVndbTags.Title" xml:space="preserve">
-    <value>VNDBのタグを翻訳</value>
-  </data>
+
   <data name="KeyMappingDialog_Title" xml:space="preserve">
     <value>キーマッピング設定</value>
   </data>
@@ -3637,12 +3550,8 @@
   <data name="HomePage_NoEngineCategory" xml:space="preserve">
     <value>このゲームを含むエンジンカテゴリはありません</value>
   </data>
-  <data name="MixedPhraserOrderDialog_It_Engine" xml:space="preserve">
-    <value>ゲームエンジン</value>
-  </data>
-  <data name="MixedPhraserEnabledDialog_EngineCheckBox.Content" xml:space="preserve">
-    <value>ゲームエンジンを取得</value>
-  </data>
+
+
   <data name="DownloadCategoryImageTask_Title" xml:space="preserve">
     <value>カテゴリ画像ダウンロードタスク</value>
   </data>
@@ -3837,12 +3746,8 @@
   <data name="LibraryPage_FolderSortByCustom.Text" xml:space="preserve">
     <value>手動並べ替え</value>
   </data>
-  <data name="SettingsPage_Rss_Mixed_Timeout.Title" xml:space="preserve">
-    <value>最大取得時間</value>
-  </data>
-  <data name="SettingsPage_Rss_Mixed_Timeout.Description" xml:space="preserve">
-    <value>全ソース共通の最大待機秒数です。0 は制限なしです。</value>
-  </data>
+
+
   <data name="RecordPlayTimeTask_WaitingForProcess" xml:space="preserve">
     <value>{0}のゲームプロセスの起動を待っています…（残り{1}秒）</value>
   </data>
@@ -3852,24 +3757,12 @@
   <data name="HomeFilterPanelVisibilityDialog_CategoryPanelCheckBox.Content" xml:space="preserve">
     <value>カテゴリ</value>
   </data>
-  <data name="RssType_Hikarinagi" xml:space="preserve">
-    <value>Hikarinagi</value>
-  </data>
-  <data name="SettingsPage_Rss_Hikarinagi.Content" xml:space="preserve">
-    <value>Hikarinagi</value>
-  </data>
-  <data name="SettingsPage_Rss_Hikarinagi.NavigateUri" xml:space="preserve">
-    <value>https://www.hikarinagi.org</value>
-  </data>
-  <data name="SettingsPage_Rss_Hikarinagi_Description.Text" xml:space="preserve">
-    <value>Hikarinagiは中国語のACGNコミュニティ兼データベースで、ギャルゲー、ライトノベル、漫画などのエントリー情報を提供しています。このソースはPotatoVN同期サーバー経由でアクセスされ、ログイン不要で利用できます（未ログイン時は360リクエスト/分に制限）。</value>
-  </data>
-  <data name="HikarinagiPhraser_RateLimitWaiting" xml:space="preserve">
-    <value>リクエストが多すぎます。{0} 秒後に再試行します（{1}/{2} 回目）</value>
-  </data>
-  <data name="MixedPhraserEnabledDialog_HikarinagiCheckBox.Content" xml:space="preserve">
-    <value>Hikarinagiスクレイパーを有効にする</value>
-  </data>
+
+
+
+
+
+
   <data name="Shell_Staff.Content" xml:space="preserve">
     <value>スタッフ</value>
   </data>
@@ -3882,9 +3775,7 @@
   <data name="Shell_Plugin.Text" xml:space="preserve">
     <value>プラグイン</value>
   </data>
-  <data name="GalgamePage_OpenInHikarinagi.Label" xml:space="preserve">
-    <value>Hikarinagiで開く</value>
-  </data>
+
   <data name="GalgamePage_OpenInExternalWebsite.Label" xml:space="preserve">
     <value>外部サイトで開く</value>
   </data>
@@ -3895,15 +3786,9 @@
   <data name="GalgamePage_OpenInVndbMenu.Text" xml:space="preserve">
     <value>Vndbで開く</value>
   </data>
-  <data name="GalgamePage_OpenInYmgalMenu.Text" xml:space="preserve">
-    <value>月幕Galgameで開く</value>
-  </data>
-  <data name="GalgamePage_OpenInCngalMenu.Text" xml:space="preserve">
-    <value>CNGalで開く</value>
-  </data>
-  <data name="GalgamePage_OpenInHikarinagiMenu.Text" xml:space="preserve">
-    <value>Hikarinagiで開く</value>
-  </data>
+
+
+
   <data name="GalgamePage_OpenInSteamMenu.Text" xml:space="preserve">
     <value>Steamで開く</value>
   </data>

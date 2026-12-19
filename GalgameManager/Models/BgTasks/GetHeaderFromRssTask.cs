@@ -29,7 +29,6 @@ public class GetHeaderFromRssTask : QueueTaskBase<Galgame>, IGameProcessQueue
 
     private readonly IGalgameCollectionService _gameService;
     private readonly VndbPhraser _vndbParser;
-    private readonly SteamParser _steamParser;
     private readonly IPvnService _pvnService;
     private readonly ILocalSettingsService _settingsService;
 
@@ -38,7 +37,6 @@ public class GetHeaderFromRssTask : QueueTaskBase<Galgame>, IGameProcessQueue
     {
         _gameService = gameService;
         _vndbParser = (gameService.PhraserList[(int)RssType.Vndb] as VndbPhraser)!;
-        _steamParser = (gameService.PhraserList[(int)RssType.Steam] as SteamParser)!;
         _pvnService = pvnService;
         _settingsService = settingsService;
     }
@@ -78,16 +76,6 @@ public class GetHeaderFromRssTask : QueueTaskBase<Galgame>, IGameProcessQueue
         return PvnBannerTriedGames.TryAdd(game.Uuid, 0);
     }
 
-    /// <summary>
-    /// 完整搜刮横幅时是否应尝试从 Steam 获取：显式带有 Steam ID，或未禁用 Steam（Ids[Steam] != "-1"）且能从本地映射库精确匹配到 Steam ID
-    /// </summary>
-    public static async Task<bool> CanFetchSteamHeaderAsync(Galgame game)
-    {
-        if (game.Ids[(int)RssType.Steam] == "-1") return false;
-        if (IsSteamGame(game)) return true;
-        return await PhraseHelper.TryGetSteamIdAsync(game) is not null;
-    }
-
     public override string Title => "GetHeaderFromRssTask_Title".GetLocalized();
 
     protected async override Task ProcessItemAsync(Galgame item)
@@ -101,8 +89,7 @@ public class GetHeaderFromRssTask : QueueTaskBase<Galgame>, IGameProcessQueue
         {
             item.AutoFetchStatus.HeaderImage = true;
             await _gameService.SaveGalgameAsync(item);
-            // 优先级：steam -> PotatoVN banner -> vndb截图，下载失败（如PotatoVN没有该游戏的banner，404）则顺延
-            if (await CanFetchSteamHeaderAsync(item)) sources.Add(() => _steamParser.GetGalHeaderAsync(item));
+            // 优先级：PotatoVN banner -> vndb截图，下载失败（如PotatoVN没有该游戏的banner，404）则顺延
             if (await _settingsService.ReadSettingAsync<bool>(KeyValues.UsePvnBanner))
                 sources.Add(GetPvnBannerUrlAsync);
             sources.Add(() => _vndbParser.GetGalHeaderAsync(item));

@@ -326,7 +326,7 @@ public class LocalSettingsService : ILocalSettingsService
         switch (key)
         {
             case KeyValues.RssType:
-                return (T?)(object?)RssType.Mixed;
+                return (T?)(object?)RssType.Bangumi;
             case KeyValues.RemoteFolder:
                 var saveFolderName = "GameSaves";
                 // NOTE(kuriko): 优先使用个人版 OneDrive，其次使用任意可行的 OneDrive 路径
@@ -440,13 +440,6 @@ public class LocalSettingsService : ILocalSettingsService
             case KeyValues.GalgamePageNewLayout_ShowTags:
             case KeyValues.GalgamePageNewLayout_ShowCharacters:
                 return (T?)(object)true;
-            case KeyValues.MixedPhraserOrder:
-                LanguageEnum language = App.GetService<ILocalSettingsService>().ReadSettingAsync<LanguageEnum>(KeyValues.Language).Result;
-                bool isChineseCulture = language == LanguageEnum.ChineseSimplified ||
-                                        (language == LanguageEnum.Auto &&
-                                         System.Globalization.CultureInfo.CurrentUICulture.Name.StartsWith("zh"));
-
-                return (T?)(object)new MixedPhraserOrder().SetToDefault(isChineseCulture);
             case KeyValues.DefaultGameName:
                 return (T?)(object)DisplayName.Name;
             case KeyValues.GalgamePagePrimaryTitleType:
@@ -457,8 +450,6 @@ public class LocalSettingsService : ILocalSettingsService
                 return (T?)(object)5; // 默认5分钟
             case KeyValues.BreakReminderInterval:
                 return (T?)(object)0; // 默认关闭
-            case KeyValues.MixedPhraserTimeout:
-                return (T?)(object)12; // 默认12秒
             case KeyValues.CustomTextFileExtensions:
                 return (T?)(object)new List<string> { ".doc", ".docx", ".pdf", ".txt", ".md" };
             case KeyValues.VndbTranslateTags:

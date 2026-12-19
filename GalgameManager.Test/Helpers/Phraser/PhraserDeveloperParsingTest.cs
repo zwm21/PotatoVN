@@ -43,24 +43,4 @@ public class PhraserDeveloperParsingTest
 
         Assert.That(BgmPhraser.ParseDeveloperInfo(info), Is.EqualTo("SMEE,HOOKSOFT"));
     }
-
-    [Test]
-    public void Steam_MultipleDevelopers_PreservesAllCompanies()
-    {
-        Assert.That(SteamParser.ParseDevelopers(["SMEE", "HOOKSOFT"]), Is.EqualTo("SMEE,HOOKSOFT"));
-    }
-
-    [Test]
-    public void Steam_NoOrBlankDevelopers_ReturnsDefault()
-    {
-        Assert.That(SteamParser.ParseDevelopers(null), Is.EqualTo(Galgame.DefaultString));
-        Assert.That(SteamParser.ParseDevelopers([]), Is.EqualTo(Galgame.DefaultString));
-        Assert.That(SteamParser.ParseDevelopers([" ", ""]), Is.EqualTo(Galgame.DefaultString));
-    }
-
-    [Test]
-    public void Steam_MixedDevelopersWithBlanks_TrimsAndDropsEmpty()
-    {
-        Assert.That(SteamParser.ParseDevelopers([" SMEE ", " ", "HOOKSOFT "]), Is.EqualTo("SMEE,HOOKSOFT"));
-    }
 }

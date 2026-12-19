@@ -98,42 +98,6 @@ public class GetHeaderFromRssTaskTest
     }
 
     [Test]
-    public async Task CanFetchSteamHeader_MappedGameWithoutSteamId_ShouldBeTrue()
-    {
-        Galgame byVndbIdNullName = new() { Name = { Value = null }, Ids = { [(int)RssType.Vndb] = "32811" } };
-        Galgame byPrefixedVndbId = new("フタマタ恋愛") { Ids = { [(int)RssType.Vndb] = "v32811" } };
-        Galgame byChineseTitle = new("恋爱成双");
-
-        Assert.That(await GetHeaderFromRssTask.CanFetchSteamHeaderAsync(byVndbIdNullName), Is.True);
-        Assert.That(await GetHeaderFromRssTask.CanFetchSteamHeaderAsync(byPrefixedVndbId), Is.True);
-        Assert.That(await GetHeaderFromRssTask.CanFetchSteamHeaderAsync(byChineseTitle), Is.True);
-    }
-
-    [Test]
-    public async Task CanFetchSteamHeader_DisabledOrUnmapped_ShouldBeFalse()
-    {
-        Galgame disabledSteam = new("恋爱成双")
-        {
-            Ids = { [(int)RssType.Vndb] = "32811", [(int)RssType.Steam] = "-1" },
-        };
-        Galgame unmapped = new("unmapped_non_steam_game_for_test");
-
-        Assert.That(await GetHeaderFromRssTask.CanFetchSteamHeaderAsync(disabledSteam), Is.False);
-        Assert.That(await GetHeaderFromRssTask.CanFetchSteamHeaderAsync(unmapped), Is.False);
-    }
-
-    [Test]
-    public async Task SteamParser_GetGalHeaderAsync_VndbIdOnlyWithNullName_ResolvesMappedHeroUrl()
-    {
-        SteamParser parser = new("schinese");
-        Galgame game = new() { Name = { Value = null }, Ids = { [(int)RssType.Vndb] = "32811" } };
-
-        string? headerUrl = await parser.GetGalHeaderAsync(game);
-
-        Assert.That(headerUrl, Is.EqualTo("https://cdn.akamai.steamstatic.com/steam/apps/3113990/library_hero.jpg"));
-    }
-
-    [Test]
     public void GetHeaderFromRssTask_ShouldKeepGalgameQueueSignatureForPluginHarmonyPatch()
     {
         MethodInfo? processItem = typeof(GetHeaderFromRssTask).GetMethod("ProcessItemAsync",

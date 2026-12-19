@@ -40,7 +40,6 @@ public class PvnSyncTaskPullStaff(
                     }
                     .SetId(RssType.Bangumi, dto.BgmId)
                     .SetId(RssType.Vndb, dto.VndbId)
-                    .SetId(RssType.Ymgal, dto.YmgalId)
                     .SetId(RssType.PotatoVn, dto.Id.ToString())) ?? new Staff();
 
                 if (dto.IsDeleted)
@@ -53,7 +52,6 @@ public class PvnSyncTaskPullStaff(
                 staff.Ids[(int)RssType.PotatoVn] = dto.Id.ToString();
                 staff.Ids[(int)RssType.Bangumi] = dto.BgmId;
                 staff.Ids[(int)RssType.Vndb] = dto.VndbId;
-                staff.Ids[(int)RssType.Ymgal] = dto.YmgalId;
                 staff.JapaneseName = dto.JapaneseName ?? staff.JapaneseName;
                 staff.EnglishName = dto.EnglishName ?? staff.EnglishName;
                 staff.ChineseName = dto.ChineseName ?? staff.ChineseName;

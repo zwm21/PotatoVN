@@ -263,7 +263,6 @@ public class PvnSyncTask : BgTaskBase
             payload.Id = s.Ids[(int)RssType.PotatoVn]!.ToInt();
         if (!string.IsNullOrEmpty(s.Ids[(int)RssType.Bangumi])) payload.BgmId = s.Ids[(int)RssType.Bangumi]!;
         if (!string.IsNullOrEmpty(s.Ids[(int)RssType.Vndb])) payload.VndbId = s.Ids[(int)RssType.Vndb]!;
-        if (!string.IsNullOrEmpty(s.Ids[(int)RssType.Ymgal])) payload.YmgalId = s.Ids[(int)RssType.Ymgal]!;
         if (!string.IsNullOrEmpty(s.JapaneseName)) payload.JapaneseName = s.JapaneseName;
         if (!string.IsNullOrEmpty(s.EnglishName)) payload.EnglishName = s.EnglishName;
         if (!string.IsNullOrEmpty(s.ChineseName)) payload.ChineseName = s.ChineseName;

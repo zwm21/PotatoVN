@@ -19,7 +19,7 @@ public class StaffServiceTest : ServiceTestBase
         staffParser.Setup(x => x.GetStaffsAsync(It.IsAny<Galgame>())).ReturnsAsync([]);
         GalgameCollectionService.SetupGet(x => x.PhraserList).Returns(new Dictionary<int, IGalInfoPhraser>
         {
-            [(int)RssType.Mixed] = phraser.Object,
+            [(int)RssType.Bangumi] = phraser.Object,
         });
         _ = new StaffService(GalgameCollectionService.Object, BgTaskService.Object, Settings, InfoService.Object);
         Galgame game = new("测试游戏");
@@ -53,7 +53,7 @@ public class StaffServiceTest : ServiceTestBase
             .ReturnsAsync([new StaffRelation { JapaneseName = "テストスタッフ" }]);
         GalgameCollectionService.SetupGet(x => x.PhraserList).Returns(new Dictionary<int, IGalInfoPhraser>
         {
-            [(int)RssType.Mixed] = phraser.Object,
+            [(int)RssType.Bangumi] = phraser.Object,
         });
         await Settings.SaveSettingAsync(KeyValues.DownloadStaffs, downloadStaffs);
         StaffService service = new(GalgameCollectionService.Object, BgTaskService.Object, Settings,
@@ -126,7 +126,7 @@ public class StaffServiceTest : ServiceTestBase
         staffParser.Setup(x => x.GetStaffsAsync(It.IsAny<Galgame>())).ReturnsAsync([incoming]);
         GalgameCollectionService.SetupGet(x => x.PhraserList).Returns(new Dictionary<int, IGalInfoPhraser>
         {
-            [(int)RssType.Mixed] = phraser.Object,
+            [(int)RssType.Bangumi] = phraser.Object,
         });
         await Settings.SaveSettingAsync(KeyValues.DownloadStaffs, false);
         StaffService service = new(GalgameCollectionService.Object, BgTaskService.Object, Settings, InfoService.Object);
@@ -148,5 +148,38 @@ public class StaffServiceTest : ServiceTestBase
             Assert.That(existing.Ids[(int)RssType.Bangumi], Is.EqualTo("1173"));
             Assert.That(existing.Ids[(int)RssType.Vndb], Is.EqualTo("s456"));
         });
+    }
+
+    [TestCase(RssType.Mixed)]
+    [TestCase(RssType.Ymgal)]
+    [TestCase(RssType.None)]
+    public async Task RefreshGameStaffAsync_LegacyRssType_PrefersVndbWhenOnlyVndbIdPresent(RssType legacyType)
+    {
+        Mock<IGalInfoPhraser> bgmPhraser = new();
+        Mock<IGalStaffParser> bgmStaff = bgmPhraser.As<IGalStaffParser>();
+        bgmStaff.Setup(x => x.GetStaffsAsync(It.IsAny<Galgame>())).ReturnsAsync([]);
+        Mock<IGalInfoPhraser> vndbPhraser = new();
+        Mock<IGalStaffParser> vndbStaff = vndbPhraser.As<IGalStaffParser>();
+        vndbStaff.Setup(x => x.GetStaffsAsync(It.IsAny<Galgame>())).ReturnsAsync([]);
+        GalgameCollectionService.SetupGet(x => x.PhraserList).Returns(new Dictionary<int, IGalInfoPhraser>
+        {
+            [(int)RssType.Bangumi] = bgmPhraser.Object,
+            [(int)RssType.Vndb] = vndbPhraser.Object,
+        });
+        await Settings.SaveSettingAsync(KeyValues.DownloadStaffs, false);
+        StaffService service = new(GalgameCollectionService.Object, BgTaskService.Object, Settings, InfoService.Object);
+        await service.InitAsync();
+        Galgame game = new("测试游戏") { RssType = legacyType };
+        game.Ids[(int)RssType.Vndb] = "123";
+        var staffChanged = false;
+        service.OnGameStaffChanged += _ => staffChanged = true;
+
+        GalgameCollectionService.Raise(x => x.GalgameMutated += null,
+            new GalgameMutationEventArgs(game, GalgameChangeKind.Metadata, GalgameChangeOrigin.Parser,
+                GameParseType.GameInfo));
+
+        await WaitUntilAsync(() => staffChanged, "staff list was not refreshed");
+        vndbStaff.Verify(x => x.GetStaffsAsync(game), Times.Once);
+        bgmStaff.Verify(x => x.GetStaffsAsync(It.IsAny<Galgame>()), Times.Never);
     }
 }
