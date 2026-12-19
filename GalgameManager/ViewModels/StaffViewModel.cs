@@ -14,6 +14,7 @@ using GalgameManager.Views.Dialog;
 using GalgameManager.WinApp.Base.Contracts.NavigationApi.NavigateParameters;
 using Windows.Storage.Pickers;
 using Windows.Storage;
+using Windows.System;
 
 namespace GalgameManager.ViewModels;
 
@@ -32,6 +33,34 @@ public partial class StaffViewModel(
     [ObservableProperty]
     private string _editableName = string.Empty;
 
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(
+        nameof(CanOpenInBgm),
+        nameof(CanOpenInExternalWebsite),
+        nameof(CanOpenInMultipleWebsites),
+        nameof(ShowSingleBgmButton),
+        nameof(ShowSingleVndbButton))]
+    private Uri? _bgmUri;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(
+        nameof(CanOpenInVndb),
+        nameof(CanOpenInExternalWebsite),
+        nameof(CanOpenInMultipleWebsites),
+        nameof(ShowSingleBgmButton),
+        nameof(ShowSingleVndbButton))]
+    private Uri? _vndbUri;
+
+    public bool CanOpenInBgm => BgmUri is not null;
+    public bool CanOpenInVndb => VndbUri is not null;
+    public bool CanOpenInExternalWebsite => CanOpenInBgm || CanOpenInVndb;
+    public bool CanOpenInMultipleWebsites => CanOpenInBgm && CanOpenInVndb;
+    public bool ShowSingleBgmButton => CanOpenInBgm && !CanOpenInVndb;
+    public bool ShowSingleVndbButton => !CanOpenInBgm && CanOpenInVndb;
+
+    public string OpenInBgmLabel => "GalgamePage_OpenInBgmMenu/Text".GetLocalized();
+    public string OpenInVndbLabel => "GalgamePage_OpenInVndbMenu/Text".GetLocalized();
+
 
     public string CareerString =>
         Staff?.Career.Count > 0 ? string.Join(", ", Staff.Career.Select(c => c.GetLocalized())) : "-";
@@ -49,6 +78,7 @@ public partial class StaffViewModel(
             return;
         }
         Staff = staffPageNavigationParameter.Staff;
+        UpdateExternalWebsiteUris(Staff);
         
         // 使用LINQ简化Career的添加
         var validCareers = Enum.GetValues<Career>().Where(c => c != Career.Unknown);
@@ -61,6 +91,28 @@ public partial class StaffViewModel(
 
     public void OnNavigatedFrom()
     {
+    }
+
+    partial void OnStaffChanged(Staff? value) => UpdateExternalWebsiteUris(value);
+
+    private void UpdateExternalWebsiteUris(Staff? staff)
+    {
+        BgmUri = ExternalWebsiteHelper.TryGetStaffBangumiUri(staff);
+        VndbUri = ExternalWebsiteHelper.TryGetStaffVndbUri(staff);
+    }
+
+    [RelayCommand]
+    private async Task OpenInBgm()
+    {
+        if (BgmUri is not null)
+            await Launcher.LaunchUriAsync(BgmUri);
+    }
+
+    [RelayCommand]
+    private async Task OpenInVndb()
+    {
+        if (VndbUri is not null)
+            await Launcher.LaunchUriAsync(VndbUri);
     }
 
     [RelayCommand]

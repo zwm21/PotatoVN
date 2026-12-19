@@ -19,7 +19,25 @@
         <converter:BoolToVisibilityConverter x:Key="BoolToVisibilityConverter" />
     </Page.Resources>
 
-    <ScrollViewer IsTabStop="True">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <CommandBar Grid.Row="0" Background="Transparent" IsOpen="False" DefaultLabelPosition="Right"
+                    Margin="{StaticResource CommandBarMargin}"
+                    Visibility="{x:Bind ViewModel.CanOpenInVndb, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
+            <AppBarButton Label="{x:Bind ViewModel.OpenInVndbLabel}"
+                          ToolTipService.ToolTip="{x:Bind ViewModel.OpenInVndbLabel}"
+                          Command="{x:Bind ViewModel.OpenInVndbCommand}">
+                <AppBarButton.Icon>
+                    <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE8AD;" />
+                </AppBarButton.Icon>
+            </AppBarButton>
+        </CommandBar>
+
+        <ScrollViewer Grid.Row="1" IsTabStop="True">
         <StackPanel Spacing="20" Margin="0 0 20 0">
             <Grid>
                 <Grid.ColumnDefinitions>
@@ -108,5 +126,6 @@
                 </ItemsRepeater>
             </StackPanel>
         </StackPanel>
-    </ScrollViewer>
+        </ScrollViewer>
+    </Grid>
 </Page>

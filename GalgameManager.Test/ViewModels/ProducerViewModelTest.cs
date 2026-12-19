@@ -35,6 +35,8 @@ public class ProducerViewModelTest
             Assert.That(_viewModel.Description, Is.Not.Empty);
             Assert.That(_viewModel.HasWebsite, Is.True);
             Assert.That(_viewModel.WebsiteUri?.Scheme, Is.EqualTo("http"));
+            Assert.That(_viewModel.CanOpenInVndb, Is.True);
+            Assert.That(_viewModel.VndbUri?.AbsoluteUri, Is.EqualTo("https://vndb.org/p1"));
         });
     }
 
@@ -48,6 +50,8 @@ public class ProducerViewModelTest
         Assert.Multiple(() =>
         {
             Assert.That(_viewModel.HasProducerInfo, Is.False);
+            Assert.That(_viewModel.CanOpenInVndb, Is.False);
+            Assert.That(_viewModel.VndbUri, Is.Null);
             Assert.That(_viewModel.DisplayName, Is.EqualTo("flat"));
             Assert.That(_viewModel.StatusMessage, Is.Not.Empty);
             Assert.That(_viewModel.Games, Is.SameAs(category.GalgamesX));

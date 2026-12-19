@@ -6,6 +6,7 @@ using GalgameManager.Contracts.ViewModels;
 using GalgameManager.Helpers;
 using GalgameManager.Models;
 using GalgameManager.Models.Filters;
+using Windows.System;
 
 namespace GalgameManager.ViewModels;
 
@@ -32,6 +33,10 @@ public partial class ProducerViewModel : ObservableRecipient, INavigationAware
     [NotifyPropertyChangedFor(nameof(HasWebsite))]
     private Uri? _websiteUri;
 
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanOpenInVndb))]
+    private Uri? _vndbUri;
+
     public ProducerViewModel(INavigationService navigationService, IFilterService filterService)
     {
         _navigationService = navigationService;
@@ -40,6 +45,8 @@ public partial class ProducerViewModel : ObservableRecipient, INavigationAware
 
     public List<Galgame> Games => Category?.GalgamesX ?? [];
     public bool HasWebsite => WebsiteUri is not null;
+    public bool CanOpenInVndb => VndbUri is not null;
+    public string OpenInVndbLabel => "GalgamePage_OpenInVndbMenu/Text".GetLocalized();
 
     public void OnNavigatedTo(object parameter)
     {
@@ -57,6 +64,7 @@ public partial class ProducerViewModel : ObservableRecipient, INavigationAware
         Aliases = Producer is null ? string.Empty : string.Join(", ", Producer.Alias);
         Website = Producer?.Website ?? string.Empty;
         WebsiteUri = CreateWebsiteUri(Website);
+        VndbUri = ExternalWebsiteHelper.TryGetProducerVndbUri(Producer);
         Description = Producer?.Description ?? string.Empty;
         HasProducerInfo = Producer is not null;
         StatusMessage = HasProducerInfo ? string.Empty : "ProducerPage_NoMatchingInfo".GetLocalized();
@@ -64,6 +72,13 @@ public partial class ProducerViewModel : ObservableRecipient, INavigationAware
 
     public void OnNavigatedFrom()
     {
+    }
+
+    [RelayCommand]
+    private async Task OpenInVndb()
+    {
+        if (VndbUri is not null)
+            await Launcher.LaunchUriAsync(VndbUri);
     }
 
     [RelayCommand]
