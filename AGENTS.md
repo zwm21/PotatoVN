@@ -14,7 +14,6 @@
 - `GalgameManager.Core/`：共享核心库；项目未显式启用 nullable，跨边界时格外注意 null 契约。
 - `GalgameManager.WinApp.Base/`：插件 SDK 与二进制兼容面，属于解决方案项目。
 - `GalgameManager.Test/`：NUnit 测试项目。
-- `PotatoVN.Doc/`：VitePress 文档 submodule，当前 checkout 可能未初始化；运行 npm 前先 `git submodule update --init PotatoVN.Doc`。
 - `AuthServer/`：已废弃的独立 Flask 组件；`GalgameManager.Tool/`：独立 C++ 工具，均不在解决方案内。
 - `.editorconfig` 是格式与命名权威；`.gitattributes` 规定文本文件使用 CRLF；`Directory.Build.props` 为客户端与测试项目提供 x64 平台默认值。
 
