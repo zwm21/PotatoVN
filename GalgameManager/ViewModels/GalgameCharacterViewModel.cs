@@ -3,22 +3,30 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using GalgameManager.Contracts.Services;
 using GalgameManager.Contracts.ViewModels;
+using GalgameManager.Enums;
 using GalgameManager.Helpers;
 using GalgameManager.Models;
 using GalgameManager.WinApp.Base.Contracts.NavigationApi.NavigateParameters;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
 
 namespace GalgameManager.ViewModels;
 
 public partial class GalgameCharacterViewModel (
     INavigationService navigationService,
-    IGalgameCollectionService galgameService
+    IGalgameCollectionService galgameService,
+    IInfoService? infoService = null
 ): ObservableObject, INavigationAware
 {
     [ObservableProperty] private GalgameCharacter? _character;
     [ObservableProperty] private Visibility _isSummaryVisible = Visibility.Collapsed;
     [ObservableProperty] private bool _isEditing;
     [ObservableProperty] private DateTimeOffset? _selectedDate;
+    [ObservableProperty] private string _editableBangumiId = string.Empty;
+    [ObservableProperty] private string _editableVndbId = string.Empty;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasExternalIdError))]
+    private string _externalIdError = string.Empty;
 
     public ExternalWebsiteState ExternalWebsites { get; } = new();
     public Uri? BgmUri
@@ -39,6 +47,9 @@ public partial class GalgameCharacterViewModel (
     public bool ShowSingleVndbButton => ExternalWebsites.ShowSingleVndbButton;
     public string OpenInBgmLabel => ExternalWebsites.OpenInBgmLabel;
     public string OpenInVndbLabel => ExternalWebsites.OpenInVndbLabel;
+    public string BangumiId => ExternalWebsiteHelper.GetIdSafely(Character?.Ids, RssType.Bangumi) ?? "-";
+    public string VndbId => ExternalWebsiteHelper.GetIdSafely(Character?.Ids, RssType.Vndb) ?? "-";
+    public bool HasExternalIdError => !string.IsNullOrEmpty(ExternalIdError);
     public IAsyncRelayCommand OpenInBgmCommand => ExternalWebsites.OpenInBgmCommand;
     public IAsyncRelayCommand OpenInVndbCommand => ExternalWebsites.OpenInVndbCommand;
 
@@ -59,6 +70,7 @@ public partial class GalgameCharacterViewModel (
             return;
         }
 
+        ExternalIdError = string.Empty;
         Character = character;
         UpdateExternalWebsiteUris(character);
 
@@ -82,6 +94,8 @@ public partial class GalgameCharacterViewModel (
         ExternalWebsites.SetUris(
             ExternalWebsiteHelper.TryGetCharacterBangumiUri(character),
             ExternalWebsiteHelper.TryGetCharacterVndbUri(character));
+        OnPropertyChanged(nameof(BangumiId));
+        OnPropertyChanged(nameof(VndbId));
     }
 
     private void UpdateVisibility()
@@ -93,6 +107,9 @@ public partial class GalgameCharacterViewModel (
     private void Edit()
     {
         if (Character is null) return;
+        EditableBangumiId = ExternalWebsiteHelper.GetIdSafely(Character.Ids, RssType.Bangumi) ?? string.Empty;
+        EditableVndbId = ExternalWebsiteHelper.GetIdSafely(Character.Ids, RssType.Vndb) ?? string.Empty;
+        ExternalIdError = string.Empty;
         IsEditing = true;
     }
 
@@ -100,17 +117,41 @@ public partial class GalgameCharacterViewModel (
     private async Task SaveAsync()
     {
         if (Character is null) return;
-        
+
+        if (!ExternalWebsiteHelper.TryParseExternalId(EditableBangumiId, ExternalIdKind.BangumiCharacter,
+                out string? bangumiId, out _))
+        {
+            ShowExternalIdError("ExternalId_InvalidBangumiCharacter");
+            return;
+        }
+        if (!ExternalWebsiteHelper.TryParseExternalId(EditableVndbId, ExternalIdKind.VndbCharacter,
+                out string? vndbId, out _))
+        {
+            ShowExternalIdError("ExternalId_InvalidVndb");
+            return;
+        }
+
+        Character.Ids = ExternalWebsiteHelper.SetId(Character.Ids, RssType.Bangumi, bangumiId);
+        Character.Ids = ExternalWebsiteHelper.SetId(Character.Ids, RssType.Vndb, vndbId);
+
         // 遍历所有游戏找到包含该角色的游戏
-        var galgame = galgameService.Galgames.FirstOrDefault(g => 
+        var galgame = galgameService.Galgames.FirstOrDefault(g =>
             g.Characters.Contains(Character));
-        
+
         if (galgame is not null)
         {
             await galgameService.SaveGalgameAsync(galgame);
         }
-        
+
+        UpdateExternalWebsiteUris(Character);
+        ExternalIdError = string.Empty;
         IsEditing = false;
+    }
+
+    private void ShowExternalIdError(string resourceKey)
+    {
+        ExternalIdError = resourceKey.GetLocalized();
+        infoService?.Info(InfoBarSeverity.Warning, msg: ExternalIdError);
     }
 
     [RelayCommand]

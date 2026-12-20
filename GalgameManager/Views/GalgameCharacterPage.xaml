@@ -236,6 +236,30 @@
 
                     </RelativePanel>
 
+                    <StackPanel Spacing="8" Margin="0,12,0,24">
+                        <TextBlock x:Uid="ExternalId_SectionTitle" Style="{ThemeResource SubtitleTextBlockStyle}" />
+                        <TextBlock x:Uid="ExternalId_Help" Style="{ThemeResource CaptionTextBlockStyle}" TextWrapping="Wrap" />
+                        <Grid ColumnDefinitions="120,*" RowDefinitions="Auto,Auto" ColumnSpacing="12" RowSpacing="8">
+                            <TextBlock Grid.Row="0" Grid.Column="0" x:Uid="ExternalId_Bangumi"
+                                       Style="{ThemeResource BodyStrongTextBlockStyle}" VerticalAlignment="Center" />
+                            <TextBlock Grid.Row="0" Grid.Column="1" Text="{x:Bind ViewModel.BangumiId, Mode=OneWay}"
+                                       IsTextSelectionEnabled="True" VerticalAlignment="Center"
+                                       Visibility="{x:Bind ViewModel.IsEditing, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}, ConverterParameter=true}" />
+                            <TextBox Grid.Row="0" Grid.Column="1" Text="{x:Bind ViewModel.EditableBangumiId, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                     Visibility="{x:Bind ViewModel.IsEditing, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
+                            <TextBlock Grid.Row="1" Grid.Column="0" x:Uid="ExternalId_Vndb"
+                                       Style="{ThemeResource BodyStrongTextBlockStyle}" VerticalAlignment="Center" />
+                            <TextBlock Grid.Row="1" Grid.Column="1" Text="{x:Bind ViewModel.VndbId, Mode=OneWay}"
+                                       IsTextSelectionEnabled="True" VerticalAlignment="Center"
+                                       Visibility="{x:Bind ViewModel.IsEditing, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}, ConverterParameter=true}" />
+                            <TextBox Grid.Row="1" Grid.Column="1" Text="{x:Bind ViewModel.EditableVndbId, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                     Visibility="{x:Bind ViewModel.IsEditing, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
+                        </Grid>
+                        <InfoBar Severity="Warning" Message="{x:Bind ViewModel.ExternalIdError, Mode=OneWay}"
+                                 IsOpen="{x:Bind ViewModel.HasExternalIdError, Mode=OneWay}" IsClosable="False"
+                                 Visibility="{x:Bind ViewModel.HasExternalIdError, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
+                    </StackPanel>
+
                     <!-- 简介 -->
                     <StackPanel Margin="0,0,0,24">
                         <StackPanel.ChildrenTransitions>

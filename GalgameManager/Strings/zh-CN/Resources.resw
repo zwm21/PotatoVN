@@ -5540,4 +5540,28 @@
   <data name="AnnualReportPage_NoSourceData.Text" xml:space="preserve">
     <value>暂无来源记录</value>
   </data>
+  <data name="ExternalId_SectionTitle" xml:space="preserve">
+    <value>外部 ID</value>
+  </data>
+  <data name="ExternalId_Help" xml:space="preserve">
+    <value>可粘贴完整链接或裸 ID；留空表示清除绑定。</value>
+  </data>
+  <data name="ExternalId_Bangumi" xml:space="preserve">
+    <value>Bangumi ID</value>
+  </data>
+  <data name="ExternalId_Vndb" xml:space="preserve">
+    <value>VNDB ID</value>
+  </data>
+  <data name="ExternalId_InvalidBangumi" xml:space="preserve">
+    <value>Bangumi ID 或链接无效，请检查人员路径与 ID。</value>
+  </data>
+  <data name="ExternalId_InvalidVndb" xml:space="preserve">
+    <value>VNDB ID 或链接无效，请检查实体类型、前缀与 ID。</value>
+  </data>
+  <data name="ExternalId_VndbFallbackHint" xml:space="preserve">
+    <value>当前 VNDB ID 来自内置制作公司数据库。清空手动值后仍可能继续使用该回退值。</value>
+  </data>
+  <data name="ExternalId_InvalidBangumiCharacter" xml:space="preserve">
+    <value>Bangumi ID 或链接无效，请检查角色路径 /character/ 与 ID。</value>
+  </data>
 </root>

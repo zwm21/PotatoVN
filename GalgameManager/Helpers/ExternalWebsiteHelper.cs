@@ -4,6 +4,24 @@ using GalgameManager.Models;
 
 namespace GalgameManager.Helpers;
 
+public enum ExternalIdKind
+{
+    BangumiPerson,
+    BangumiCharacter,
+    VndbStaff,
+    VndbProducer,
+    VndbCharacter,
+}
+
+public enum ExternalIdParseError
+{
+    None,
+    InvalidId,
+    InvalidScheme,
+    DomainMismatch,
+    PathMismatch,
+}
+
 public static class ExternalWebsiteHelper
 {
     public static Uri? TryGetStaffBangumiUri(Staff? staff) =>
@@ -42,6 +60,114 @@ public static class ExternalWebsiteHelper
             ? (int)id
             : null;
     }
+
+    public static bool TryParseExternalId(
+        string? rawInput,
+        ExternalIdKind kind,
+        out string? normalizedId,
+        out ExternalIdParseError error)
+    {
+        normalizedId = null;
+        error = ExternalIdParseError.None;
+        if (string.IsNullOrWhiteSpace(rawInput)) return true;
+
+        string input = rawInput.Trim();
+        if (Uri.TryCreate(input, UriKind.Absolute, out Uri? uri))
+        {
+            if (uri.Scheme is not ("http" or "https"))
+            {
+                error = ExternalIdParseError.InvalidScheme;
+                return false;
+            }
+
+            string[] allowedDomains = kind is ExternalIdKind.BangumiPerson or ExternalIdKind.BangumiCharacter
+                ? ["bgm.tv", "bangumi.tv", "chii.in"]
+                : ["vndb.org"];
+            if (!allowedDomains.Any(domain => HostMatches(uri.Host, domain)))
+            {
+                error = ExternalIdParseError.DomainMismatch;
+                return false;
+            }
+
+            string[] segments = uri.AbsolutePath.Trim('/').Split('/');
+            if (kind is ExternalIdKind.BangumiPerson or ExternalIdKind.BangumiCharacter)
+            {
+                string expectedSegment = kind == ExternalIdKind.BangumiPerson ? "person" : "character";
+                if (segments.Length != 2 || !segments[0].Equals(expectedSegment, StringComparison.OrdinalIgnoreCase))
+                {
+                    error = ExternalIdParseError.PathMismatch;
+                    return false;
+                }
+                input = segments[1];
+            }
+            else
+            {
+                if (segments.Length != 1)
+                {
+                    error = ExternalIdParseError.PathMismatch;
+                    return false;
+                }
+                input = segments[0];
+            }
+        }
+        else if (input.Contains("://", StringComparison.Ordinal))
+        {
+            error = ExternalIdParseError.InvalidScheme;
+            return false;
+        }
+
+        return TryNormalizeExternalId(input, kind, out normalizedId, out error);
+    }
+
+    private static bool TryNormalizeExternalId(
+        string rawId,
+        ExternalIdKind kind,
+        out string? normalizedId,
+        out ExternalIdParseError error)
+    {
+        normalizedId = null;
+        error = ExternalIdParseError.InvalidId;
+        string value = rawId.Trim();
+
+        if (kind is ExternalIdKind.BangumiPerson or ExternalIdKind.BangumiCharacter)
+        {
+            if (!int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var id) || id <= 0)
+                return false;
+            normalizedId = id.ToString(CultureInfo.InvariantCulture);
+            error = ExternalIdParseError.None;
+            return true;
+        }
+
+        char expectedPrefix = kind switch
+        {
+            ExternalIdKind.VndbStaff => 's',
+            ExternalIdKind.VndbProducer => 'p',
+            ExternalIdKind.VndbCharacter => 'c',
+            _ => throw new ArgumentOutOfRangeException(nameof(kind)),
+        };
+        if (value.Length > 0 && char.IsLetter(value[0]))
+        {
+            if (char.ToLowerInvariant(value[0]) != expectedPrefix)
+            {
+                error = ExternalIdParseError.PathMismatch;
+                return false;
+            }
+            value = value[1..];
+        }
+
+        if (!long.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var entityId) || entityId <= 0)
+            return false;
+
+        normalizedId = kind == ExternalIdKind.VndbCharacter
+            ? entityId.ToString(CultureInfo.InvariantCulture)
+            : $"{expectedPrefix}{entityId.ToString(CultureInfo.InvariantCulture)}";
+        error = ExternalIdParseError.None;
+        return true;
+    }
+
+    private static bool HostMatches(string host, string domain) =>
+        host.Equals(domain, StringComparison.OrdinalIgnoreCase)
+        || host.EndsWith("." + domain, StringComparison.OrdinalIgnoreCase);
 
     public static string?[] SetId(string?[]? ids, RssType rssType, string? value)
     {

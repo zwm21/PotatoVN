@@ -14,12 +14,13 @@ using GalgameManager.Views.Dialog;
 using GalgameManager.WinApp.Base.Contracts.NavigationApi.NavigateParameters;
 using Windows.Storage;
 using Windows.Storage.Pickers;
+using Microsoft.UI.Xaml.Controls;
 
 namespace GalgameManager.ViewModels;
 
 public partial class StaffViewModel(
     INavigationService navigationService, IFilterService filterService,
-    IStaffService staffService
+    IStaffService staffService, IInfoService? infoService = null
 ) : ObservableRecipient, INavigationAware
 {
     [ObservableProperty]
@@ -31,6 +32,12 @@ public partial class StaffViewModel(
 
     [ObservableProperty]
     private string _editableName = string.Empty;
+
+    [ObservableProperty] private string _editableBangumiId = string.Empty;
+    [ObservableProperty] private string _editableVndbId = string.Empty;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasExternalIdError))]
+    private string _externalIdError = string.Empty;
 
     public ExternalWebsiteState ExternalWebsites { get; } = new();
 
@@ -54,6 +61,9 @@ public partial class StaffViewModel(
     public bool ShowSingleVndbButton => ExternalWebsites.ShowSingleVndbButton;
     public string OpenInBgmLabel => ExternalWebsites.OpenInBgmLabel;
     public string OpenInVndbLabel => ExternalWebsites.OpenInVndbLabel;
+    public string BangumiId => ExternalWebsiteHelper.GetIdSafely(Staff?.Ids, RssType.Bangumi) ?? "-";
+    public string VndbId => ExternalWebsiteHelper.GetIdSafely(Staff?.Ids, RssType.Vndb) ?? "-";
+    public bool HasExternalIdError => !string.IsNullOrEmpty(ExternalIdError);
     public IAsyncRelayCommand OpenInBgmCommand => ExternalWebsites.OpenInBgmCommand;
     public IAsyncRelayCommand OpenInVndbCommand => ExternalWebsites.OpenInVndbCommand;
 
@@ -73,6 +83,7 @@ public partial class StaffViewModel(
             Debug.Assert(false, "Invalid navigation parameter");
             return;
         }
+        ExternalIdError = string.Empty;
         Staff = staffPageNavigationParameter.Staff;
         UpdateExternalWebsiteUris(Staff);
         
@@ -96,6 +107,8 @@ public partial class StaffViewModel(
         ExternalWebsites.SetUris(
             ExternalWebsiteHelper.TryGetStaffBangumiUri(staff),
             ExternalWebsiteHelper.TryGetStaffVndbUri(staff));
+        OnPropertyChanged(nameof(BangumiId));
+        OnPropertyChanged(nameof(VndbId));
     }
 
     [RelayCommand]
@@ -115,52 +128,79 @@ public partial class StaffViewModel(
     [RelayCommand]
     private void EditStaff()
     {
+        EditableBangumiId = ExternalWebsiteHelper.GetIdSafely(Staff?.Ids, RssType.Bangumi) ?? string.Empty;
+        EditableVndbId = ExternalWebsiteHelper.GetIdSafely(Staff?.Ids, RssType.Vndb) ?? string.Empty;
+        ExternalIdError = string.Empty;
         IsEditing = true;
     }
 
     [RelayCommand]
     private void SaveStaff()
     {
-        if (Staff != null)
-        {
-            // 清空原有的Career列表
-            Staff.Career.Clear();
-            
-            // 将选中的Career添加到Staff.Career中
-            foreach (var careerCheckBox in Careers)
-            {
-                if (careerCheckBox.IsChecked)
-                {
-                    Staff.Career.Add(careerCheckBox.Career);
-                }
-            }
+        if (Staff is null) return;
 
-            // 更新姓名
-            var name = EditableName.Trim();
-            if (!string.IsNullOrEmpty(name) && name != Staff.Name)
-            {
-                if (name.IsJapanese())
-                    Staff.JapaneseName = name;
-                else if (name.IsChinese())
-                {
-                    Staff.ChineseName = name;
-                    Staff.JapaneseName = null;
-                }
-                else
-                {
-                    Staff.EnglishName = name;
-                    Staff.JapaneseName = null;
-                    Staff.ChineseName = null;
-                }
-            }
-            
-            staffService.Save(Staff);
+        if (!ExternalWebsiteHelper.TryParseExternalId(EditableBangumiId, ExternalIdKind.BangumiPerson,
+                out string? bangumiId, out _))
+        {
+            ShowExternalIdError("ExternalId_InvalidBangumi");
+            return;
         }
+        if (!ExternalWebsiteHelper.TryParseExternalId(EditableVndbId, ExternalIdKind.VndbStaff,
+                out string? vndbId, out _))
+        {
+            ShowExternalIdError("ExternalId_InvalidVndb");
+            return;
+        }
+
+        Staff.Ids = ExternalWebsiteHelper.SetId(Staff.Ids, RssType.Bangumi, bangumiId);
+        Staff.Ids = ExternalWebsiteHelper.SetId(Staff.Ids, RssType.Vndb, vndbId);
+
+        // 清空原有的Career列表
+        Staff.Career.Clear();
+
+        // 将选中的Career添加到Staff.Career中
+        foreach (StaffViewModelCareerCheckBox careerCheckBox in Careers)
+        {
+            if (careerCheckBox.IsChecked)
+            {
+                Staff.Career.Add(careerCheckBox.Career);
+            }
+        }
+
+        // 更新姓名
+        var name = EditableName.Trim();
+        if (!string.IsNullOrEmpty(name) && name != Staff.Name)
+        {
+            if (name.IsJapanese())
+            {
+                Staff.JapaneseName = name;
+            }
+            else if (name.IsChinese())
+            {
+                Staff.ChineseName = name;
+                Staff.JapaneseName = null;
+            }
+            else
+            {
+                Staff.EnglishName = name;
+                Staff.JapaneseName = null;
+                Staff.ChineseName = null;
+            }
+        }
+
+        staffService.Save(Staff);
+        UpdateExternalWebsiteUris(Staff);
+        ExternalIdError = string.Empty;
         IsEditing = false;
 
         // 刷新CareerString
         OnPropertyChanged(nameof(CareerString));
+    }
 
+    private void ShowExternalIdError(string resourceKey)
+    {
+        ExternalIdError = resourceKey.GetLocalized();
+        infoService?.Info(InfoBarSeverity.Warning, msg: ExternalIdError);
     }
 
     [RelayCommand]

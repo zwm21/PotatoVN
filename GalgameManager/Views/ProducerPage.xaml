@@ -26,8 +26,20 @@
         </Grid.RowDefinitions>
 
         <CommandBar Grid.Row="0" Background="Transparent" IsOpen="False" DefaultLabelPosition="Right"
-                    Margin="{StaticResource CommandBarMargin}"
-                    Visibility="{x:Bind ViewModel.ExternalWebsites.CanOpenInExternalWebsite, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
+                    Margin="{StaticResource CommandBarMargin}">
+            <AppBarButton Icon="Edit" x:Uid="GalgamePage_Edit"
+                          Command="{x:Bind ViewModel.EditExternalIdsCommand}"
+                          AllowFocusOnInteraction="True"
+                          Visibility="{x:Bind ViewModel.IsEditingExternalIds, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}, ConverterParameter=true}" />
+            <AppBarButton Icon="Save" x:Uid="GalgamePage_Save"
+                          Command="{x:Bind ViewModel.SaveExternalIdsCommand}"
+                          AllowFocusOnInteraction="True"
+                          Visibility="{x:Bind ViewModel.IsEditingExternalIds, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
+            <AppBarButton Icon="Cancel" Label="{x:Bind ViewModel.CancelLabel}"
+                          Command="{x:Bind ViewModel.CancelEditExternalIdsCommand}"
+                          AllowFocusOnInteraction="True"
+                          Visibility="{x:Bind ViewModel.IsEditingExternalIds, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
+            <AppBarSeparator Visibility="{x:Bind ViewModel.ExternalWebsites.CanOpenInExternalWebsite, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
             <!-- 在外部网站中打开（双站点） -->
             <AppBarButton x:Uid="GalgamePage_OpenInExternalWebsite"
                           Visibility="{x:Bind ViewModel.ExternalWebsites.CanOpenInMultipleWebsites, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
@@ -119,6 +131,33 @@
                     </StackPanel>
                 </StackPanel>
             </Grid>
+
+            <StackPanel Spacing="8">
+                <TextBlock x:Uid="ExternalId_SectionTitle" Style="{ThemeResource SubtitleTextBlockStyle}" />
+                <TextBlock x:Uid="ExternalId_Help" Style="{ThemeResource CaptionTextBlockStyle}" TextWrapping="Wrap" />
+                <Grid ColumnDefinitions="120,*" RowDefinitions="Auto,Auto" ColumnSpacing="12" RowSpacing="8">
+                    <TextBlock Grid.Row="0" Grid.Column="0" x:Uid="ExternalId_Bangumi"
+                               Style="{ThemeResource BodyStrongTextBlockStyle}" VerticalAlignment="Center" />
+                    <TextBlock Grid.Row="0" Grid.Column="1" Text="{x:Bind ViewModel.BangumiId, Mode=OneWay}"
+                               IsTextSelectionEnabled="True" VerticalAlignment="Center"
+                               Visibility="{x:Bind ViewModel.IsEditingExternalIds, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}, ConverterParameter=true}" />
+                    <TextBox Grid.Row="0" Grid.Column="1" Text="{x:Bind ViewModel.EditableBangumiId, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                             Visibility="{x:Bind ViewModel.IsEditingExternalIds, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
+                    <TextBlock Grid.Row="1" Grid.Column="0" x:Uid="ExternalId_Vndb"
+                               Style="{ThemeResource BodyStrongTextBlockStyle}" VerticalAlignment="Center" />
+                    <TextBlock Grid.Row="1" Grid.Column="1" Text="{x:Bind ViewModel.VndbId, Mode=OneWay}"
+                               IsTextSelectionEnabled="True" VerticalAlignment="Center"
+                               Visibility="{x:Bind ViewModel.IsEditingExternalIds, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}, ConverterParameter=true}" />
+                    <TextBox Grid.Row="1" Grid.Column="1" Text="{x:Bind ViewModel.EditableVndbId, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                             Visibility="{x:Bind ViewModel.IsEditingExternalIds, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
+                </Grid>
+                <InfoBar Severity="Informational" Message="{x:Bind ViewModel.VndbFallbackHint, Mode=OneWay}"
+                         IsOpen="{x:Bind ViewModel.HasVndbProducerFallback, Mode=OneWay}" IsClosable="False"
+                         Visibility="{x:Bind ViewModel.HasVndbProducerFallback, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
+                <InfoBar Severity="Warning" Message="{x:Bind ViewModel.ExternalIdError, Mode=OneWay}"
+                         IsOpen="{x:Bind ViewModel.HasExternalIdError, Mode=OneWay}" IsClosable="False"
+                         Visibility="{x:Bind ViewModel.HasExternalIdError, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
+            </StackPanel>
 
             <InfoBar Severity="Informational"
                      Visibility="{x:Bind ViewModel.HasProducerInfo, Mode=OneWay,

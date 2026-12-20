@@ -3,6 +3,7 @@ using GalgameManager.Enums;
 using GalgameManager.Models;
 using GalgameManager.ViewModels;
 using GalgameManager.WinApp.Base.Contracts.NavigationApi.NavigateParameters;
+using Microsoft.UI.Xaml.Controls;
 using Moq;
 
 namespace GalgameManager.Test.ViewModels;
@@ -11,14 +12,18 @@ namespace GalgameManager.Test.ViewModels;
 public class StaffViewModelTest
 {
     private StaffViewModel _viewModel = null!;
+    private Mock<IStaffService> _staffService = null!;
+    private Mock<IInfoService> _infoService = null!;
 
     [SetUp]
     public void SetUp()
     {
         Mock<INavigationService> navigationService = new();
         Mock<IFilterService> filterService = new();
-        Mock<IStaffService> staffService = new();
-        _viewModel = new StaffViewModel(navigationService.Object, filterService.Object, staffService.Object);
+        _staffService = new Mock<IStaffService>();
+        _infoService = new Mock<IInfoService>();
+        _viewModel = new StaffViewModel(navigationService.Object, filterService.Object, _staffService.Object,
+            _infoService.Object);
     }
 
     [Test]
@@ -115,5 +120,110 @@ public class StaffViewModelTest
             Assert.That(_viewModel.ShowSingleVndbButton, Is.True);
             Assert.That(_viewModel.VndbUri?.AbsoluteUri, Is.EqualTo("https://vndb.org/s99"));
         });
+    }
+
+    [Test]
+    public void EditStaff_InitializesExternalIdInputsFromStoredIds()
+    {
+        Staff staff = new();
+        staff.Ids[(int)RssType.Bangumi] = "7418";
+        staff.Ids[(int)RssType.Vndb] = "s123";
+        _viewModel.OnNavigatedTo(new StaffPageNavParameter { Staff = staff });
+
+        _viewModel.EditStaffCommand.Execute(null);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(_viewModel.IsEditing, Is.True);
+            Assert.That(_viewModel.EditableBangumiId, Is.EqualTo("7418"));
+            Assert.That(_viewModel.EditableVndbId, Is.EqualTo("s123"));
+        });
+    }
+
+    [Test]
+    public void SaveStaff_UrlInputsNormalizePersistAndRefreshLinks()
+    {
+        Staff staff = new();
+        _viewModel.OnNavigatedTo(new StaffPageNavParameter { Staff = staff });
+        _viewModel.EditStaffCommand.Execute(null);
+        _viewModel.EditableBangumiId = "https://bangumi.tv/person/7418?tab=profile";
+        _viewModel.EditableVndbId = "https://vndb.org/S123#works";
+
+        _viewModel.SaveStaffCommand.Execute(null);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(staff.Ids[(int)RssType.Bangumi], Is.EqualTo("7418"));
+            Assert.That(staff.Ids[(int)RssType.Vndb], Is.EqualTo("s123"));
+            Assert.That(_viewModel.BgmUri?.AbsoluteUri, Is.EqualTo("https://bgm.tv/person/7418"));
+            Assert.That(_viewModel.VndbUri?.AbsoluteUri, Is.EqualTo("https://vndb.org/s123"));
+            Assert.That(_viewModel.IsEditing, Is.False);
+        });
+        _staffService.Verify(x => x.Save(staff, true), Times.Once);
+    }
+
+    [Test]
+    public void SaveStaff_EmptyInputsClearBindings()
+    {
+        Staff staff = new();
+        staff.Ids[(int)RssType.Bangumi] = "7418";
+        staff.Ids[(int)RssType.Vndb] = "s123";
+        _viewModel.OnNavigatedTo(new StaffPageNavParameter { Staff = staff });
+        _viewModel.EditStaffCommand.Execute(null);
+        _viewModel.EditableBangumiId = " ";
+        _viewModel.EditableVndbId = string.Empty;
+
+        _viewModel.SaveStaffCommand.Execute(null);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(staff.Ids[(int)RssType.Bangumi], Is.Null);
+            Assert.That(staff.Ids[(int)RssType.Vndb], Is.Null);
+            Assert.That(_viewModel.CanOpenInExternalWebsite, Is.False);
+            Assert.That(_viewModel.IsEditing, Is.False);
+        });
+        _staffService.Verify(x => x.Save(staff, true), Times.Once);
+    }
+
+    [Test]
+    public void SaveStaff_InvalidInputKeepsEditingAndOldIdsAndReportsWarning()
+    {
+        Staff staff = new();
+        staff.Ids[(int)RssType.Bangumi] = "7418";
+        staff.Ids[(int)RssType.Vndb] = "s123";
+        _viewModel.OnNavigatedTo(new StaffPageNavParameter { Staff = staff });
+        _viewModel.EditStaffCommand.Execute(null);
+        _viewModel.EditableBangumiId = "https://bgm.tv/subject/7418";
+        _viewModel.EditableVndbId = "https://vndb.org/p123";
+
+        _viewModel.SaveStaffCommand.Execute(null);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(staff.Ids[(int)RssType.Bangumi], Is.EqualTo("7418"));
+            Assert.That(staff.Ids[(int)RssType.Vndb], Is.EqualTo("s123"));
+            Assert.That(_viewModel.EditableBangumiId, Is.EqualTo("https://bgm.tv/subject/7418"));
+            Assert.That(_viewModel.EditableVndbId, Is.EqualTo("https://vndb.org/p123"));
+            Assert.That(_viewModel.IsEditing, Is.True);
+            Assert.That(_viewModel.HasExternalIdError, Is.True);
+        });
+        _staffService.Verify(x => x.Save(It.IsAny<Staff>(), It.IsAny<bool>()), Times.Never);
+        _infoService.Verify(x => x.Info(InfoBarSeverity.Warning, It.IsAny<string?>(), It.IsAny<string?>(),
+            It.IsAny<int?>()), Times.Once);
+    }
+
+    [Test]
+    public void OnNavigatedTo_ClearsPreviousExternalIdError()
+    {
+        Staff first = new();
+        _viewModel.OnNavigatedTo(new StaffPageNavParameter { Staff = first });
+        _viewModel.EditStaffCommand.Execute(null);
+        _viewModel.EditableBangumiId = "invalid";
+        _viewModel.SaveStaffCommand.Execute(null);
+        Assert.That(_viewModel.HasExternalIdError, Is.True);
+
+        _viewModel.OnNavigatedTo(new StaffPageNavParameter { Staff = new() });
+
+        Assert.That(_viewModel.ExternalIdError, Is.Empty);
     }
 }

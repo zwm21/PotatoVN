@@ -4,6 +4,7 @@ using GalgameManager.Helpers;
 using GalgameManager.Models;
 using GalgameManager.Models.Filters;
 using GalgameManager.ViewModels;
+using Microsoft.UI.Xaml.Controls;
 using Moq;
 
 namespace GalgameManager.Test.ViewModels;
@@ -13,6 +14,7 @@ public class ProducerViewModelTest
 {
     private Mock<INavigationService> _navigationService = null!;
     private Mock<IFilterService> _filterService = null!;
+    private Mock<IInfoService> _infoService = null!;
     private ProducerViewModel _viewModel = null!;
 
     [SetUp]
@@ -20,7 +22,9 @@ public class ProducerViewModelTest
     {
         _navigationService = new Mock<INavigationService>();
         _filterService = new Mock<IFilterService>();
-        _viewModel = new ProducerViewModel(_navigationService.Object, _filterService.Object);
+        _infoService = new Mock<IInfoService>();
+        _viewModel = new ProducerViewModel(_navigationService.Object, _filterService.Object,
+            infoService: _infoService.Object);
     }
 
     [Test]
@@ -166,5 +170,159 @@ public class ProducerViewModelTest
         await viewModel.ResolveMissingBangumiIdAsync(category, null);
 
         Assert.That(calls, Is.EqualTo(1));
+    }
+
+    [Test]
+    public void EditExternalIds_InitializesOnlyManualIdsWhenProducerFallbackExists()
+    {
+        Category category = new("SMEE");
+        _viewModel.OnNavigatedTo(category);
+
+        _viewModel.EditExternalIdsCommand.Execute(null);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(_viewModel.IsEditingExternalIds, Is.True);
+            Assert.That(_viewModel.EditableBangumiId, Is.Empty);
+            Assert.That(_viewModel.EditableVndbId, Is.Empty);
+            Assert.That(_viewModel.VndbId, Is.EqualTo("p328"));
+            Assert.That(_viewModel.HasVndbProducerFallback, Is.True);
+        });
+    }
+
+    [Test]
+    public void SaveExternalIds_UnmatchedCompanyWithoutIdsCanBindAndPersist()
+    {
+        Mock<ICategoryService> categoryService = new();
+        ProducerViewModel viewModel = new(_navigationService.Object, _filterService.Object,
+            categoryService: categoryService.Object, infoService: _infoService.Object);
+        Category category = new("flat");
+        viewModel.OnNavigatedTo(category);
+        viewModel.EditExternalIdsCommand.Execute(null);
+        viewModel.EditableBangumiId = "https://chii.in/person/7418?tab=profile";
+        viewModel.EditableVndbId = "https://vndb.org/P999#releases";
+
+        viewModel.SaveExternalIdsCommand.Execute(null);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(category.Ids?[(int)RssType.Bangumi], Is.EqualTo("7418"));
+            Assert.That(category.Ids?[(int)RssType.Vndb], Is.EqualTo("p999"));
+            Assert.That(viewModel.BgmUri?.AbsoluteUri, Is.EqualTo("https://bgm.tv/person/7418"));
+            Assert.That(viewModel.VndbUri?.AbsoluteUri, Is.EqualTo("https://vndb.org/p999"));
+            Assert.That(viewModel.IsEditingExternalIds, Is.False);
+        });
+        categoryService.Verify(x => x.Save(category, null), Times.Once);
+    }
+
+    [Test]
+    public void SaveExternalIds_EmptyInputsClearManualOverrideButKeepProducerFallback()
+    {
+        Mock<ICategoryService> categoryService = new();
+        ProducerViewModel viewModel = new(_navigationService.Object, _filterService.Object,
+            categoryService: categoryService.Object);
+        Category category = new("SMEE")
+        {
+            Ids = ExternalWebsiteHelper.SetId(null, RssType.Bangumi, "7418"),
+        };
+        category.Ids = ExternalWebsiteHelper.SetId(category.Ids, RssType.Vndb, "p999");
+        viewModel.OnNavigatedTo(category);
+        viewModel.EditExternalIdsCommand.Execute(null);
+        viewModel.EditableBangumiId = string.Empty;
+        viewModel.EditableVndbId = " ";
+
+        viewModel.SaveExternalIdsCommand.Execute(null);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(category.Ids?[(int)RssType.Bangumi], Is.Null);
+            Assert.That(category.Ids?[(int)RssType.Vndb], Is.Null);
+            Assert.That(viewModel.BgmUri, Is.Null);
+            Assert.That(viewModel.VndbUri?.AbsoluteUri, Is.EqualTo("https://vndb.org/p328"));
+            Assert.That(viewModel.HasVndbProducerFallback, Is.True);
+            Assert.That(viewModel.IsEditingExternalIds, Is.False);
+        });
+        categoryService.Verify(x => x.Save(category, null), Times.Once);
+    }
+
+    [Test]
+    public void SaveExternalIds_InvalidInputKeepsEditingAndOldIdsAndReportsWarning()
+    {
+        Mock<ICategoryService> categoryService = new();
+        ProducerViewModel viewModel = new(_navigationService.Object, _filterService.Object,
+            categoryService: categoryService.Object, infoService: _infoService.Object);
+        Category category = new("flat")
+        {
+            Ids = ExternalWebsiteHelper.SetId(null, RssType.Bangumi, "7418"),
+        };
+        category.Ids = ExternalWebsiteHelper.SetId(category.Ids, RssType.Vndb, "p999");
+        viewModel.OnNavigatedTo(category);
+        viewModel.EditExternalIdsCommand.Execute(null);
+        viewModel.EditableBangumiId = "https://bgm.tv/subject/7418";
+        viewModel.EditableVndbId = "https://vndb.org/s999";
+
+        viewModel.SaveExternalIdsCommand.Execute(null);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(category.Ids?[(int)RssType.Bangumi], Is.EqualTo("7418"));
+            Assert.That(category.Ids?[(int)RssType.Vndb], Is.EqualTo("p999"));
+            Assert.That(viewModel.EditableBangumiId, Is.EqualTo("https://bgm.tv/subject/7418"));
+            Assert.That(viewModel.EditableVndbId, Is.EqualTo("https://vndb.org/s999"));
+            Assert.That(viewModel.IsEditingExternalIds, Is.True);
+            Assert.That(viewModel.HasExternalIdError, Is.True);
+        });
+        categoryService.Verify(x => x.Save(It.IsAny<Category>(), It.IsAny<CategoryGroup>()), Times.Never);
+        _infoService.Verify(x => x.Info(InfoBarSeverity.Warning, It.IsAny<string?>(), It.IsAny<string?>(),
+            It.IsAny<int?>()), Times.Once);
+    }
+
+    [Test]
+    public async Task SaveExternalIds_ManualBangumiIdIsNotOverwrittenByPendingResolver()
+    {
+        Mock<ICategoryService> categoryService = new();
+        ProducerViewModel viewModel = new(_navigationService.Object, _filterService.Object,
+            categoryService: categoryService.Object);
+        Category category = new("flat");
+        viewModel.OnNavigatedTo(category);
+        TaskCompletionSource<int?> resolverSource = new();
+        viewModel.BangumiIdResolver = (_, _) => resolverSource.Task;
+        Task resolution = viewModel.ResolveMissingBangumiIdAsync(category, viewModel.Producer);
+        viewModel.EditExternalIdsCommand.Execute(null);
+        viewModel.EditableBangumiId = "9999";
+        viewModel.EditableVndbId = string.Empty;
+
+        viewModel.SaveExternalIdsCommand.Execute(null);
+        resolverSource.SetResult(7418);
+        await resolution;
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(category.Ids?[(int)RssType.Bangumi], Is.EqualTo("9999"));
+            Assert.That(viewModel.BgmUri?.AbsoluteUri, Is.EqualTo("https://bgm.tv/person/9999"));
+        });
+    }
+
+    [Test]
+    public void OnNavigatedTo_ResetsExternalIdEditingStateAndError()
+    {
+        Category first = new("flat");
+        _viewModel.OnNavigatedTo(first);
+        _viewModel.EditExternalIdsCommand.Execute(null);
+        _viewModel.EditableBangumiId = "https://bgm.tv/subject/1";
+        _viewModel.SaveExternalIdsCommand.Execute(null);
+        Assert.Multiple(() =>
+        {
+            Assert.That(_viewModel.IsEditingExternalIds, Is.True);
+            Assert.That(_viewModel.HasExternalIdError, Is.True);
+        });
+
+        _viewModel.OnNavigatedTo(new Category("flat"));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(_viewModel.IsEditingExternalIds, Is.False);
+            Assert.That(_viewModel.ExternalIdError, Is.Empty);
+        });
     }
 }

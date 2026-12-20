@@ -4856,4 +4856,28 @@
   <data name="AnnualReportPage_NoSourceData.Text" xml:space="preserve">
     <value>ソース記録はありません</value>
   </data>
+  <data name="ExternalId_SectionTitle" xml:space="preserve">
+    <value>外部 ID</value>
+  </data>
+  <data name="ExternalId_Help" xml:space="preserve">
+    <value>完全なURLまたはIDを貼り付けてください。空欄にすると紐付けを解除します。</value>
+  </data>
+  <data name="ExternalId_Bangumi" xml:space="preserve">
+    <value>Bangumi ID</value>
+  </data>
+  <data name="ExternalId_Vndb" xml:space="preserve">
+    <value>VNDB ID</value>
+  </data>
+  <data name="ExternalId_InvalidBangumi" xml:space="preserve">
+    <value>Bangumi IDまたはURLが無効です。人物のパスとIDを確認してください。</value>
+  </data>
+  <data name="ExternalId_InvalidVndb" xml:space="preserve">
+    <value>VNDB IDまたはURLが無効です。実体の種類、接頭辞、IDを確認してください。</value>
+  </data>
+  <data name="ExternalId_VndbFallbackHint" xml:space="preserve">
+    <value>現在のVNDB IDは内蔵の制作会社データベースに由来します。手動値を空にしても、そのフォールバック値が使われる場合があります。</value>
+  </data>
+  <data name="ExternalId_InvalidBangumiCharacter" xml:space="preserve">
+    <value>Bangumi IDまたはURLが無効です。キャラクターのパス /character/ とIDを確認してください。</value>
+  </data>
 </root>

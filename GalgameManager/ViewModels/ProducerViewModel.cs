@@ -10,6 +10,7 @@ using GalgameManager.Helpers;
 using GalgameManager.Helpers.Phrase;
 using GalgameManager.Models;
 using GalgameManager.Models.Filters;
+using Microsoft.UI.Xaml.Controls;
 
 namespace GalgameManager.ViewModels;
 
@@ -20,6 +21,8 @@ public partial class ProducerViewModel : ObservableRecipient, INavigationAware
     private readonly IFilterService _filterService;
     private readonly IGalgameCollectionService? _galgameCollectionService;
     private readonly ICategoryService? _categoryService;
+    private readonly IInfoService? _infoService;
+    private int _bangumiResolutionVersion;
     internal Func<Category, Producer?, Task<int?>>? BangumiIdResolver { get; set; }
 
     [ObservableProperty]
@@ -35,6 +38,12 @@ public partial class ProducerViewModel : ObservableRecipient, INavigationAware
     [ObservableProperty] private string _description = string.Empty;
     [ObservableProperty] private bool _hasProducerInfo;
     [ObservableProperty] private string _statusMessage = string.Empty;
+    [ObservableProperty] private bool _isEditingExternalIds;
+    [ObservableProperty] private string _editableBangumiId = string.Empty;
+    [ObservableProperty] private string _editableVndbId = string.Empty;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasExternalIdError))]
+    private string _externalIdError = string.Empty;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasWebsite))]
@@ -66,17 +75,35 @@ public partial class ProducerViewModel : ObservableRecipient, INavigationAware
     public string OpenInVndbLabel => ExternalWebsites.OpenInVndbLabel;
     public IAsyncRelayCommand OpenInBgmCommand => ExternalWebsites.OpenInBgmCommand;
     public IAsyncRelayCommand OpenInVndbCommand => ExternalWebsites.OpenInVndbCommand;
+    public string BangumiId => ExternalWebsiteHelper.GetIdSafely(Category?.Ids, RssType.Bangumi) ?? "-";
+    public string VndbId
+    {
+        get
+        {
+            string? manualId = ExternalWebsiteHelper.GetIdSafely(Category?.Ids, RssType.Vndb);
+            if (!string.IsNullOrWhiteSpace(manualId)) return manualId;
+            return string.IsNullOrWhiteSpace(Producer?.Id) ? "-" : Producer.Id;
+        }
+    }
+    public bool HasVndbProducerFallback =>
+        string.IsNullOrWhiteSpace(ExternalWebsiteHelper.GetIdSafely(Category?.Ids, RssType.Vndb))
+        && !string.IsNullOrWhiteSpace(Producer?.Id);
+    public bool HasExternalIdError => !string.IsNullOrEmpty(ExternalIdError);
+    public string VndbFallbackHint => "ExternalId_VndbFallbackHint".GetLocalized();
+    public string CancelLabel => "Cancel".GetLocalized();
 
     public ProducerViewModel(
         INavigationService navigationService,
         IFilterService filterService,
         IGalgameCollectionService? galgameCollectionService = null,
-        ICategoryService? categoryService = null)
+        ICategoryService? categoryService = null,
+        IInfoService? infoService = null)
     {
         _navigationService = navigationService;
         _filterService = filterService;
         _galgameCollectionService = galgameCollectionService;
         _categoryService = categoryService;
+        _infoService = infoService;
     }
 
     public void OnNavigatedTo(object parameter)
@@ -87,6 +114,8 @@ public partial class ProducerViewModel : ObservableRecipient, INavigationAware
             return;
         }
 
+        IsEditingExternalIds = false;
+        ExternalIdError = string.Empty;
         Category = category;
         Producer = ProducerDataHelper.FindUniqueByName(category.Name);
         DisplayName = Producer?.Name ?? category.Name;
@@ -95,9 +124,7 @@ public partial class ProducerViewModel : ObservableRecipient, INavigationAware
         Aliases = Producer is null ? string.Empty : string.Join(", ", Producer.Alias);
         Website = Producer?.Website ?? string.Empty;
         WebsiteUri = CreateWebsiteUri(Website);
-        ExternalWebsites.SetUris(
-            ExternalWebsiteHelper.TryGetCategoryBangumiUri(category),
-            ExternalWebsiteHelper.TryGetCategoryVndbUri(category, Producer));
+        RefreshExternalWebsites();
         Description = Producer?.Description ?? string.Empty;
         HasProducerInfo = Producer is not null;
         StatusMessage = HasProducerInfo ? string.Empty : "ProducerPage_NoMatchingInfo".GetLocalized();
@@ -113,6 +140,7 @@ public partial class ProducerViewModel : ObservableRecipient, INavigationAware
     internal async Task ResolveMissingBangumiIdAsync(Category category, Producer? producer)
     {
         if (FailedBgmLookupCategoryIds.ContainsKey(category.Id)) return;
+        int resolutionVersion = Volatile.Read(ref _bangumiResolutionVersion);
         Func<Category, Producer?, Task<int?>>? resolver = GetBangumiIdResolver();
         if (resolver is null) return;
 
@@ -125,10 +153,14 @@ public partial class ProducerViewModel : ObservableRecipient, INavigationAware
                 return;
             }
 
+            if (resolutionVersion != Volatile.Read(ref _bangumiResolutionVersion)
+                || !string.IsNullOrWhiteSpace(ExternalWebsiteHelper.GetIdSafely(category.Ids, RssType.Bangumi)))
+                return;
+
             category.Ids = ExternalWebsiteHelper.SetId(category.Ids, RssType.Bangumi, resolvedId.Value.ToString());
             _categoryService?.Save(category: category);
             if (ReferenceEquals(Category, category))
-                BgmUri = ExternalWebsiteHelper.TryGetCategoryBangumiUri(category);
+                RefreshExternalWebsites();
         }
         catch (Exception)
         {
@@ -143,6 +175,65 @@ public partial class ProducerViewModel : ObservableRecipient, INavigationAware
             && phraser is BgmPhraser bgmPhraser)
             return bgmPhraser.ResolveDeveloperIdAsync;
         return null;
+    }
+
+    [RelayCommand]
+    private void EditExternalIds()
+    {
+        EditableBangumiId = ExternalWebsiteHelper.GetIdSafely(Category?.Ids, RssType.Bangumi) ?? string.Empty;
+        EditableVndbId = ExternalWebsiteHelper.GetIdSafely(Category?.Ids, RssType.Vndb) ?? string.Empty;
+        ExternalIdError = string.Empty;
+        IsEditingExternalIds = true;
+    }
+
+    [RelayCommand]
+    private void SaveExternalIds()
+    {
+        if (Category is null) return;
+
+        if (!ExternalWebsiteHelper.TryParseExternalId(EditableBangumiId, ExternalIdKind.BangumiPerson,
+                out string? bangumiId, out _))
+        {
+            ShowExternalIdError("ExternalId_InvalidBangumi");
+            return;
+        }
+        if (!ExternalWebsiteHelper.TryParseExternalId(EditableVndbId, ExternalIdKind.VndbProducer,
+                out string? vndbId, out _))
+        {
+            ShowExternalIdError("ExternalId_InvalidVndb");
+            return;
+        }
+
+        Interlocked.Increment(ref _bangumiResolutionVersion);
+        Category.Ids = ExternalWebsiteHelper.SetId(Category.Ids, RssType.Bangumi, bangumiId);
+        Category.Ids = ExternalWebsiteHelper.SetId(Category.Ids, RssType.Vndb, vndbId);
+        _categoryService?.Save(category: Category);
+        RefreshExternalWebsites();
+        ExternalIdError = string.Empty;
+        IsEditingExternalIds = false;
+    }
+
+    [RelayCommand]
+    private void CancelEditExternalIds()
+    {
+        ExternalIdError = string.Empty;
+        IsEditingExternalIds = false;
+    }
+
+    private void RefreshExternalWebsites()
+    {
+        ExternalWebsites.SetUris(
+            ExternalWebsiteHelper.TryGetCategoryBangumiUri(Category),
+            ExternalWebsiteHelper.TryGetCategoryVndbUri(Category, Producer));
+        OnPropertyChanged(nameof(BangumiId));
+        OnPropertyChanged(nameof(VndbId));
+        OnPropertyChanged(nameof(HasVndbProducerFallback));
+    }
+
+    private void ShowExternalIdError(string resourceKey)
+    {
+        ExternalIdError = resourceKey.GetLocalized();
+        _infoService?.Info(InfoBarSeverity.Warning, msg: ExternalIdError);
     }
 
     [RelayCommand]

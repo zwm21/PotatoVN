@@ -276,6 +276,97 @@ public class ExternalWebsiteHelperTest
         });
     }
 
+    [TestCase("7418", ExternalIdKind.BangumiPerson, "7418", ExternalIdParseError.None)]
+    [TestCase("https://bgm.tv/person/7418", ExternalIdKind.BangumiPerson, "7418", ExternalIdParseError.None)]
+    [TestCase("http://bangumi.tv/person/7418?tab=profile", ExternalIdKind.BangumiPerson, "7418", ExternalIdParseError.None)]
+    [TestCase("https://chii.in/person/7418#works", ExternalIdKind.BangumiPerson, "7418", ExternalIdParseError.None)]
+    [TestCase("123", ExternalIdKind.BangumiCharacter, "123", ExternalIdParseError.None)]
+    [TestCase("https://bgm.tv/character/123?from=game", ExternalIdKind.BangumiCharacter, "123", ExternalIdParseError.None)]
+    [TestCase("http://bangumi.tv/character/123#info", ExternalIdKind.BangumiCharacter, "123", ExternalIdParseError.None)]
+    [TestCase("s123", ExternalIdKind.VndbStaff, "s123", ExternalIdParseError.None)]
+    [TestCase("S123", ExternalIdKind.VndbStaff, "s123", ExternalIdParseError.None)]
+    [TestCase("123", ExternalIdKind.VndbStaff, "s123", ExternalIdParseError.None)]
+    [TestCase("https://vndb.org/s123?tab=summary", ExternalIdKind.VndbStaff, "s123", ExternalIdParseError.None)]
+    [TestCase("p328", ExternalIdKind.VndbProducer, "p328", ExternalIdParseError.None)]
+    [TestCase("P328", ExternalIdKind.VndbProducer, "p328", ExternalIdParseError.None)]
+    [TestCase("328", ExternalIdKind.VndbProducer, "p328", ExternalIdParseError.None)]
+    [TestCase("https://vndb.org/p328?tab=releases", ExternalIdKind.VndbProducer, "p328", ExternalIdParseError.None)]
+    [TestCase("c123", ExternalIdKind.VndbCharacter, "123", ExternalIdParseError.None)]
+    [TestCase("C123", ExternalIdKind.VndbCharacter, "123", ExternalIdParseError.None)]
+    [TestCase("123", ExternalIdKind.VndbCharacter, "123", ExternalIdParseError.None)]
+    [TestCase("https://vndb.org/c123#characters", ExternalIdKind.VndbCharacter, "123", ExternalIdParseError.None)]
+    public void TryParseExternalId_ValidInputNormalizesToStorageFormat(
+        string input,
+        ExternalIdKind kind,
+        string expectedId,
+        ExternalIdParseError expectedError)
+    {
+        bool success = ExternalWebsiteHelper.TryParseExternalId(input, kind, out string? normalizedId,
+            out ExternalIdParseError error);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(success, Is.True);
+            Assert.That(normalizedId, Is.EqualTo(expectedId));
+            Assert.That(error, Is.EqualTo(expectedError));
+        });
+    }
+
+    [TestCase(null)]
+    [TestCase("")]
+    [TestCase("   ")]
+    public void TryParseExternalId_EmptyInputClearsBinding(string? input)
+    {
+        bool success = ExternalWebsiteHelper.TryParseExternalId(input, ExternalIdKind.BangumiPerson,
+            out string? normalizedId, out ExternalIdParseError error);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(success, Is.True);
+            Assert.That(normalizedId, Is.Null);
+            Assert.That(error, Is.EqualTo(ExternalIdParseError.None));
+        });
+    }
+
+    [TestCase("https://example.com/person/7418", ExternalIdKind.BangumiPerson, ExternalIdParseError.DomainMismatch)]
+    [TestCase("https://bgm.tv.evil.example/person/7418", ExternalIdKind.BangumiPerson, ExternalIdParseError.DomainMismatch)]
+    [TestCase("ftp://bgm.tv/person/7418", ExternalIdKind.BangumiPerson, ExternalIdParseError.InvalidScheme)]
+    [TestCase("javascript:alert(1)", ExternalIdKind.BangumiPerson, ExternalIdParseError.InvalidScheme)]
+    [TestCase("https://bgm.tv/subject/7418", ExternalIdKind.BangumiPerson, ExternalIdParseError.PathMismatch)]
+    [TestCase("https://bgm.tv/character/7418", ExternalIdKind.BangumiPerson, ExternalIdParseError.PathMismatch)]
+    [TestCase("https://bgm.tv/person/7418/extra", ExternalIdKind.BangumiPerson, ExternalIdParseError.PathMismatch)]
+    [TestCase("https://bgm.tv/person/7418", ExternalIdKind.BangumiCharacter, ExternalIdParseError.PathMismatch)]
+    [TestCase("https://vndb.org/s123", ExternalIdKind.VndbProducer, ExternalIdParseError.PathMismatch)]
+    [TestCase("https://vndb.org/p123", ExternalIdKind.VndbCharacter, ExternalIdParseError.PathMismatch)]
+    [TestCase("https://vndb.org/c123", ExternalIdKind.VndbStaff, ExternalIdParseError.PathMismatch)]
+    [TestCase("ss123", ExternalIdKind.VndbStaff, ExternalIdParseError.InvalidId)]
+    [TestCase("pp328", ExternalIdKind.VndbProducer, ExternalIdParseError.InvalidId)]
+    [TestCase("cc123", ExternalIdKind.VndbCharacter, ExternalIdParseError.InvalidId)]
+    [TestCase("r123", ExternalIdKind.VndbStaff, ExternalIdParseError.PathMismatch)]
+    [TestCase("s0", ExternalIdKind.VndbStaff, ExternalIdParseError.InvalidId)]
+    [TestCase("p-1", ExternalIdKind.VndbProducer, ExternalIdParseError.InvalidId)]
+    [TestCase("c12a", ExternalIdKind.VndbCharacter, ExternalIdParseError.InvalidId)]
+    [TestCase("9223372036854775808", ExternalIdKind.VndbStaff, ExternalIdParseError.InvalidId)]
+    [TestCase("2147483648", ExternalIdKind.BangumiPerson, ExternalIdParseError.InvalidId)]
+    [TestCase("0", ExternalIdKind.BangumiCharacter, ExternalIdParseError.InvalidId)]
+    [TestCase("-1", ExternalIdKind.BangumiPerson, ExternalIdParseError.InvalidId)]
+    [TestCase("12a", ExternalIdKind.BangumiCharacter, ExternalIdParseError.InvalidId)]
+    public void TryParseExternalId_InvalidInputReturnsSpecificError(
+        string input,
+        ExternalIdKind kind,
+        ExternalIdParseError expectedError)
+    {
+        bool success = ExternalWebsiteHelper.TryParseExternalId(input, kind, out string? normalizedId,
+            out ExternalIdParseError error);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(success, Is.False);
+            Assert.That(normalizedId, Is.Null);
+            Assert.That(error, Is.EqualTo(expectedError));
+        });
+    }
+
     [Test]
     public void MergeIds_PreservesOtherSourcesAndHonorsOverwriteFlag()
     {
