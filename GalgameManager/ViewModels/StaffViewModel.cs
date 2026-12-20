@@ -12,9 +12,8 @@ using System.Linq;
 using System.Collections.Generic;
 using GalgameManager.Views.Dialog;
 using GalgameManager.WinApp.Base.Contracts.NavigationApi.NavigateParameters;
-using Windows.Storage.Pickers;
 using Windows.Storage;
-using Windows.System;
+using Windows.Storage.Pickers;
 
 namespace GalgameManager.ViewModels;
 
@@ -33,33 +32,30 @@ public partial class StaffViewModel(
     [ObservableProperty]
     private string _editableName = string.Empty;
 
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(
-        nameof(CanOpenInBgm),
-        nameof(CanOpenInExternalWebsite),
-        nameof(CanOpenInMultipleWebsites),
-        nameof(ShowSingleBgmButton),
-        nameof(ShowSingleVndbButton))]
-    private Uri? _bgmUri;
+    public ExternalWebsiteState ExternalWebsites { get; } = new();
 
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(
-        nameof(CanOpenInVndb),
-        nameof(CanOpenInExternalWebsite),
-        nameof(CanOpenInMultipleWebsites),
-        nameof(ShowSingleBgmButton),
-        nameof(ShowSingleVndbButton))]
-    private Uri? _vndbUri;
+    public Uri? BgmUri
+    {
+        get => ExternalWebsites.BgmUri;
+        set => ExternalWebsites.BgmUri = value;
+    }
 
-    public bool CanOpenInBgm => BgmUri is not null;
-    public bool CanOpenInVndb => VndbUri is not null;
-    public bool CanOpenInExternalWebsite => CanOpenInBgm || CanOpenInVndb;
-    public bool CanOpenInMultipleWebsites => CanOpenInBgm && CanOpenInVndb;
-    public bool ShowSingleBgmButton => CanOpenInBgm && !CanOpenInVndb;
-    public bool ShowSingleVndbButton => !CanOpenInBgm && CanOpenInVndb;
+    public Uri? VndbUri
+    {
+        get => ExternalWebsites.VndbUri;
+        set => ExternalWebsites.VndbUri = value;
+    }
 
-    public string OpenInBgmLabel => "GalgamePage_OpenInBgmMenu/Text".GetLocalized();
-    public string OpenInVndbLabel => "GalgamePage_OpenInVndbMenu/Text".GetLocalized();
+    public bool CanOpenInBgm => ExternalWebsites.CanOpenInBgm;
+    public bool CanOpenInVndb => ExternalWebsites.CanOpenInVndb;
+    public bool CanOpenInExternalWebsite => ExternalWebsites.CanOpenInExternalWebsite;
+    public bool CanOpenInMultipleWebsites => ExternalWebsites.CanOpenInMultipleWebsites;
+    public bool ShowSingleBgmButton => ExternalWebsites.ShowSingleBgmButton;
+    public bool ShowSingleVndbButton => ExternalWebsites.ShowSingleVndbButton;
+    public string OpenInBgmLabel => ExternalWebsites.OpenInBgmLabel;
+    public string OpenInVndbLabel => ExternalWebsites.OpenInVndbLabel;
+    public IAsyncRelayCommand OpenInBgmCommand => ExternalWebsites.OpenInBgmCommand;
+    public IAsyncRelayCommand OpenInVndbCommand => ExternalWebsites.OpenInVndbCommand;
 
 
     public string CareerString =>
@@ -97,22 +93,9 @@ public partial class StaffViewModel(
 
     private void UpdateExternalWebsiteUris(Staff? staff)
     {
-        BgmUri = ExternalWebsiteHelper.TryGetStaffBangumiUri(staff);
-        VndbUri = ExternalWebsiteHelper.TryGetStaffVndbUri(staff);
-    }
-
-    [RelayCommand]
-    private async Task OpenInBgm()
-    {
-        if (BgmUri is not null)
-            await Launcher.LaunchUriAsync(BgmUri);
-    }
-
-    [RelayCommand]
-    private async Task OpenInVndb()
-    {
-        if (VndbUri is not null)
-            await Launcher.LaunchUriAsync(VndbUri);
+        ExternalWebsites.SetUris(
+            ExternalWebsiteHelper.TryGetStaffBangumiUri(staff),
+            ExternalWebsiteHelper.TryGetStaffVndbUri(staff));
     }
 
     [RelayCommand]

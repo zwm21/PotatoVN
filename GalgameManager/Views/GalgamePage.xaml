@@ -272,10 +272,10 @@
                             <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE765;" /> <!-- KeyBoard icon -->
                         </AppBarToggleButton.Icon>
                     </AppBarToggleButton>
-                    <AppBarSeparator/>
+                    <AppBarSeparator Visibility="{x:Bind ViewModel.ExternalWebsites.CanOpenInExternalWebsite, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
                     <!-- 在外部网站中打开 -->
                     <AppBarButton x:Uid="GalgamePage_OpenInExternalWebsite"
-                                  Visibility="{x:Bind ViewModel.CanOpenInExternalWebsite, Mode=OneWay}">
+                                  Visibility="{x:Bind ViewModel.ExternalWebsites.CanOpenInMultipleWebsites, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
                         <AppBarButton.Icon>
                             <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE8AD;" />
                         </AppBarButton.Icon>
@@ -284,23 +284,47 @@
                                 <MenuFlyoutItem x:Uid="GalgamePage_OpenInBgmMenu"
                                                 Icon="{ui:FontIcon Glyph=&#xE8AD;}"
                                                 Command="{x:Bind ViewModel.OpenInBgmCommand}"
-                                                Visibility="{x:Bind ViewModel.CanOpenInBgm, Mode=OneWay}" />
+                                                Visibility="{x:Bind ViewModel.ExternalWebsites.CanOpenInBgm, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
                                 <MenuFlyoutItem x:Uid="GalgamePage_OpenInVndbMenu"
                                                 Icon="{ui:FontIcon Glyph=&#xE8AD;}"
                                                 Command="{x:Bind ViewModel.OpenInVndbCommand}"
-                                                Visibility="{x:Bind ViewModel.CanOpenInVndb, Mode=OneWay}" />
+                                                Visibility="{x:Bind ViewModel.ExternalWebsites.CanOpenInVndb, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
                                 <MenuFlyoutItem x:Uid="GalgamePage_OpenInSteamMenu"
                                                 Icon="{ui:FontIcon Glyph=&#xE8AD;}"
                                                 Command="{x:Bind ViewModel.OpenInSteamCommand}"
-                                                Visibility="{x:Bind ViewModel.CanOpenInSteam, Mode=OneWay}" />
+                                                Visibility="{x:Bind ViewModel.ExternalWebsites.CanOpenInSteam, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
                             </MenuFlyout>
                         </AppBarButton.Flyout>
+                    </AppBarButton>
+                    <AppBarButton Label="{x:Bind ViewModel.ExternalWebsites.OpenInBgmLabel}"
+                                  ToolTipService.ToolTip="{x:Bind ViewModel.ExternalWebsites.OpenInBgmLabel}"
+                                  Command="{x:Bind ViewModel.OpenInBgmCommand}"
+                                  Visibility="{x:Bind ViewModel.ExternalWebsites.ShowSingleBgmButton, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
+                        <AppBarButton.Icon>
+                            <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE8AD;" />
+                        </AppBarButton.Icon>
+                    </AppBarButton>
+                    <AppBarButton Label="{x:Bind ViewModel.ExternalWebsites.OpenInVndbLabel}"
+                                  ToolTipService.ToolTip="{x:Bind ViewModel.ExternalWebsites.OpenInVndbLabel}"
+                                  Command="{x:Bind ViewModel.OpenInVndbCommand}"
+                                  Visibility="{x:Bind ViewModel.ExternalWebsites.ShowSingleVndbButton, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
+                        <AppBarButton.Icon>
+                            <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE8AD;" />
+                        </AppBarButton.Icon>
+                    </AppBarButton>
+                    <AppBarButton Label="{x:Bind ViewModel.ExternalWebsites.OpenInSteamLabel}"
+                                  ToolTipService.ToolTip="{x:Bind ViewModel.ExternalWebsites.OpenInSteamLabel}"
+                                  Command="{x:Bind ViewModel.OpenInSteamCommand}"
+                                  Visibility="{x:Bind ViewModel.ExternalWebsites.ShowSingleSteamButton, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
+                        <AppBarButton.Icon>
+                            <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE8AD;" />
+                        </AppBarButton.Icon>
                     </AppBarButton>
                     <!-- 下载游玩状态 -->
                     <AppBarButton x:Uid="GalgamePage_SyncFromBgm"
                             Command="{x:Bind ViewModel.SyncFromBgmCommand}"
-                                  Visibility="{x:Bind ViewModel.CanOpenInBgm,
-                                  Mode=OneWay}">
+                                  Visibility="{x:Bind ViewModel.ExternalWebsites.CanOpenInBgm,
+                                  Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
                         <AppBarButton.Icon>
                             <FontIcon FontFamily="Segoe Fluent Icons"
                                     Glyph="&#xE74C;"/>
@@ -308,8 +332,8 @@
                     </AppBarButton>
                     <AppBarButton x:Uid="GalgamePage_SyncFromVndb"
                             Command="{x:Bind ViewModel.SyncFromVndbCommand}"
-                                  Visibility="{x:Bind ViewModel.CanOpenInVndb,
-                                  Mode=OneWay}">
+                                  Visibility="{x:Bind ViewModel.ExternalWebsites.CanOpenInVndb,
+                                  Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
                         <AppBarButton.Icon>
                             <FontIcon FontFamily="Segoe Fluent Icons"
                                     Glyph="&#xE74C;"/>

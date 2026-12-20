@@ -53,10 +53,10 @@
                               AllowFocusOnInteraction="True"
                               Command="{x:Bind ViewModel.SaveStaffCommand}"
                               Visibility="{x:Bind ViewModel.IsEditing, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
-                <AppBarSeparator Visibility="{x:Bind ViewModel.CanOpenInExternalWebsite, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
+                <AppBarSeparator Visibility="{x:Bind ViewModel.ExternalWebsites.CanOpenInExternalWebsite, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
                 <!-- 在外部网站中打开（双站点） -->
                 <AppBarButton x:Uid="GalgamePage_OpenInExternalWebsite"
-                              Visibility="{x:Bind ViewModel.CanOpenInMultipleWebsites, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
+                              Visibility="{x:Bind ViewModel.ExternalWebsites.CanOpenInMultipleWebsites, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
                     <AppBarButton.Icon>
                         <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE8AD;" />
                     </AppBarButton.Icon>
@@ -81,7 +81,7 @@
                 <AppBarButton Label="{x:Bind ViewModel.OpenInBgmLabel}"
                               ToolTipService.ToolTip="{x:Bind ViewModel.OpenInBgmLabel}"
                               Command="{x:Bind ViewModel.OpenInBgmCommand}"
-                              Visibility="{x:Bind ViewModel.ShowSingleBgmButton, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
+                              Visibility="{x:Bind ViewModel.ExternalWebsites.ShowSingleBgmButton, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
                     <AppBarButton.Icon>
                         <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE8AD;" />
                     </AppBarButton.Icon>
@@ -89,7 +89,7 @@
                 <AppBarButton Label="{x:Bind ViewModel.OpenInVndbLabel}"
                               ToolTipService.ToolTip="{x:Bind ViewModel.OpenInVndbLabel}"
                               Command="{x:Bind ViewModel.OpenInVndbCommand}"
-                              Visibility="{x:Bind ViewModel.ShowSingleVndbButton, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
+                              Visibility="{x:Bind ViewModel.ExternalWebsites.ShowSingleVndbButton, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
                     <AppBarButton.Icon>
                         <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE8AD;" />
                     </AppBarButton.Icon>

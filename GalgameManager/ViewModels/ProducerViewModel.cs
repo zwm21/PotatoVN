@@ -10,7 +10,6 @@ using GalgameManager.Helpers;
 using GalgameManager.Helpers.Phrase;
 using GalgameManager.Models;
 using GalgameManager.Models.Filters;
-using Windows.System;
 
 namespace GalgameManager.ViewModels;
 
@@ -41,23 +40,32 @@ public partial class ProducerViewModel : ObservableRecipient, INavigationAware
     [NotifyPropertyChangedFor(nameof(HasWebsite))]
     private Uri? _websiteUri;
 
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(
-        nameof(CanOpenInBgm),
-        nameof(CanOpenInExternalWebsite),
-        nameof(CanOpenInMultipleWebsites),
-        nameof(ShowSingleBgmButton),
-        nameof(ShowSingleVndbButton))]
-    private Uri? _bgmUri;
+    public ExternalWebsiteState ExternalWebsites { get; } = new();
 
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(
-        nameof(CanOpenInVndb),
-        nameof(CanOpenInExternalWebsite),
-        nameof(CanOpenInMultipleWebsites),
-        nameof(ShowSingleBgmButton),
-        nameof(ShowSingleVndbButton))]
-    private Uri? _vndbUri;
+    public Uri? BgmUri
+    {
+        get => ExternalWebsites.BgmUri;
+        set => ExternalWebsites.BgmUri = value;
+    }
+
+    public Uri? VndbUri
+    {
+        get => ExternalWebsites.VndbUri;
+        set => ExternalWebsites.VndbUri = value;
+    }
+
+    public List<Galgame> Games => Category?.GalgamesX ?? [];
+    public bool HasWebsite => WebsiteUri is not null;
+    public bool CanOpenInBgm => ExternalWebsites.CanOpenInBgm;
+    public bool CanOpenInVndb => ExternalWebsites.CanOpenInVndb;
+    public bool CanOpenInExternalWebsite => ExternalWebsites.CanOpenInExternalWebsite;
+    public bool CanOpenInMultipleWebsites => ExternalWebsites.CanOpenInMultipleWebsites;
+    public bool ShowSingleBgmButton => ExternalWebsites.ShowSingleBgmButton;
+    public bool ShowSingleVndbButton => ExternalWebsites.ShowSingleVndbButton;
+    public string OpenInBgmLabel => ExternalWebsites.OpenInBgmLabel;
+    public string OpenInVndbLabel => ExternalWebsites.OpenInVndbLabel;
+    public IAsyncRelayCommand OpenInBgmCommand => ExternalWebsites.OpenInBgmCommand;
+    public IAsyncRelayCommand OpenInVndbCommand => ExternalWebsites.OpenInVndbCommand;
 
     public ProducerViewModel(
         INavigationService navigationService,
@@ -70,17 +78,6 @@ public partial class ProducerViewModel : ObservableRecipient, INavigationAware
         _galgameCollectionService = galgameCollectionService;
         _categoryService = categoryService;
     }
-
-    public List<Galgame> Games => Category?.GalgamesX ?? [];
-    public bool HasWebsite => WebsiteUri is not null;
-    public bool CanOpenInBgm => BgmUri is not null;
-    public bool CanOpenInVndb => VndbUri is not null;
-    public bool CanOpenInExternalWebsite => CanOpenInBgm || CanOpenInVndb;
-    public bool CanOpenInMultipleWebsites => CanOpenInBgm && CanOpenInVndb;
-    public bool ShowSingleBgmButton => CanOpenInBgm && !CanOpenInVndb;
-    public bool ShowSingleVndbButton => !CanOpenInBgm && CanOpenInVndb;
-    public string OpenInBgmLabel => "GalgamePage_OpenInBgmMenu/Text".GetLocalized();
-    public string OpenInVndbLabel => "GalgamePage_OpenInVndbMenu/Text".GetLocalized();
 
     public void OnNavigatedTo(object parameter)
     {
@@ -98,8 +95,9 @@ public partial class ProducerViewModel : ObservableRecipient, INavigationAware
         Aliases = Producer is null ? string.Empty : string.Join(", ", Producer.Alias);
         Website = Producer?.Website ?? string.Empty;
         WebsiteUri = CreateWebsiteUri(Website);
-        BgmUri = ExternalWebsiteHelper.TryGetCategoryBangumiUri(category);
-        VndbUri = ExternalWebsiteHelper.TryGetCategoryVndbUri(category, Producer);
+        ExternalWebsites.SetUris(
+            ExternalWebsiteHelper.TryGetCategoryBangumiUri(category),
+            ExternalWebsiteHelper.TryGetCategoryVndbUri(category, Producer));
         Description = Producer?.Description ?? string.Empty;
         HasProducerInfo = Producer is not null;
         StatusMessage = HasProducerInfo ? string.Empty : "ProducerPage_NoMatchingInfo".GetLocalized();
@@ -110,20 +108,6 @@ public partial class ProducerViewModel : ObservableRecipient, INavigationAware
 
     public void OnNavigatedFrom()
     {
-    }
-
-    [RelayCommand]
-    private async Task OpenInBgm()
-    {
-        if (BgmUri is not null)
-            await Launcher.LaunchUriAsync(BgmUri);
-    }
-
-    [RelayCommand]
-    private async Task OpenInVndb()
-    {
-        if (VndbUri is not null)
-            await Launcher.LaunchUriAsync(VndbUri);
     }
 
     internal async Task ResolveMissingBangumiIdAsync(Category category, Producer? producer)

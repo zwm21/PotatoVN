@@ -13,7 +13,7 @@ namespace GalgameManager.Helpers.Phrase;
 
 public class VndbPhraser : IGalInfoPhraser, IGalStatusSync, IGalCharacterPhraser, IGalStaffParser, IGalHeaderParser, IGalCoversParser, IGalHeadersParser
 {
-    private VndbApi _vndbApi;
+    private IVndbApi _vndbApi;
 
     private readonly Dictionary<int, JToken> _tagDb = new();
     private readonly Dictionary<string, string> _releaseToVndbId = [];
@@ -41,15 +41,18 @@ public class VndbPhraser : IGalInfoPhraser, IGalStatusSync, IGalCharacterPhraser
     private bool _removeSpoilerTags = true;
     private Task? _checkAuthTask;
 
-    public VndbPhraser()
+    public VndbPhraser() : this(new VndbApi())
     {
-        _vndbApi = new VndbApi();
     }
 
-    public VndbPhraser(VndbPhraserData data)
+    public VndbPhraser(VndbPhraserData data) : this(new VndbApi())
     {
-        _vndbApi = new VndbApi();
         UpdateData(data);
+    }
+
+    internal VndbPhraser(IVndbApi vndbApi)
+    {
+        _vndbApi = vndbApi;
     }
 
     public void UpdateData(IGalInfoPhraserData data)
@@ -58,7 +61,8 @@ public class VndbPhraser : IGalInfoPhraser, IGalStatusSync, IGalCharacterPhraser
         {
             _checkAuthTask = Task.Run(async () =>
             {
-                _vndbApi.UpdateToken(vndbData.Token);
+                if (_vndbApi is VndbApi api)
+                    api.UpdateToken(vndbData.Token);
                 try
                 {
                     await _vndbApi.GetAuthInfo();
@@ -67,7 +71,8 @@ public class VndbPhraser : IGalInfoPhraser, IGalStatusSync, IGalCharacterPhraser
                 catch (InvalidTokenException)
                 {
                     _authed = false;
-                    _vndbApi.UpdateToken(null);
+                    if (_vndbApi is VndbApi tokenApi)
+                        tokenApi.UpdateToken(null);
                 }
                 catch (Exception)
                 {
@@ -275,7 +280,7 @@ public class VndbPhraser : IGalInfoPhraser, IGalStatusSync, IGalCharacterPhraser
                             Ids =
                             {
                                 [(int)GetPhraseType()] =
-                                    character.Id!.StartsWith("v") ? character.Id[1..] : character.Id
+                                    character.Id!.StartsWith("c") ? character.Id[1..] : character.Id
                             }
                         };
                         List<VndbVn.VndbRole?>? vns = character.Vns?.Where(vn => vn.Id == id).Select(vn => vn.Role)

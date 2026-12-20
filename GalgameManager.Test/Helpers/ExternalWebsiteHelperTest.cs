@@ -120,6 +120,163 @@ public class ExternalWebsiteHelperTest
     }
 
     [Test]
+    public void GalgameUris_ReadAndNormalizeExpectedIds()
+    {
+        Galgame game = new();
+        game.Ids[(int)RssType.Bangumi] = " 123 ";
+        game.Ids[(int)RssType.Vndb] = "v456";
+        game.Ids[(int)RssType.Steam] = " 789 ";
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(ExternalWebsiteHelper.TryGetGalgameBangumiUri(game)?.AbsoluteUri,
+                Is.EqualTo("https://bgm.tv/subject/123"));
+            Assert.That(ExternalWebsiteHelper.TryGetGalgameVndbUri(game)?.AbsoluteUri,
+                Is.EqualTo("https://vndb.org/v456"));
+            Assert.That(ExternalWebsiteHelper.TryGetGalgameSteamUri(game)?.AbsoluteUri,
+                Is.EqualTo("https://store.steampowered.com/app/789"));
+        });
+    }
+
+    [TestCase("123", "https://bgm.tv/character/123")]
+    [TestCase(" 456 ", "https://bgm.tv/character/456")]
+    public void TryGetCharacterBangumiUri_ValidIdReturnsExpectedUri(string rawId, string expectedUrl)
+    {
+        GalgameCharacter character = new();
+        character.Ids[(int)RssType.Bangumi] = rawId;
+
+        Uri? uri = ExternalWebsiteHelper.TryGetCharacterBangumiUri(character);
+
+        Assert.That(uri?.AbsoluteUri, Is.EqualTo(expectedUrl));
+        Assert.That(uri?.Scheme, Is.EqualTo(Uri.UriSchemeHttps));
+    }
+
+    [TestCase("v123", "https://vndb.org/v123")]
+    [TestCase("123", "https://vndb.org/v123")]
+    [TestCase(" V456 ", "https://vndb.org/v456")]
+    public void TryGetGalgameVndbUri_NormalizesVnPrefix(string rawId, string expectedUrl)
+    {
+        Galgame game = new();
+        game.Ids[(int)RssType.Vndb] = rawId;
+
+        Assert.That(ExternalWebsiteHelper.TryGetGalgameVndbUri(game)?.AbsoluteUri,
+            Is.EqualTo(expectedUrl));
+    }
+
+    [TestCase("c123", "https://vndb.org/c123")]
+    [TestCase("C456", "https://vndb.org/c456")]
+    [TestCase(" 789 ", "https://vndb.org/c789")]
+    public void TryGetCharacterVndbUri_NormalizesCharacterPrefix(string rawId, string expectedUrl)
+    {
+        GalgameCharacter character = new();
+        character.Ids[(int)RssType.Vndb] = rawId;
+
+        Assert.That(ExternalWebsiteHelper.TryGetCharacterVndbUri(character)?.AbsoluteUri,
+            Is.EqualTo(expectedUrl));
+    }
+
+    [TestCase(null)]
+    [TestCase("")]
+    [TestCase("   ")]
+    [TestCase("0")]
+    [TestCase("-1")]
+    [TestCase("+1")]
+    [TestCase("12a")]
+    [TestCase("1,234")]
+    [TestCase("https://bgm.tv/subject/1")]
+    [TestCase("2147483648")]
+    public void GalgameAndCharacterBangumiUris_InvalidIdReturnsNull(string? rawId)
+    {
+        Galgame game = new();
+        game.Ids[(int)RssType.Bangumi] = rawId;
+        GalgameCharacter character = new();
+        character.Ids[(int)RssType.Bangumi] = rawId;
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(ExternalWebsiteHelper.TryGetGalgameBangumiUri(game), Is.Null);
+            Assert.That(ExternalWebsiteHelper.TryGetCharacterBangumiUri(character), Is.Null);
+        });
+    }
+
+    [TestCase(null)]
+    [TestCase("")]
+    [TestCase("   ")]
+    [TestCase("0")]
+    [TestCase("-1")]
+    [TestCase("+1")]
+    [TestCase("12a")]
+    [TestCase("app123")]
+    [TestCase("https://store.steampowered.com/app/123")]
+    public void TryGetGalgameSteamUri_InvalidIdReturnsNull(string? rawId)
+    {
+        Galgame game = new();
+        game.Ids[(int)RssType.Steam] = rawId;
+
+        Assert.That(ExternalWebsiteHelper.TryGetGalgameSteamUri(game), Is.Null);
+    }
+
+    [TestCase("vv123")]
+    [TestCase("c123")]
+    [TestCase("s123")]
+    [TestCase("v0")]
+    [TestCase("v-1")]
+    [TestCase("v+1")]
+    [TestCase("v12a")]
+    public void TryGetGalgameVndbUri_InvalidPrefixOrIdReturnsNull(string rawId)
+    {
+        Galgame game = new();
+        game.Ids[(int)RssType.Vndb] = rawId;
+
+        Assert.That(ExternalWebsiteHelper.TryGetGalgameVndbUri(game), Is.Null);
+    }
+
+    [TestCase("cc123")]
+    [TestCase("v123")]
+    [TestCase("s123")]
+    [TestCase("c0")]
+    [TestCase("c-1")]
+    [TestCase("c+1")]
+    [TestCase("c12a")]
+    public void TryGetCharacterVndbUri_InvalidPrefixOrIdReturnsNull(string rawId)
+    {
+        GalgameCharacter character = new();
+        character.Ids[(int)RssType.Vndb] = rawId;
+
+        Assert.That(ExternalWebsiteHelper.TryGetCharacterVndbUri(character), Is.Null);
+    }
+
+    [Test]
+    public void GalgameAndCharacterUris_HandleNullModelsAndIdsSafely()
+    {
+        Galgame nullIdsGame = new() { Ids = null! };
+        Galgame shortIdsGame = new() { Ids = [] };
+        GalgameCharacter nullIdsCharacter = new() { Ids = null! };
+        GalgameCharacter shortIdsCharacter = new() { Ids = [] };
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(ExternalWebsiteHelper.TryGetGalgameBangumiUri(null), Is.Null);
+            Assert.That(ExternalWebsiteHelper.TryGetGalgameVndbUri(null), Is.Null);
+            Assert.That(ExternalWebsiteHelper.TryGetGalgameSteamUri(null), Is.Null);
+            Assert.That(ExternalWebsiteHelper.TryGetCharacterBangumiUri(null), Is.Null);
+            Assert.That(ExternalWebsiteHelper.TryGetCharacterVndbUri(null), Is.Null);
+
+            Assert.That(ExternalWebsiteHelper.TryGetGalgameBangumiUri(nullIdsGame), Is.Null);
+            Assert.That(ExternalWebsiteHelper.TryGetGalgameVndbUri(nullIdsGame), Is.Null);
+            Assert.That(ExternalWebsiteHelper.TryGetGalgameSteamUri(nullIdsGame), Is.Null);
+            Assert.That(ExternalWebsiteHelper.TryGetGalgameBangumiUri(shortIdsGame), Is.Null);
+            Assert.That(ExternalWebsiteHelper.TryGetGalgameVndbUri(shortIdsGame), Is.Null);
+            Assert.That(ExternalWebsiteHelper.TryGetGalgameSteamUri(shortIdsGame), Is.Null);
+
+            Assert.That(ExternalWebsiteHelper.TryGetCharacterBangumiUri(nullIdsCharacter), Is.Null);
+            Assert.That(ExternalWebsiteHelper.TryGetCharacterVndbUri(nullIdsCharacter), Is.Null);
+            Assert.That(ExternalWebsiteHelper.TryGetCharacterBangumiUri(shortIdsCharacter), Is.Null);
+            Assert.That(ExternalWebsiteHelper.TryGetCharacterVndbUri(shortIdsCharacter), Is.Null);
+        });
+    }
+
+    [Test]
     public void MergeIds_PreservesOtherSourcesAndHonorsOverwriteFlag()
     {
         string?[] existing = ExternalWebsiteHelper.SetId(null, RssType.Vndb, "s123");

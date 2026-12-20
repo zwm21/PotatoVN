@@ -72,10 +72,6 @@ public partial class GalgameViewModel : ObservableObject, INavigationAware
     [ObservableProperty] private Visibility _isRemoveSelectedThreadVisible = Visibility.Collapsed;
     [ObservableProperty] private Visibility _isSelectProcessVisible = Visibility.Collapsed;
     [ObservableProperty] private Visibility _isResetPathVisible = Visibility.Collapsed;
-    [ObservableProperty] private bool _canOpenInBgm;
-    [ObservableProperty] private bool _canOpenInVndb;
-    [ObservableProperty] private bool _canOpenInSteam;
-    [ObservableProperty] private bool _canOpenInExternalWebsite;
     [ObservableProperty] private Visibility _showBackgroundImage = Visibility.Collapsed;
     [ObservableProperty] private Visibility _showTagPanel = Visibility.Collapsed;
     [ObservableProperty] private Visibility _showCharacterPanel = Visibility.Collapsed;
@@ -87,6 +83,37 @@ public partial class GalgameViewModel : ObservableObject, INavigationAware
     [ObservableProperty] private UIElement? _pluginUi;
     public ObservableCollection<UIElement> LeftPanelPluginUis { get; } = [];
     public ObservableCollection<UIElement> RightPanelPluginUis { get; } = [];
+
+    public ExternalWebsiteState ExternalWebsites { get; } = new();
+    public Uri? BgmUri
+    {
+        get => ExternalWebsites.BgmUri;
+        set => ExternalWebsites.BgmUri = value;
+    }
+    public Uri? VndbUri
+    {
+        get => ExternalWebsites.VndbUri;
+        set => ExternalWebsites.VndbUri = value;
+    }
+    public Uri? SteamUri
+    {
+        get => ExternalWebsites.SteamUri;
+        set => ExternalWebsites.SteamUri = value;
+    }
+    public bool CanOpenInBgm => ExternalWebsites.CanOpenInBgm;
+    public bool CanOpenInVndb => ExternalWebsites.CanOpenInVndb;
+    public bool CanOpenInSteam => ExternalWebsites.CanOpenInSteam;
+    public bool CanOpenInExternalWebsite => ExternalWebsites.CanOpenInExternalWebsite;
+    public bool CanOpenInMultipleWebsites => ExternalWebsites.CanOpenInMultipleWebsites;
+    public bool ShowSingleBgmButton => ExternalWebsites.ShowSingleBgmButton;
+    public bool ShowSingleVndbButton => ExternalWebsites.ShowSingleVndbButton;
+    public bool ShowSingleSteamButton => ExternalWebsites.ShowSingleSteamButton;
+    public string OpenInBgmLabel => ExternalWebsites.OpenInBgmLabel;
+    public string OpenInVndbLabel => ExternalWebsites.OpenInVndbLabel;
+    public string OpenInSteamLabel => ExternalWebsites.OpenInSteamLabel;
+    public IAsyncRelayCommand OpenInBgmCommand => ExternalWebsites.OpenInBgmCommand;
+    public IAsyncRelayCommand OpenInVndbCommand => ExternalWebsites.OpenInVndbCommand;
+    public IAsyncRelayCommand OpenInSteamCommand => ExternalWebsites.OpenInSteamCommand;
 
     public GalgameViewModel(IGalgameCollectionService dataCollectionService, IStaffService staffService,
         INavigationService navigationService, ILocalSettingsService localSettingsService,
@@ -232,18 +259,10 @@ public partial class GalgameViewModel : ObservableObject, INavigationAware
     private void Update(Galgame? game)
     {
         if (game is null || game != Item) return;
-        try
-        {
-            CanOpenInBgm = !string.IsNullOrEmpty(Item?.Ids[(int)RssType.Bangumi]);
-            CanOpenInVndb = !string.IsNullOrEmpty(Item?.Ids[(int)RssType.Vndb]);
-            CanOpenInSteam = !string.IsNullOrEmpty(Item?.Ids[(int)RssType.Steam]);
-            CanOpenInExternalWebsite = CanOpenInBgm || CanOpenInVndb || CanOpenInSteam;
-        }
-        catch (Exception ex)
-        {
-            // 原理上来说是不会越界的，但莫名奇妙有用户反馈过越界问题
-            _infoService.Info(InfoBarSeverity.Warning, $"Error setting open flags: {ex.Message}");
-        }
+        ExternalWebsites.SetUris(
+            ExternalWebsiteHelper.TryGetGalgameBangumiUri(game),
+            ExternalWebsiteHelper.TryGetGalgameVndbUri(game),
+            ExternalWebsiteHelper.TryGetGalgameSteamUri(game));
         IsLocalGame = game.IsLocalGame;
         CanMoveToSource = game.SourceEntries.Any(SourceMoveTask.HasFiles);
         Installations.Clear();
@@ -286,27 +305,6 @@ public partial class GalgameViewModel : ObservableObject, INavigationAware
     }
 
     #endregion
-
-    [RelayCommand]
-    private async Task OpenInBgm()
-    {
-        if(string.IsNullOrEmpty(Item!.Ids[(int)RssType.Bangumi])) return;
-        await Launcher.LaunchUriAsync(new Uri("https://bgm.tv/subject/"+Item!.Ids[(int)RssType.Bangumi]));
-    }
-
-    [RelayCommand]
-    private async Task OpenInVndb()
-    {
-        if(string.IsNullOrEmpty(Item!.Ids[(int)RssType.Vndb])) return;
-        await Launcher.LaunchUriAsync(new Uri("https://vndb.org/v"+Item!.Ids[(int)RssType.Vndb]));
-    }
-
-    [RelayCommand]
-    private async Task OpenInSteam()
-    {
-        if(string.IsNullOrEmpty(Item!.Ids[(int)RssType.Steam])) return;
-        await Launcher.LaunchUriAsync(new Uri("https://store.steampowered.com/app/"+Item!.Ids[(int)RssType.Steam]));
-    }
 
     [RelayCommand(CanExecute = nameof(IsLocalGame))]
     private async Task Play()

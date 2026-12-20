@@ -1,6 +1,8 @@
 using GalgameManager.Enums;
+using GalgameManager.Helpers.API;
 using GalgameManager.Helpers.Phrase;
 using GalgameManager.Models;
+using Moq;
 
 namespace GalgameManager.Test.Helpers.Phraser;
 
@@ -20,6 +22,32 @@ public class VndbPhraserIdTest
         string? vnId = await phraser.GetVndbIdAsync(input);
 
         Assert.That(vnId, Is.EqualTo(expectedVnId));
+    }
+
+    [Test]
+    public async Task GetGalgameInfo_StripsCharacterPrefixFromVndbId()
+    {
+        Mock<IVndbApi> api = new();
+        api.Setup(x => x.GetVisualNovelAsync(It.IsAny<VndbQuery>()))
+            .ReturnsAsync(new VndbResponse<VndbVn>
+            {
+                Results = [new() { Id = "v1", Title = "game" }],
+            });
+        api.Setup(x => x.GetReleaseAsync(It.IsAny<VndbQuery>()))
+            .ReturnsAsync(new VndbResponse<VndbRelease> { Results = [] });
+        api.Setup(x => x.GetVnCharacterAsync(It.IsAny<VndbQuery>()))
+            .ReturnsAsync(new VndbResponse<VndbCharacter>
+            {
+                Results = [new() { Id = "c123", Name = "character" }],
+            });
+        VndbPhraser phraser = new(api.Object);
+        Galgame input = new("dummy") { Ids = { [(int)RssType.Vndb] = "v1" } };
+
+        Galgame? result = await phraser.GetGalgameInfo(input);
+
+        Assert.That(result, Is.Not.Null);
+        Assert.That(result!.Characters, Has.Count.EqualTo(1));
+        Assert.That(result.Characters[0].Ids[(int)RssType.Vndb], Is.EqualTo("123"));
     }
 
     [TestCase("v32811", 32811)]

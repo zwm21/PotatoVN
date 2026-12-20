@@ -20,6 +20,28 @@ public partial class GalgameCharacterViewModel (
     [ObservableProperty] private bool _isEditing;
     [ObservableProperty] private DateTimeOffset? _selectedDate;
 
+    public ExternalWebsiteState ExternalWebsites { get; } = new();
+    public Uri? BgmUri
+    {
+        get => ExternalWebsites.BgmUri;
+        set => ExternalWebsites.BgmUri = value;
+    }
+    public Uri? VndbUri
+    {
+        get => ExternalWebsites.VndbUri;
+        set => ExternalWebsites.VndbUri = value;
+    }
+    public bool CanOpenInBgm => ExternalWebsites.CanOpenInBgm;
+    public bool CanOpenInVndb => ExternalWebsites.CanOpenInVndb;
+    public bool CanOpenInExternalWebsite => ExternalWebsites.CanOpenInExternalWebsite;
+    public bool CanOpenInMultipleWebsites => ExternalWebsites.CanOpenInMultipleWebsites;
+    public bool ShowSingleBgmButton => ExternalWebsites.ShowSingleBgmButton;
+    public bool ShowSingleVndbButton => ExternalWebsites.ShowSingleVndbButton;
+    public string OpenInBgmLabel => ExternalWebsites.OpenInBgmLabel;
+    public string OpenInVndbLabel => ExternalWebsites.OpenInVndbLabel;
+    public IAsyncRelayCommand OpenInBgmCommand => ExternalWebsites.OpenInBgmCommand;
+    public IAsyncRelayCommand OpenInVndbCommand => ExternalWebsites.OpenInVndbCommand;
+
     public readonly Gender[] Genders = { Gender.Female, Gender.Male, Gender.Unknown };
 
     public void OnNavigatedTo(object parameter)
@@ -38,7 +60,8 @@ public partial class GalgameCharacterViewModel (
         }
 
         Character = character;
-        
+        UpdateExternalWebsiteUris(character);
+
         // 初始化日期
         if (Character.BirthYear.HasValue && Character.BirthMon.HasValue && Character.BirthDay.HasValue)
         {
@@ -52,6 +75,15 @@ public partial class GalgameCharacterViewModel (
     {
     }
     
+    partial void OnCharacterChanged(GalgameCharacter? value) => UpdateExternalWebsiteUris(value);
+
+    private void UpdateExternalWebsiteUris(GalgameCharacter? character)
+    {
+        ExternalWebsites.SetUris(
+            ExternalWebsiteHelper.TryGetCharacterBangumiUri(character),
+            ExternalWebsiteHelper.TryGetCharacterVndbUri(character));
+    }
+
     private void UpdateVisibility()
     {
         IsSummaryVisible = Character?.Summary! != string.Empty ? Visibility.Visible : Visibility.Collapsed;
