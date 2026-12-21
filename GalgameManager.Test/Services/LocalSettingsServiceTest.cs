@@ -80,6 +80,7 @@ public class LocalSettingsServiceTest
                      KeyValues.PrimarySortDescending,
                      KeyValues.LibraryGameSortDescending,
                      KeyValues.SearchChildFolder,
+                     KeyValues.CategoryHideEmpty,
                      KeyValues.FixHorizontalPicture,
                      KeyValues.AutoCategory,
                      KeyValues.DownloadCharacters,
@@ -127,7 +128,6 @@ public class LocalSettingsServiceTest
                  {
                      KeyValues.SaveBackupMetadata,
                      KeyValues.CategorySortDescending,
-                     KeyValues.CategoryHideEmpty,
                  })
         {
             yield return Case(key, false, LocalSettingsService.TryGetDefaultValue<bool>);

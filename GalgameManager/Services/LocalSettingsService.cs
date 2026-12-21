@@ -390,8 +390,9 @@ public class LocalSettingsService : ILocalSettingsService
                 return (T?)(object)".xp3\n.arc\n.dat\n.ini\n.dll\n.txt\n.pac\n.noa\n.sh\n.bin\n.pck";
             case KeyValues.SaveBackupMetadata:
             case KeyValues.CategorySortDescending:
-            case KeyValues.CategoryHideEmpty:
                 return (T?)(object)false;
+            case KeyValues.CategoryHideEmpty:
+                return (T?)(object)true;
             case KeyValues.FixHorizontalPicture:
                 return (T?)(object)true;
             case KeyValues.AutoCategory:
