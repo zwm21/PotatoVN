@@ -94,11 +94,12 @@ public partial class AnnualReportViewModel(
         try
         {
             List<int> orderedYears = CaptureOrderedYears();
-            AvailableYears = new ObservableCollection<int>(orderedYears);
 
             _isInitializing = true;
             try
             {
+                if (!AvailableYears.SequenceEqual(orderedYears))
+                    AvailableYears = new ObservableCollection<int>(orderedYears);
                 SelectedYear = AnnualReportAggregator.ResolveYear(_snapshot!);
                 _annualReportData.Year = SelectedYear;
             }
@@ -175,7 +176,9 @@ public partial class AnnualReportViewModel(
     [RelayCommand]
     private Task RetryAsync()
     {
-        return _snapshot is null ? InitializeAsync() : LoadYearAsync(SelectedYear);
+        return _snapshot is null || _currentPageIndex < 0
+            ? InitializeAsync()
+            : LoadYearAsync(SelectedYear);
     }
 
     private async Task LoadYearAsync(int year)
@@ -310,12 +313,13 @@ public partial class AnnualReportViewModel(
 
     private void NavigateToPage(int pageIndex, bool force = false, SlideNavigationTransitionEffect? transitionEffect = null)
     {
-        if (!force && _currentPageIndex == pageIndex)
+        int normalizedIndex = pageIndex is >= 0 and <= 7 ? pageIndex : 0;
+        if (!force && _currentPageIndex == normalizedIndex)
             return;
 
         SetHeaderAction(null);
         ClearWordCloudToggle();
-        Type pageType = pageIndex switch
+        Type pageType = normalizedIndex switch
         {
             0 => typeof(Views.AnnualReportSubPageHeatmap),
             1 => typeof(Views.AnnualReportOverviewPage),
@@ -329,14 +333,14 @@ public partial class AnnualReportViewModel(
         };
 
         _previousPageIndex = _currentPageIndex;
-        _currentPageIndex = pageIndex;
-        SetSelectedTabIndex(pageIndex);
-        YearSelectorVisibility = pageIndex == 0 ? Visibility.Collapsed : Visibility.Visible;
+        _currentPageIndex = normalizedIndex;
+        SetSelectedTabIndex(normalizedIndex);
+        YearSelectorVisibility = normalizedIndex == 0 ? Visibility.Collapsed : Visibility.Visible;
 
         if (ContentFrame is null)
             return;
 
-        object parameter = pageIndex == 0
+        object parameter = normalizedIndex == 0
             ? _annualReportData
             : new AnnualReportPageContext(
                 _result,
@@ -345,7 +349,7 @@ public partial class AnnualReportViewModel(
                 Selection,
                 this);
 
-        SlideNavigationTransitionEffect effect = transitionEffect ?? (pageIndex - _previousPageIndex > 0
+        SlideNavigationTransitionEffect effect = transitionEffect ?? (normalizedIndex - _previousPageIndex > 0
             ? SlideNavigationTransitionEffect.FromRight
             : SlideNavigationTransitionEffect.FromLeft);
         ContentFrame.Navigate(pageType, parameter, new SlideNavigationTransitionInfo { Effect = effect });

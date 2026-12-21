@@ -39,9 +39,11 @@
                 <TextBlock x:Name="YearLabel"
                            x:Uid="AnnualReportPage_YearLabel"
                            VerticalAlignment="Center"/>
-                <ComboBox MinWidth="120"
+                <ComboBox x:Name="YearComboBox"
+                          MinWidth="120"
                           ItemsSource="{x:Bind ViewModel.AvailableYears, Mode=OneWay}"
-                          SelectedItem="{x:Bind ViewModel.SelectedYear, Mode=TwoWay}"
+                          SelectedItem="{x:Bind ViewModel.SelectedYear, Mode=OneWay}"
+                          SelectionChanged="YearComboBox_SelectionChanged"
                           AutomationProperties.LabeledBy="{x:Bind YearLabel}"/>
                 <ProgressRing Width="20"
                               Height="20"

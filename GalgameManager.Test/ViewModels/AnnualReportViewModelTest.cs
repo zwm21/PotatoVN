@@ -1,9 +1,11 @@
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 using GalgameManager.Contracts.Services;
 using GalgameManager.Contracts.ViewModels;
 using GalgameManager.Models;
 using GalgameManager.Services;
 using GalgameManager.ViewModels;
+using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Navigation;
 using Moq;
 
@@ -130,5 +132,45 @@ public class AnnualReportViewModelTest
             Assert.That(_viewModel.SelectedTabIndex, Is.EqualTo(0));
             Assert.That(_viewModel.CanGoBack, Is.False);
         });
+    }
+
+    [Test]
+    public async Task Retry_AfterInitializationFailureBeforeNavigation_RestoresHeatmapPage()
+    {
+        PropertyChangedEventHandler failWhenYearsAreAssigned = (_, e) =>
+        {
+            if (e.PropertyName == nameof(AnnualReportViewModel.AvailableYears))
+                throw new InvalidOperationException("Simulated initialization failure.");
+        };
+        _viewModel.PropertyChanged += failWhenYearsAreAssigned;
+
+        _viewModel.OnNavigatedTo(null!, NavigationMode.New);
+        _viewModel.PropertyChanged -= failWhenYearsAreAssigned;
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(_viewModel.IsError, Is.True);
+            Assert.That(_viewModel.SelectedTabIndex, Is.EqualTo(-1));
+        });
+
+        await _viewModel.RetryCommand.ExecuteAsync(null);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(_viewModel.SelectedTabIndex, Is.EqualTo(0));
+            Assert.That(_viewModel.YearSelectorVisibility, Is.EqualTo(Visibility.Collapsed));
+            Assert.That(_viewModel.IsError, Is.False);
+        });
+    }
+
+    [Test]
+    public void Initialize_WithUnchangedYears_PreservesAvailableYearsInstance()
+    {
+        _viewModel.OnNavigatedTo(null!, NavigationMode.New);
+        ObservableCollection<int> availableYears = _viewModel.AvailableYears;
+
+        _viewModel.OnNavigatedTo(null!, NavigationMode.New);
+
+        Assert.That(_viewModel.AvailableYears, Is.SameAs(availableYears));
     }
 }

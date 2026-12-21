@@ -35,4 +35,10 @@ public sealed partial class AnnualReportPage : Page
         if (!ReferenceEquals(TabSelectorBar.SelectedItem, target))
             TabSelectorBar.SelectedItem = target;
     }
+
+    private void YearComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (sender is ComboBox { SelectedItem: int year })
+            ViewModel.SelectedYear = year;
+    }
 }
