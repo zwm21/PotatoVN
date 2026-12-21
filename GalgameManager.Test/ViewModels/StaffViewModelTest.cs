@@ -1,6 +1,9 @@
+using GalgameManager.Contracts.Phrase;
 using GalgameManager.Contracts.Services;
 using GalgameManager.Enums;
+using GalgameManager.Helpers;
 using GalgameManager.Models;
+using GalgameManager.Services;
 using GalgameManager.ViewModels;
 using GalgameManager.WinApp.Base.Contracts.NavigationApi.NavigateParameters;
 using Microsoft.UI.Xaml.Controls;
@@ -225,5 +228,180 @@ public class StaffViewModelTest
         _viewModel.OnNavigatedTo(new StaffPageNavParameter { Staff = new() });
 
         Assert.That(_viewModel.ExternalIdError, Is.Empty);
+    }
+
+    [Test]
+    public void RefreshStaff_VisibilityRequiresValidIdAndNonEditingState()
+    {
+        Staff staff = new();
+        _viewModel.OnNavigatedTo(new StaffPageNavParameter { Staff = staff });
+        Assert.That(_viewModel.CanRefreshStaff, Is.False);
+
+        staff.Ids[(int)RssType.Bangumi] = "1173";
+        _viewModel.OnNavigatedTo(new StaffPageNavParameter { Staff = staff });
+        Assert.That(_viewModel.CanRefreshStaff, Is.True);
+
+        staff.Ids[(int)RssType.Bangumi] = null;
+        staff.Ids[(int)RssType.Vndb] = "s123";
+        _viewModel.OnNavigatedTo(new StaffPageNavParameter { Staff = staff });
+        Assert.That(_viewModel.CanRefreshStaff, Is.True);
+
+        _viewModel.EditStaffCommand.Execute(null);
+        Assert.That(_viewModel.CanRefreshStaff, Is.False);
+    }
+
+    [Test]
+    public async Task RefreshStaff_PrefersBangumiAndRefreshesDisplayedFields()
+    {
+        Staff staff = new();
+        staff.Ids[(int)RssType.Bangumi] = "1173";
+        staff.Ids[(int)RssType.Vndb] = "s123";
+        staff.Career.Add(Career.Writer);
+        _viewModel.OnNavigatedTo(new StaffPageNavParameter { Staff = staff });
+        _staffService.Setup(x => x.ParseStaffAsync(staff, RssType.Bangumi)).Returns(() =>
+        {
+            staff.Ids[(int)RssType.Bangumi] = "999";
+            staff.Ids[(int)RssType.Vndb] = "s999";
+            staff.Career.Clear();
+            staff.Career.Add(Career.Painter);
+            return Task.FromResult(staff);
+        });
+
+        await _viewModel.RefreshStaffCommand.ExecuteAsync(null);
+
+        _staffService.Verify(x => x.ParseStaffAsync(staff, RssType.Bangumi), Times.Once);
+        _staffService.Verify(x => x.ParseStaffAsync(staff, RssType.Vndb), Times.Never);
+        Assert.Multiple(() =>
+        {
+            Assert.That(_viewModel.CareerString, Is.EqualTo(Career.Painter.GetLocalized()));
+            Assert.That(_viewModel.Careers.Single(x => x.Career == Career.Painter).IsChecked, Is.True);
+            Assert.That(_viewModel.Careers.Single(x => x.Career == Career.Writer).IsChecked, Is.False);
+            Assert.That(_viewModel.BangumiId, Is.EqualTo("999"));
+            Assert.That(_viewModel.VndbId, Is.EqualTo("s999"));
+            Assert.That(_viewModel.BgmUri?.AbsoluteUri, Is.EqualTo("https://bgm.tv/person/999"));
+            Assert.That(_viewModel.VndbUri?.AbsoluteUri, Is.EqualTo("https://vndb.org/s999"));
+            Assert.That(_viewModel.IsRefreshing, Is.False);
+        });
+        _infoService.Verify(x => x.Info(InfoBarSeverity.Success, It.IsAny<string?>(), It.IsAny<string?>(),
+            It.IsAny<int?>()), Times.Once);
+    }
+
+    [Test]
+    public async Task RefreshStaff_UsesVndbWhenBangumiIdIsMissing()
+    {
+        Staff staff = new();
+        staff.Ids[(int)RssType.Vndb] = "s123";
+        _viewModel.OnNavigatedTo(new StaffPageNavParameter { Staff = staff });
+        _staffService.Setup(x => x.ParseStaffAsync(staff, RssType.Vndb)).ReturnsAsync(staff);
+
+        await _viewModel.RefreshStaffCommand.ExecuteAsync(null);
+
+        _staffService.Verify(x => x.ParseStaffAsync(staff, RssType.Vndb), Times.Once);
+        _staffService.Verify(x => x.ParseStaffAsync(staff, RssType.Bangumi), Times.Never);
+    }
+
+    [Test]
+    public async Task RefreshStaff_ExceptionShowsWarningAndResetsRefreshingState()
+    {
+        Staff staff = new();
+        staff.Ids[(int)RssType.Bangumi] = "1173";
+        _viewModel.OnNavigatedTo(new StaffPageNavParameter { Staff = staff });
+        _staffService.Setup(x => x.ParseStaffAsync(staff, RssType.Bangumi))
+            .ThrowsAsync(new InvalidOperationException("test"));
+
+        await _viewModel.RefreshStaffCommand.ExecuteAsync(null);
+
+        Assert.That(_viewModel.IsRefreshing, Is.False);
+        _infoService.Verify(x => x.Info(InfoBarSeverity.Warning, It.IsAny<string?>(), It.IsAny<string?>(),
+            It.IsAny<int?>()), Times.Once);
+        _infoService.Verify(x => x.DeveloperEvent(It.IsAny<InfoBarSeverity>(), It.IsAny<string?>(),
+            It.IsAny<Exception?>()), Times.Once);
+    }
+
+    [Test]
+    public async Task RefreshStaff_WhileRunningDisablesButtonAndDoesNotStartSecondRequest()
+    {
+        Staff staff = new();
+        staff.Ids[(int)RssType.Bangumi] = "1173";
+        _viewModel.OnNavigatedTo(new StaffPageNavParameter { Staff = staff });
+        TaskCompletionSource<Staff> completion = new();
+        _staffService.Setup(x => x.ParseStaffAsync(staff, RssType.Bangumi)).Returns(completion.Task);
+
+        Task firstRefresh = _viewModel.RefreshStaffCommand.ExecuteAsync(null);
+        Task secondRefresh = _viewModel.RefreshStaffCommand.ExecuteAsync(null);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(_viewModel.IsRefreshing, Is.True);
+            Assert.That(_viewModel.CanExecuteRefreshStaff, Is.False);
+        });
+        _staffService.Verify(x => x.ParseStaffAsync(staff, RssType.Bangumi), Times.Once);
+        completion.SetResult(staff);
+        await Task.WhenAll(firstRefresh, secondRefresh);
+        Assert.That(_viewModel.IsRefreshing, Is.False);
+    }
+
+    [Test]
+    public async Task RefreshStaff_WhenConcreteServiceReportsDetailsFailure_ShowsWarningInsteadOfSuccess()
+    {
+        Mock<IGalInfoPhraser> phraser = new();
+        Mock<IGalStaffParser> staffParser = phraser.As<IGalStaffParser>();
+        staffParser.Setup(x => x.GetStaffAsync(It.IsAny<Staff>()))
+            .ThrowsAsync(new HttpRequestException("test"));
+        Mock<IGalgameCollectionService> gameService = new();
+        gameService.SetupGet(x => x.PhraserList).Returns(new Dictionary<int, IGalInfoPhraser>
+        {
+            [(int)RssType.Bangumi] = phraser.Object,
+        });
+        StaffService concreteService = new(gameService.Object, new Mock<IBgTaskService>().Object,
+            new Mock<ILocalSettingsService>().Object, _infoService.Object);
+        StaffViewModel viewModel = new(new Mock<INavigationService>().Object, new Mock<IFilterService>().Object,
+            concreteService, _infoService.Object);
+        Staff staff = new();
+        staff.Ids[(int)RssType.Bangumi] = "1173";
+        viewModel.OnNavigatedTo(new StaffPageNavParameter { Staff = staff });
+
+        await viewModel.RefreshStaffCommand.ExecuteAsync(null);
+
+        _infoService.Verify(x => x.Info(InfoBarSeverity.Warning, It.IsAny<string?>(), It.IsAny<string?>(),
+            It.IsAny<int?>()), Times.Once);
+        _infoService.Verify(x => x.Info(InfoBarSeverity.Success, It.IsAny<string?>(), It.IsAny<string?>(),
+            It.IsAny<int?>()), Times.Never);
+    }
+
+    [Test]
+    public async Task RefreshStaff_WhenStaffChangesDuringRequest_DoesNotRefreshCurrentDisplay()
+    {
+        Staff firstStaff = new();
+        firstStaff.Ids[(int)RssType.Bangumi] = "1173";
+        firstStaff.Career.Add(Career.Writer);
+        _viewModel.OnNavigatedTo(new StaffPageNavParameter { Staff = firstStaff });
+        TaskCompletionSource<Staff> completion = new();
+        _staffService.Setup(x => x.ParseStaffAsync(firstStaff, RssType.Bangumi)).Returns(completion.Task);
+
+        Task refresh = _viewModel.RefreshStaffCommand.ExecuteAsync(null);
+        Staff secondStaff = new();
+        secondStaff.Ids[(int)RssType.Vndb] = "s222";
+        secondStaff.Career.Add(Career.Painter);
+        _viewModel.OnNavigatedTo(new StaffPageNavParameter { Staff = secondStaff });
+        bool careerStringChanged = false;
+        _viewModel.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(StaffViewModel.CareerString)) careerStringChanged = true;
+        };
+        firstStaff.Ids[(int)RssType.Bangumi] = "999";
+        firstStaff.Career.Clear();
+        firstStaff.Career.Add(Career.Musician);
+
+        completion.SetResult(firstStaff);
+        await refresh;
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(careerStringChanged, Is.False);
+            Assert.That(_viewModel.CareerString, Is.EqualTo(Career.Painter.GetLocalized()));
+            Assert.That(_viewModel.BangumiId, Is.EqualTo("-"));
+            Assert.That(_viewModel.VndbId, Is.EqualTo("s222"));
+        });
     }
 }

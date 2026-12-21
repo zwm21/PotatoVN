@@ -7,6 +7,7 @@ using GalgameManager.Helpers;
 using GalgameManager.Models;
 using GalgameManager.Models.Filters;
 using GalgameManager.Enums;
+using GalgameManager.Services;
 using System.Collections.ObjectModel;
 using System.Linq;
 using System.Collections.Generic;
@@ -28,7 +29,13 @@ public partial class StaffViewModel(
     private Staff? _staff;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanRefreshStaff))]
+    [NotifyPropertyChangedFor(nameof(CanExecuteRefreshStaff))]
     private bool _isEditing;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanExecuteRefreshStaff))]
+    private bool _isRefreshing;
 
     [ObservableProperty]
     private string _editableName = string.Empty;
@@ -64,6 +71,10 @@ public partial class StaffViewModel(
     public string BangumiId => ExternalWebsiteHelper.GetIdSafely(Staff?.Ids, RssType.Bangumi) ?? "-";
     public string VndbId => ExternalWebsiteHelper.GetIdSafely(Staff?.Ids, RssType.Vndb) ?? "-";
     public bool HasExternalIdError => !string.IsNullOrEmpty(ExternalIdError);
+    public bool CanRefreshStaff => !IsEditing && Staff is not null &&
+                                   (ExternalWebsiteHelper.TryGetStaffBangumiUri(Staff) is not null ||
+                                    ExternalWebsiteHelper.TryGetStaffVndbUri(Staff) is not null);
+    public bool CanExecuteRefreshStaff => CanRefreshStaff && !IsRefreshing;
     public IAsyncRelayCommand OpenInBgmCommand => ExternalWebsites.OpenInBgmCommand;
     public IAsyncRelayCommand OpenInVndbCommand => ExternalWebsites.OpenInVndbCommand;
 
@@ -109,6 +120,8 @@ public partial class StaffViewModel(
             ExternalWebsiteHelper.TryGetStaffVndbUri(staff));
         OnPropertyChanged(nameof(BangumiId));
         OnPropertyChanged(nameof(VndbId));
+        OnPropertyChanged(nameof(CanRefreshStaff));
+        OnPropertyChanged(nameof(CanExecuteRefreshStaff));
     }
 
     [RelayCommand]
@@ -236,6 +249,61 @@ public partial class StaffViewModel(
         Staff.ImageUrl = null;
     }
 
+    [RelayCommand]
+    private async Task RefreshStaffAsync()
+    {
+        if (IsRefreshing || Staff is null) return;
+        Staff targetStaff = Staff;
+
+        RssType rss;
+        if (ExternalWebsiteHelper.TryGetStaffBangumiUri(targetStaff) is not null)
+            rss = RssType.Bangumi;
+        else if (ExternalWebsiteHelper.TryGetStaffVndbUri(targetStaff) is not null)
+            rss = RssType.Vndb;
+        else
+            return;
+
+        IsRefreshing = true;
+        try
+        {
+            StaffParseStatus status;
+            if (staffService is StaffService concreteStaffService)
+            {
+                status = await concreteStaffService.ParseStaffWithResultAsync(targetStaff, rss);
+            }
+            else
+            {
+                await staffService.ParseStaffAsync(targetStaff, rss);
+                status = StaffParseStatus.Success;
+            }
+
+            if (ReferenceEquals(Staff, targetStaff))
+                RefreshStaffDisplay();
+
+            if (status == StaffParseStatus.Success)
+                infoService?.Info(InfoBarSeverity.Success, msg: "StaffPage_RefreshSuccess".GetLocalized());
+            else
+                infoService?.Info(InfoBarSeverity.Warning, msg: "StaffPage_RefreshFailed".GetLocalized());
+        }
+        catch (Exception e)
+        {
+            infoService?.Info(InfoBarSeverity.Warning, msg: "StaffPage_RefreshFailed".GetLocalized());
+            infoService?.DeveloperEvent(msg: "Failed to refresh staff details", e: e);
+        }
+        finally
+        {
+            IsRefreshing = false;
+        }
+    }
+
+    private void RefreshStaffDisplay()
+    {
+        if (Staff is null) return;
+        UpdateExternalWebsiteUris(Staff);
+        OnPropertyChanged(nameof(CareerString));
+        foreach (StaffViewModelCareerCheckBox career in Careers)
+            career.IsChecked = Staff.Career.Contains(career.Career);
+    }
 }
 
 

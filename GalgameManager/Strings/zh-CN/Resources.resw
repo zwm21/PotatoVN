@@ -5568,4 +5568,16 @@
   <data name="ExternalId_Vndb.Text" xml:space="preserve">
     <value>VNDB ID</value>
   </data>
+  <data name="StaffPage_Refresh.Label" xml:space="preserve">
+    <value>刷新信息</value>
+  </data>
+  <data name="StaffPage_Refresh.ToolTipService.ToolTip" xml:space="preserve">
+    <value>从 Bangumi 或 VNDB 重新获取制作人员信息</value>
+  </data>
+  <data name="StaffPage_RefreshSuccess" xml:space="preserve">
+    <value>制作人员信息已刷新</value>
+  </data>
+  <data name="StaffPage_RefreshFailed" xml:space="preserve">
+    <value>制作人员信息刷新失败</value>
+  </data>
 </root>

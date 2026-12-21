@@ -11,6 +11,13 @@ using Refit;
 
 namespace GalgameManager.Services;
 
+internal enum StaffParseStatus
+{
+    Success,
+    DetailsFailed,
+    ImageDownloadFailed,
+}
+
 public class StaffService : IStaffService
 {
     public event Action<Galgame>? OnGameStaffChanged;
@@ -23,6 +30,7 @@ public class StaffService : IStaffService
     private readonly IBgTaskService _bgTaskService;
     private readonly IInfoService _infoService;
     private readonly ConcurrentDictionary<Guid, Staff> _staffs = new();
+    private readonly ConcurrentDictionary<Guid, byte> _staffsWithoutImages = new();
 
     public StaffService(IGalgameCollectionService galgameService, IBgTaskService bgTaskService,
         ILocalSettingsService settingsService, IInfoService infoService)
@@ -104,33 +112,113 @@ public class StaffService : IStaffService
 
     public async Task<Staff> ParseStaffAsync(Staff staff, RssType rss)
     {
+        await ParseStaffWithResultAsync(staff, rss);
+        return staff;
+    }
+
+    internal async Task<StaffParseStatus> ParseStaffWithResultAsync(Staff staff, RssType rss)
+    {
         if (!_galgameService.PhraserList.TryGetValue((int)rss, out IGalInfoPhraser? rawPhraser) ||
-            rawPhraser is not IGalStaffParser phraser) return staff;
+            rawPhraser is not IGalStaffParser phraser) return StaffParseStatus.DetailsFailed;
+
+        Staff? result;
         try
         {
-            Staff? result = await phraser.GetStaffAsync(staff);
-            if (result is null) return staff;
-            var imagePath = await DownloadHelper.DownloadAndSaveImageWithDiffThread(result.ImageUrl);
+            result = await phraser.GetStaffAsync(staff);
+        }
+        catch (Exception e)
+        {
+            LogStaffDetailsFailure(staff, rss, e);
+            await TryDownloadKnownStaffImageAsync(staff, rss);
+            return StaffParseStatus.DetailsFailed;
+        }
+
+        if (result is null)
+        {
+            _infoService.Log(InfoBarSeverity.Warning,
+                $"No staff details returned for {staff.Name}({staff.Id}) from {rss}.");
+            await TryDownloadKnownStaffImageAsync(staff, rss);
+            return StaffParseStatus.DetailsFailed;
+        }
+
+        try
+        {
+            bool hasNoImage = string.IsNullOrWhiteSpace(result.ImageUrl);
+            if (hasNoImage)
+            {
+                _infoService.Log(InfoBarSeverity.Informational,
+                    $"Staff {staff.Name}({staff.Id}) has no image from {rss}.");
+            }
+
+            StaffParseStatus status = StaffParseStatus.Success;
+            string? imagePath = null;
+            if (!hasNoImage)
+            {
+                _staffsWithoutImages.TryRemove(staff.Id, out _);
+                imagePath = await DownloadHelper.DownloadAndSaveImageWithDiffThread(result.ImageUrl,
+                    onException: e => LogStaffImageDownloadFailure(staff, rss, result.ImageUrl, e));
+                if (imagePath is null)
+                    status = StaffParseStatus.ImageDownloadFailed;
+            }
+
             await UiThreadInvokeHelper.InvokeAsync(() =>
             {
                 staff.Ids = ExternalWebsiteHelper.MergeIds(staff.Ids, result.Ids, overwriteExisting: true);
                 staff.JapaneseName = result.JapaneseName;
                 staff.EnglishName = result.EnglishName;
                 staff.ChineseName = result.ChineseName;
-                staff.Gender    = result.Gender;
+                staff.Gender = result.Gender;
                 staff.Career.SyncCollection(result.Career);
-                staff.ImagePath = imagePath;
+                staff.ImagePath = imagePath ?? staff.ImagePath;
                 staff.ImageUrl = result.ImageUrl;
                 staff.Description = result.Description;
                 staff.BirthDate = result.BirthDate;
             });
             Save(staff);
+            if (hasNoImage)
+                _staffsWithoutImages.TryAdd(staff.Id, 0);
+            return status;
         }
         catch (Exception e)
         {
-            _infoService.Log(InfoBarSeverity.Informational, $"failed on parsing staff: {e}");
+            _infoService.Log(InfoBarSeverity.Warning,
+                $"Failed to update staff {staff.Name}({staff.Id}) from {rss}: {e}");
+            return StaffParseStatus.DetailsFailed;
         }
-        return staff;
+    }
+
+    private void LogStaffDetailsFailure(Staff staff, RssType rss, Exception e)
+    {
+        _infoService.Log(InfoBarSeverity.Warning,
+            $"Failed to get staff details for {staff.Name}({staff.Id}) from {rss}: {e}");
+    }
+
+    private void LogStaffImageDownloadFailure(Staff staff, RssType rss, string? imageUrl, Exception e)
+    {
+        _infoService.Log(InfoBarSeverity.Warning,
+            $"Failed to download staff image for {staff.Name}({staff.Id}) from {rss} ({imageUrl}): {e}");
+    }
+
+    private async Task TryDownloadKnownStaffImageAsync(Staff staff, RssType rss)
+    {
+        if (!string.IsNullOrEmpty(staff.ImagePath) ||
+            !Uri.TryCreate(staff.ImageUrl, UriKind.Absolute, out Uri? imageUri) ||
+            imageUri.Scheme is not ("http" or "https")) return;
+
+        try
+        {
+            string? imagePath = await DownloadHelper.DownloadAndSaveImageWithDiffThread(staff.ImageUrl,
+                onException: e => LogStaffImageDownloadFailure(staff, rss, staff.ImageUrl, e));
+            if (imagePath is null) return;
+
+            await UiThreadInvokeHelper.InvokeAsync(() => staff.ImagePath = imagePath);
+            Save(staff);
+        }
+        catch (Exception e)
+        {
+            _infoService.Log(InfoBarSeverity.Warning,
+                $"Failed to use known staff image for {staff.Name}({staff.Id}) from {rss}: {e}");
+        }
     }
 
     public async Task ParseStaffAsync(Galgame game)
@@ -236,7 +324,7 @@ public class StaffService : IStaffService
                     string?[] mergedIds = ExternalWebsiteHelper.MergeIds(tmp.Ids, staff.Ids);
                     if (!ExternalWebsiteHelper.AreIdsEqual(tmp.Ids, mergedIds))
                         tmp.Ids = mergedIds;
-                    if (tmp.ImagePath is null) toFetch.Add(tmp);
+                    if (tmp.ImagePath is null && !_staffsWithoutImages.ContainsKey(tmp.Id)) toFetch.Add(tmp);
                 }
                 tmp.AddGame(galgame, staff.Relation);
                 Save(tmp);
@@ -259,13 +347,19 @@ public class StaffService : IStaffService
 
             if (!await _settingsService.ReadSettingAsync<bool>(KeyValues.DownloadStaffs)) return;
             GetStaffFromRssTask? task = _bgTaskService.GetBgTask<GetStaffFromRssTask>(string.Empty);
-            if (task is null)
-            {
-                task = new(this);
-                _ =  _bgTaskService.AddBgTask(task);
-            }
             foreach (Staff staff in toFetch)
-                task.AddStaff(staff, resolvedRss);
+            {
+                if (task is null || !task.TryAddStaff(staff, resolvedRss))
+                {
+                    task = new(this);
+                    _ = _bgTaskService.AddBgTask(task);
+                    if (!task.TryAddStaff(staff, resolvedRss))
+                    {
+                        _infoService.Log(InfoBarSeverity.Warning,
+                            $"Failed to enqueue staff {staff.Name}({staff.Id}) for {resolvedRss}.");
+                    }
+                }
+            }
         }
         catch (Exception e)
         {

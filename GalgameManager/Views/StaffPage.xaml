@@ -43,6 +43,11 @@
                 <AppBarButton Icon="Add" x:Uid="StaffPage_AddGame"
                               AllowFocusOnInteraction="True"
                               Command="{x:Bind ViewModel.AddGameCommand}" />
+                <AppBarButton Icon="Refresh" x:Uid="StaffPage_Refresh"
+                              AllowFocusOnInteraction="True"
+                              Command="{x:Bind ViewModel.RefreshStaffCommand}"
+                              Visibility="{x:Bind ViewModel.CanRefreshStaff, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}"
+                              IsEnabled="{x:Bind ViewModel.CanExecuteRefreshStaff, Mode=OneWay}" />
                 <!-- 编辑 -->
                 <AppBarButton Icon="Edit" x:Uid="GalgamePage_Edit"
                               AllowFocusOnInteraction="True"

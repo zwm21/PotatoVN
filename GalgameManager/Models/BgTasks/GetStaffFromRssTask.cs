@@ -12,8 +12,14 @@ public class GetStaffFromRssTask(StaffService staffService) : QueueTaskBase<RssS
     
     public void AddStaff(Staff staff, RssType rss)
     {
-        Queue.Enqueue((staff, rss));
+        TryAddStaff(staff, rss);
+    }
+
+    public bool TryAddStaff(Staff staff, RssType rss)
+    {
+        if (!TryEnqueue((staff, rss))) return false;
         UpdateProgressMsg();
+        return true;
     }
 
     protected override Task ProcessItemAsync(RssStaffQueueItem item) =>

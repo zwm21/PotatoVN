@@ -9,8 +9,20 @@ public abstract class QueueTaskBase<TQueueItem> : BgTaskBase where TQueueItem : 
     protected virtual int MaxRunning() => 3;
     private readonly ConcurrentBag<TQueueItem> _fetchingItems = [];
     protected readonly object ChangeMsgLock = new();
+    private readonly object _queueStateLock = new();
+    private bool _isCompleted;
 
     protected override Task RecoverFromJsonInternal() => Task.CompletedTask;
+
+    public bool TryEnqueue(TQueueItem item)
+    {
+        lock (_queueStateLock)
+        {
+            if (_isCompleted) return false;
+            Queue.Enqueue(item);
+            return true;
+        }
+    }
 
     protected override Task RunInternal()
     {
@@ -20,7 +32,14 @@ public abstract class QueueTaskBase<TQueueItem> : BgTaskBase where TQueueItem : 
             await Task.Delay(500); //防止创建任务时立即结束
             while (true)
             {
-                if (Queue.IsEmpty && _fetchingItems.IsEmpty) break;
+                lock (_queueStateLock)
+                {
+                    if (Queue.IsEmpty && _fetchingItems.IsEmpty)
+                    {
+                        _isCompleted = true;
+                        break;
+                    }
+                }
                 while (_fetchingItems.Count < MaxRunning() && Queue.TryDequeue(out TQueueItem? s))
                 {
                     _fetchingItems.Add(s);

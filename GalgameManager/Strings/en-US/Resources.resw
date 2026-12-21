@@ -4951,4 +4951,16 @@ Open the log folder now?</value>
   <data name="ExternalId_Vndb.Text" xml:space="preserve">
     <value>VNDB ID</value>
   </data>
+  <data name="StaffPage_Refresh.Label" xml:space="preserve">
+    <value>Refresh info</value>
+  </data>
+  <data name="StaffPage_Refresh.ToolTipService.ToolTip" xml:space="preserve">
+    <value>Refresh staff details from Bangumi or VNDB</value>
+  </data>
+  <data name="StaffPage_RefreshSuccess" xml:space="preserve">
+    <value>Staff details refreshed</value>
+  </data>
+  <data name="StaffPage_RefreshFailed" xml:space="preserve">
+    <value>Failed to refresh staff details</value>
+  </data>
 </root>
