@@ -32,10 +32,7 @@ public abstract class ServiceTestBase
         TestDir = Path.Combine(TestEnvironmentSetup.Root, TestContext.CurrentContext.Test.Name);
         Directory.CreateDirectory(TestDir);
         // 与 LocalSettingsService.InitDatabase 保持一致的全局配置
-        BsonMapper.Global.EnumAsInteger = true;
-        BsonMapper.Global.RegisterType<Version>(
-            serialize: v => v.ToString(),
-            deserialize: b => Version.Parse(b.AsString));
+        LiteDbMapper.Initialize();
         Database = new LiteDatabase(Path.Combine(TestDir, "data.db"));
         Settings = new FakeLocalSettingsService(Database, TestDir);
         InfoService = new Mock<IInfoService>();

@@ -56,11 +56,13 @@ public static class ManagedPathHelper
 
     public static BsonDocument ToStorageDocument<T>(T entity, string dataRoot)
     {
+        LiteDbMapper.Initialize();
         BsonDocument document = BsonMapper.Global.ToDocument(typeof(T), entity);
         switch (entity)
         {
-            case Galgame:
+            case Galgame game:
                 NormalizeGalgameDocument(document, dataRoot);
+                WriteCharacterIds(document, game);
                 break;
             case Staff:
                 NormalizePlainString(document, "ImagePath", dataRoot);
@@ -309,6 +311,20 @@ public static class ManagedPathHelper
             BsonDocument character = item.AsDocument;
             NormalizePlainString(character, "ImagePath", dataRoot);
             NormalizePlainString(character, "PreviewImagePath", dataRoot);
+        }
+    }
+
+    private static void WriteCharacterIds(BsonDocument document, Galgame game)
+    {
+        if (document.TryGetValue("Characters", out BsonValue? characters) == false ||
+            characters is not { IsArray: true }) return;
+
+        BsonArray documents = characters.AsArray;
+        for (var i = 0; i < documents.Count && i < game.Characters.Count; i++)
+        {
+            if (documents[i] is not { IsDocument: true }) continue;
+            string?[] ids = game.Characters[i].Ids ?? new string?[Galgame.PhraserNumber];
+            documents[i].AsDocument["Ids"] = BsonMapper.Global.Serialize(ids);
         }
     }
 
