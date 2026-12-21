@@ -37,6 +37,9 @@ public class RecordPlayTimeTask : BgTaskBase
     /// </summary>
     public bool IsTracking => Galgame is not null && !_stopped;
 
+    internal string? DirectoryPrefix => _directoryPrefix;
+    internal IReadOnlyCollection<int> KnownProcessIds => _knownProcessIds ?? [];
+
     private readonly ILocalSettingsService _localSettingsService;
     private readonly IGalgameCollectionService _gameService;
     private int _minPlayTimeRecordThreshold;
@@ -98,23 +101,46 @@ public class RecordPlayTimeTask : BgTaskBase
     /// <param name="process">要跟踪的游戏进程</param>
     /// <param name="installationId">本次游玩使用的安装实例Id</param>
     public RecordPlayTimeTask(Galgame game, Process process, Guid? installationId)
-        : this()
+        : this(game, process, installationId, null)
+    {
+    }
+
+    /// <summary>
+    /// 使用明确安装实例创建游玩时间记录任务，并传入启动前已存在的目录进程快照。
+    /// </summary>
+    /// <param name="game">目标逻辑游戏</param>
+    /// <param name="process">要跟踪的游戏进程</param>
+    /// <param name="installationId">本次游玩使用的安装实例Id</param>
+    /// <param name="preExistingProcessIds">process.Start 之前已存在于安装目录的进程Id</param>
+    public RecordPlayTimeTask(Galgame game, Process process, Guid? installationId,
+        IReadOnlyCollection<int>? preExistingProcessIds)
+        : this(App.GetService<ILocalSettingsService>(), App.GetService<IGalgameCollectionService>(),
+            game, process, installationId, preExistingProcessIds)
+    {
+    }
+
+    internal RecordPlayTimeTask(ILocalSettingsService localSettingsService, IGalgameCollectionService gameService,
+        Galgame game, Process process, Guid? installationId, IReadOnlyCollection<int>? preExistingProcessIds)
+        : this(localSettingsService, gameService)
     {
         Debug.Assert(game.IsLocalGame);
-        try
-        {
-            if (process.HasExited) return;
-            ProcessName = process.ProcessName;
-        }
-        catch
-        {
-            // 进程对象可能无效（例如通过ShellExecute启动的快捷方式），仍创建任务，由退出后的目录检查兜底
-        }
         Galgame = game;
         _process = process;
         InstallationId = installationId;
         _currentProcessId = GameProcessDetector.SafeGetId(process);
-        InitDirectoryWatch();
+        try
+        {
+            ProcessName = process.ProcessName;
+        }
+        catch
+        {
+            // 进程对象可能无效或已经退出，仍创建任务，由退出后的目录检查兜底
+        }
+        InitDirectoryWatch(preExistingProcessIds);
+        Serilog.Log.Information(
+            "RecordPlayTimeTask: initialized gameUuid={GameUuid}, processId={ProcessId}, preExistingSnapshot={PreExistingSnapshot}, excludedProcesses={ExcludedCount}, directory={Directory}",
+            game.Uuid, _currentProcessId, preExistingProcessIds is not null, _knownProcessIds?.Count ?? 0,
+            _directoryPrefix ?? string.Empty);
     }
 
     protected override Task RecoverFromJsonInternal()
@@ -125,12 +151,14 @@ public class RecordPlayTimeTask : BgTaskBase
         return Task.CompletedTask;
     }
 
-    private void InitDirectoryWatch()
+    private void InitDirectoryWatch(IReadOnlyCollection<int>? preExistingProcessIds = null)
     {
         string? path = Galgame?.SourceEntries.FirstOrDefault(e => e.EntryId == InstallationId)?.Path;
         if (string.IsNullOrEmpty(path)) return;
         _directoryPrefix = GameProcessDetector.GetDirectoryPrefix(path);
-        _knownProcessIds = GameProcessDetector.GetProcessIdsInDirectory(_directoryPrefix);
+        _knownProcessIds = preExistingProcessIds is null
+            ? GameProcessDetector.GetProcessIdsInDirectory(_directoryPrefix)
+            : new HashSet<int>(preExistingProcessIds);
     }
 
     protected async override Task RunInternal()
@@ -150,12 +178,16 @@ public class RecordPlayTimeTask : BgTaskBase
                 {
                     // 进程对象无效（例如通过ShellExecute启动的快捷方式），直接进行目录检查
                 }
-                Process? next = await WaitForReplacementProcessAsync(GameProcessDetector.SafeGetId(_process));
+                int exitedProcessId = GameProcessDetector.SafeGetId(_process);
+                Process? next = await WaitForReplacementProcessAsync(exitedProcessId);
                 if (next is null) break;
                 _process = next;
                 ProcessName = next.ProcessName;
                 _currentProcessId = GameProcessDetector.SafeGetId(next);
                 _knownProcessIds?.Add(next.Id);
+                Serilog.Log.Information(
+                    "RecordPlayTimeTask: replacement process attached gameUuid={GameUuid}, exitedProcessId={ExitedProcessId}, replacementProcessId={ReplacementProcessId}, processName={ProcessName}",
+                    Galgame.Uuid, exitedProcessId, _currentProcessId, ProcessName);
                 ChangeProgress(0, 1, "RecordPlayTimeTask_ProgressMsg".GetLocalized(Galgame.Name.Value!));
             }
             _stopped = true;
@@ -240,7 +272,7 @@ public class RecordPlayTimeTask : BgTaskBase
     private async Task<Process?> WaitForReplacementProcessAsync(int exitedProcessId)
     {
         if (_directoryPrefix is null || _knownProcessIds is null) return null;
-        _knownProcessIds.Add(exitedProcessId);
+        if (exitedProcessId > 0) _knownProcessIds.Add(exitedProcessId);
         for (int i = 0; i < 5; i++)
         {
             ChangeProgress(0, 1,
@@ -251,6 +283,9 @@ public class RecordPlayTimeTask : BgTaskBase
                 GameProcessDetector.FindBestProcessInDirectory(_directoryPrefix, _knownProcessIds);
             if (candidate is not null) return candidate;
         }
+        Serilog.Log.Warning(
+            "RecordPlayTimeTask: no replacement process found within 5s gameUuid={GameUuid}, exitedProcessId={ExitedProcessId}, excludedProcesses={ExcludedCount}, directory={Directory}",
+            Galgame?.Uuid, exitedProcessId, _knownProcessIds.Count, _directoryPrefix);
         return null;
     }
 

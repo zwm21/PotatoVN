@@ -45,6 +45,22 @@ public sealed class GameLaunchService(
         }
     }
 
+    public Task AddKeyMappingTaskAsync(KeyMappingTask task)
+    {
+        lock (_launchStateLock)
+        {
+            if (task.Galgame is { } game &&
+                bgTaskService.GetBgTask<KeyMappingTask>(game.Uuid.ToString("D")) is not null)
+            {
+                infoService.Log(Microsoft.UI.Xaml.Controls.InfoBarSeverity.Informational,
+                    $"Game launch ignored: key-mapping task already active, gameUuid={game.Uuid:D}");
+                return Task.CompletedTask;
+            }
+
+            return bgTaskService.AddBgTask(task);
+        }
+    }
+
     /// <inheritdoc />
     public async Task LaunchAsync(Galgame game, GalgameAndPath installation)
     {
@@ -109,6 +125,7 @@ public sealed class GameLaunchService(
         }
 
         Process? process = null;
+        IReadOnlyCollection<int>? preExistingProcessIds = null;
         try
         {
             if (isSteam)
@@ -167,6 +184,8 @@ public sealed class GameLaunchService(
                 };
                 if (arguments is not null) startInfo.ArgumentList.Add(arguments);
                 process = new Process { StartInfo = startInfo };
+                string directoryPrefix = GameProcessDetector.GetDirectoryPrefix(installation.Path);
+                preExistingProcessIds = GameProcessDetector.GetProcessIdsInDirectory(directoryPrefix);
                 process.Start();
 
                 if (!string.IsNullOrEmpty(config.ProcessName))
@@ -191,10 +210,10 @@ public sealed class GameLaunchService(
             if (installation.Source is not null) sourceCollectionService.Save(installation.Source);
             await _gameService.SaveGalgameAsync(game);
 
-            _ = AddPlayTimeTaskAsync(new RecordPlayTimeTask(game, process, installation.EntryId));
+            _ = AddPlayTimeTaskAsync(new RecordPlayTimeTask(game, process, installation.EntryId, preExistingProcessIds));
             // 即使当前没有生效规则，也保留轻量运行时任务，
             // 确保游戏运行期间首次启用或新增映射时可以立即生效。
-            _ = bgTaskService.AddBgTask(new KeyMappingTask(game, process));
+            _ = AddKeyMappingTaskAsync(new KeyMappingTask(game, process));
             await jumpListService.AddToJumpListAsync(game);
             messenger.Send(new GalgamePlayedMessage(game));
 

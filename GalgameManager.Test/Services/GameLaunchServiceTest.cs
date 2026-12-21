@@ -1,5 +1,7 @@
+using System.Diagnostics;
 using CommunityToolkit.Mvvm.Messaging;
 using GalgameManager.Contracts.Services;
+using GalgameManager.Helpers;
 using GalgameManager.Models;
 using GalgameManager.Models.BgTasks;
 using GalgameManager.Models.Sources;
@@ -167,5 +169,110 @@ public class GameLaunchServiceTest : ServiceTestBase
         BgTaskService.Setup(x => x.GetBgTask<RecordPlayTimeTask>(game.Uuid.ToString("D"))).Returns((RecordPlayTimeTask?)null);
         await service.LaunchAsync(game, installation);
         BgTaskService.Verify(x => x.GetBgTask<RecordPlayTimeTask>(game.Uuid.ToString("D")), Times.Exactly(2));
+    }
+
+    [Test]
+    public void RecordPlayTimeTask_WithPreExistingSnapshot_DoesNotBlacklistNewProcessId()
+    {
+        Galgame game = new("启动器游戏");
+        string gameDirectory = CreateDir("snapshot-game");
+        GalgameFolderSource source = new() { Path = TestDir, Name = "Test" };
+        GalgameAndPath installation = source.AddGalgame(game, gameDirectory);
+        int[] preExistingProcessIds = [111, 222];
+        using Process process = StartExitedProcess();
+
+        RecordPlayTimeTask task = new(Settings, GalgameCollectionService.Object, game, process,
+            installation.EntryId, preExistingProcessIds);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(task.KnownProcessIds, Is.EquivalentTo(preExistingProcessIds));
+            Assert.That(task.KnownProcessIds, Does.Not.Contains(process.Id));
+            Assert.That(task.DirectoryPrefix, Is.EqualTo(GameProcessDetector.GetDirectoryPrefix(gameDirectory)));
+        });
+    }
+
+    [Test]
+    public void RecordPlayTimeTask_WhenProcessAlreadyExited_StillInitializesTrackingState()
+    {
+        Galgame game = new("启动器游戏");
+        string gameDirectory = CreateDir("exited-game");
+        GalgameFolderSource source = new() { Path = TestDir, Name = "Test" };
+        GalgameAndPath installation = source.AddGalgame(game, gameDirectory);
+        using Process process = StartExitedProcess();
+
+        RecordPlayTimeTask task = new(Settings, GalgameCollectionService.Object, game, process,
+            installation.EntryId, null);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(task.Galgame, Is.SameAs(game));
+            Assert.That(task.InstallationId, Is.EqualTo(installation.EntryId));
+            Assert.That(task.DirectoryPrefix, Is.EqualTo(GameProcessDetector.GetDirectoryPrefix(gameDirectory)));
+            Assert.That(task.IsTracking, Is.True);
+            Assert.That(task.GetTrackingSnapshot().ProcessId, Is.EqualTo(process.Id));
+        });
+    }
+
+    [Test]
+    public void KeyMappingTask_OnSearch_MatchesUuidCaseInsensitively()
+    {
+        Galgame game = new();
+        KeyMappingTask task = new() { Galgame = game };
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(task.OnSearch(game.Uuid.ToString("D")), Is.True);
+            Assert.That(task.OnSearch(game.Uuid.ToString("D").ToUpperInvariant()), Is.True);
+            Assert.That(task.OnSearch(Guid.NewGuid().ToString("D")), Is.False);
+        });
+    }
+
+    [Test]
+    public async Task AddKeyMappingTask_ActiveLogicalGame_DoesNotAddDuplicate()
+    {
+        Galgame game = new();
+        KeyMappingTask active = new() { Galgame = game };
+        KeyMappingTask duplicate = new() { Galgame = new Galgame { Uuid = game.Uuid } };
+        BgTaskService.Setup(x => x.GetBgTask<KeyMappingTask>(game.Uuid.ToString("D"))).Returns(active);
+
+        await CreateService().AddKeyMappingTaskAsync(duplicate);
+
+        BgTaskService.Verify(x => x.AddBgTask(It.IsAny<BgTaskBase>()), Times.Never);
+        InfoService.Verify(x => x.Log(It.IsAny<Microsoft.UI.Xaml.Controls.InfoBarSeverity>(),
+            It.Is<string>(message => message.Contains("key-mapping task already active"))), Times.Once);
+    }
+
+    [Test]
+    public void AddKeyMappingTask_NoActiveTask_ReturnsBackgroundTaskCompletion()
+    {
+        Galgame game = new();
+        KeyMappingTask task = new() { Galgame = game };
+        TaskCompletionSource completion = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        BgTaskService.Setup(x => x.AddBgTask(task)).Returns(completion.Task);
+
+        Task result = CreateService().AddKeyMappingTaskAsync(task);
+
+        Assert.That(result, Is.SameAs(completion.Task));
+        BgTaskService.Verify(x => x.AddBgTask(task), Times.Once);
+        BgTaskService.Verify(x => x.GetBgTask<KeyMappingTask>(game.Uuid.ToString("D")), Times.Once);
+        completion.SetResult();
+    }
+
+    private static Process StartExitedProcess()
+    {
+        Process process = new()
+        {
+            StartInfo = new ProcessStartInfo
+            {
+                FileName = Environment.GetEnvironmentVariable("ComSpec") ?? "cmd.exe",
+                Arguments = "/c exit 0",
+                UseShellExecute = false,
+                CreateNoWindow = true,
+            },
+        };
+        process.Start();
+        process.WaitForExit();
+        return process;
     }
 }

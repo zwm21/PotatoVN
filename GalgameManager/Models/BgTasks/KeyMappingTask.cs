@@ -881,6 +881,9 @@ public class KeyMappingTask : BgTaskBase
         };
     }
 
+    public override bool OnSearch(string key) =>
+        Galgame is not null && string.Equals(Galgame.Uuid.ToString("D"), key, StringComparison.OrdinalIgnoreCase);
+
     public override string Title { get; } = "KeyMappingTask_Title".GetLocalized();
 
     [StructLayout(LayoutKind.Sequential)]
