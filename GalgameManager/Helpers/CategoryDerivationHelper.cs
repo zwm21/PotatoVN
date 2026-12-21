@@ -95,6 +95,13 @@ public static class CategoryDerivationHelper
         return best?.ImagePath.Value ?? string.Empty;
     }
 
+    public static string ResolveDisplayImagePath(Category? category, bool allowRepresentativeFallback)
+    {
+        if (category is null) return string.Empty;
+        if (!string.IsNullOrWhiteSpace(category.ImagePath)) return category.ImagePath;
+        return allowRepresentativeFallback ? SelectRepresentativeImage(category.GalgamesX) : string.Empty;
+    }
+
     public static List<Category> SortCategories(
         IEnumerable<Category> categories,
         CategoryGroupType groupType,
@@ -174,6 +181,7 @@ public static class CategoryDerivationHelper
             case CategoryGroupType.Tag:
             case CategoryGroupType.Staff:
             case CategoryGroupType.Seiyu:
+            case CategoryGroupType.Developer:
                 list.Sort((a, b) =>
                 {
                     var cmp = b.GalgamesX.Count.CompareTo(a.GalgamesX.Count);

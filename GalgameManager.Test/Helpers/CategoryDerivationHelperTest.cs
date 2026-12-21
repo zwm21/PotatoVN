@@ -121,6 +121,50 @@ public class CategoryDerivationHelperTest
     }
 
     [Test]
+    public void SortCategories_DeveloperDefault_UsesGameCountNameAndIdWithoutChangingOtherSortKeys()
+    {
+        Category many = new("Zulu") { Id = Guid.NewGuid(), LastPlayed = new DateTime(2020, 1, 1) };
+        many.GalgamesX.AddRange([new Galgame("1"), new Galgame("2"), new Galgame("3")]);
+        Category alpha = new("Alpha") { Id = Guid.NewGuid(), LastPlayed = new DateTime(2025, 1, 1) };
+        alpha.GalgamesX.AddRange([new Galgame("4"), new Galgame("5")]);
+        Category beta = new("beta") { Id = Guid.NewGuid(), LastPlayed = new DateTime(2023, 1, 1) };
+        beta.GalgamesX.AddRange([new Galgame("6"), new Galgame("7")]);
+        Category sameLarge = new("Same")
+        {
+            Id = new Guid("00000000-0000-0000-0000-000000000002"),
+            LastPlayed = new DateTime(2024, 1, 1),
+        };
+        sameLarge.GalgamesX.Add(new Galgame("8"));
+        Category sameSmall = new("Same")
+        {
+            Id = new Guid("00000000-0000-0000-0000-000000000001"),
+            LastPlayed = new DateTime(2022, 1, 1),
+        };
+        sameSmall.GalgamesX.Add(new Galgame("9"));
+        Category[] input = [sameLarge, beta, many, sameSmall, alpha];
+
+        List<Category> byDefault = CategoryDerivationHelper.SortCategories(
+            input, CategoryGroupType.Developer, CategorySortKey.Default, descending: false);
+        List<Category> byName = CategoryDerivationHelper.SortCategories(
+            input, CategoryGroupType.Developer, CategorySortKey.Name, descending: false);
+        List<Category> byCountDescending = CategoryDerivationHelper.SortCategories(
+            input, CategoryGroupType.Developer, CategorySortKey.GameCount, descending: true);
+        List<Category> byCountAscending = CategoryDerivationHelper.SortCategories(
+            input, CategoryGroupType.Developer, CategorySortKey.GameCount, descending: false);
+        List<Category> byLastPlayed = CategoryDerivationHelper.SortCategories(
+            input, CategoryGroupType.Developer, CategorySortKey.LastPlayed, descending: true);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(byDefault, Is.EqualTo(new[] { many, alpha, beta, sameSmall, sameLarge }));
+            Assert.That(byName, Is.EqualTo(new[] { alpha, beta, sameSmall, sameLarge, many }));
+            Assert.That(byCountDescending, Is.EqualTo(new[] { many, alpha, beta, sameSmall, sameLarge }));
+            Assert.That(byCountAscending, Is.EqualTo(new[] { sameSmall, sameLarge, alpha, beta, many }));
+            Assert.That(byLastPlayed, Is.EqualTo(new[] { alpha, sameLarge, beta, sameSmall, many }));
+        });
+    }
+
+    [Test]
     public void SelectRepresentativeImage_IgnoresDefaultAndPrefersRecentPlayed()
     {
         Galgame defaultOnly = new("Default") { ImagePath = Galgame.DefaultImagePath, LastPlayTime = new DateTime(2025, 1, 1) };
@@ -132,6 +176,30 @@ public class CategoryDerivationHelperTest
             Assert.That(CategoryDerivationHelper.SelectRepresentativeImage([defaultOnly]), Is.Empty);
             Assert.That(CategoryDerivationHelper.SelectRepresentativeImage([defaultOnly, older, newer]),
                 Is.EqualTo(@"C:\covers\newer.png"));
+        });
+    }
+
+    [Test]
+    public void ResolveDisplayImagePath_UsesCustomImageOrRepresentativeFallbackWithoutMutatingCategory()
+    {
+        Category custom = new("自定义图片") { ImagePath = @"C:\images\custom.png" };
+        Category fallback = new("状态分类");
+        Galgame older = new("旧游戏") { ImagePath = @"C:\images\older.png", LastPlayTime = new DateTime(2024, 1, 1) };
+        Galgame newer = new("新游戏") { ImagePath = @"C:\images\newer.png", LastPlayTime = new DateTime(2025, 1, 1) };
+        fallback.GalgamesX.AddRange([older, newer]);
+        Category noCover = new("无封面分类");
+        noCover.GalgamesX.Add(new Galgame("默认封面") { ImagePath = Galgame.DefaultImagePath });
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(CategoryDerivationHelper.ResolveDisplayImagePath(null, true), Is.Empty);
+            Assert.That(CategoryDerivationHelper.ResolveDisplayImagePath(custom, true),
+                Is.EqualTo(@"C:\images\custom.png"));
+            Assert.That(CategoryDerivationHelper.ResolveDisplayImagePath(fallback, true),
+                Is.EqualTo(@"C:\images\newer.png"));
+            Assert.That(CategoryDerivationHelper.ResolveDisplayImagePath(fallback, false), Is.Empty);
+            Assert.That(CategoryDerivationHelper.ResolveDisplayImagePath(noCover, true), Is.Empty);
+            Assert.That(fallback.ImagePath, Is.Empty);
         });
     }
 

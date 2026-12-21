@@ -26,7 +26,7 @@
                        Height="{x:Bind CalcValue(ImageHeight), Mode=OneWay}"
                        HorizontalAlignment="Center" VerticalAlignment="Center"
                        AutomationProperties.AutomationId="CategoryImage"
-                       Source="{x:Bind Category.ImagePath , Mode=OneWay, FallbackValue={x:Null},
+                       Source="{x:Bind DisplayImagePath, Mode=OneWay, FallbackValue={x:Null},
                         Converter={StaticResource ImagePathConverter}}"
                        Stretch="Uniform" />
             </Border>
