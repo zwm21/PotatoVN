@@ -160,7 +160,7 @@ public class FilterService : IFilterService
             {
                 if (categoryGroup.Type == CategoryGroupType.Tag) continue;
                 List<Category> categories = [.. categoryGroup.Categories];
-                if (categoryGroup.Type == CategoryGroupType.Staff)
+                if (categoryGroup.Type is CategoryGroupType.Staff or CategoryGroupType.Seiyu)
                 {
                     foreach (Category category in categories)
                     {
@@ -204,6 +204,7 @@ public class FilterService : IFilterService
                                 result.Add(new PlayTimeFilter(bucket));
                             break;
                         case CategoryGroupType.Staff:
+                        case CategoryGroupType.Seiyu:
                             if (addedStaffs.Add(category.Id) &&
                                 staffMap.TryGetValue(category.Id, out Staff? staff) &&
                                 activeFilters.Any(f => f is StaffFilter sf && sf.Staff.Id == staff.Id) == false)

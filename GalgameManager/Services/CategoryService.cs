@@ -18,7 +18,7 @@ public class CategoryService : ICategoryService
     private readonly IInfoService _infoService;
     private readonly IStaffService? _staffService;
     private CategoryGroup? _developerGroup, _statusGroup, _engineGroup,
-        _releaseYearGroup, _tagGroup, _playTimeGroup, _staffGroup;
+        _releaseYearGroup, _tagGroup, _playTimeGroup, _staffGroup, _seiyuGroup;
     private readonly Category[] _statusCategory = new Category[6];
     private bool _isInit;
     private volatile bool _staffRegistryPrimed;
@@ -47,6 +47,7 @@ public class CategoryService : ICategoryService
     public CategoryGroup TagGroup => _tagGroup!;
     public CategoryGroup PlayTimeGroup => _playTimeGroup!;
     public CategoryGroup StaffGroup => _staffGroup!;
+    public CategoryGroup SeiyuGroup => _seiyuGroup!;
 
     public CategoryService(ILocalSettingsService localSettings, IGalgameCollectionService galgameService,
         IInfoService infoService, IMessenger bus, IBgTaskService bgTaskService, IStaffService? staffService = null)
@@ -972,7 +973,8 @@ public class CategoryService : ICategoryService
             return (_releaseYearGroup?.Categories.Any(predicate) ?? false)
                    || (_tagGroup?.Categories.Any(predicate) ?? false)
                    || (_playTimeGroup?.Categories.Any(predicate) ?? false)
-                   || (_staffGroup?.Categories.Any(predicate) ?? false);
+                   || (_staffGroup?.Categories.Any(predicate) ?? false)
+                   || (_seiyuGroup?.Categories.Any(predicate) ?? false);
         }
     }
 
@@ -1042,11 +1044,14 @@ public class CategoryService : ICategoryService
             CategoryGroupType.PlayTime) { Id = CategoryDerivationHelper.PlayTimeGroupId };
         _staffGroup = new CategoryGroup(ResourceExtensions.GetLocalized("CategoryService_Staff"),
             CategoryGroupType.Staff) { Id = CategoryDerivationHelper.StaffGroupId };
+        _seiyuGroup = new CategoryGroup(ResourceExtensions.GetLocalized("CategoryService_Seiyu"),
+            CategoryGroupType.Seiyu) { Id = CategoryDerivationHelper.SeiyuGroupId };
 
         _categoryGroups.Add(_releaseYearGroup);
         _categoryGroups.Add(_tagGroup);
         _categoryGroups.Add(_playTimeGroup);
         _categoryGroups.Add(_staffGroup);
+        _categoryGroups.Add(_seiyuGroup);
     }
 
     private void EnsureVirtualGroupsUpToDate()
@@ -1059,11 +1064,13 @@ public class CategoryService : ICategoryService
     private bool NeedsStaffSync()
     {
         if (_staffService is null) return false;
-        if (_staffRegistryPrimed && _staffGroup is not { Categories.Count: 0 }) return false;
+        bool groupsEmpty = _staffGroup is { Categories.Count: 0 } &&
+                           _seiyuGroup is { Categories.Count: 0 };
+        if (_staffRegistryPrimed && !groupsEmpty) return false;
 
         List<Staff> staffs = _staffService.GetStaffs();
         if (!_staffRegistryPrimed && staffs.Count > 0) return true;
-        return _staffGroup is { Categories.Count: 0 } && staffs.Any(IsEligibleStaff);
+        return groupsEmpty && staffs.Any(IsEligibleStaff);
     }
 
     private bool IsEligibleStaff(Staff staff) =>
@@ -1195,7 +1202,9 @@ public class CategoryService : ICategoryService
         staffInitClean = false;
         if (_staffService is null)
         {
-            return SyncVirtualGroup(_staffGroup, [], notifyCategories);
+            bool staffCleared = SyncVirtualGroup(_staffGroup, [], notifyCategories);
+            bool seiyuCleared = SyncVirtualGroup(_seiyuGroup, [], notifyCategories);
+            return staffCleared || seiyuCleared;
         }
 
         const string defaultStaffAvatar = "ms-appx:///Assets/Pictures/Akkarin.webp";
@@ -1203,19 +1212,48 @@ public class CategoryService : ICategoryService
         var hasNewStaffIds = false;
         if (staffs.Count > 0 && !_staffRegistryPrimed)
             staffInitClean = true;
-        List<VirtualCategorySpec> specs = [];
+        List<VirtualCategorySpec> staffSpecs = [];
+        List<VirtualCategorySpec> seiyuSpecs = [];
         foreach (Staff staff in staffs)
         {
             hasNewStaffIds |= RegisterVirtualCategoryId(staff.Id);
             if (string.IsNullOrWhiteSpace(staff.Name)) continue;
             List<StaffGame> staffGames = SnapshotCollection(staff.Games);
-            if (staffGames.Count == 0) continue;
             List<Galgame> games = staffGames.Select(g => g?.Game).OfType<Galgame>().Distinct().ToList();
             if (games.Count == 0) continue;
+
+            bool hasSeiyu = false;
+            bool hasOther = false;
+            foreach (StaffGame? staffGame in staffGames)
+            {
+                if (staffGame?.Game is null) continue;
+                if (staffGame.Relation is null || staffGame.Relation.Count == 0)
+                {
+                    hasOther = true;
+                    continue;
+                }
+
+                foreach (Career career in staffGame.Relation)
+                {
+                    if (career == Career.Seiyu)
+                        hasSeiyu = true;
+                    else
+                        hasOther = true;
+                }
+            }
+
+            if (!hasSeiyu && !hasOther) continue;
             var imagePath = !string.IsNullOrEmpty(staff.ImagePath) ? staff.ImagePath : defaultStaffAvatar;
-            specs.Add(new VirtualCategorySpec(staff.Id, staff.Name!, games, imagePath));
+            VirtualCategorySpec spec = new(staff.Id, staff.Name!, games, imagePath);
+            if (hasSeiyu)
+                seiyuSpecs.Add(spec);
+            if (hasOther)
+                staffSpecs.Add(spec);
         }
-        return SyncVirtualGroup(_staffGroup, specs, notifyCategories) || hasNewStaffIds;
+
+        bool staffChanged = SyncVirtualGroup(_staffGroup, staffSpecs, notifyCategories);
+        bool seiyuChanged = SyncVirtualGroup(_seiyuGroup, seiyuSpecs, notifyCategories);
+        return staffChanged || seiyuChanged || hasNewStaffIds;
     }
 
     private bool SyncVirtualGroup(CategoryGroup? group, List<VirtualCategorySpec> specs,

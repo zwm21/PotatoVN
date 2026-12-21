@@ -4896,4 +4896,7 @@
   <data name="StaffPage_RefreshFailed" xml:space="preserve">
     <value>スタッフ情報の更新に失敗しました</value>
   </data>
+  <data name="CategoryService_Seiyu" xml:space="preserve">
+    <value>声優</value>
+  </data>
 </root>

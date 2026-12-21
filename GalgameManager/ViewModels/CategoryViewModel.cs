@@ -69,7 +69,7 @@ public partial class CategoryViewModel : ObservableObject, INavigationBackHandle
         CanCombineCategory = !isVirtual && group.Type != CategoryGroupType.Status;
         CanDeleteCategory = !isVirtual && group.Type != CategoryGroupType.Status;
         CanEditCategory = !isVirtual;
-        IsStaffGroup = group.Type == CategoryGroupType.Staff;
+        IsStaffGroup = group.Type is CategoryGroupType.Staff or CategoryGroupType.Seiyu;
         IsDeveloperGroup = group.Type == CategoryGroupType.Developer;
         
         _ = _localSettingsService.SaveSettingAsync(KeyValues.CategoryGroup, group.Name);
@@ -82,7 +82,7 @@ public partial class CategoryViewModel : ObservableObject, INavigationBackHandle
     [ObservableProperty] private bool _canEditCategory; //能否编辑分类（派生分类组只读）
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanViewRelatedGames))]
-    private bool _isStaffGroup; //当前是否处于制作人员分类组
+    private bool _isStaffGroup; //当前是否处于制作人员或声优分类组
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanViewRelatedGames))]

@@ -47,6 +47,11 @@ public interface ICategoryService
     public CategoryGroup StaffGroup { get; }
 
     /// <summary>
+    /// 声优分类组（动态派生）
+    /// </summary>
+    public CategoryGroup SeiyuGroup { get; }
+
+    /// <summary>
     /// 判断某个分类是否属于动态派生分类组
     /// </summary>
     public bool IsVirtualCategory(Category category);

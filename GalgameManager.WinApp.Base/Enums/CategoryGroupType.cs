@@ -10,4 +10,5 @@ public enum CategoryGroupType
     Tag,
     PlayTime,
     Staff,
+    Seiyu,
 }

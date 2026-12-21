@@ -99,6 +99,28 @@ public class CategoryDerivationHelperTest
     }
 
     [Test]
+    public void SeiyuGroup_IsVirtualAndSortsLikeStaff()
+    {
+        Category few = new("A") { Id = Guid.NewGuid() };
+        few.GalgamesX.Add(new Galgame("1"));
+        Category many = new("B") { Id = Guid.NewGuid() };
+        many.GalgamesX.AddRange([new Galgame("2"), new Galgame("3")]);
+
+        List<Category> seiyuSorted = CategoryDerivationHelper.SortCategories(
+            [few, many], CategoryGroupType.Seiyu, CategorySortKey.Default, descending: false);
+        List<Category> staffSorted = CategoryDerivationHelper.SortCategories(
+            [few, many], CategoryGroupType.Staff, CategorySortKey.Default, descending: false);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(CategoryDerivationHelper.IsVirtualGroupType(CategoryGroupType.Seiyu), Is.True);
+            Assert.That(CategoryDerivationHelper.IsVirtualGroupId(CategoryDerivationHelper.SeiyuGroupId), Is.True);
+            Assert.That(seiyuSorted, Is.EqualTo(new[] { many, few }));
+            Assert.That(seiyuSorted, Is.EqualTo(staffSorted));
+        });
+    }
+
+    [Test]
     public void SelectRepresentativeImage_IgnoresDefaultAndPrefersRecentPlayed()
     {
         Galgame defaultOnly = new("Default") { ImagePath = Galgame.DefaultImagePath, LastPlayTime = new DateTime(2025, 1, 1) };

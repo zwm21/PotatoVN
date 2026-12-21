@@ -685,10 +685,12 @@ public class CategoryServiceTest : ServiceTestBase
             Assert.That(groups.Count(g => g.Type == CategoryGroupType.Tag), Is.EqualTo(1));
             Assert.That(groups.Count(g => g.Type == CategoryGroupType.PlayTime), Is.EqualTo(1));
             Assert.That(groups.Count(g => g.Type == CategoryGroupType.Staff), Is.EqualTo(1));
+            Assert.That(groups.Count(g => g.Type == CategoryGroupType.Seiyu), Is.EqualTo(1));
             Assert.That(service.ReleaseYearGroup.Id, Is.EqualTo(CategoryDerivationHelper.ReleaseYearGroupId));
             Assert.That(service.TagGroup.Id, Is.EqualTo(CategoryDerivationHelper.TagGroupId));
             Assert.That(service.PlayTimeGroup.Id, Is.EqualTo(CategoryDerivationHelper.PlayTimeGroupId));
             Assert.That(service.StaffGroup.Id, Is.EqualTo(CategoryDerivationHelper.StaffGroupId));
+            Assert.That(service.SeiyuGroup.Id, Is.EqualTo(CategoryDerivationHelper.SeiyuGroupId));
             // 仅3个持久化内置组写入 LiteDB，虚拟派生组不落库
             Assert.That(Database.GetCollection<CategoryGroup>("category_group").FindAll().Count(), Is.EqualTo(3));
             Assert.That(Database.GetCollection<Category>("category").FindAll().Count(), Is.EqualTo(6));
@@ -786,6 +788,122 @@ public class CategoryServiceTest : ServiceTestBase
             Assert.That(service.StaffGroup.Categories[0].Id, Is.EqualTo(painter.Id));
             Assert.That(service.StaffGroup.Categories[0].Name, Is.EqualTo("画师甲"));
             Assert.That(service.StaffGroup.Categories[0].GalgamesX, Is.EquivalentTo(new[] { game1, game2 }));
+        });
+    }
+
+    [Test]
+    public async Task StaffAndSeiyuGroups_ClassifyByGameRelationsAndKeepAllDeduplicatedGames()
+    {
+        Galgame seiyuGame = new("声优游戏");
+        Galgame writerGame = new("剧本游戏");
+        Galgame unknownGame = new("未知职位游戏");
+        Galgame dualGame1 = new("兼任游戏一");
+        Galgame dualGame2 = new("兼任游戏二");
+        Galgame sameGameDual = new("同游戏兼任");
+        Galgame emptyRelationGame = new("空职位游戏");
+        Galgame nullRelationGame = new("空引用职位游戏");
+
+        Staff pureSeiyu = new() { JapaneseName = "纯声优" };
+        pureSeiyu.Career.Add(Career.Musician);
+        pureSeiyu.AddGame(seiyuGame, [Career.Seiyu]);
+        Staff writer = new() { JapaneseName = "剧本家" };
+        writer.Career.Add(Career.Seiyu);
+        writer.AddGame(writerGame, [Career.Writer]);
+        Staff unknown = new() { JapaneseName = "未知职位" };
+        unknown.AddGame(unknownGame, [Career.Unknown]);
+        Staff dual = new() { JapaneseName = "跨游戏兼任" };
+        dual.AddGame(dualGame1, [Career.Seiyu]);
+        dual.AddGame(dualGame2, [Career.Writer, Career.Unknown]);
+        Staff sameGameDualStaff = new() { JapaneseName = "同游戏兼任" };
+        sameGameDualStaff.AddGame(sameGameDual, [Career.Seiyu, Career.Writer]);
+        Staff emptyRelation = new() { JapaneseName = "空职位" };
+        emptyRelation.AddGame(emptyRelationGame, []);
+        Staff nullRelation = new() { JapaneseName = "空引用职位" };
+        nullRelation.AddGame(nullRelationGame, [Career.Seiyu]);
+        nullRelation.Games[0].Relation = null!;
+        Staff orphan = new() { JapaneseName = "孤儿人员" };
+        orphan.Games.Add(new StaffGame { Game = null! });
+
+        Mock<IStaffService> staffService = new();
+        staffService.Setup(x => x.GetStaffs())
+            .Returns([pureSeiyu, writer, unknown, dual, sameGameDualStaff, emptyRelation, nullRelation, orphan]);
+        CategoryService service = CreateService(staffService: staffService.Object);
+
+        await service.GetCategoryGroupsAsync();
+
+        Category? pureSeiyuCategory = service.SeiyuGroup.Categories.SingleOrDefault(c => c.Id == pureSeiyu.Id);
+        Category? writerCategory = service.StaffGroup.Categories.SingleOrDefault(c => c.Id == writer.Id);
+        Category? unknownCategory = service.StaffGroup.Categories.SingleOrDefault(c => c.Id == unknown.Id);
+        Category? dualSeiyuCategory = service.SeiyuGroup.Categories.SingleOrDefault(c => c.Id == dual.Id);
+        Category? dualStaffCategory = service.StaffGroup.Categories.SingleOrDefault(c => c.Id == dual.Id);
+        Category? sameGameSeiyuCategory = service.SeiyuGroup.Categories.SingleOrDefault(c => c.Id == sameGameDualStaff.Id);
+        Category? sameGameStaffCategory = service.StaffGroup.Categories.SingleOrDefault(c => c.Id == sameGameDualStaff.Id);
+        Category? emptyRelationCategory = service.StaffGroup.Categories.SingleOrDefault(c => c.Id == emptyRelation.Id);
+        Category? nullRelationCategory = service.StaffGroup.Categories.SingleOrDefault(c => c.Id == nullRelation.Id);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(pureSeiyuCategory, Is.Not.Null);
+            Assert.That(pureSeiyuCategory!.GalgamesX, Is.EquivalentTo(new[] { seiyuGame }));
+            Assert.That(service.StaffGroup.Categories.Any(c => c.Id == pureSeiyu.Id), Is.False);
+            Assert.That(writerCategory, Is.Not.Null);
+            Assert.That(writerCategory!.GalgamesX, Is.EquivalentTo(new[] { writerGame }));
+            Assert.That(service.SeiyuGroup.Categories.Any(c => c.Id == writer.Id), Is.False);
+            Assert.That(unknownCategory, Is.Not.Null);
+            Assert.That(unknownCategory!.GalgamesX, Is.EquivalentTo(new[] { unknownGame }));
+            Assert.That(service.SeiyuGroup.Categories.Any(c => c.Id == unknown.Id), Is.False);
+            Assert.That(dualSeiyuCategory, Is.Not.Null);
+            Assert.That(dualStaffCategory, Is.Not.Null);
+            Assert.That(dualSeiyuCategory!.GalgamesX, Is.EquivalentTo(new[] { dualGame1, dualGame2 }));
+            Assert.That(dualStaffCategory!.GalgamesX, Is.EquivalentTo(new[] { dualGame1, dualGame2 }));
+            Assert.That(sameGameSeiyuCategory, Is.Not.Null);
+            Assert.That(sameGameStaffCategory, Is.Not.Null);
+            Assert.That(sameGameSeiyuCategory!.GalgamesX, Is.EquivalentTo(new[] { sameGameDual }));
+            Assert.That(sameGameStaffCategory!.GalgamesX, Is.EquivalentTo(new[] { sameGameDual }));
+            Assert.That(emptyRelationCategory, Is.Not.Null);
+            Assert.That(emptyRelationCategory!.GalgamesX, Is.EquivalentTo(new[] { emptyRelationGame }));
+            Assert.That(nullRelationCategory, Is.Not.Null);
+            Assert.That(nullRelationCategory!.GalgamesX, Is.EquivalentTo(new[] { nullRelationGame }));
+            Assert.That(service.SeiyuGroup.Categories.Any(c => c.Id == emptyRelation.Id), Is.False);
+            Assert.That(service.SeiyuGroup.Categories.Any(c => c.Id == nullRelation.Id), Is.False);
+            Assert.That(service.StaffGroup.Categories.Any(c => c.Id == orphan.Id), Is.False);
+            Assert.That(service.SeiyuGroup.Categories.Any(c => c.Id == orphan.Id), Is.False);
+            Assert.That(service.IsInCategoryGroup(dualSeiyuCategory, CategoryGroupType.Staff), Is.True);
+            Assert.That(service.IsInCategoryGroup(dualSeiyuCategory, CategoryGroupType.Seiyu), Is.True);
+            Assert.That(service.IsInCategoryGroup(dualStaffCategory, CategoryGroupType.Staff), Is.True);
+            Assert.That(service.IsInCategoryGroup(dualStaffCategory, CategoryGroupType.Seiyu), Is.True);
+        });
+    }
+
+    [Test]
+    public async Task StaffAndSeiyuGroups_OnlySeiyuDoesNotTriggerRepeatedEmptyStaffSync()
+    {
+        Galgame game = new("声优游戏");
+        Staff staff = new() { JapaneseName = "纯声优" };
+        staff.AddGame(game, [Career.Seiyu]);
+        Mock<IStaffService> staffService = new();
+        staffService.Setup(x => x.GetStaffs()).Returns(() => [staff]);
+        var galgamesReadCount = 0;
+        GalgameCollectionService.SetupGet(x => x.Galgames).Returns(() =>
+        {
+            galgamesReadCount++;
+            return new ObservableCollection<Galgame> { game };
+        });
+        CategoryService service = CreateService(staffService: staffService.Object);
+        await service.Init();
+        int readsAfterInit = galgamesReadCount;
+
+        for (var i = 0; i < 5; i++)
+        {
+            _ = service.GetGroup(CategoryDerivationHelper.StaffGroupId);
+            _ = service.GetGroup(CategoryDerivationHelper.SeiyuGroupId);
+        }
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(service.StaffGroup.Categories, Is.Empty);
+            Assert.That(service.SeiyuGroup.Categories, Has.Count.EqualTo(1));
+            Assert.That(galgamesReadCount, Is.EqualTo(readsAfterInit));
         });
     }
 

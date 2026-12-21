@@ -48,6 +48,8 @@ public class NavigationHelper
                 resolvedType = CategoryGroupType.PlayTime;
             else if (categoryService.IsInCategoryGroup(category, CategoryGroupType.Staff))
                 resolvedType = CategoryGroupType.Staff;
+            else if (categoryService.IsInCategoryGroup(category, CategoryGroupType.Seiyu))
+                resolvedType = CategoryGroupType.Seiyu;
             else if (CategoryDerivationHelper.GetPlayTimeBucketFromId(category.Id).HasValue)
                 resolvedType = CategoryGroupType.PlayTime;
             else if (staffService?.GetStaff(category.Id) is not null)
@@ -68,6 +70,8 @@ public class NavigationHelper
             CategoryGroupType.PlayTime when CategoryDerivationHelper.GetPlayTimeBucketFromId(category.Id) is { } bucket
                 => new PlayTimeFilter(bucket),
             CategoryGroupType.Staff when staffService?.GetStaff(category.Id) is { } staff
+                => new StaffFilter(staff),
+            CategoryGroupType.Seiyu when staffService?.GetStaff(category.Id) is { } staff
                 => new StaffFilter(staff),
             _ => new CategoryFilter(category),
         };
@@ -127,7 +131,7 @@ public class NavigationHelper
     }
 
     /// <summary>
-    /// 分类项目的主操作是查看详情；仅 Staff 和 Developer 有详情页，其他分类由调用方回退到游戏列表。
+    /// 分类项目的主操作是查看详情；Staff、Seiyu 和 Developer 有详情页，其他分类由调用方回退到游戏列表。
     /// </summary>
     public static bool TryNavigateToCategoryDetail(
         INavigationService navigationService,
@@ -141,6 +145,8 @@ public class NavigationHelper
         {
             if (categoryService.IsInCategoryGroup(category, CategoryGroupType.Staff))
                 resolvedType = CategoryGroupType.Staff;
+            else if (categoryService.IsInCategoryGroup(category, CategoryGroupType.Seiyu))
+                resolvedType = CategoryGroupType.Seiyu;
             else if (categoryService.IsInCategoryGroup(category, CategoryGroupType.Developer))
                 resolvedType = CategoryGroupType.Developer;
         }
@@ -148,7 +154,8 @@ public class NavigationHelper
         if (resolvedType is null && staffService?.GetStaff(category.Id) is not null)
             resolvedType = CategoryGroupType.Staff;
 
-        if (resolvedType == CategoryGroupType.Staff && staffService?.GetStaff(category.Id) is { } staff)
+        if ((resolvedType == CategoryGroupType.Staff || resolvedType == CategoryGroupType.Seiyu) &&
+            staffService?.GetStaff(category.Id) is { } staff)
         {
             NavigateToStaffPage(navigationService, new StaffPageNavParameter { Staff = staff });
             return true;

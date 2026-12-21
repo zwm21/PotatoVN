@@ -113,6 +113,39 @@ public class CategoryViewModelTest
     }
 
     [Test]
+    public void SelectedCategoryGroup_SeiyuIsReadOnlyStaffLikeGroup()
+    {
+        CategoryGroup seiyuGroup = new("声优", CategoryGroupType.Seiyu);
+
+        _viewModel.SelectedCategoryGroup = seiyuGroup;
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(_viewModel.IsStaffGroup, Is.True);
+            Assert.That(_viewModel.CanViewRelatedGames, Is.True);
+            Assert.That(_viewModel.CanAddCategory, Is.False);
+            Assert.That(_viewModel.CanCombineCategory, Is.False);
+            Assert.That(_viewModel.CanDeleteCategory, Is.False);
+            Assert.That(_viewModel.CanEditCategory, Is.False);
+        });
+    }
+
+    [Test]
+    public void ViewRelatedGames_SeiyuCreatesStaffFilter()
+    {
+        CategoryGroup seiyuGroup = new("声优", CategoryGroupType.Seiyu);
+        _viewModel.SelectedCategoryGroup = seiyuGroup;
+        Staff staff = new() { JapaneseName = "声优" };
+        Category category = new("声优") { Id = staff.Id };
+        _staffService.Setup(x => x.GetStaff(staff.Id)).Returns(staff);
+
+        _viewModel.ViewRelatedGamesCommand.Execute(category);
+
+        _filterService.Verify(x => x.AddFilter(It.Is<StaffFilter>(filter => ReferenceEquals(filter.Staff, staff))),
+            Times.Once);
+    }
+
+    [Test]
     public async Task SelectedCategoryGroup_SwitchingTracksHistoryAndTryGoBackRestoresOrder()
     {
         CategoryGroup statusGroup = new("状态", CategoryGroupType.Status);

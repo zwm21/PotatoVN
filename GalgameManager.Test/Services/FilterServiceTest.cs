@@ -193,6 +193,7 @@ public class FilterServiceTest : ServiceTestBase
             Id = CategoryDerivationHelper.GetPlayTimeBucketCategoryId(PlayTimeBucket.From2To10Hours)
         };
         Category virtualStaff = new("画师甲") { Id = staff.Id };
+        Category virtualSeiyu = new("声优甲") { Id = staff.Id };
         Category custom2024 = new("2024");
 
         Mock<ICategoryService> categoryService = new();
@@ -202,6 +203,7 @@ public class FilterServiceTest : ServiceTestBase
         categoryService.Setup(x => x.IsInCategoryGroup(virtualYear, CategoryGroupType.ReleaseYear)).Returns(true);
         categoryService.Setup(x => x.IsInCategoryGroup(virtualPlayTime, CategoryGroupType.PlayTime)).Returns(true);
         categoryService.Setup(x => x.IsInCategoryGroup(virtualStaff, CategoryGroupType.Staff)).Returns(true);
+        categoryService.Setup(x => x.IsInCategoryGroup(virtualSeiyu, CategoryGroupType.Seiyu)).Returns(true);
 
         Mock<IStaffService> staffService = new();
         staffService.Setup(x => x.GetStaff(staff.Id)).Returns(staff);
@@ -214,6 +216,8 @@ public class FilterServiceTest : ServiceTestBase
             virtualPlayTime, null, categoryService.Object, staffService.Object);
         FilterBase staffFilter = NavigationHelper.CreateCategoryNavigationFilter(
             virtualStaff, null, categoryService.Object, staffService.Object);
+        FilterBase seiyuFilter = NavigationHelper.CreateCategoryNavigationFilter(
+            virtualSeiyu, null, categoryService.Object, staffService.Object);
         FilterBase customFilter = NavigationHelper.CreateCategoryNavigationFilter(
             custom2024, null, categoryService.Object, staffService.Object);
 
@@ -227,9 +231,47 @@ public class FilterServiceTest : ServiceTestBase
             Assert.That(((PlayTimeFilter)playTimeFilter).Bucket, Is.EqualTo(PlayTimeBucket.From2To10Hours));
             Assert.That(staffFilter, Is.TypeOf<StaffFilter>());
             Assert.That(((StaffFilter)staffFilter).Staff.Id, Is.EqualTo(staff.Id));
+            Assert.That(seiyuFilter, Is.TypeOf<StaffFilter>());
+            Assert.That(((StaffFilter)seiyuFilter).Staff.Id, Is.EqualTo(staff.Id));
             Assert.That(customFilter, Is.TypeOf<CategoryFilter>());
             Assert.That(((CategoryFilter)customFilter).Category, Is.SameAs(custom2024));
         });
+    }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public async Task SearchFilters_StaffAndSeiyuGroups_DeduplicatesSameStaff(bool includeStaffGroup)
+    {
+        Galgame game = new("游戏");
+        Staff staff = new() { JapaneseName = "声优甲" };
+        staff.AddGame(game, [Career.Seiyu]);
+        List<CategoryGroup> groups = [];
+        if (includeStaffGroup)
+        {
+            groups.Add(new CategoryGroup("制作人员", CategoryGroupType.Staff)
+            {
+                Categories = [new Category("声优甲") { Id = staff.Id }],
+            });
+        }
+        groups.Add(new CategoryGroup("声优", CategoryGroupType.Seiyu)
+        {
+            Categories = [new Category("声优甲") { Id = staff.Id }],
+        });
+
+        Mock<IStaffService> staffService = new();
+        staffService.Setup(x => x.GetStaff(staff.Id)).Returns(staff);
+        Mock<ICategoryService> categoryService = new();
+        categoryService.Setup(x => x.GetCategoryGroupsAsync())
+            .ReturnsAsync(new ObservableCollection<CategoryGroup>(groups));
+        Mock<IGalgameSourceCollectionService> sourceService = new();
+        GalgameCollectionService.SetupGet(x => x.Galgames).Returns([game]);
+        FilterService service = CreateFilterService(staffService.Object, categoryService.Object, sourceService.Object);
+        await service.InitAsync();
+
+        List<FilterBase> results = await service.SearchFilters("声优甲");
+
+        Assert.That(results.OfType<StaffFilter>().Select(filter => filter.Staff.Id),
+            Is.EqualTo(new[] { staff.Id }));
     }
 
     private FilterService CreateFilterService(

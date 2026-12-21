@@ -16,6 +16,7 @@ public static class CategoryDerivationHelper
     public static readonly Guid TagGroupId = new("10000000-0000-0000-0000-000000000002");
     public static readonly Guid PlayTimeGroupId = new("10000000-0000-0000-0000-000000000003");
     public static readonly Guid StaffGroupId = new("10000000-0000-0000-0000-000000000004");
+    public static readonly Guid SeiyuGroupId = new("10000000-0000-0000-0000-000000000005");
 
     public static readonly Guid UnknownYearCategoryId = CreateDeterministicGuid("ReleaseYear:Unknown");
 
@@ -23,13 +24,15 @@ public static class CategoryDerivationHelper
         type is CategoryGroupType.ReleaseYear
             or CategoryGroupType.Tag
             or CategoryGroupType.PlayTime
-            or CategoryGroupType.Staff;
+            or CategoryGroupType.Staff
+            or CategoryGroupType.Seiyu;
 
     public static bool IsVirtualGroupId(Guid id) =>
         id == ReleaseYearGroupId
         || id == TagGroupId
         || id == PlayTimeGroupId
-        || id == StaffGroupId;
+        || id == StaffGroupId
+        || id == SeiyuGroupId;
 
     public static int? TryGetReleaseYear(Galgame? game) =>
         game is null ? null : TryGetReleaseYear(game.ReleaseDate.Value);
@@ -170,6 +173,7 @@ public static class CategoryDerivationHelper
 
             case CategoryGroupType.Tag:
             case CategoryGroupType.Staff:
+            case CategoryGroupType.Seiyu:
                 list.Sort((a, b) =>
                 {
                     var cmp = b.GalgamesX.Count.CompareTo(a.GalgamesX.Count);

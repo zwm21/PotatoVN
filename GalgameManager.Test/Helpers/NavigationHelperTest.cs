@@ -2,8 +2,10 @@ using GalgameManager.Contracts.Services;
 using GalgameManager.Enums;
 using GalgameManager.Helpers;
 using GalgameManager.Models;
+using GalgameManager.Models.Filters;
 using GalgameManager.ViewModels;
 using GalgameManager.WinApp.Base.Contracts.NavigationApi.NavigateParameters;
+using GalgameManager.WinApp.Base.Models.Filters;
 using Moq;
 
 namespace GalgameManager.Test.Helpers;
@@ -11,8 +13,9 @@ namespace GalgameManager.Test.Helpers;
 [TestFixture]
 public class NavigationHelperTest
 {
-    [Test]
-    public void TryNavigateToCategoryDetail_StaffNavigatesToStaffPage()
+    [TestCase(CategoryGroupType.Staff)]
+    [TestCase(CategoryGroupType.Seiyu)]
+    public void TryNavigateToCategoryDetail_StaffAndSeiyuNavigateToStaffPage(CategoryGroupType groupType)
     {
         Staff staff = new() { JapaneseName = "画师" };
         Category category = new("画师") { Id = staff.Id };
@@ -21,7 +24,7 @@ public class NavigationHelperTest
         Mock<INavigationService> navigationService = new();
 
         bool navigated = NavigationHelper.TryNavigateToCategoryDetail(
-            navigationService.Object, category, CategoryGroupType.Staff, null, staffService.Object);
+            navigationService.Object, category, groupType, null, staffService.Object);
 
         Assert.Multiple(() =>
         {
@@ -98,5 +101,41 @@ public class NavigationHelperTest
             navigationService.Object, category, CategoryGroupType.Custom, null, null);
 
         Assert.That(navigated, Is.False);
+    }
+
+    [Test]
+    public void TryNavigateToCategoryDetail_InfersSeiyuGroupAndNavigatesToStaffPage()
+    {
+        Staff staff = new() { JapaneseName = "声优" };
+        Category category = new("声优") { Id = staff.Id };
+        Mock<IStaffService> staffService = new();
+        staffService.Setup(x => x.GetStaff(staff.Id)).Returns(staff);
+        Mock<ICategoryService> categoryService = new();
+        categoryService.Setup(x => x.IsInCategoryGroup(category, CategoryGroupType.Seiyu)).Returns(true);
+        Mock<INavigationService> navigationService = new();
+
+        bool navigated = NavigationHelper.TryNavigateToCategoryDetail(
+            navigationService.Object, category, null, categoryService.Object, staffService.Object);
+
+        Assert.That(navigated, Is.True);
+        navigationService.Verify(x => x.NavigateTo(
+            typeof(StaffViewModel).FullName!,
+            It.Is<StaffPageNavParameter>(parameter => ReferenceEquals(parameter.Staff, staff)),
+            false, ""), Times.Once);
+    }
+
+    [Test]
+    public void CreateCategoryNavigationFilter_SeiyuReturnsStaffFilter()
+    {
+        Staff staff = new() { JapaneseName = "声优" };
+        Category category = new("声优") { Id = staff.Id };
+        Mock<IStaffService> staffService = new();
+        staffService.Setup(x => x.GetStaff(staff.Id)).Returns(staff);
+
+        FilterBase filter = NavigationHelper.CreateCategoryNavigationFilter(
+            category, CategoryGroupType.Seiyu, null, staffService.Object);
+
+        Assert.That(filter, Is.TypeOf<StaffFilter>());
+        Assert.That(((StaffFilter)filter).Staff, Is.SameAs(staff));
     }
 }
