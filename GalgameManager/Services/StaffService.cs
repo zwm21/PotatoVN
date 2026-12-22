@@ -31,6 +31,7 @@ public class StaffService : IStaffService
     private readonly IInfoService _infoService;
     private readonly ConcurrentDictionary<Guid, Staff> _staffs = new();
     private readonly ConcurrentDictionary<Guid, byte> _staffsWithoutImages = new();
+    private readonly StaffIndex _staffIndex;
 
     public StaffService(IGalgameCollectionService galgameService, IBgTaskService bgTaskService,
         ILocalSettingsService settingsService, IInfoService infoService)
@@ -39,6 +40,7 @@ public class StaffService : IStaffService
         _galgameService = galgameService;
         _bgTaskService = bgTaskService;
         _infoService = infoService;
+        _staffIndex = new StaffIndex(_staffs);
 
         galgameService.GalgameMutated += OnGalgameMutated;
         galgameService.GalgameDeletedEvent += OnGalgameDeletedEvent;
@@ -56,7 +58,6 @@ public class StaffService : IStaffService
             foreach (Staff staff in _dbSet.FindAll())
             {
                 ManagedPathHelper.HydrateStaff(staff, AppStoragePaths.LocalDataPath);
-                _staffs[staff.Id] = staff;
                 List<StaffGame> toRemove = [];
                 var containNullGame = false;
                 foreach (StaffGame game in staff.Games)
@@ -82,33 +83,18 @@ public class StaffService : IStaffService
                         $"Found null game in staff {staff.Name}({staff.Id}), it has been removed.");
                 }
                 if (containNullGame || toRemove.Count > 0) Save(staff, false);
+                _staffIndex.AddOrUpdate(staff);
             }
         });
     }
 
     public Staff? GetStaff(Guid? id) => id is null ? null : _staffs.GetValueOrDefault(id.Value);
 
-    public Staff? GetStaff(StaffIdentifier identifier)
-    {
-        Staff? result = null;
-        var maxScore = 0;
-        foreach (Staff staff in _staffs.Values)
-        {
-            if (identifier.Match(staff) <= maxScore) continue;
-            result = staff;
-            maxScore = identifier.Match(staff);
-        }
-        return result;
-    }
+    public Staff? GetStaff(StaffIdentifier identifier) => _staffIndex.GetBestMatch(identifier);
 
-    public List<Staff> GetStaffs(Galgame game)
-    {
-        List<Staff> result = [];
-        result.AddRange(_staffs.Values.Where(staff => staff.Games.Any(x => x.Game.Uuid == game.Uuid)));
-        return result;
-    }
+    public List<Staff> GetStaffs(Galgame game) => _staffIndex.GetByGame(game.Uuid);
 
-    public List<Staff> GetStaffs() => _staffs.Values.ToList();
+    public List<Staff> GetStaffs() => _staffIndex.GetAll();
 
     public async Task<Staff> ParseStaffAsync(Staff staff, RssType rss)
     {
@@ -230,14 +216,14 @@ public class StaffService : IStaffService
 
     public void Save(Staff staff, bool sync = true)
     {
-        _staffs[staff.Id] = staff;
+        _staffIndex.AddOrUpdate(staff);
         _rawDbSet.Upsert(ManagedPathHelper.ToStorageDocument(staff, AppStoragePaths.LocalDataPath));
         if (sync) OnStaffSaved?.Invoke(staff);
     }
 
     public void Delete(Staff staff, bool sync = true)
     {
-        _staffs.TryRemove(staff.Id, out _);
+        _staffIndex.Remove(staff.Id);
         _dbSet.Delete(staff.Id);
         if (sync) OnStaffDeleted?.Invoke(staff);
     }
@@ -291,25 +277,7 @@ public class StaffService : IStaffService
             }
             if (phraser is null) return;
             List<StaffRelation> tmpStaffs = await phraser.GetStaffsAsync(galgame);
-            {
-                // 一个人可能身兼多职，需要合并
-                List<StaffRelation> tmpToRemove = [];
-                foreach (StaffRelation staff in tmpStaffs)
-                {
-                    if(tmpToRemove.Contains(staff)) continue;
-                    foreach (StaffRelation staff2 in tmpStaffs)
-                    {
-                        if (staff == staff2 || staff.GetIdentifier().Match(staff2) == 0) continue;
-                        foreach(Career c in staff2.Career.Where(c => !staff.Career.Contains(c)))
-                            staff.Career.Add(c);
-                        foreach (Career c in staff2.Relation.Where(c => !staff.Relation.Contains(c)))
-                            staff.Relation.Add(c);
-                        tmpToRemove.Add(staff2);
-                    }
-                }
-                foreach (StaffRelation staff in tmpToRemove)
-                    tmpStaffs.Remove(staff);
-            }
+            MergeStaffRelations(tmpStaffs);
             List<Staff> toFetch = [];
             foreach (StaffRelation staff in tmpStaffs)
             {
@@ -330,8 +298,7 @@ public class StaffService : IStaffService
                 Save(tmp);
             }
             // 去掉不在搜刮到的人员列表里的但曾经记录是该游戏staff的人员
-            List<Staff> toRemove = _staffs.Values
-                .Where(x => x.Games.Any(g => g.Game.Uuid == galgame.Uuid))
+            List<Staff> toRemove = GetStaffs(galgame)
                 .Where(x => tmpStaffs.All(y => y.GetIdentifier().Match(x) == 0))
                 .ToList();
             foreach (Staff staff in toRemove)
@@ -368,11 +335,79 @@ public class StaffService : IStaffService
         }
     }
 
+    internal static void MergeStaffRelations(List<StaffRelation> staffs)
+    {
+        if (staffs.Count < 2) return;
+        Dictionary<string, List<int>> japaneseNameIndex = new(StringComparer.Ordinal);
+        Dictionary<string, List<int>> englishNameIndex = new(StringComparer.Ordinal);
+        Dictionary<string, List<int>> chineseNameIndex = new(StringComparer.Ordinal);
+        Dictionary<string, List<int>>[] idIndexes =
+            new Dictionary<string, List<int>>[Galgame.PhraserNumber];
+        for (var i = 0; i < idIndexes.Length; i++)
+            idIndexes[i] = new Dictionary<string, List<int>>(StringComparer.Ordinal);
+
+        for (var i = 0; i < staffs.Count; i++)
+        {
+            StaffRelation staff = staffs[i];
+            AddToIndex(japaneseNameIndex, staff.JapaneseName, i);
+            AddToIndex(englishNameIndex, staff.EnglishName, i);
+            AddToIndex(chineseNameIndex, staff.ChineseName, i);
+            for (var idIndex = 0; idIndex < Math.Min(staff.Ids.Length, idIndexes.Length); idIndex++)
+                AddToIndex(idIndexes[idIndex], staff.Ids[idIndex], i);
+        }
+
+        HashSet<StaffRelation> removed = new(ReferenceEqualityComparer.Instance);
+        List<StaffRelation> toRemove = [];
+        HashSet<int> candidateIndexes = [];
+        for (var i = 0; i < staffs.Count; i++)
+        {
+            StaffRelation staff = staffs[i];
+            if (removed.Contains(staff)) continue;
+            candidateIndexes.Clear();
+            AddCandidates(japaneseNameIndex, staff.JapaneseName);
+            AddCandidates(englishNameIndex, staff.EnglishName);
+            AddCandidates(chineseNameIndex, staff.ChineseName);
+            for (var idIndex = 0; idIndex < Math.Min(staff.Ids.Length, idIndexes.Length); idIndex++)
+                AddCandidates(idIndexes[idIndex], staff.Ids[idIndex]);
+            if (candidateIndexes.Count == 0) continue;
+
+            List<int> orderedCandidates = new(candidateIndexes);
+            orderedCandidates.Sort();
+            foreach (int candidateIndex in orderedCandidates)
+            {
+                StaffRelation staff2 = staffs[candidateIndex];
+                if (ReferenceEquals(staff, staff2)) continue;
+                foreach (Career career in staff2.Career.Where(c => !staff.Career.Contains(c)))
+                    staff.Career.Add(career);
+                foreach (Career career in staff2.Relation.Where(c => !staff.Relation.Contains(c)))
+                    staff.Relation.Add(career);
+                if (removed.Add(staff2)) toRemove.Add(staff2);
+            }
+        }
+        foreach (StaffRelation staff in toRemove)
+            staffs.Remove(staff);
+
+        void AddCandidates(Dictionary<string, List<int>> fieldIndex, string? value)
+        {
+            if (value is null || !fieldIndex.TryGetValue(value, out List<int>? indexes)) return;
+            foreach (int candidate in indexes)
+                candidateIndexes.Add(candidate);
+        }
+    }
+
+    private static void AddToIndex(Dictionary<string, List<int>> index, string? key, int staffIndex)
+    {
+        if (key is null) return;
+        if (!index.TryGetValue(key, out List<int>? indexes))
+            index[key] = indexes = [];
+        indexes.Add(staffIndex);
+    }
+
     private void OnGalgameDeletedEvent(Galgame galgame)
     {
         try
         {
-            foreach (Staff staff in _staffs.Values.Where(x => x.Games.Any(g => g.Game.Uuid == galgame.Uuid)))
+            foreach (Staff staff in GetStaffs(galgame))
             {
                 UiThreadInvokeHelper.Invoke(() =>
                 {
