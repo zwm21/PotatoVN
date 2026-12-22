@@ -180,6 +180,26 @@ public class CategoryDerivationHelperTest
     }
 
     [Test]
+    public void SelectRepresentativeImage_UsesRatingThenNameAndKeepsFirstOnFullTie()
+    {
+        DateTime lastPlayed = new(2025, 1, 1);
+        Galgame lowerRated = new("A") { ImagePath = "lower", Rating = 4, LastPlayTime = lastPlayed };
+        Galgame higherRated = new("Z") { ImagePath = "higher", Rating = 5, LastPlayTime = lastPlayed };
+        Galgame nameFirst = new("A") { ImagePath = "name-first", Rating = 5, LastPlayTime = lastPlayed };
+        Galgame fullTie = new("A") { ImagePath = "full-tie", Rating = 5, LastPlayTime = lastPlayed };
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(CategoryDerivationHelper.SelectRepresentativeImage([lowerRated, higherRated]),
+                Is.EqualTo("higher"));
+            Assert.That(CategoryDerivationHelper.SelectRepresentativeImage([higherRated, nameFirst]),
+                Is.EqualTo("name-first"));
+            Assert.That(CategoryDerivationHelper.SelectRepresentativeImage([nameFirst, fullTie]),
+                Is.EqualTo("name-first"));
+        });
+    }
+
+    [Test]
     public void ResolveDisplayImagePath_UsesCustomImageOrRepresentativeFallbackWithoutMutatingCategory()
     {
         Category custom = new("自定义图片") { ImagePath = @"C:\images\custom.png" };

@@ -5,6 +5,7 @@ using GalgameManager.Enums;
 using GalgameManager.Helpers;
 using GalgameManager.Models;
 using GalgameManager.Services;
+using GalgameManager.ViewModels;
 using LiteDB;
 using Moq;
 
@@ -695,6 +696,181 @@ public class CategoryServiceTest : ServiceTestBase
             Assert.That(Database.GetCollection<CategoryGroup>("category_group").FindAll().Count(), Is.EqualTo(3));
             Assert.That(Database.GetCollection<Category>("category").FindAll().Count(), Is.EqualTo(6));
         });
+    }
+
+    [Test]
+    public async Task GetCategoryGroupsAsync_Clean_DoesNotRefreshVirtualGroups()
+    {
+        Galgame game = new("Game");
+        Staff staff = new() { JapaneseName = "画师" };
+        staff.AddGame(game, [Career.Painter]);
+        ObservableCollection<Galgame> games = [game];
+        GalgameCollectionService.SetupGet(x => x.Galgames).Returns(games);
+        Mock<IStaffService> staffService = new();
+        var staffReads = 0;
+        staffService.Setup(x => x.GetStaffs()).Returns(() =>
+        {
+            staffReads++;
+            return new List<Staff> { staff };
+        });
+        CategoryService service = CreateService(staffService: staffService.Object);
+
+        await service.GetCategoryGroupsAsync();
+        int readsAfterInit = staffReads;
+        await service.GetCategoryGroupsAsync();
+
+        Assert.That(staffReads, Is.EqualTo(readsAfterInit));
+    }
+
+    [Test]
+    public async Task CategoryIndexes_PreservePriorityFirstHitAndObserveGroupAndNameChanges()
+    {
+        Galgame game = new("Game") { Tags = new ObservableCollection<string> { "virtual" } };
+        GalgameCollectionService.SetupGet(x => x.Galgames).Returns([game]);
+        CategoryService service = CreateService();
+        await service.GetCategoryGroupsAsync();
+        Guid virtualId = CategoryDerivationHelper.GetTagCategoryId("virtual");
+        Category virtualCategory = service.GetCategory(virtualId)!;
+
+        CategoryGroup first = service.AddCategoryGroup("第一组");
+        CategoryGroup second = service.AddCategoryGroup("第二组");
+        Guid duplicateId = Guid.NewGuid();
+        Category firstCategory = new("同名") { Id = duplicateId };
+        Category secondCategory = new("同名") { Id = duplicateId };
+        service.AddCategoryToGroup(first, firstCategory);
+        service.AddCategoryToGroup(second, secondCategory);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(service.GetCategory(duplicateId), Is.SameAs(firstCategory));
+            Assert.That(service.GetCategory("同名"), Is.SameAs(firstCategory));
+            Assert.That(service.IsVirtualCategory(new Category("副本") { Id = virtualId }), Is.False);
+        });
+
+        firstCategory.Name = "新名字";
+        Assert.Multiple(() =>
+        {
+            Assert.That(service.GetCategory("新名字"), Is.SameAs(firstCategory));
+            Assert.That(service.GetCategory("同名"), Is.SameAs(secondCategory));
+        });
+
+        Category leaked = new("历史副本") { Id = virtualId };
+        first.Categories.Add(leaked);
+        Assert.That(service.GetCategory(virtualId), Is.SameAs(virtualCategory));
+        first.Categories.Remove(leaked);
+        Assert.That(service.GetCategory(virtualId), Is.SameAs(virtualCategory));
+
+        Guid directId = Guid.NewGuid();
+        Category direct = new("直接修改") { Id = directId };
+        first.Categories.Add(direct);
+        Assert.That(service.GetCategory(directId), Is.SameAs(direct));
+        first.Categories.Remove(direct);
+        Assert.That(service.GetCategory(directId), Is.Null);
+    }
+
+    [Test]
+    public async Task VirtualGroups_GamePresentationPropertyChanges_InvalidateRepresentativeImage()
+    {
+        DateTime lastPlayed = new(2025, 1, 1);
+        Galgame gameA = new("A")
+        {
+            ImagePath = "image-a",
+            Rating = 5,
+            LastPlayTime = lastPlayed,
+            Tags = new ObservableCollection<string> { "tag" },
+        };
+        Galgame gameB = new("B")
+        {
+            ImagePath = "image-b",
+            Rating = 5,
+            LastPlayTime = lastPlayed,
+            Tags = new ObservableCollection<string> { "tag" },
+        };
+        GalgameCollectionService.SetupGet(x => x.Galgames).Returns([gameA, gameB]);
+        CategoryService service = CreateService();
+        await service.GetCategoryGroupsAsync();
+        Guid tagId = CategoryDerivationHelper.GetTagCategoryId("tag");
+
+        Category tag = service.TagGroup.Categories.Single(category => category.Id == tagId);
+        Assert.That(tag.ImagePath, Is.EqualTo("image-a"));
+
+        gameA.Name.Value = "Z";
+        await service.GetCategoryGroupsAsync();
+        Assert.That(service.GetCategory(tagId)!.ImagePath, Is.EqualTo("image-b"));
+
+        gameB.Rating.Value = 4;
+        await service.GetCategoryGroupsAsync();
+        Assert.That(service.GetCategory(tagId)!.ImagePath, Is.EqualTo("image-a"));
+
+        gameA.ImagePath.Value = string.Empty;
+        await service.GetCategoryGroupsAsync();
+        Assert.That(service.GetCategory(tagId)!.ImagePath, Is.EqualTo("image-b"));
+
+        gameA.Tags.Value!.Add("new-tag");
+        await service.GetCategoryGroupsAsync();
+        Assert.That(service.GetCategory(CategoryDerivationHelper.GetTagCategoryId("new-tag"))!.GalgamesX,
+            Does.Contain(gameA));
+        gameA.Tags.Value!.Remove("new-tag");
+        await service.GetCategoryGroupsAsync();
+        Assert.That(service.GetCategory(CategoryDerivationHelper.GetTagCategoryId("new-tag")), Is.Null);
+    }
+
+    [Test]
+    public async Task VirtualGroups_BatchReorder_RebindsGamePropertySubscriptions()
+    {
+        Galgame gameA = new("A")
+        {
+            ImagePath = "image-a",
+            Tags = new ObservableCollection<string> { "tag" },
+        };
+        Galgame gameB = new("B")
+        {
+            ImagePath = "image-b",
+            Tags = new ObservableCollection<string> { "tag" },
+        };
+        BatchObservableCollection<Galgame> games = [gameA, gameB];
+        GalgameCollectionService.SetupGet(x => x.Galgames).Returns(games);
+        CategoryService service = CreateService();
+        await service.GetCategoryGroupsAsync();
+        Guid tagId = CategoryDerivationHelper.GetTagCategoryId("tag");
+        Assert.That(service.GetCategory(tagId)!.ImagePath, Is.EqualTo("image-a"));
+
+        HomeViewModel.ReorderCollection(games, [gameB, gameA]);
+        gameA.ImagePath.Value = string.Empty;
+        await service.GetCategoryGroupsAsync();
+
+        Assert.That(service.GetCategory(tagId)!.ImagePath, Is.EqualTo("image-b"));
+    }
+
+    [Test]
+    public async Task StaffGroup_DirectStaffMutations_InvalidateVirtualGroups()
+    {
+        Galgame game1 = new("Game1");
+        Galgame game2 = new("Game2");
+        Staff staff = new() { JapaneseName = "画师", ImagePath = "staff-image" };
+        staff.AddGame(game1, [Career.Painter]);
+        Mock<IStaffService> staffService = new();
+        staffService.Setup(x => x.GetStaffs()).Returns(() => new List<Staff> { staff });
+        CategoryService service = CreateService(staffService: staffService.Object);
+        await service.GetCategoryGroupsAsync();
+        Category category = service.StaffGroup.Categories.Single();
+
+        staff.JapaneseName = "新画师";
+        await service.GetCategoryGroupsAsync();
+        Assert.That(service.StaffGroup.Categories.Single(), Is.SameAs(category));
+        Assert.That(category.Name, Is.EqualTo("新画师"));
+
+        staff.ImagePath = "new-staff-image";
+        await service.GetCategoryGroupsAsync();
+        Assert.That(category.ImagePath, Is.EqualTo("new-staff-image"));
+
+        staff.Games.Add(new StaffGame { Game = game2, Relation = [Career.Painter] });
+        await service.GetCategoryGroupsAsync();
+        Assert.That(category.GalgamesX, Is.EquivalentTo(new[] { game1, game2 }));
+
+        staff.Games.RemoveAt(0);
+        await service.GetCategoryGroupsAsync();
+        Assert.That(category.GalgamesX, Is.EquivalentTo(new[] { game2 }));
     }
 
     [Test]

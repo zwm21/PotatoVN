@@ -8,6 +8,7 @@ using GalgameManager.Models;
 using GalgameManager.Models.BgTasks;
 using GalgameManager.Models.Sources;
 using GalgameManager.Services;
+using GalgameManager.ViewModels;
 using GalgameManager.WinApp.Base.Contracts;
 using LiteDB;
 using Microsoft.UI.Xaml.Controls;
@@ -533,6 +534,59 @@ public class GalgameCollectionServiceTest : ServiceTestBase
             Assert.That(service.GetGalgameFromUuid(Guid.NewGuid()), Is.Null);
             Assert.That(service.GetGalgameFromUuid(null), Is.Null);
         });
+    }
+
+    [Test]
+    public async Task GetGalgameFromUuid_DuplicateKeepsFirstAndPromotesNextAfterRemoval()
+    {
+        GalgameCollectionService service = await CreateInitializedServiceAsync();
+        Galgame first = CreateGame("第一个");
+        Galgame second = CreateGame("第二个");
+        second.Uuid = first.Uuid;
+        await service.AddVirtualGalgameAsync(first);
+        await service.AddVirtualGalgameAsync(second);
+
+        Assert.That(service.GetGalgameFromUuid(first.Uuid), Is.SameAs(first));
+
+        await service.RemoveGalgame(first);
+        Assert.That(service.GetGalgameFromUuid(first.Uuid), Is.SameAs(second));
+
+        await service.RemoveGalgame(second);
+        Assert.That(service.GetGalgameFromUuid(first.Uuid), Is.Null);
+    }
+
+    [Test]
+    public async Task GetGalgameFromUuid_DuplicateOrderTracksBatchReorder()
+    {
+        GalgameCollectionService service = await CreateInitializedServiceAsync();
+        Galgame first = CreateGame("第一个");
+        Galgame second = CreateGame("第二个");
+        second.Uuid = first.Uuid;
+        await service.AddVirtualGalgameAsync(first);
+        await service.AddVirtualGalgameAsync(second);
+
+        HomeViewModel.ReorderCollection(service.Galgames, [second, first]);
+        Assert.That(service.GetGalgameFromUuid(first.Uuid), Is.SameAs(second));
+
+        HomeViewModel.ReorderCollection(service.Galgames, [first, second]);
+        Assert.That(service.GetGalgameFromUuid(first.Uuid), Is.SameAs(first));
+    }
+
+    [Test]
+    public async Task InitAsync_RebuildsUuidIndexFromDatabase()
+    {
+        await Settings.SaveSettingAsync(KeyValues.DataStatus, new LocalSettingStatus { GameLiteDbUpgrade = true }, true);
+        await Settings.SaveSettingAsync(KeyValues.IdFromMixedUpgraded, true);
+        await Settings.SaveSettingAsync(KeyValues.SavePathUpgraded, true);
+        Galgame stored = CreateGame("数据库游戏");
+        DbSet.Upsert(stored);
+        GalgameCollectionService service = CreateService();
+
+        await service.InitAsync();
+
+        Galgame? loaded = service.GetGalgameFromUuid(stored.Uuid);
+        Assert.That(loaded, Is.Not.Null);
+        Assert.That(loaded!.Name.Value, Is.EqualTo("数据库游戏"));
     }
 
     // 验证按信息源Id查询：只匹配对应RssType槽位的Id，其他槽位同名字段不影响结果

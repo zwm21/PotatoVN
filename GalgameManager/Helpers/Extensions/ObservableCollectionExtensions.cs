@@ -1,4 +1,6 @@
 ﻿using System.Collections.ObjectModel;
+using System.Collections.Specialized;
+using System.ComponentModel;
 
 namespace GalgameManager.Helpers;
 
@@ -47,5 +49,40 @@ public static class ObservableCollectionExtensions
                 collection.Move(collection.IndexOf(list[i]), i);
         }
         return collection;
+    }
+}
+
+internal sealed class BatchObservableCollection<T> : ObservableCollection<T>
+{
+    public BatchObservableCollection()
+    {
+    }
+
+    public BatchObservableCollection(IEnumerable<T> collection) : base(collection)
+    {
+    }
+
+    public void ReplaceAll(IReadOnlyList<T> items)
+    {
+        if (Items.Count == items.Count)
+        {
+            var unchanged = true;
+            for (var i = 0; i < items.Count; i++)
+            {
+                if (!EqualityComparer<T>.Default.Equals(Items[i], items[i]))
+                {
+                    unchanged = false;
+                    break;
+                }
+            }
+            if (unchanged) return;
+        }
+
+        Items.Clear();
+        foreach (T item in items)
+            Items.Add(item);
+        OnPropertyChanged(new PropertyChangedEventArgs(nameof(Count)));
+        OnPropertyChanged(new PropertyChangedEventArgs("Item[]"));
+        OnCollectionChanged(new NotifyCollectionChangedEventArgs(NotifyCollectionChangedAction.Reset));
     }
 }

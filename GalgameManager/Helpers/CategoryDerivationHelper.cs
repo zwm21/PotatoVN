@@ -86,12 +86,29 @@ public static class CategoryDerivationHelper
 
     public static string SelectRepresentativeImage(IEnumerable<Galgame> games)
     {
-        Galgame? best = games
-            .Where(g => !string.IsNullOrEmpty(g.ImagePath.Value) && g.ImagePath.Value != Galgame.DefaultImagePath)
-            .OrderByDescending(g => g.LastPlayTime)
-            .ThenByDescending(g => g.Rating.Value)
-            .ThenBy(g => g.Name.Value, StringComparer.CurrentCultureIgnoreCase)
-            .FirstOrDefault();
+        Galgame? best = null;
+        foreach (Galgame game in games)
+        {
+            if (string.IsNullOrEmpty(game.ImagePath.Value) || game.ImagePath.Value == Galgame.DefaultImagePath)
+                continue;
+            if (best is null)
+            {
+                best = game;
+                continue;
+            }
+
+            int comparison = game.LastPlayTime.CompareTo(best.LastPlayTime);
+            if (comparison < 0) continue;
+            if (comparison == 0)
+            {
+                comparison = game.Rating.Value.CompareTo(best.Rating.Value);
+                if (comparison < 0) continue;
+                if (comparison == 0 &&
+                    StringComparer.CurrentCultureIgnoreCase.Compare(game.Name.Value, best.Name.Value) >= 0)
+                    continue;
+            }
+            best = game;
+        }
         return best?.ImagePath.Value ?? string.Empty;
     }
 

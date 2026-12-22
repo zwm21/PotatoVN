@@ -902,8 +902,6 @@ public partial class HomeViewModel : ObservableObject, INavigationAware
 
     private void ApplyCustomOrder(List<string> customOrder)
     {
-        Source.SortDescriptions.Clear();
-        Source.RefreshSorting();
         var indexMap = customOrder
             .Select((id, index) => (id, index))
             .ToDictionary(x => x.id, x => x.index);
@@ -927,9 +925,16 @@ public partial class HomeViewModel : ObservableObject, INavigationAware
     /// <summary>
     /// 把底层集合原地重排为 <paramref name="target"/> 指定的顺序。
     /// </summary>
-    private void ReorderCollectionTo(List<Galgame> target)
+    private void ReorderCollectionTo(List<Galgame> target) =>
+        ReorderCollection(_galgameService.Galgames, target);
+
+    internal static void ReorderCollection(ObservableCollection<Galgame> collection, List<Galgame> target)
     {
-        ObservableCollection<Galgame> collection = _galgameService.Galgames;
+        if (collection is BatchObservableCollection<Galgame> batch && IsPermutation(collection, target))
+        {
+            batch.ReplaceAll(target);
+            return;
+        }
         for (var i = 0; i < target.Count && i < collection.Count; i++)
         {
             var oldIndex = collection.IndexOf(target[i]);
@@ -938,56 +943,68 @@ public partial class HomeViewModel : ObservableObject, INavigationAware
         }
     }
 
+    private static bool IsPermutation(ObservableCollection<Galgame> collection, List<Galgame> target)
+    {
+        if (collection.Count != target.Count) return false;
+        HashSet<Galgame> remaining = new(EqualityComparer<Galgame>.Default);
+        foreach (Galgame game in target)
+            if (game is null || !remaining.Add(game)) return false;
+        foreach (Galgame game in collection)
+            if (game is null || !remaining.Remove(game)) return false;
+        return remaining.Count == 0;
+    }
+
     [RelayCommand]
     private void ApplySort(List<string>? customOrder = null)
     {
         if (_suppressSort) return;
         SaveSortSettings();
 
-        // 清除现有排序
-        Source.SortDescriptions.Clear();
-
         // 手动排序：只由主排序键决定，忽略次排序键
         if (PrimaryKey == SortKeys.Custom)
         {
-            Source.RefreshSorting();
             // 从菜单切换到手动排序时不会传入顺序，此处从设置中读取已保存的顺序
             customOrder ??= _localSettingsService
                 .ReadSettingAsync<List<string>>(KeyValues.CustomSortOrder, true).Result;
-            if (customOrder is { Count: > 0 }) ApplyCustomOrder(customOrder);
+            using (Source.DeferRefresh())
+            {
+                Source.SortDescriptions.Clear();
+                if (customOrder is { Count: > 0 }) ApplyCustomOrder(customOrder);
+            }
             return;
         }
 
+        List<SortDescription> sortDescriptions = [];
         // 应用主排序键
         SortDirection primaryDirection = IsPrimaryDescending ? SortDirection.Descending : SortDirection.Ascending;
         switch (PrimaryKey)
         {
             case SortKeys.Name:
-                Source.SortDescriptions.Add(new SortDescription(nameof(Galgame.Name),
+                sortDescriptions.Add(new SortDescription(nameof(Galgame.Name),
                     primaryDirection, StringComparer.CurrentCultureIgnoreCase));
                 break;
             case SortKeys.Developer:
-                Source.SortDescriptions.Add(new SortDescription(nameof(Galgame.Developer),
+                sortDescriptions.Add(new SortDescription(nameof(Galgame.Developer),
                     primaryDirection, StringComparer.Ordinal));
                 break;
             case SortKeys.Rating:
-                Source.SortDescriptions.Add(new SortDescription(nameof(Galgame.Rating),
+                sortDescriptions.Add(new SortDescription(nameof(Galgame.Rating),
                     primaryDirection));
                 break;
             case SortKeys.LastPlay:
-                Source.SortDescriptions.Add(new SortDescription(nameof(Galgame.LastPlayTime),
+                sortDescriptions.Add(new SortDescription(nameof(Galgame.LastPlayTime),
                     primaryDirection));
                 break;
             case SortKeys.ReleaseDate:
-                Source.SortDescriptions.Add(new SortDescription(nameof(Galgame.ReleaseDate),
+                sortDescriptions.Add(new SortDescription(nameof(Galgame.ReleaseDate),
                     primaryDirection));
                 break;
             case SortKeys.LastFetchInfoTime:
-                Source.SortDescriptions.Add(new SortDescription(nameof(Galgame.LastFetchInfoTime),
+                sortDescriptions.Add(new SortDescription(nameof(Galgame.LastFetchInfoTime),
                     primaryDirection));
                 break;
             case SortKeys.AddTime:
-                Source.SortDescriptions.Add(new SortDescription(nameof(Galgame.AddTime),
+                sortDescriptions.Add(new SortDescription(nameof(Galgame.AddTime),
                     primaryDirection));
                 break;
         }
@@ -997,39 +1014,48 @@ public partial class HomeViewModel : ObservableObject, INavigationAware
         switch (SecondaryKey)
         {
             case SortKeys.Name:
-                Source.SortDescriptions.Add(new SortDescription(nameof(Galgame.Name),
+                sortDescriptions.Add(new SortDescription(nameof(Galgame.Name),
                     secondaryDirection, StringComparer.CurrentCultureIgnoreCase));
                 break;
             case SortKeys.Developer:
-                Source.SortDescriptions.Add(new SortDescription(nameof(Galgame.Developer),
+                sortDescriptions.Add(new SortDescription(nameof(Galgame.Developer),
                     secondaryDirection, StringComparer.Ordinal));
                 break;
             case SortKeys.Rating:
-                Source.SortDescriptions.Add(new SortDescription(nameof(Galgame.Rating),
+                sortDescriptions.Add(new SortDescription(nameof(Galgame.Rating),
                     secondaryDirection));
                 break;
             case SortKeys.LastPlay:
-                Source.SortDescriptions.Add(new SortDescription(nameof(Galgame.LastPlayTime),
+                sortDescriptions.Add(new SortDescription(nameof(Galgame.LastPlayTime),
                     secondaryDirection));
                 break;
             case SortKeys.ReleaseDate:
-                Source.SortDescriptions.Add(new SortDescription(nameof(Galgame.ReleaseDate),
+                sortDescriptions.Add(new SortDescription(nameof(Galgame.ReleaseDate),
                     secondaryDirection));
                 break;
             case SortKeys.LastFetchInfoTime:
-                Source.SortDescriptions.Add(new SortDescription(nameof(Galgame.LastFetchInfoTime),
+                sortDescriptions.Add(new SortDescription(nameof(Galgame.LastFetchInfoTime),
                     secondaryDirection));
                 break;
             case SortKeys.AddTime:
-                Source.SortDescriptions.Add(new SortDescription(nameof(Galgame.AddTime),
+                sortDescriptions.Add(new SortDescription(nameof(Galgame.AddTime),
                     secondaryDirection));
                 break;
         }
 
-        Source.RefreshSorting();
+        ApplySortDescriptions(Source, sortDescriptions.ToArray());
     }
 
-    // 新增方法，统一保存排序相关设置
+    internal static void ApplySortDescriptions(AdvancedCollectionView source, params SortDescription[] descriptions)
+    {
+        using (source.DeferRefresh())
+        {
+            source.SortDescriptions.Clear();
+            foreach (SortDescription description in descriptions)
+                source.SortDescriptions.Add(description);
+        }
+    }
+
     private void SaveSortSettings()
     {
         _localSettingsService.SaveSettingAsync(KeyValues.PrimarySortKey, (int)PrimaryKey);

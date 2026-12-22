@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Collections.Specialized;
 using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
@@ -26,12 +27,13 @@ public partial class GalgameCollectionService : IGalgameCollectionService
 {
     /// _galgames 无序, _displayGalgames有序，<br/>
     /// <b>所有对这个数组的操作均应该使用UI线程执行，以防出现COMException</b>
-    private readonly ObservableCollection<Galgame> _galgames = [];
+    private readonly BatchObservableCollection<Galgame> _galgames = new();
     // A removed game can still be referenced by an in-flight parser/image task. Keep a weak, instance-specific
     // tombstone so those tasks cannot upsert the deleted row again. The instance check also prevents an old task
     // from overwriting a newly-added game that happens to reuse the same UUID.
     private readonly ConditionalWeakTable<Galgame, RemovedGameMarker> _removedGameInstances = new();
     private readonly object _gamePersistenceLock = new();
+    private readonly Dictionary<Guid, List<Galgame>> _gamesByUuid = new();
     private static ILocalSettingsService LocalSettingsService { get; set; } = null!;
     private readonly IJumpListService _jumpListService;
     private readonly IInfoService _infoService;
@@ -55,6 +57,7 @@ public partial class GalgameCollectionService : IGalgameCollectionService
         IMessenger bus)
     {
         LocalSettingsService = localSettingsService;
+        _galgames.CollectionChanged += HandleGamesCollectionChanged;
         LocalSettingsService.OnSettingChanged += async (key, _) => await OnSettingChanged(key);
         _jumpListService = jumpListService;
         // _filterService.OnFilterChanged += () => UpdateDisplay(UpdateType.ApplyFilter);
@@ -125,7 +128,11 @@ public partial class GalgameCollectionService : IGalgameCollectionService
             else
                 galgames = LocalSettingsService.ReadSettingAsync<List<Galgame>>(KeyValues.Galgames, true).Result ?? [];
         }); //用Task.Run运行，防止阻塞UI线程
-        _galgames.SyncCollection(galgames);
+        lock (_gamePersistenceLock)
+        {
+            _galgames.SyncCollection(galgames);
+            RebuildUuidIndex();
+        }
         foreach (Galgame galgame in _galgames)
             ManagedPathHelper.HydrateGalgame(galgame, AppStoragePaths.LocalDataPath);
 
@@ -185,7 +192,9 @@ public partial class GalgameCollectionService : IGalgameCollectionService
                 try
                 {
                     lock (_gamePersistenceLock)
+                    {
                         removedFromCollection = _galgames.Remove(galgame);
+                    }
                 }
                 catch (COMException)
                 {
@@ -636,7 +645,65 @@ public partial class GalgameCollectionService : IGalgameCollectionService
     public Galgame? GetGalgameFromUuid(Guid? uuid)
     {
         if (uuid is null) return null;
-        return _galgames.FirstOrDefault(g => g.Uuid == uuid);
+        lock (_gamePersistenceLock)
+            return _gamesByUuid.TryGetValue(uuid.Value, out List<Galgame>? games) ? games[0] : null;
+    }
+
+    private void HandleGamesCollectionChanged(object? sender, NotifyCollectionChangedEventArgs args)
+    {
+        lock (_gamePersistenceLock)
+        {
+            switch (args.Action)
+            {
+                case NotifyCollectionChangedAction.Add:
+                    if (args.NewItems is not null)
+                        foreach (Galgame game in args.NewItems.OfType<Galgame>())
+                            AddToUuidIndex(game);
+                    break;
+                case NotifyCollectionChangedAction.Remove:
+                    if (args.OldItems is not null)
+                        foreach (Galgame game in args.OldItems.OfType<Galgame>())
+                            RemoveFromUuidIndex(game);
+                    break;
+                case NotifyCollectionChangedAction.Replace:
+                    if (args.OldItems is not null)
+                        foreach (Galgame game in args.OldItems.OfType<Galgame>())
+                            RemoveFromUuidIndex(game);
+                    if (args.NewItems is not null)
+                        foreach (Galgame game in args.NewItems.OfType<Galgame>())
+                            AddToUuidIndex(game);
+                    break;
+                case NotifyCollectionChangedAction.Move:
+                case NotifyCollectionChangedAction.Reset:
+                    RebuildUuidIndex();
+                    break;
+            }
+        }
+    }
+
+    private void RebuildUuidIndex()
+    {
+        _gamesByUuid.Clear();
+        foreach (Galgame game in _galgames)
+            AddToUuidIndex(game);
+    }
+
+    private void AddToUuidIndex(Galgame game)
+    {
+        if (!_gamesByUuid.TryGetValue(game.Uuid, out List<Galgame>? games))
+        {
+            games = [];
+            _gamesByUuid.Add(game.Uuid, games);
+        }
+        games.Add(game);
+    }
+
+    private void RemoveFromUuidIndex(Galgame game)
+    {
+        if (!_gamesByUuid.TryGetValue(game.Uuid, out List<Galgame>? games)) return;
+        games.Remove(game);
+        if (games.Count == 0)
+            _gamesByUuid.Remove(game.Uuid);
     }
 
     public Galgame? GetGalgameFromId(string? id, RssType rssType)
@@ -690,7 +757,7 @@ public partial class GalgameCollectionService : IGalgameCollectionService
     private bool CanPersistGameLocked(Galgame galgame)
     {
         if (_removedGameInstances.TryGetValue(galgame, out _)) return false;
-        Galgame? current = _galgames.FirstOrDefault(item => item.Uuid == galgame.Uuid);
+        Galgame? current = _gamesByUuid.TryGetValue(galgame.Uuid, out List<Galgame>? games) ? games[0] : null;
         return current is null || ReferenceEquals(current, galgame);
     }
 
