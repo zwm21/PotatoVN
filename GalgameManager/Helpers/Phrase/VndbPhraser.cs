@@ -623,7 +623,8 @@ public class VndbPhraser : IGalInfoPhraser, IGalStatusSync, IGalCharacterPhraser
             VndbUserListItem r = response.Results[0];
             if (r.Vote.HasValue) galgame.MyRate = r.Vote.Value / 10;
             if (r.Notes != null) galgame.Description = r.Notes;
-            if (r.Labels != null) galgame.PlayType = r.Labels.First(l=>l.Id is <= 6 and >= 1).Id.VndbCollectionTypeToPlayType();
+            PlayType? playType = GetPlayTypeFromLabels(r.Labels);
+            if (playType.HasValue) galgame.PlayType = playType.Value;
         }
         catch (Exception e)
         {
@@ -646,11 +647,12 @@ public class VndbPhraser : IGalInfoPhraser, IGalStatusSync, IGalCharacterPhraser
             if (response.Results == null || response.Results.Count == 0) return (GalStatusSyncResult.Ok, "VndbPhraser_UploadAsync_Success".GetLocalized());
             foreach (VndbUserListItem listItem in response.Results)
             {
-                Galgame? galgame = galgames.FirstOrDefault(g => g.Ids[(int)RssType.Bangumi] == listItem.Id?[1..]);
-                if (galgame == null)continue;
+                Galgame? galgame = FindMatchingGalgame(galgames, listItem.Id);
+                if (galgame == null) continue;
                 if (listItem.Vote.HasValue) galgame.MyRate = listItem.Vote.Value / 10;
                 if (listItem.Notes != null) galgame.Description = listItem.Notes;
-                if (listItem.Labels != null) galgame.PlayType = listItem.Labels.First(l=>l.Id is <= 6 and >= 1).Id.VndbCollectionTypeToPlayType();
+                PlayType? playType = GetPlayTypeFromLabels(listItem.Labels);
+                if (playType.HasValue) galgame.PlayType = playType.Value;
             }
         }
         catch (Exception e)
@@ -658,6 +660,30 @@ public class VndbPhraser : IGalInfoPhraser, IGalStatusSync, IGalCharacterPhraser
             return (GalStatusSyncResult.Other, e.Message);
         }
         return (GalStatusSyncResult.Ok, "VndbPhraser_DownloadAsync_Success".GetLocalized());
+    }
+
+    internal static Galgame? FindMatchingGalgame(IEnumerable<Galgame> galgames, string? vndbId)
+    {
+        string? normalizedId = ExternalWebsiteHelper.NormalizeVndbId(vndbId);
+        if (normalizedId is null) return null;
+        foreach (Galgame galgame in galgames)
+        {
+            string? candidate = ExternalWebsiteHelper.NormalizeVndbId(
+                ExternalWebsiteHelper.GetIdSafely(galgame.Ids, RssType.Vndb));
+            if (string.Equals(candidate, normalizedId, StringComparison.Ordinal)) return galgame;
+        }
+        return null;
+    }
+
+    internal static PlayType? GetPlayTypeFromLabels(IEnumerable<UserLabel>? labels)
+    {
+        if (labels is null) return null;
+        foreach (UserLabel label in labels)
+        {
+            if (label is { Id: >= 1 and <= 6 })
+                return label.Id.VndbCollectionTypeToPlayType();
+        }
+        return null;
     }
 
     public async Task<Staff?> GetStaffAsync(Staff staff)

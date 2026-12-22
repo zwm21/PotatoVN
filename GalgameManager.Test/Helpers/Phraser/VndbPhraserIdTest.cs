@@ -58,4 +58,76 @@ public class VndbPhraserIdTest
     {
         Assert.That(VndbPhraser.GetId(rawId), Is.EqualTo(expected));
     }
+
+    [TestCase("123", "v123")]
+    [TestCase("v123", "123")]
+    [TestCase("V123", "v123")]
+    [TestCase(" v123 ", "123")]
+    public void FindMatchingGalgame_UsesNormalizedVndbId(string storedId, string listItemId)
+    {
+        Galgame expected = new("match") { Ids = { [(int)RssType.Vndb] = storedId } };
+        Galgame other = new("other") { Ids = { [(int)RssType.Vndb] = "v999" } };
+
+        Galgame? actual = VndbPhraser.FindMatchingGalgame([other, expected], listItemId);
+
+        Assert.That(actual, Is.SameAs(expected));
+    }
+
+    [Test]
+    public void FindMatchingGalgame_DoesNotUseBangumiId()
+    {
+        Galgame trap = new("trap")
+        {
+            Ids =
+            {
+                [(int)RssType.Bangumi] = "123",
+                [(int)RssType.Vndb] = "v999",
+            },
+        };
+
+        Assert.That(VndbPhraser.FindMatchingGalgame([trap], "v123"), Is.Null);
+    }
+
+    [TestCase(null)]
+    [TestCase("")]
+    [TestCase(" ")]
+    [TestCase("v")]
+    [TestCase("v0")]
+    [TestCase("v_invalid")]
+    [TestCase("r123")]
+    public void FindMatchingGalgame_InvalidListIdDoesNotMatch(string? listItemId)
+    {
+        Galgame game = new("game") { Ids = { [(int)RssType.Vndb] = "123" } };
+
+        Assert.That(VndbPhraser.FindMatchingGalgame([game], listItemId), Is.Null);
+    }
+
+    [Test]
+    public void GetPlayTypeFromLabels_NoValidLabelReturnsNull()
+    {
+        Assert.Multiple(() =>
+        {
+            Assert.That(VndbPhraser.GetPlayTypeFromLabels(null), Is.Null);
+            Assert.That(VndbPhraser.GetPlayTypeFromLabels([]), Is.Null);
+            Assert.That(VndbPhraser.GetPlayTypeFromLabels(
+            [
+                new UserLabel { Id = 0 },
+                new UserLabel { Id = 7 },
+                new UserLabel { Id = 8 },
+            ]), Is.Null);
+        });
+    }
+
+    [Test]
+    public void GetPlayTypeFromLabels_UsesFirstValidLabel()
+    {
+        PlayType? actual = VndbPhraser.GetPlayTypeFromLabels(
+        [
+            new UserLabel { Id = 7 },
+            new UserLabel { Id = 2 },
+            new UserLabel { Id = 1 },
+        ]);
+
+        Assert.That(actual, Is.EqualTo(PlayType.Played));
+    }
 }

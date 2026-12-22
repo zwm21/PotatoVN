@@ -684,9 +684,7 @@ public class BgmPhraser : IGalInfoPhraser, IGalStatusSync, IGalCharacterPhraser,
         result.Career = new (tmp.career.Select(c => c.ToCareer()));
         result.ImageUrl = tmp.images?.large;
         result.Description = tmp.summary;
-        result.BirthDate = new DateTime(tmp.birth_year ?? 1, tmp.birth_mon ?? 1, tmp.birth_day ?? 1);
-        if (result.BirthDate == new DateTime(1, 1, 1))
-            result.BirthDate = null;
+        result.BirthDate = TryCreateBirthDate(tmp.birth_year, tmp.birth_mon, tmp.birth_day);
         return result;
     }
 
@@ -741,6 +739,24 @@ public class BgmPhraser : IGalInfoPhraser, IGalStatusSync, IGalCharacterPhraser,
             && !string.IsNullOrEmpty(person.relation)
             && (person.relation.Contains("开发", StringComparison.Ordinal)
                 || person.relation.Contains("发行", StringComparison.Ordinal)));
+
+    internal static DateTime? TryCreateBirthDate(int? year, int? month, int? day)
+    {
+        int resolvedYear = year ?? 0;
+        int resolvedMonth = month ?? 0;
+        int resolvedDay = day ?? 0;
+        if (resolvedYear is < 0 or > 9999) return null;
+        if (resolvedMonth is < 0 or > 12) return null;
+        if (resolvedDay < 0) return null;
+
+        resolvedYear = resolvedYear == 0 ? 1 : resolvedYear;
+        resolvedMonth = resolvedMonth == 0 ? 1 : resolvedMonth;
+        resolvedDay = resolvedDay == 0 ? 1 : resolvedDay;
+        if (resolvedDay > DateTime.DaysInMonth(resolvedYear, resolvedMonth)) return null;
+        return (resolvedYear, resolvedMonth, resolvedDay) == (1, 1, 1)
+            ? null
+            : new DateTime(resolvedYear, resolvedMonth, resolvedDay);
+    }
 
     private async Task<int?> GetStaffIdAsync(Staff staff)
     {

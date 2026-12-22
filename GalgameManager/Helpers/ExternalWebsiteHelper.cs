@@ -252,6 +252,11 @@ public static class ExternalWebsiteHelper
         return long.TryParse(trimmed, NumberStyles.None, CultureInfo.InvariantCulture, out id) && id > 0;
     }
 
+    internal static string? NormalizeVndbId(string? rawId) =>
+        TryParsePositiveId(rawId, 'v', out long id)
+            ? "v" + id.ToString(CultureInfo.InvariantCulture)
+            : null;
+
     internal static string? GetIdSafely(string?[]? ids, RssType rssType)
     {
         var index = (int)rssType;

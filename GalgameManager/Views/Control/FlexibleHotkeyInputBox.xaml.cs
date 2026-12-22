@@ -681,7 +681,6 @@ public sealed partial class FlexibleHotkeyInputBox : INotifyPropertyChanged
             if (KeyDropdown != null && HotkeyKeys.Count > 0)
             {
                 var firstKey = HotkeyKeys[0];
-                var matchingOption = DropdownOptions.FirstOrDefault(opt => opt.KeyCode == firstKey);
 
                 // 使用异步方式设置选择，确保UI已完全加载
                 KeyDropdown.DispatcherQueue.TryEnqueue(() =>
@@ -690,25 +689,8 @@ public sealed partial class FlexibleHotkeyInputBox : INotifyPropertyChanged
                     {
                         // 临时移除事件处理器以防止触发不必要的事件
                         KeyDropdown.SelectionChanged -= OnDropdownSelectionChanged;
-
-                        if (matchingOption != null)
-                        {
-                            // 确保在下拉列表中找到匹配项后再设置选择
-                            var itemIndex = DropdownOptions.IndexOf(matchingOption);
-                            if (itemIndex >= 0 && itemIndex < KeyDropdown.Items.Count)
-                            {
-                                KeyDropdown.SelectedIndex = itemIndex;
-                            }
-                            else
-                            {
-                                KeyDropdown.SelectedIndex = -1;
-                            }
-                        }
-                        else
-                        {
-                            // 如果没有找到匹配项，清除选择
-                            KeyDropdown.SelectedIndex = -1;
-                        }
+                        int itemIndex = FindDropdownIndex(KeyDropdown.Items, firstKey);
+                        KeyDropdown.SelectedIndex = itemIndex >= 0 ? itemIndex : -1;
                     }
                     catch (Exception ex)
                     {
@@ -749,20 +731,31 @@ public sealed partial class FlexibleHotkeyInputBox : INotifyPropertyChanged
         }
     }
 
+    internal static int FindDropdownIndex(IList<object> items, int keyCode)
+    {
+        for (var i = 0; i < items.Count; i++)
+        {
+            if (items[i] is HotkeyOption { IsSeparator: false } option && option.KeyCode == keyCode)
+                return i;
+        }
+        return -1;
+    }
+
     private void EnsureDropdownInitialized()
     {
         try
         {
             // 确保下拉列表已正确初始化
-            if (KeyDropdown != null && DropdownOptions.Count > 0)
-            {
-                // 强制刷新下拉列表项
-                KeyDropdown.ItemsSource = null;
-                KeyDropdown.ItemsSource = DropdownOptions;
+            if (KeyDropdown == null) return;
+            List<HotkeyOption> options = DropdownOptions;
+            if (options.Count == 0) return;
 
-                // 确保没有默认选择
-                KeyDropdown.SelectedIndex = -1;
-            }
+            // 强制刷新下拉列表项
+            KeyDropdown.ItemsSource = null;
+            KeyDropdown.ItemsSource = options;
+
+            // 确保没有默认选择
+            KeyDropdown.SelectedIndex = -1;
         }
         catch (Exception ex)
         {
