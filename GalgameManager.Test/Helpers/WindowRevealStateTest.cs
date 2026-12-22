@@ -1,0 +1,34 @@
+using GalgameManager.Helpers;
+
+namespace GalgameManager.Test.Helpers;
+
+[TestFixture]
+public class WindowRevealStateTest
+{
+    [Test]
+    public void Begin_InvalidatesPreviousGeneration()
+    {
+        WindowRevealState state = new();
+        long first = state.Begin();
+
+        Assert.That(state.IsCurrent(first), Is.True);
+        long second = state.Begin();
+        Assert.Multiple(() =>
+        {
+            Assert.That(second, Is.GreaterThan(first));
+            Assert.That(state.IsCurrent(first), Is.False);
+            Assert.That(state.IsCurrent(second), Is.True);
+        });
+    }
+
+    [Test]
+    public void Cancel_InvalidatesPendingReveal()
+    {
+        WindowRevealState state = new();
+        long generation = state.Begin();
+
+        state.Cancel();
+
+        Assert.That(state.IsCurrent(generation), Is.False);
+    }
+}

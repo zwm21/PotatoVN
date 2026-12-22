@@ -8,7 +8,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
     <UserControl.Resources>
-        <converter:ImagePathConverter x:Key="ImagePathConverter" />
+        <converter:ImagePathConverter x:Key="CategoryImagePathConverter" DecodePixelWidth="300" />
     </UserControl.Resources>
 
     <Grid
@@ -22,12 +22,13 @@
 
             <Border Grid.Row="0" CornerRadius="10" Background="Transparent"
                     VerticalAlignment="Center" HorizontalAlignment="Center">
-                <Image Width="{x:Bind ImageWidth, Mode=OneWay}"
+                <Image x:Name="CategoryImage"
+                       Width="{x:Bind ImageWidth, Mode=OneWay}"
                        Height="{x:Bind CalcValue(ImageHeight), Mode=OneWay}"
                        HorizontalAlignment="Center" VerticalAlignment="Center"
                        AutomationProperties.AutomationId="CategoryImage"
                        Source="{x:Bind DisplayImagePath, Mode=OneWay, FallbackValue={x:Null},
-                        Converter={StaticResource ImagePathConverter}}"
+                        Converter={StaticResource CategoryImagePathConverter}}"
                        Stretch="Uniform" />
             </Border>
 

@@ -75,7 +75,10 @@ public partial class CategoryPrefab
 
     private void QueueDisplayImageRefresh(Category? category)
     {
-        DispatcherQueue.TryEnqueue(() => ApplyDisplayImagePath(category));
+        if (DispatcherQueue is { HasThreadAccess: true })
+            ApplyDisplayImagePath(category);
+        else
+            DispatcherQueue?.TryEnqueue(() => ApplyDisplayImagePath(category));
     }
 
     private void ApplyDisplayImagePath(Category? category)
@@ -91,7 +94,10 @@ public partial class CategoryPrefab
                 _categoryService.IsInCategoryGroup(category, CategoryGroupType.Engine);
         }
 
-        DisplayImagePath = CategoryDerivationHelper.ResolveDisplayImagePath(category, allowRepresentativeFallback);
+        string displayImagePath = CategoryDerivationHelper.ResolveDisplayImagePath(category, allowRepresentativeFallback);
+        if (DisplayImagePath == displayImagePath) return;
+        CategoryImage.Source = null;
+        DisplayImagePath = displayImagePath;
     }
 
     public double CalcValue(double value) => value * ItemScale;

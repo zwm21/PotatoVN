@@ -6,6 +6,9 @@ namespace GalgameManager.Helpers.Converter;
 
 public class ImagePathConverter : IValueConverter
 {
+    public int? DecodePixelWidth { get; set; }
+    public int? DecodePixelHeight { get; set; }
+
     /// <summary>
     /// 将图片路径转换为BitmapImage，若路径为空或null则返回默认图片
     /// </summary>
@@ -25,17 +28,21 @@ public class ImagePathConverter : IValueConverter
             if (value is string str && !string.IsNullOrEmpty(str))
             {
                 string resolved = ManagedPathHelper.ResolveOrRelocateManagedPath(str, AppStoragePaths.LocalDataPath) ?? str;
-                return new BitmapImage(new Uri(resolved));
+                return CreateBitmap(resolved);
             }
             if (parameter is string para)
-                return para == "null" ? new BitmapImage() : new BitmapImage(new Uri(para));
+                return para == "null" ? new BitmapImage() : CreateBitmap(para);
         }
         catch (Exception)
         {
             //ignore
         }
-        return new BitmapImage(new Uri(Galgame.DefaultImagePath));
+        return CreateBitmap(Galgame.DefaultImagePath);
     }
+
+    private BitmapImage CreateBitmap(string path) =>
+        ImagePathBitmapCache.Instance.GetOrCreate(path, DecodePixelWidth, DecodePixelHeight,
+            DecodePixelWidth is > 0 || DecodePixelHeight is > 0);
 
     public object ConvertBack(object value, Type targetType, object parameter, string language) => string.Empty; //No needed
 }

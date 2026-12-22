@@ -20,6 +20,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.Windows.AppLifecycle;
 using UnhandledExceptionEventArgs = Microsoft.UI.Xaml.UnhandledExceptionEventArgs;
@@ -65,6 +66,9 @@ public partial class App : Application
     /// 所以改走 SW_SHOW(5) 并在这里记录/补回最大化状态。
     /// </summary>
     private static bool _wasMaximizedBeforeTray;
+    private static readonly WindowRevealState WindowReveal = new();
+    private static CancellationTokenSource? _windowRevealCts;
+    private static nint _cloakedWindowHandle;
 
     private static readonly TrayForegroundTracker ForegroundTracker = new();
     private static nint _foregroundWinEventHook;
@@ -430,47 +434,74 @@ public partial class App : Application
         {
             case WindowMode.Normal:
                 GetService<IPageService>().InitAsync();
-                // 不用 WindowExtensions.Show：它的底层是 ShowWindow(hwnd, SW_NORMAL=1)，
-                // 而 SW_NORMAL 会把「最小化/最大化/排列中」的窗口还原成原始尺寸——
-                // 从托盘恢复时最大化会在一瞬间被打回普通窗口。未最小化时走 SW_SHOW(5) 保留最大化，
-                // 已最小化时必须走 SW_RESTORE(9) 才能解除最小化（SW_SHOW 不会取消最小化）。
-                if (IsWindowMinimized(MainWindow!))
-                    ShowWindowSwRestore(MainWindow!);
-                else
-                    ShowWindowSwShow(MainWindow!);
-                // WindowExtensions.Show 原本负责的解除 EcoQoS，这里手动补上
                 EfficiencyModeUtilities.SetEfficiencyMode(false);
-                // Hide 之前记下的最大化状态在这里补回来：SW_SHOW 不改变窗口状态，
-                // 但隐藏/显示一轮后 presenter 状态可能已被重置，按记录值兜底最稳。
-                if (_wasMaximizedBeforeTray)
-                {
-                    _wasMaximizedBeforeTray = false;
-                    if (MainWindow?.AppWindow.Presenter is OverlappedPresenter restorePresenter)
-                        restorePresenter.Maximize();
-                }
-                ForceBringToFront(MainWindow!);
-                MainWindow!.Content.Visibility = Visibility.Visible;
-                // 窗口位置恢复：必须放在这里——Activate/BringToFront/Visibility 之后，
-                // 窗口已确定激活并显示，MoveAndResize 才有 HWND 可作用。
-                // RestoreWindowPlacementOnce 内部有 _placementRestored 一次性守卫，
-                // 所以从托盘反复恢复不会把用户拖好的窗口重置回存档值。
-                PageService.RestoreWindowPlacementOnce();
+                if (MainWindow?.Content is { } content)
+                    content.Visibility = Visibility.Visible;
+
+                nint hwnd = WinRT.Interop.WindowNative.GetWindowHandle(MainWindow!);
+                _windowRevealCts?.Cancel();
+                long revealGeneration = WindowReveal.Begin();
+                CancellationTokenSource revealCts = new();
+                _windowRevealCts = revealCts;
+                bool cloaked = TrySetWindowCloaked(hwnd, true);
+                if (cloaked) _cloakedWindowHandle = hwnd;
+                bool cloakActive = cloaked || _cloakedWindowHandle == hwnd;
+                bool revealScheduled = false;
                 try
                 {
-                    if (GetService<ILocalSettingsService>().ReadSettingAsync<string>(KeyValues.LastError)
-                            .Result is { } error)
+                    // 不用 WindowExtensions.Show：它的底层是 ShowWindow(hwnd, SW_NORMAL=1)，
+                    // 而 SW_NORMAL 会把「最小化/最大化/排列中」的窗口还原成原始尺寸——
+                    // 从托盘恢复时最大化会在一瞬间被打回普通窗口。未最小化时走 SW_SHOW(5) 保留最大化，
+                    // 已最小化时必须走 SW_RESTORE(9) 才能解除最小化（SW_SHOW 不会取消最小化）。
+                    if (IsWindowMinimized(MainWindow!))
+                        ShowWindowSwRestore(MainWindow!);
+                    else
+                        ShowWindowSwShow(MainWindow!);
+                    // Hide 之前记下的最大化状态在这里补回来：SW_SHOW 不改变窗口状态，
+                    // 但隐藏/显示一轮后 presenter 状态可能已被重置，按记录值兜底最稳。
+                    if (_wasMaximizedBeforeTray)
                     {
-                        GetService<IInfoService>().Event(EventType.AppError, InfoBarSeverity.Error,
-                            "App_Error".GetLocalized(), msg: error);
+                        _wasMaximizedBeforeTray = false;
+                        if (MainWindow?.AppWindow.Presenter is OverlappedPresenter restorePresenter)
+                            restorePresenter.Maximize();
+                    }
+                    ForceBringToFront(MainWindow!);
+                    // 窗口位置恢复：必须放在这里——Activate/BringToFront/Visibility 之后，
+                    // 窗口已确定激活并显示，MoveAndResize 才有 HWND 可作用。
+                    // RestoreWindowPlacementOnce 内部有 _placementRestored 一次性守卫，
+                    // 所以从托盘反复恢复不会把用户拖好的窗口重置回存档值。
+                    PageService.RestoreWindowPlacementOnce();
+                    try
+                    {
+                        if (GetService<ILocalSettingsService>().ReadSettingAsync<string>(KeyValues.LastError)
+                                .Result is { } error)
+                        {
+                            GetService<IInfoService>().Event(EventType.AppError, InfoBarSeverity.Error,
+                                "App_Error".GetLocalized(), msg: error);
+                        }
+                    }
+                    catch (Exception)
+                    {
+                        // 设置库可能已被 OnAppClosing 释放（异常路径下残留的实例）。
+                        // 崩溃通知是尽力而为，不能让它把恢复流程带崩。
+                    }
+                    Status = WindowMode.Normal;
+                    ForegroundTracker.Reset(IsMainWindowOrOwned(GetForegroundWindow(), MainWindow));
+                    if (cloakActive)
+                    {
+                        RevealWindowAfterRenderAsync(revealGeneration, hwnd, revealCts);
+                        revealScheduled = true;
                     }
                 }
-                catch (Exception)
+                finally
                 {
-                    // 设置库可能已被 OnAppClosing 释放（异常路径下残留的实例）。
-                    // 崩溃通知是尽力而为，不能让它把恢复流程带崩。
+                    if (!revealScheduled)
+                    {
+                        if (ReferenceEquals(_windowRevealCts, revealCts)) _windowRevealCts = null;
+                        revealCts.Dispose();
+                        if (cloakActive) UncloakWindow(hwnd);
+                    }
                 }
-                Status = WindowMode.Normal;
-                ForegroundTracker.Reset(IsMainWindowOrOwned(GetForegroundWindow(), MainWindow));
                 break;
             case WindowMode.Minimize:
                 Status = WindowMode.Minimize;
@@ -478,6 +509,7 @@ public partial class App : Application
                 ForegroundTracker.OnMainWindowHiddenToTray();
                 break;
             case WindowMode.SystemTray:
+                CancelWindowReveal();
                 // 只隐藏窗口，不再重启进程。托盘图标是随进程生灭的：旧实现走
                 // MainWindow.Close() + AppInstance.Restart("/r")，旧进程退出时图标随之消失，
                 // 新进程要等整个启动流程跑完才 ForceCreate 出新图标，用户看到的就是一次闪烁。
@@ -499,6 +531,7 @@ public partial class App : Application
                 WindowExtensions.Hide(MainWindow!);
                 break;
             case WindowMode.Close:
+                CancelWindowReveal();
                 Status = WindowMode.Close;
                 ShutdownTrayWindowTracking();
                 // 必须在 OnAppClosing 之前写盘。托盘右键退出走的是 CloseAppCommand ->
@@ -682,6 +715,60 @@ public partial class App : Application
         }
     }
 
+    private static bool TrySetWindowCloaked(nint hwnd, bool cloaked)
+    {
+        if (hwnd == 0) return false;
+        int value = cloaked ? 1 : 0;
+        return DwmSetWindowAttribute(hwnd, DwmwaCloak, ref value, sizeof(int)) == 0;
+    }
+
+    private static void UncloakWindow(nint hwnd)
+    {
+        if (hwnd == 0) return;
+        if (TrySetWindowCloaked(hwnd, false) && _cloakedWindowHandle == hwnd)
+            _cloakedWindowHandle = 0;
+    }
+
+    private static void CancelWindowReveal()
+    {
+        WindowReveal.Cancel();
+        _windowRevealCts?.Cancel();
+        _windowRevealCts = null;
+        if (_cloakedWindowHandle != 0)
+            UncloakWindow(_cloakedWindowHandle);
+    }
+
+    private static async void RevealWindowAfterRenderAsync(long generation, nint hwnd, CancellationTokenSource cts)
+    {
+        TaskCompletionSource<bool> rendered = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        var renderCount = 0;
+        EventHandler<object> handler = (_, _) =>
+        {
+            if (++renderCount < 2) return;
+            rendered.TrySetResult(true);
+        };
+        bool subscribed = false;
+        try
+        {
+            CompositionTarget.Rendering += handler;
+            subscribed = true;
+            await Task.WhenAny(rendered.Task, Task.Delay(250, cts.Token));
+            if (WindowReveal.IsCurrent(generation))
+                UncloakWindow(hwnd);
+        }
+        catch (Exception)
+        {
+            if (WindowReveal.IsCurrent(generation))
+                UncloakWindow(hwnd);
+        }
+        finally
+        {
+            if (subscribed) CompositionTarget.Rendering -= handler;
+            if (ReferenceEquals(_windowRevealCts, cts)) _windowRevealCts = null;
+            cts.Dispose();
+        }
+    }
+
     private static bool IsWindowMinimized(WindowEx window)
     {
         if (window.AppWindow.Presenter is OverlappedPresenter presenter
@@ -759,6 +846,7 @@ public partial class App : Application
     private const uint GaRootOwner = 3;
     private const int GwlExStyle = -20;
     private const int WsExToolWindow = 0x00000080;
+    private const int DwmwaCloak = 13;
     private const int DwmwaCloaked = 14;
 
     private delegate void WinEventDelegate(
@@ -827,6 +915,9 @@ public partial class App : Application
 
     [DllImport("dwmapi.dll", ExactSpelling = true)]
     private static extern int DwmGetWindowAttribute(nint hwnd, int dwAttribute, out int pvAttribute, int cbAttribute);
+
+    [DllImport("dwmapi.dll", ExactSpelling = true)]
+    private static extern int DwmSetWindowAttribute(nint hwnd, int dwAttribute, ref int pvAttribute, int cbAttribute);
 
     /// <summary>
     /// 当前版本是否为微软应用商店版
