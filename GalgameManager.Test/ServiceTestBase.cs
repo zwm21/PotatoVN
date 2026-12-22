@@ -110,7 +110,7 @@ public class FakeLocalSettingsService : ILocalSettingsService
 
     public LiteDatabase Database { get; }
 
-    public bool IsDatabaseUsable => true;
+    public bool IsDatabaseUsable { get; set; } = true;
 
     public void InitDatabase()
     {

@@ -816,6 +816,259 @@ public class CategoryServiceTest : ServiceTestBase
     }
 
     [Test]
+    public async Task VirtualGroups_PureReorder_DoesNotSynchronizeInCollectionCallback()
+    {
+        Galgame gameA = new("A") { ImagePath = "image-a", Tags = new ObservableCollection<string> { "tag" } };
+        Galgame gameB = new("B") { ImagePath = "image-b", Tags = new ObservableCollection<string> { "tag" } };
+        BatchObservableCollection<Galgame> games = [gameA, gameB];
+        GalgameCollectionService.SetupGet(x => x.Galgames).Returns(games);
+        CategoryService service = CreateService();
+        await service.GetCategoryGroupsAsync();
+        var refreshChecks = 0;
+        service.IsOnUiThreadCheck = () =>
+        {
+            refreshChecks++;
+            return true;
+        };
+
+        HomeViewModel.ReorderCollection(games, [gameB, gameA]);
+        Assert.That(refreshChecks, Is.Zero);
+        await service.GetCategoryGroupsAsync();
+        gameA.ImagePath.Value = string.Empty;
+        await service.GetCategoryGroupsAsync();
+        Assert.That(service.GetCategory(CategoryDerivationHelper.GetTagCategoryId("tag"))!.ImagePath,
+            Is.EqualTo("image-b"));
+    }
+
+    [Test]
+    public async Task VirtualGroups_PureReorder_UpdatesRepresentativeImageOnFullTie()
+    {
+        Galgame gameA = new("Same")
+        {
+            ImagePath = "image-a",
+            Rating = 3,
+            LastPlayTime = new DateTime(2024, 1, 1),
+            Tags = new ObservableCollection<string> { "tag" }
+        };
+        Galgame gameB = new("same")
+        {
+            ImagePath = "image-b",
+            Rating = 3,
+            LastPlayTime = new DateTime(2024, 1, 1),
+            Tags = new ObservableCollection<string> { "tag" }
+        };
+        BatchObservableCollection<Galgame> games = [gameA, gameB];
+        GalgameCollectionService.SetupGet(x => x.Galgames).Returns(games);
+        CategoryService service = CreateService();
+        await service.GetCategoryGroupsAsync();
+        Guid tagId = CategoryDerivationHelper.GetTagCategoryId("tag");
+        Assert.That(service.GetCategory(tagId)!.ImagePath, Is.EqualTo("image-a"));
+
+        HomeViewModel.ReorderCollection(games, [gameB, gameA]);
+        Assert.That(service.TagGroup.Categories.Single().ImagePath, Is.EqualTo("image-a"));
+        await service.GetCategoryGroupsAsync();
+
+        Assert.That(service.GetCategory(tagId)!.ImagePath, Is.EqualTo("image-b"));
+    }
+
+    [Test]
+    public async Task BackgroundVirtualRefresh_CopyOnWriteReplacesGroupListsWithoutMutatingBoundInstances()
+    {
+        Galgame gameA = new("A") { Tags = new ObservableCollection<string> { "tag" } };
+        Galgame gameB = new("B");
+        ObservableCollection<Galgame> games = [gameA, gameB];
+        GalgameCollectionService.SetupGet(x => x.Galgames).Returns(games);
+        CategoryService service = CreateService();
+        await service.GetCategoryGroupsAsync();
+        Guid tagId = CategoryDerivationHelper.GetTagCategoryId("tag");
+        List<Category> boundList = service.TagGroup.Categories;
+        Category boundCategory = boundList.Single();
+
+        service.IsOnUiThreadCheck = () => false;
+        gameB.Tags.Value!.Add("tag");
+        Category? updated = service.GetCategory(tagId);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(service.TagGroup.Categories, Is.Not.SameAs(boundList));
+            Assert.That(boundList, Has.Count.EqualTo(1));
+            Assert.That(boundCategory.GalgamesX, Is.EquivalentTo(new[] { gameA }));
+            Assert.That(updated, Is.Not.SameAs(boundCategory));
+            Assert.That(updated!.GalgamesX, Is.EquivalentTo(new[] { gameA, gameB }));
+        });
+    }
+
+    [Test]
+    public async Task UiThreadVirtualRefresh_KeepsGroupListAndCategoryInstances()
+    {
+        Galgame gameA = new("A") { Tags = new ObservableCollection<string> { "tag" } };
+        Galgame gameB = new("B");
+        ObservableCollection<Galgame> games = [gameA, gameB];
+        GalgameCollectionService.SetupGet(x => x.Galgames).Returns(games);
+        CategoryService service = CreateService();
+        await service.GetCategoryGroupsAsync();
+        Guid tagId = CategoryDerivationHelper.GetTagCategoryId("tag");
+        List<Category> boundList = service.TagGroup.Categories;
+        Category boundCategory = boundList.Single();
+
+        gameB.Tags.Value!.Add("tag");
+        await service.GetCategoryGroupsAsync();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(service.TagGroup.Categories, Is.SameAs(boundList));
+            Assert.That(service.GetCategory(tagId), Is.SameAs(boundCategory));
+            Assert.That(boundCategory.GalgamesX, Is.EquivalentTo(new[] { gameA, gameB }));
+        });
+    }
+
+    [Test]
+    public async Task GameStaffChanged_RemovedAssociationMarksPreviousStaffDirty()
+    {
+        Galgame game = new("Game");
+        ObservableCollection<Galgame> games = [game];
+        GalgameCollectionService.SetupGet(x => x.Galgames).Returns(games);
+        Staff staff = new() { JapaneseName = "画师" };
+        staff.AddGame(game, [Career.Painter]);
+        List<Staff> staffs = [staff];
+        Mock<IStaffService> staffService = new();
+        staffService.Setup(x => x.GetStaffs()).Returns(() => staffs.ToList());
+        staffService.Setup(x => x.GetStaffs(It.IsAny<Galgame>()))
+            .Returns((Galgame target) => staffs.Where(item => item.Games.Any(link => link.Game == target)).ToList());
+        CategoryService service = CreateService(staffService: staffService.Object);
+        await service.GetCategoryGroupsAsync();
+        Assert.That(service.StaffGroup.Categories, Has.Count.EqualTo(1));
+
+        staff.Games = new ObservableCollection<StaffGame>();
+        staffService.Raise(x => x.OnGameStaffChanged += null!, game);
+        await service.GetCategoryGroupsAsync();
+
+        Assert.That(service.StaffGroup.Categories, Is.Empty);
+    }
+
+    [Test]
+    public async Task StaffSaved_SameIdReplacementUnsubscribesPreviousInstance()
+    {
+        Galgame game = new("Game");
+        ObservableCollection<Galgame> games = [game];
+        GalgameCollectionService.SetupGet(x => x.Galgames).Returns(games);
+        Staff previous = new() { JapaneseName = "旧实例" };
+        previous.AddGame(game, [Career.Painter]);
+        List<Staff> staffs = [previous];
+        Mock<IStaffService> staffService = new();
+        staffService.Setup(x => x.GetStaffs()).Returns(() => staffs.ToList());
+        CategoryService service = CreateService(staffService: staffService.Object);
+        await service.GetCategoryGroupsAsync();
+
+        Staff replacement = new()
+        {
+            Id = previous.Id,
+            JapaneseName = "新实例",
+            Games = new ObservableCollection<StaffGame>(previous.Games)
+        };
+        staffs[0] = replacement;
+        staffService.Raise(x => x.OnStaffSaved += null!, replacement);
+        await service.GetCategoryGroupsAsync();
+        Assert.That(service.StaffGroup.Categories.Single().Name, Is.EqualTo("新实例"));
+
+        var refreshChecks = 0;
+        service.IsOnUiThreadCheck = () =>
+        {
+            refreshChecks++;
+            return true;
+        };
+        previous.JapaneseName = "旧实例不应再触发刷新";
+        await service.GetCategoryGroupsAsync();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(refreshChecks, Is.Zero);
+            Assert.That(service.StaffGroup.Categories.Single().Name, Is.EqualTo("新实例"));
+        });
+    }
+
+    [Test]
+    public async Task StaffCategory_LastPlayedFollowsGameMutation()
+    {
+        Galgame game = new("Game") { LastPlayTime = new DateTime(2024, 1, 1) };
+        GalgameCollectionService.SetupGet(x => x.Galgames).Returns(new ObservableCollection<Galgame> { game });
+        Staff staff = new() { JapaneseName = "画师" };
+        staff.AddGame(game, [Career.Painter]);
+        Mock<IStaffService> staffService = new();
+        staffService.Setup(x => x.GetStaffs()).Returns([staff]);
+        CategoryService service = CreateService(staffService: staffService.Object);
+        await service.GetCategoryGroupsAsync();
+        Category category = service.StaffGroup.Categories.Single();
+
+        game.LastPlayTime = new DateTime(2024, 1, 2);
+        await service.GetCategoryGroupsAsync();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(service.StaffGroup.Categories.Single(), Is.SameAs(category));
+            Assert.That(category.LastPlayed, Is.EqualTo(game.LastPlayTime));
+        });
+    }
+
+    [Test]
+    public async Task StaffAndSeiyuGroups_RelationChangeRemovesFormerGroupMembership()
+    {
+        Galgame game = new("Game");
+        Staff staff = new() { JapaneseName = "兼任" };
+        staff.AddGame(game, [Career.Seiyu, Career.Writer]);
+        Mock<IStaffService> staffService = new();
+        staffService.Setup(x => x.GetStaffs()).Returns([staff]);
+        CategoryService service = CreateService(staffService: staffService.Object);
+        await service.GetCategoryGroupsAsync();
+        Assert.That(service.SeiyuGroup.Categories, Has.Count.EqualTo(1));
+
+        staff.Games[0].Relation = [Career.Writer];
+        staffService.Raise(x => x.OnStaffSaved += null!, staff);
+        await service.GetCategoryGroupsAsync();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(service.StaffGroup.Categories.Select(category => category.Id), Does.Contain(staff.Id));
+            Assert.That(service.SeiyuGroup.Categories.Select(category => category.Id), Does.Not.Contain(staff.Id));
+        });
+    }
+
+    [Test]
+    public async Task VirtualGroups_MultipleGamesRemovedFromSameBucket_UpdatesIncrementally()
+    {
+        Galgame gameA = new("A")
+        {
+            ReleaseDate = new DateTime(2024, 1, 1),
+            Tags = new ObservableCollection<string> { "tag" }
+        };
+        Galgame gameB = new("B")
+        {
+            ReleaseDate = new DateTime(2024, 1, 1),
+            Tags = new ObservableCollection<string> { "tag" }
+        };
+        Galgame gameC = new("C")
+        {
+            ReleaseDate = new DateTime(2024, 1, 1),
+            Tags = new ObservableCollection<string> { "tag" }
+        };
+        BatchObservableCollection<Galgame> games = [gameA, gameB, gameC];
+        GalgameCollectionService.SetupGet(x => x.Galgames).Returns(games);
+        CategoryService service = CreateService();
+        await service.GetCategoryGroupsAsync();
+
+        games.Remove(gameA);
+        games.Remove(gameB);
+        games.Remove(gameC);
+        await service.GetCategoryGroupsAsync();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(service.ReleaseYearGroup.Categories, Is.Empty);
+            Assert.That(service.TagGroup.Categories, Is.Empty);
+        });
+    }
+
+    [Test]
     public async Task VirtualGroups_BatchReorder_RebindsGamePropertySubscriptions()
     {
         Galgame gameA = new("A")

@@ -31,7 +31,22 @@ public class CategoryService : ICategoryService
     private readonly object _virtualLock = new();
     private readonly Dictionary<Galgame, GameSubscription> _gameSubscriptions = new();
     private readonly Dictionary<Staff, StaffSubscription> _staffSubscriptions = new();
-    private readonly HashSet<Staff> _staffSubscriptionSnapshot = new();
+    private readonly Dictionary<Galgame, GameVirtualState> _gameVirtualStates = new(ReferenceEqualityComparer.Instance);
+    private readonly Dictionary<int, VirtualBucket> _yearBuckets = new();
+    private VirtualBucket? _unknownYearBucket;
+    private readonly Dictionary<string, VirtualBucket> _tagBuckets = new(StringComparer.Ordinal);
+    private readonly Dictionary<PlayTimeBucket, VirtualBucket> _playTimeBuckets = new();
+    private readonly Dictionary<Guid, StaffVirtualState> _staffStates = new();
+    private readonly Dictionary<Galgame, HashSet<Guid>> _staffIdsByGame = new(ReferenceEqualityComparer.Instance);
+    private readonly Dictionary<Guid, Staff> _knownStaffs = new();
+    private readonly HashSet<Galgame> _dirtyGames = new(ReferenceEqualityComparer.Instance);
+    private readonly HashSet<Guid> _dirtyStaffIds = [];
+    private readonly HashSet<Galgame> _indexedGames = new(ReferenceEqualityComparer.Instance);
+    private Dictionary<Galgame, int> _gameOrder = new(ReferenceEqualityComparer.Instance);
+    private bool _fullVirtualRebuildNeeded = true;
+    private bool _virtualStateInitialized;
+    private bool _pureReorderPending;
+    private readonly Dictionary<CategoryGroup, List<Category>> _pendingGroupCategories = new();
     private readonly HashSet<Category> _categorySubscriptions = new(ReferenceEqualityComparer.Instance);
     private bool _categoryIndexDirty = true;
     private Dictionary<Guid, CategoryGroup> _groupsById = new();
@@ -97,60 +112,14 @@ public class CategoryService : ICategoryService
 
         foreach (Galgame g in _galgameService.Galgames)
             SubscribeGame(g);
-        _galgameService.Galgames.CollectionChanged += (_, args) =>
-        {
-            if (_isInit == false) return;
-            if (args.NewItems is not null)
-                foreach (Galgame g in args.NewItems.OfType<Galgame>())
-                    SubscribeGame(g);
-            if (args.OldItems is not null)
-                foreach (Galgame g in args.OldItems.OfType<Galgame>())
-                    UnsubscribeGame(g);
-            if (args.Action == NotifyCollectionChangedAction.Reset)
-            {
-                foreach (Galgame game in _gameSubscriptions.Keys.ToList())
-                    UnsubscribeGame(game);
-                foreach (Galgame game in _galgameService.Galgames)
-                    SubscribeGame(game);
-            }
-            MarkVirtualDirty();
-        };
-        _galgameService.GalgameMutated += (_, args) =>
-        {
-            if (_isInit == false) return;
-            MarkVirtualDirty();
-            Galgame galgame = args.Game;
-            if (args.Changes.HasFlag(GalgameChangeKind.Added))
-            {
-                SubscribeGame(galgame);
-                HandleGalPropertyChanged(galgame, nameof(Galgame.Developer), galgame.Developer.Value);
-                HandleGalPropertyChanged(galgame, nameof(Galgame.Engine), galgame.Engine.Value);
-                HandleGalPropertyChanged(galgame, nameof(Galgame.PlayType), galgame.PlayType);
-                HandleGalPropertyChanged(galgame, nameof(Galgame.LastPlayTime), galgame.LastPlayTime);
-                return;
-            }
-            if (args.Changes.HasFlag(GalgameChangeKind.Metadata))
-            {
-                HandleGalPropertyChanged(galgame, nameof(Galgame.Developer), galgame.Developer.Value);
-                HandleGalPropertyChanged(galgame, nameof(Galgame.Engine), galgame.Engine.Value);
-            }
-        };
-        _galgameService.GalgameDeletedEvent += galgame =>
-        {
-            UnsubscribeGame(galgame);
-            List<Category> categories = galgame.Categories.ToList();
-            foreach (Category category in categories)
-            {
-                category.Remove(galgame);
-                Save(category);
-            }
-            MarkVirtualDirty();
-        };
+        _galgameService.Galgames.CollectionChanged += (_, args) => HandleGameCollectionChanged(args);
+        _galgameService.GalgameMutated += (_, args) => HandleGalgameMutated(args);
+        _galgameService.GalgameDeletedEvent += HandleGalgameDeleted;
         if (_staffService is not null)
         {
-            _staffService.OnStaffSaved += _ => MarkVirtualDirty();
-            _staffService.OnStaffDeleted += _ => MarkVirtualDirty();
-            _staffService.OnGameStaffChanged += _ => MarkVirtualDirty();
+            _staffService.OnStaffSaved += HandleStaffSaved;
+            _staffService.OnStaffDeleted += HandleStaffDeleted;
+            _staffService.OnGameStaffChanged += HandleGameStaffChanged;
         }
 
         // 给Galgame注入Category
@@ -1024,6 +993,207 @@ public class CategoryService : ICategoryService
         _categoryIndexDirty = true;
     }
 
+    private void HandleGameCollectionChanged(NotifyCollectionChangedEventArgs args)
+    {
+        if (!_isInit) return;
+        if (args.Action == NotifyCollectionChangedAction.Reset)
+        {
+            HashSet<Galgame> current = new(_galgameService.Galgames, ReferenceEqualityComparer.Instance);
+            lock (_virtualLock)
+            {
+                if (current.SetEquals(_indexedGames))
+                {
+                    _pureReorderPending = true;
+                    Interlocked.Increment(ref _virtualDirtyVersion);
+                    return;
+                }
+                List<Galgame> removed = _indexedGames.Where(game => !current.Contains(game)).ToList();
+                List<Galgame> added = current.Where(game => !_indexedGames.Contains(game)).ToList();
+                _indexedGames.Clear();
+                _indexedGames.UnionWith(current);
+                foreach (Galgame game in removed) UnsubscribeGame(game);
+                foreach (Galgame game in added) SubscribeGame(game);
+                _fullVirtualRebuildNeeded = true;
+                Interlocked.Increment(ref _virtualDirtyVersion);
+            }
+            return;
+        }
+
+        if (args.Action == NotifyCollectionChangedAction.Move)
+        {
+            lock (_virtualLock)
+            {
+                RebuildGameOrder();
+                _pureReorderPending = true;
+                Interlocked.Increment(ref _virtualDirtyVersion);
+            }
+            return;
+        }
+
+        List<Galgame> oldGames = args.OldItems?.OfType<Galgame>().ToList() ?? [];
+        List<Galgame> newGames = args.NewItems?.OfType<Galgame>().ToList() ?? [];
+        lock (_virtualLock)
+        {
+            foreach (Galgame game in oldGames) _indexedGames.Remove(game);
+            foreach (Galgame game in newGames) _indexedGames.Add(game);
+            RebuildGameOrder();
+        }
+        foreach (Galgame game in oldGames)
+        {
+            UnsubscribeGame(game);
+            MarkGameDirty(game);
+        }
+        foreach (Galgame game in newGames)
+        {
+            SubscribeGame(game);
+            MarkGameDirty(game);
+        }
+    }
+
+    private void RebuildGameOrder()
+    {
+        Dictionary<Galgame, int> order = new(ReferenceEqualityComparer.Instance);
+        var index = 0;
+        foreach (Galgame game in _galgameService.Galgames)
+            order[game] = index++;
+        _gameOrder = order;
+    }
+
+    private void HandlePureGameReorder(List<Category> notifyCategories)
+    {
+        RebuildGameOrder();
+        foreach (VirtualBucket bucket in EnumerateBuckets())
+        {
+            bucket.OrderedGames.Sort((left, right) =>
+                _gameOrder.GetValueOrDefault(left, int.MaxValue)
+                    .CompareTo(_gameOrder.GetValueOrDefault(right, int.MaxValue)));
+            RescanBucket(bucket);
+            SyncBucket(bucket, notifyCategories);
+        }
+    }
+
+    private IEnumerable<VirtualBucket> EnumerateBuckets()
+    {
+        foreach (VirtualBucket bucket in _yearBuckets.Values) yield return bucket;
+        if (_unknownYearBucket is not null) yield return _unknownYearBucket;
+        foreach (VirtualBucket bucket in _tagBuckets.Values) yield return bucket;
+        foreach (VirtualBucket bucket in _playTimeBuckets.Values) yield return bucket;
+    }
+
+    private void HandleGalgameMutated(GalgameMutationEventArgs args)
+    {
+        if (!_isInit) return;
+        Galgame game = args.Game;
+        if (args.Changes.HasFlag(GalgameChangeKind.Added))
+        {
+            lock (_virtualLock)
+            {
+                if (_indexedGames.Add(game))
+                    RebuildGameOrder();
+            }
+            SubscribeGame(game);
+            MarkGameDirty(game);
+            HandleGalPropertyChanged(game, nameof(Galgame.Developer), game.Developer.Value);
+            HandleGalPropertyChanged(game, nameof(Galgame.Engine), game.Engine.Value);
+            HandleGalPropertyChanged(game, nameof(Galgame.PlayType), game.PlayType);
+            HandleGalPropertyChanged(game, nameof(Galgame.LastPlayTime), game.LastPlayTime);
+            return;
+        }
+
+        if (args.Changes.HasFlag(GalgameChangeKind.Metadata))
+        {
+            HandleGalPropertyChanged(game, nameof(Galgame.Developer), game.Developer.Value);
+            HandleGalPropertyChanged(game, nameof(Galgame.Engine), game.Engine.Value);
+        }
+        const GalgameChangeKind virtualChanges = GalgameChangeKind.Metadata | GalgameChangeKind.Images |
+                                                GalgameChangeKind.PlayStatus;
+        if ((args.Changes & virtualChanges) != 0)
+            MarkGameDirty(game);
+    }
+
+    private void HandleGalgameDeleted(Galgame game)
+    {
+        UnsubscribeGame(game);
+        lock (_virtualLock)
+        {
+            if (_indexedGames.Remove(game))
+                RebuildGameOrder();
+        }
+        List<Category> categories = game.Categories.ToList();
+        foreach (Category category in categories)
+        {
+            category.Remove(game);
+            Save(category);
+        }
+        MarkGameDirty(game);
+    }
+
+    private void HandleStaffSaved(Staff staff) => TrackStaff(staff);
+
+    private void TrackStaff(Staff staff)
+    {
+        lock (_virtualLock)
+        {
+            if (_knownStaffs.TryGetValue(staff.Id, out Staff? previous) && !ReferenceEquals(previous, staff))
+                UnsubscribeStaff(previous);
+            _knownStaffs[staff.Id] = staff;
+        }
+        SubscribeStaff(staff);
+        MarkStaffDirty(staff.Id);
+    }
+
+    private void HandleStaffDeleted(Staff staff)
+    {
+        UnsubscribeStaff(staff);
+        lock (_virtualLock)
+        {
+            if (_knownStaffs.TryGetValue(staff.Id, out Staff? current) && ReferenceEquals(current, staff))
+                _knownStaffs.Remove(staff.Id);
+        }
+        MarkStaffDirty(staff.Id);
+    }
+
+    private void HandleGameStaffChanged(Galgame game)
+    {
+        HashSet<Guid> previousStaffIds = [];
+        lock (_virtualLock)
+        {
+            if (_staffIdsByGame.TryGetValue(game, out HashSet<Guid>? staffIds))
+                previousStaffIds.UnionWith(staffIds);
+        }
+
+        if (_staffService is not null)
+        {
+            List<Staff>? staffs = _staffService.GetStaffs(game);
+            if (staffs is not null)
+                foreach (Staff staff in staffs)
+                    TrackStaff(staff);
+        }
+        foreach (Guid staffId in previousStaffIds)
+            MarkStaffDirty(staffId);
+    }
+
+    private void MarkGameDirty(Galgame game)
+    {
+        lock (_virtualLock)
+        {
+            _dirtyGames.Add(game);
+            Interlocked.Increment(ref _virtualDirtyVersion);
+        }
+    }
+
+    private void MarkStaffDirty(Guid staffId, Staff? staff = null)
+    {
+        lock (_virtualLock)
+        {
+            if (staff is not null &&
+                (!_knownStaffs.TryGetValue(staffId, out Staff? current) || ReferenceEquals(current, staff)))
+                _knownStaffs[staffId] = staff;
+            _dirtyStaffIds.Add(staffId);
+            Interlocked.Increment(ref _virtualDirtyVersion);
+        }
+    }
+
     private void HandleGalPropertyChanged(Galgame gal, string name, object? _)
     {
         switch (name)
@@ -1038,17 +1208,18 @@ public class CategoryService : ICategoryService
                 Task ___ = UpdateCategory(gal, updateStatus: true);
                 break;
             case nameof(Galgame.LastPlayTime):
-                foreach (Category category in gal.Categories)
+                foreach (Category category in gal.Categories.ToList())
                 {
+                    if (IsProtectedVirtualCategory(category)) continue;
                     category.UpdateLastPlayed();
                     Save(category);
                 }
-                MarkVirtualDirty();
+                MarkGameDirty(gal);
                 break;
             case nameof(Galgame.ReleaseDate):
             case nameof(Galgame.TotalPlayTime):
             case nameof(Galgame.Tags):
-                MarkVirtualDirty();
+                MarkGameDirty(gal);
                 break;
         }
     }
@@ -1062,8 +1233,8 @@ public class CategoryService : ICategoryService
             game.GalPropertyChanged += HandleGalPropertyChanged;
             game.PropertyChanged -= HandleGamePropertyChanged;
             game.PropertyChanged += HandleGamePropertyChanged;
-            GameSubscription subscription = new();
-            subscription.Observe(game, HandleObservedPropertyChanged);
+            GameSubscription subscription = new(game, MarkGameDirty);
+            subscription.Observe(game);
             _gameSubscriptions.Add(game, subscription);
         }
     }
@@ -1075,7 +1246,7 @@ public class CategoryService : ICategoryService
             if (!_gameSubscriptions.Remove(game, out GameSubscription? subscription)) return;
             game.GalPropertyChanged -= HandleGalPropertyChanged;
             game.PropertyChanged -= HandleGamePropertyChanged;
-            subscription.Detach(HandleObservedPropertyChanged);
+            subscription.Detach();
         }
     }
 
@@ -1087,74 +1258,78 @@ public class CategoryService : ICategoryService
         lock (_virtualLock)
         {
             if (_gameSubscriptions.TryGetValue(game, out GameSubscription? subscription))
-                subscription.Observe(game, HandleObservedPropertyChanged);
+                subscription.Observe(game);
         }
+        MarkGameDirty(game);
     }
-
-    private void HandleObservedPropertyChanged(object? sender, PropertyChangedEventArgs args) => MarkVirtualDirty();
 
     private void SyncStaffSubscriptions(List<Staff> staffs)
     {
-        _staffSubscriptionSnapshot.Clear();
+        HashSet<Staff> target = new(staffs);
+        foreach (Staff staff in _staffSubscriptions.Keys.Where(staff => !target.Contains(staff)).ToList())
+            UnsubscribeStaff(staff);
         foreach (Staff staff in staffs)
-            _staffSubscriptionSnapshot.Add(staff);
-        var hasRemovedStaff = _staffSubscriptions.Count != _staffSubscriptionSnapshot.Count;
-        if (!hasRemovedStaff)
-            foreach (Staff staff in _staffSubscriptions.Keys)
-                if (!_staffSubscriptionSnapshot.Contains(staff))
-                {
-                    hasRemovedStaff = true;
-                    break;
-                }
-        if (hasRemovedStaff)
-            foreach (Staff staff in _staffSubscriptions.Keys.Where(staff => !_staffSubscriptionSnapshot.Contains(staff)).ToList())
-            {
-                if (!_staffSubscriptions.Remove(staff, out StaffSubscription? subscription)) continue;
-                subscription.Detach(HandleStaffPropertyChanged, HandleStaffGamesChanged);
-            }
-        foreach (Staff staff in staffs)
+            SubscribeStaff(staff);
+    }
+
+    private void SubscribeStaff(Staff staff)
+    {
+        lock (_virtualLock)
         {
+            if (_knownStaffs.TryGetValue(staff.Id, out Staff? previous) && !ReferenceEquals(previous, staff))
+                UnsubscribeStaff(previous);
             if (!_staffSubscriptions.TryGetValue(staff, out StaffSubscription? subscription))
             {
-                subscription = new StaffSubscription();
+                subscription = new StaffSubscription(staff, MarkStaffDirty);
                 _staffSubscriptions.Add(staff, subscription);
             }
-            subscription.Observe(staff, HandleStaffPropertyChanged, HandleStaffGamesChanged);
+            subscription.Observe(staff);
         }
     }
 
-    private void HandleStaffPropertyChanged(object? sender, PropertyChangedEventArgs args)
+    private void UnsubscribeStaff(Staff staff)
     {
-        if (args.PropertyName is nameof(Staff.Name) or nameof(Staff.ImagePath))
-            MarkVirtualDirty();
+        lock (_virtualLock)
+        {
+            if (!_staffSubscriptions.Remove(staff, out StaffSubscription? subscription)) return;
+            subscription.Detach();
+        }
     }
-
-    private void HandleStaffGamesChanged(object? sender, NotifyCollectionChangedEventArgs args) => MarkVirtualDirty();
 
     private sealed class GameSubscription
     {
+        private readonly Galgame _game;
+        private readonly Action<Galgame> _changed;
+        private readonly PropertyChangedEventHandler _handler;
         private LockableProperty<string>? _name;
         private LockableProperty<string>? _imagePath;
         private LockableProperty<float>? _rating;
 
-        public void Observe(Galgame game, PropertyChangedEventHandler handler)
+        public GameSubscription(Galgame game, Action<Galgame> changed)
+        {
+            _game = game;
+            _changed = changed;
+            _handler = (_, _) => _changed(_game);
+        }
+
+        public void Observe(Galgame game)
         {
             if (ReferenceEquals(_name, game.Name) && ReferenceEquals(_imagePath, game.ImagePath) &&
                 ReferenceEquals(_rating, game.Rating)) return;
-            Detach(handler);
+            Detach();
             _name = game.Name;
             _imagePath = game.ImagePath;
             _rating = game.Rating;
-            _name.PropertyChanged += handler;
-            _imagePath.PropertyChanged += handler;
-            _rating.PropertyChanged += handler;
+            _name.PropertyChanged += _handler;
+            _imagePath.PropertyChanged += _handler;
+            _rating.PropertyChanged += _handler;
         }
 
-        public void Detach(PropertyChangedEventHandler handler)
+        public void Detach()
         {
-            if (_name is not null) _name.PropertyChanged -= handler;
-            if (_imagePath is not null) _imagePath.PropertyChanged -= handler;
-            if (_rating is not null) _rating.PropertyChanged -= handler;
+            if (_name is not null) _name.PropertyChanged -= _handler;
+            if (_imagePath is not null) _imagePath.PropertyChanged -= _handler;
+            if (_rating is not null) _rating.PropertyChanged -= _handler;
             _name = null;
             _imagePath = null;
             _rating = null;
@@ -1163,32 +1338,45 @@ public class CategoryService : ICategoryService
 
     private sealed class StaffSubscription
     {
-        private Staff? _staff;
+        private readonly Staff _staff;
+        private readonly Action<Guid, Staff?> _changed;
+        private readonly PropertyChangedEventHandler _propertyHandler;
+        private readonly NotifyCollectionChangedEventHandler _gamesHandler;
+        private Staff? _observedStaff;
         private ObservableCollection<StaffGame>? _games;
-        private bool _propertyObserved;
 
-        public void Observe(Staff staff, PropertyChangedEventHandler propertyHandler,
-            NotifyCollectionChangedEventHandler gamesHandler)
+        public StaffSubscription(Staff staff, Action<Guid, Staff?> changed)
         {
-            if (!_propertyObserved)
+            _staff = staff;
+            _changed = changed;
+            _propertyHandler = (_, args) =>
             {
-                _staff = staff;
-                staff.PropertyChanged += propertyHandler;
-                _propertyObserved = true;
-            }
-            if (ReferenceEquals(_games, staff.Games)) return;
-            if (_games is not null) _games.CollectionChanged -= gamesHandler;
-            _games = staff.Games;
-            _games.CollectionChanged += gamesHandler;
+                if (args.PropertyName is nameof(Staff.Name) or nameof(Staff.ImagePath))
+                    _changed(_staff.Id, _staff);
+            };
+            _gamesHandler = (_, _) => _changed(_staff.Id, _staff);
         }
 
-        public void Detach(PropertyChangedEventHandler propertyHandler, NotifyCollectionChangedEventHandler gamesHandler)
+        public void Observe(Staff staff)
         {
-            if (_staff is not null) _staff.PropertyChanged -= propertyHandler;
-            if (_games is not null) _games.CollectionChanged -= gamesHandler;
-            _staff = null;
+            if (!ReferenceEquals(_observedStaff, staff))
+            {
+                Detach();
+                _observedStaff = staff;
+                staff.PropertyChanged += _propertyHandler;
+            }
+            if (ReferenceEquals(_games, staff.Games)) return;
+            if (_games is not null) _games.CollectionChanged -= _gamesHandler;
+            _games = staff.Games;
+            _games.CollectionChanged += _gamesHandler;
+        }
+
+        public void Detach()
+        {
+            if (_observedStaff is not null) _observedStaff.PropertyChanged -= _propertyHandler;
+            if (_games is not null) _games.CollectionChanged -= _gamesHandler;
+            _observedStaff = null;
             _games = null;
-            _propertyObserved = false;
         }
     }
 
@@ -1259,8 +1447,6 @@ public class CategoryService : ICategoryService
             MarkCategoryIndexDirty();
     }
 
-    private void MarkVirtualDirty() => Interlocked.Increment(ref _virtualDirtyVersion);
-
     private void InitVirtualGroups()
     {
         _releaseYearGroup = new CategoryGroup(ResourceExtensions.GetLocalized("CategoryService_ReleaseYear"),
@@ -1285,7 +1471,16 @@ public class CategoryService : ICategoryService
     private void EnsureVirtualGroupsUpToDate()
     {
         if (!_isInit) return;
-        if (Volatile.Read(ref _virtualSyncedVersion) != Volatile.Read(ref _virtualDirtyVersion) || NeedsStaffSync())
+        if (NeedsStaffSync())
+        {
+            lock (_virtualLock)
+            {
+                _fullVirtualRebuildNeeded = true;
+                Interlocked.Increment(ref _virtualDirtyVersion);
+            }
+        }
+        if (Volatile.Read(ref _virtualSyncedVersion) != Volatile.Read(ref _virtualDirtyVersion) ||
+            Volatile.Read(ref _fullVirtualRebuildNeeded))
             RefreshVirtualGroups();
     }
 
@@ -1310,14 +1505,48 @@ public class CategoryService : ICategoryService
         List<Category> notifyCategories = [];
         lock (_virtualLock)
         {
-            // 先捕获版本号再读取游戏快照，避免刷新期间的并发变更被同步完成后的写回覆盖
+            // 先捕获版本号再消费脏队列，刷新期间新增的变更会留在下一轮。
             long targetVersion = Volatile.Read(ref _virtualDirtyVersion);
-            List<Galgame> games = SnapshotCollection(_galgameService.Galgames);
-            bool hasNewVirtualIds = RefreshReleaseYearGroup(games, notifyCategories);
-            hasNewVirtualIds |= RefreshTagGroup(games, notifyCategories);
-            hasNewVirtualIds |= RefreshPlayTimeGroup(games, notifyCategories);
-            hasNewVirtualIds |= RefreshStaffGroup(out bool staffInitClean, notifyCategories);
+            int knownVirtualIdCount = _knownVirtualCategoryIds.Count;
+            bool staffInitClean = false;
+            if (!_virtualStateInitialized || Volatile.Read(ref _fullVirtualRebuildNeeded))
+            {
+                _dirtyGames.Clear();
+                _dirtyStaffIds.Clear();
+                _fullVirtualRebuildNeeded = false;
+                _pureReorderPending = false;
+                List<Galgame> games = SnapshotCollection(_galgameService.Galgames);
+                List<Staff> staffs = _staffService?.GetStaffs() ?? [];
+                RebuildVirtualState(games, staffs, out staffInitClean, notifyCategories);
+                _virtualStateInitialized = true;
+            }
+            else
+            {
+                List<Galgame> dirtyGames = _dirtyGames.ToList();
+                List<Guid> dirtyStaffIds = _dirtyStaffIds.ToList();
+                _dirtyGames.Clear();
+                _dirtyStaffIds.Clear();
+                HashSet<Guid> staffsToRefresh = new(dirtyStaffIds);
+                foreach (Galgame game in dirtyGames)
+                {
+                    bool staffAggregateChanged = !_indexedGames.Contains(game) ||
+                        (_gameVirtualStates.TryGetValue(game, out GameVirtualState? state) &&
+                         state.LastPlayTime != game.LastPlayTime);
+                    RefreshDirtyGame(game, notifyCategories);
+                    if (staffAggregateChanged && _staffIdsByGame.TryGetValue(game, out HashSet<Guid>? staffIds))
+                        staffsToRefresh.UnionWith(staffIds);
+                }
+                foreach (Guid staffId in staffsToRefresh)
+                    RefreshDirtyStaff(staffId, notifyCategories);
+                if (_pureReorderPending)
+                {
+                    _pureReorderPending = false;
+                    HandlePureGameReorder(notifyCategories);
+                }
+            }
 
+            FlushPendingGroupCategories();
+            bool hasNewVirtualIds = _knownVirtualCategoryIds.Count != knownVirtualIdCount;
             // 在释放 _virtualLock 且置位已同步/已预热前迁移历史冲突副本，
             // 避免并发线程在已注册新虚拟 ID 后、迁移尚未完成前将其误判并从持久化组剥离。
             if (_isInit && (hasNewVirtualIds || staffInitClean))
@@ -1332,242 +1561,558 @@ public class CategoryService : ICategoryService
             category.NotifyGalgamesChanged();
     }
 
-    private bool RefreshReleaseYearGroup(List<Galgame> games, List<Category> notifyCategories)
+    private void RebuildVirtualState(List<Galgame> games, List<Staff> staffs, out bool staffInitClean,
+        List<Category> notifyCategories)
     {
-        Dictionary<int, List<Galgame>> yearBuckets = new();
-        List<Galgame> unknownYearGames = [];
-        foreach (Galgame game in games)
+        Dictionary<Guid, Category> yearCategories = IndexCategories(_releaseYearGroup!.Categories);
+        Dictionary<Guid, Category> tagCategories = IndexCategories(_tagGroup!.Categories);
+        Dictionary<Guid, Category> playTimeCategories = IndexCategories(_playTimeGroup!.Categories);
+        Dictionary<Guid, Category> staffCategories = IndexCategories(_staffGroup!.Categories);
+        Dictionary<Guid, Category> seiyuCategories = IndexCategories(_seiyuGroup!.Categories);
+
+        _gameVirtualStates.Clear();
+        _yearBuckets.Clear();
+        _unknownYearBucket = null;
+        _tagBuckets.Clear();
+        _playTimeBuckets.Clear();
+        _staffStates.Clear();
+        _staffIdsByGame.Clear();
+        _indexedGames.Clear();
+        _gameOrder = new Dictionary<Galgame, int>(ReferenceEqualityComparer.Instance);
+
+        foreach (PlayTimeBucket bucketType in Enum.GetValues<PlayTimeBucket>())
         {
-            int? year = CategoryDerivationHelper.TryGetReleaseYear(game);
-            if (year.HasValue)
-            {
-                if (!yearBuckets.TryGetValue(year.Value, out List<Galgame>? list))
-                {
-                    list = [];
-                    yearBuckets[year.Value] = list;
-                }
-                list.Add(game);
-            }
-            else
-            {
-                unknownYearGames.Add(game);
-            }
+            Guid id = CategoryDerivationHelper.GetPlayTimeBucketCategoryId(bucketType);
+            RegisterVirtualCategoryId(id);
+            _playTimeBuckets.Add(bucketType, new VirtualBucket(_playTimeGroup!, id, bucketType.GetLocalized(), true,
+                playTimeCategories.GetValueOrDefault(id)));
         }
 
-        List<VirtualCategorySpec> specs = yearBuckets
-            .Select(kv => new VirtualCategorySpec(
-                CategoryDerivationHelper.GetReleaseYearCategoryId(kv.Key),
-                kv.Key.ToString(),
-                kv.Value,
-                CategoryDerivationHelper.SelectRepresentativeImage(kv.Value)))
-            .ToList();
-
-        if (unknownYearGames.Count > 0)
+        for (var index = 0; index < games.Count; index++)
         {
-            specs.Add(new VirtualCategorySpec(
-                CategoryDerivationHelper.UnknownYearCategoryId,
-                ResourceExtensions.GetLocalized("CategoryService_UnknownYear"),
-                unknownYearGames,
-                CategoryDerivationHelper.SelectRepresentativeImage(unknownYearGames)));
+            Galgame game = games[index];
+            _indexedGames.Add(game);
+            _gameOrder.Add(game, index);
+            GameVirtualState state = ComputeGameState(game);
+            _gameVirtualStates.Add(game, state);
+            AddGameToVirtualBuckets(game, state, yearCategories, tagCategories);
         }
 
-        return SyncVirtualGroup(_releaseYearGroup, specs, notifyCategories);
-    }
-
-    private bool RefreshTagGroup(List<Galgame> games, List<Category> notifyCategories)
-    {
-        Dictionary<string, (HashSet<Galgame> Seen, List<Galgame> Games)> buckets = new(StringComparer.Ordinal);
-        foreach (Galgame game in games)
-        {
-            if (game.Tags.Value is null) continue;
-            List<string> tags = SnapshotCollection(game.Tags.Value);
-            foreach (var rawTag in tags)
-            {
-                if (string.IsNullOrWhiteSpace(rawTag)) continue;
-                if (!buckets.TryGetValue(rawTag, out (HashSet<Galgame> Seen, List<Galgame> Games) bucket))
-                {
-                    bucket = (new HashSet<Galgame>(ReferenceEqualityComparer.Instance), []);
-                    buckets[rawTag] = bucket;
-                }
-                if (bucket.Seen.Add(game)) bucket.Games.Add(game);
-            }
-        }
-
-        List<VirtualCategorySpec> specs = buckets
-            .Select(kv => new VirtualCategorySpec(
-                CategoryDerivationHelper.GetTagCategoryId(kv.Key),
-                kv.Key,
-                kv.Value.Games,
-                CategoryDerivationHelper.SelectRepresentativeImage(kv.Value.Games)))
-            .ToList();
-        return SyncVirtualGroup(_tagGroup, specs, notifyCategories);
-    }
-
-    private bool RefreshPlayTimeGroup(List<Galgame> games, List<Category> notifyCategories)
-    {
-        Dictionary<PlayTimeBucket, List<Galgame>> buckets = new();
-        foreach (PlayTimeBucket bucket in Enum.GetValues<PlayTimeBucket>())
-            buckets[bucket] = [];
-
-        foreach (Galgame game in games)
-        {
-            PlayTimeBucket bucket = CategoryDerivationHelper.GetPlayTimeBucket(game.TotalPlayTime);
-            buckets[bucket].Add(game);
-        }
-
-        List<VirtualCategorySpec> specs = Enum.GetValues<PlayTimeBucket>()
-            .Select(bucket => new VirtualCategorySpec(
-                CategoryDerivationHelper.GetPlayTimeBucketCategoryId(bucket),
-                bucket.GetLocalized(),
-                buckets[bucket],
-                CategoryDerivationHelper.SelectRepresentativeImage(buckets[bucket])))
-            .ToList();
-        return SyncVirtualGroup(_playTimeGroup, specs, notifyCategories);
-    }
-
-    private bool RefreshStaffGroup(out bool staffInitClean, List<Category> notifyCategories)
-    {
-        staffInitClean = false;
+        staffInitClean = _staffService is not null && staffs.Count > 0 && !_staffRegistryPrimed;
         if (_staffService is null)
         {
             SyncStaffSubscriptions([]);
-            bool staffCleared = SyncVirtualGroup(_staffGroup, [], notifyCategories);
-            bool seiyuCleared = SyncVirtualGroup(_seiyuGroup, [], notifyCategories);
-            return staffCleared || seiyuCleared;
+            _knownStaffs.Clear();
         }
-
-        const string defaultStaffAvatar = "ms-appx:///Assets/Pictures/Akkarin.webp";
-        List<Staff> staffs = _staffService.GetStaffs();
-        SyncStaffSubscriptions(staffs);
-        var hasNewStaffIds = false;
-        if (staffs.Count > 0 && !_staffRegistryPrimed)
-            staffInitClean = true;
-        List<VirtualCategorySpec> staffSpecs = [];
-        List<VirtualCategorySpec> seiyuSpecs = [];
-        foreach (Staff staff in staffs)
+        else
         {
-            hasNewStaffIds |= RegisterVirtualCategoryId(staff.Id);
-            if (string.IsNullOrWhiteSpace(staff.Name)) continue;
-            List<StaffGame> staffGames = SnapshotCollection(staff.Games);
-            List<Galgame> games = staffGames.Select(g => g?.Game).OfType<Galgame>().Distinct().ToList();
-            if (games.Count == 0) continue;
-
-            bool hasSeiyu = false;
-            bool hasOther = false;
-            foreach (StaffGame? staffGame in staffGames)
+            SyncStaffSubscriptions(staffs);
+            _knownStaffs.Clear();
+            foreach (Staff staff in staffs)
             {
-                if (staffGame?.Game is null) continue;
-                if (staffGame.Relation is null || staffGame.Relation.Count == 0)
-                {
-                    hasOther = true;
-                    continue;
-                }
-
-                foreach (Career career in staffGame.Relation)
-                {
-                    if (career == Career.Seiyu)
-                        hasSeiyu = true;
-                    else
-                        hasOther = true;
-                }
+                _knownStaffs[staff.Id] = staff;
+                RegisterVirtualCategoryId(staff.Id);
+                StaffVirtualState state = ComputeStaffState(staff);
+                _staffStates[staff.Id] = state;
+                IndexStaffGames(staff.Id, state.Games);
+                state.StaffCategory = SyncVirtualCategory(_staffGroup!, staff.Id, state.Name, state.ImagePath,
+                    state.LastPlayed, state.InStaff ? state.Games : [], false,
+                    staffCategories.GetValueOrDefault(staff.Id), notifyCategories);
+                state.SeiyuCategory = SyncVirtualCategory(_seiyuGroup!, staff.Id, state.Name, state.ImagePath,
+                    state.LastPlayed, state.InSeiyu ? state.Games : [], false,
+                    seiyuCategories.GetValueOrDefault(staff.Id), notifyCategories);
             }
-
-            if (!hasSeiyu && !hasOther) continue;
-            var imagePath = !string.IsNullOrEmpty(staff.ImagePath) ? staff.ImagePath : defaultStaffAvatar;
-            VirtualCategorySpec spec = new(staff.Id, staff.Name!, games, imagePath);
-            if (hasSeiyu)
-                seiyuSpecs.Add(spec);
-            if (hasOther)
-                staffSpecs.Add(spec);
         }
 
-        bool staffChanged = SyncVirtualGroup(_staffGroup, staffSpecs, notifyCategories);
-        bool seiyuChanged = SyncVirtualGroup(_seiyuGroup, seiyuSpecs, notifyCategories);
-        return staffChanged || seiyuChanged || hasNewStaffIds;
+        foreach (VirtualBucket bucket in _yearBuckets.Values) SyncBucket(bucket, notifyCategories);
+        if (_unknownYearBucket is not null) SyncBucket(_unknownYearBucket, notifyCategories);
+        foreach (VirtualBucket bucket in _tagBuckets.Values) SyncBucket(bucket, notifyCategories);
+        foreach (VirtualBucket bucket in _playTimeBuckets.Values) SyncBucket(bucket, notifyCategories);
+
+        PruneVirtualGroup(_releaseYearGroup!, _yearBuckets.Values.Select(bucket => bucket.Id)
+            .Append(_unknownYearBucket?.Id ?? Guid.Empty).Where(id => id != Guid.Empty));
+        PruneVirtualGroup(_tagGroup!, _tagBuckets.Values.Select(bucket => bucket.Id));
+        PruneVirtualGroup(_playTimeGroup!, _playTimeBuckets.Values.Select(bucket => bucket.Id));
+        PruneVirtualGroup(_staffGroup!, _staffStates.Values.Where(state => state.InStaff).Select(state => state.Staff.Id));
+        PruneVirtualGroup(_seiyuGroup!, _staffStates.Values.Where(state => state.InSeiyu).Select(state => state.Staff.Id));
     }
 
-    private bool SyncVirtualGroup(CategoryGroup? group, List<VirtualCategorySpec> specs,
-        List<Category> notifyCategories)
+    private static Dictionary<Guid, Category> IndexCategories(IEnumerable<Category> categories)
     {
-        if (group is null) return false;
-        var hasNewIds = false;
-        Dictionary<Guid, Category> existing = group.Categories.ToDictionary(c => c.Id);
-        List<Category> next = new(specs.Count);
-        bool isOnUiThread = IsOnUiThreadCheck();
+        Dictionary<Guid, Category> result = new();
+        foreach (Category category in categories)
+            result.TryAdd(category.Id, category);
+        return result;
+    }
 
-        foreach (VirtualCategorySpec spec in specs)
+    private GameVirtualState ComputeGameState(Galgame game)
+    {
+        HashSet<string> tagSet = new(StringComparer.Ordinal);
+        if (game.Tags.Value is not null)
         {
-            hasNewIds |= RegisterVirtualCategoryId(spec.Id);
-            DateTime lastPlayed = spec.Games.Count > 0 ? spec.Games.Max(g => g.LastPlayTime) : DateTime.MinValue;
-            if (!existing.TryGetValue(spec.Id, out Category? category))
+            IEnumerable<string> tags = IsOnUiThreadCheck()
+                ? game.Tags.Value
+                : SnapshotCollection(game.Tags.Value);
+            foreach (string rawTag in tags)
+                if (!string.IsNullOrWhiteSpace(rawTag))
+                    tagSet.Add(rawTag);
+        }
+        return new GameVirtualState
+        {
+            Year = CategoryDerivationHelper.TryGetReleaseYear(game),
+            PlayTime = CategoryDerivationHelper.GetPlayTimeBucket(game.TotalPlayTime),
+            TagSet = tagSet,
+            LastPlayTime = game.LastPlayTime,
+            Rating = game.Rating.Value,
+            Name = game.Name.Value ?? string.Empty,
+            ImagePath = game.ImagePath.Value ?? string.Empty,
+        };
+    }
+
+    private void AddGameToVirtualBuckets(Galgame game, GameVirtualState state,
+        Dictionary<Guid, Category> yearCategories, Dictionary<Guid, Category> tagCategories)
+    {
+        VirtualBucket yearBucket = GetOrCreateYearBucket(state.Year, yearCategories);
+        AddGameToBucket(yearBucket, game);
+        foreach (string tag in state.TagSet)
+            AddGameToBucket(GetOrCreateTagBucket(tag, tagCategories), game);
+        AddGameToBucket(_playTimeBuckets[state.PlayTime], game);
+    }
+
+    private VirtualBucket GetOrCreateYearBucket(int? year, Dictionary<Guid, Category>? existing = null)
+    {
+        if (year is null)
+        {
+            _unknownYearBucket ??= new VirtualBucket(_releaseYearGroup!, CategoryDerivationHelper.UnknownYearCategoryId,
+                ResourceExtensions.GetLocalized("CategoryService_UnknownYear"), false,
+                existing?.GetValueOrDefault(CategoryDerivationHelper.UnknownYearCategoryId) ??
+                GetGroupCategories(_releaseYearGroup!).FirstOrDefault(category =>
+                    category.Id == CategoryDerivationHelper.UnknownYearCategoryId));            RegisterVirtualCategoryId(CategoryDerivationHelper.UnknownYearCategoryId);
+            return _unknownYearBucket;
+        }
+
+        if (!_yearBuckets.TryGetValue(year.Value, out VirtualBucket? bucket))
+        {
+            Guid id = CategoryDerivationHelper.GetReleaseYearCategoryId(year.Value);
+            bucket = new VirtualBucket(_releaseYearGroup!, id, year.Value.ToString(), false,
+                existing?.GetValueOrDefault(id) ??
+                GetGroupCategories(_releaseYearGroup!).FirstOrDefault(category => category.Id == id), year.Value);
+            _yearBuckets.Add(year.Value, bucket);
+            RegisterVirtualCategoryId(id);
+        }
+        return bucket;
+    }
+
+    private VirtualBucket GetOrCreateTagBucket(string tag, Dictionary<Guid, Category>? existing = null)
+    {
+        if (!_tagBuckets.TryGetValue(tag, out VirtualBucket? bucket))
+        {
+            Guid id = CategoryDerivationHelper.GetTagCategoryId(tag);
+            bucket = new VirtualBucket(_tagGroup!, id, tag, false,
+                existing?.GetValueOrDefault(id) ?? GetGroupCategories(_tagGroup!).FirstOrDefault(category => category.Id == id));
+            _tagBuckets.Add(tag, bucket);
+            RegisterVirtualCategoryId(id);
+        }
+        return bucket;
+    }
+
+    private void AddGameToBucket(VirtualBucket bucket, Galgame game)
+    {
+        if (!bucket.Games.Add(game)) return;
+        int order = _gameOrder.GetValueOrDefault(game, int.MaxValue);
+        int index = bucket.OrderedGames.Count;
+        while (index > 0 && _gameOrder.GetValueOrDefault(bucket.OrderedGames[index - 1], int.MaxValue) > order)
+            index--;
+        bucket.OrderedGames.Insert(index, game);
+        ConsiderGameForBucket(bucket, game);
+    }
+
+    private static void RemoveGameFromBucket(VirtualBucket bucket, Galgame game, GameVirtualState oldState)
+    {
+        if (!bucket.Games.Remove(game)) return;
+        bucket.OrderedGames.Remove(game);
+        if (ReferenceEquals(bucket.Representative, game) || bucket.LastPlayed == oldState.LastPlayTime)
+            RescanBucket(bucket);
+    }
+
+    private void SyncBucket(VirtualBucket bucket, List<Category> notifyCategories)
+    {
+        bucket.Category = SyncVirtualCategory(bucket.Group, bucket.Id, bucket.Name,
+            bucket.Representative?.ImagePath.Value ?? string.Empty, bucket.LastPlayed, bucket.OrderedGames,
+            bucket.KeepWhenEmpty, bucket.Category, notifyCategories);
+    }
+
+    private void RefreshDirtyGame(Galgame game, List<Category> notifyCategories)
+    {
+        if (!_gameVirtualStates.TryGetValue(game, out GameVirtualState? oldState))
+        {
+            if (!_indexedGames.Contains(game)) return;
+            GameVirtualState addedState = ComputeGameState(game);
+            _gameVirtualStates.Add(game, addedState);
+            HashSet<VirtualBucket> affected = new(ReferenceEqualityComparer.Instance);
+            VirtualBucket yearBucket = GetOrCreateYearBucket(addedState.Year);
+            AddGameToBucket(yearBucket, game);
+            affected.Add(yearBucket);
+            foreach (string tag in addedState.TagSet)
             {
-                // 新实例尚未进入群组和 UI 绑定，直接完成属性初始化以免排序读到 DateTime.MinValue
-                next.Add(CreateVirtualCategory(spec, lastPlayed));
+                VirtualBucket tagBucket = GetOrCreateTagBucket(tag);
+                AddGameToBucket(tagBucket, game);
+                affected.Add(tagBucket);
+            }
+            VirtualBucket playTimeBucket = _playTimeBuckets[addedState.PlayTime];
+            AddGameToBucket(playTimeBucket, game);
+            affected.Add(playTimeBucket);
+            foreach (VirtualBucket bucket in affected) SyncBucket(bucket, notifyCategories);
+            return;
+        }
+
+        if (!_indexedGames.Contains(game))
+        {
+            HashSet<VirtualBucket> affected = new(ReferenceEqualityComparer.Instance);
+            VirtualBucket? removedYearBucket = oldState.Year is null
+                ? _unknownYearBucket
+                : _yearBuckets.GetValueOrDefault(oldState.Year.Value);
+            if (removedYearBucket is not null)
+            {
+                RemoveGameFromBucket(removedYearBucket, game, oldState);
+                affected.Add(removedYearBucket);
+            }
+            foreach (string tag in oldState.TagSet)
+            {
+                if (!_tagBuckets.TryGetValue(tag, out VirtualBucket? tagBucket)) continue;
+                RemoveGameFromBucket(tagBucket, game, oldState);
+                affected.Add(tagBucket);
+            }
+            VirtualBucket oldPlayTimeBucket = _playTimeBuckets[oldState.PlayTime];
+            RemoveGameFromBucket(oldPlayTimeBucket, game, oldState);
+            affected.Add(oldPlayTimeBucket);
+            _gameVirtualStates.Remove(game);
+            foreach (VirtualBucket bucket in affected)
+            {
+                SyncBucket(bucket, notifyCategories);
+                RemoveEmptyBucket(bucket);
+            }
+            return;
+        }
+
+        GameVirtualState newState = ComputeGameState(game);
+        HashSet<VirtualBucket> affectedBuckets = new(ReferenceEqualityComparer.Instance);
+        HashSet<VirtualBucket> membershipChanged = new(ReferenceEqualityComparer.Instance);
+        VirtualBucket oldYearBucket = GetYearBucket(oldState.Year);
+        VirtualBucket newYearBucket = GetOrCreateYearBucket(newState.Year);
+        affectedBuckets.Add(oldYearBucket);
+        affectedBuckets.Add(newYearBucket);
+        if (oldState.Year != newState.Year)
+        {
+            RemoveGameFromBucket(oldYearBucket, game, oldState);
+            AddGameToBucket(newYearBucket, game);
+            membershipChanged.Add(oldYearBucket);
+            membershipChanged.Add(newYearBucket);
+        }
+
+        VirtualBucket oldPlayTime = _playTimeBuckets[oldState.PlayTime];
+        VirtualBucket newPlayTime = _playTimeBuckets[newState.PlayTime];
+        affectedBuckets.Add(oldPlayTime);
+        affectedBuckets.Add(newPlayTime);
+        if (oldState.PlayTime != newState.PlayTime)
+        {
+            RemoveGameFromBucket(oldPlayTime, game, oldState);
+            AddGameToBucket(newPlayTime, game);
+            membershipChanged.Add(oldPlayTime);
+            membershipChanged.Add(newPlayTime);
+        }
+
+        foreach (string tag in oldState.TagSet.Where(tag => !newState.TagSet.Contains(tag)))
+        {
+            VirtualBucket bucket = _tagBuckets[tag];
+            RemoveGameFromBucket(bucket, game, oldState);
+            affectedBuckets.Add(bucket);
+            membershipChanged.Add(bucket);
+        }
+        foreach (string tag in newState.TagSet.Where(tag => !oldState.TagSet.Contains(tag)))
+        {
+            VirtualBucket bucket = GetOrCreateTagBucket(tag);
+            AddGameToBucket(bucket, game);
+            affectedBuckets.Add(bucket);
+            membershipChanged.Add(bucket);
+        }
+        foreach (string tag in oldState.TagSet.Where(tag => newState.TagSet.Contains(tag)))
+            affectedBuckets.Add(_tagBuckets[tag]);
+
+        _gameVirtualStates[game] = newState;
+        foreach (VirtualBucket bucket in affectedBuckets)
+        {
+            if (bucket.Games.Contains(game) && !membershipChanged.Contains(bucket))
+                UpdateBucketForChangedGame(bucket, game, oldState, newState);
+            SyncBucket(bucket, notifyCategories);
+            RemoveEmptyBucket(bucket);
+        }
+    }
+
+    private VirtualBucket GetYearBucket(int? year) => year is null
+        ? _unknownYearBucket ?? throw new InvalidOperationException("Unknown-year bucket is missing.")
+        : _yearBuckets[year.Value];
+
+    private void RemoveEmptyBucket(VirtualBucket bucket)
+    {
+        if (bucket.KeepWhenEmpty || bucket.Games.Count != 0) return;
+        if (bucket.Group == _releaseYearGroup)
+        {
+            if (bucket.Id == CategoryDerivationHelper.UnknownYearCategoryId)
+                _unknownYearBucket = null;
+            else if (bucket.YearKey is int year)
+                _yearBuckets.Remove(year);
+        }
+        else if (bucket.Group == _tagGroup)
+        {
+            _tagBuckets.Remove(bucket.Name);
+        }
+    }
+
+    private void UpdateBucketForChangedGame(VirtualBucket bucket, Galgame game, GameVirtualState oldState,
+        GameVirtualState newState)
+    {
+        if (ReferenceEquals(bucket.Representative, game))
+        {
+            if (string.IsNullOrEmpty(newState.ImagePath) || newState.ImagePath == Galgame.DefaultImagePath ||
+                newState.LastPlayTime < oldState.LastPlayTime || newState.Rating != oldState.Rating ||
+                !string.Equals(newState.Name, oldState.Name, StringComparison.Ordinal))
+                RescanBucket(bucket);
+        }
+        else if (IsBetterRepresentative(game, bucket.Representative, bucket))
+        {
+            bucket.Representative = game;
+        }
+
+        if (newState.LastPlayTime > bucket.LastPlayed)
+            bucket.LastPlayed = newState.LastPlayTime;
+        else if (oldState.LastPlayTime == bucket.LastPlayed && newState.LastPlayTime != oldState.LastPlayTime)
+            RescanBucketLastPlayed(bucket);
+    }
+
+    private static void ConsiderGameForBucket(VirtualBucket bucket, Galgame game)
+    {
+        if (game.LastPlayTime > bucket.LastPlayed)
+            bucket.LastPlayed = game.LastPlayTime;
+        if (IsBetterRepresentative(game, bucket.Representative, bucket))
+            bucket.Representative = game;
+    }
+
+    private static bool IsBetterRepresentative(Galgame candidate, Galgame? current, VirtualBucket bucket)
+    {
+        string imagePath = candidate.ImagePath.Value ?? string.Empty;
+        if (string.IsNullOrEmpty(imagePath) || imagePath == Galgame.DefaultImagePath) return false;
+        if (current is null) return true;
+        int comparison = candidate.LastPlayTime.CompareTo(current.LastPlayTime);
+        if (comparison != 0) return comparison > 0;
+        comparison = candidate.Rating.Value.CompareTo(current.Rating.Value);
+        if (comparison != 0) return comparison > 0;
+        comparison = StringComparer.CurrentCultureIgnoreCase.Compare(candidate.Name.Value, current.Name.Value);
+        if (comparison != 0) return comparison < 0;
+        return bucket.OrderedGames.IndexOf(candidate) < bucket.OrderedGames.IndexOf(current);
+    }
+
+    private static void RescanBucket(VirtualBucket bucket)
+    {
+        bucket.Representative = null;
+        bucket.LastPlayed = DateTime.MinValue;
+        foreach (Galgame game in bucket.OrderedGames)
+            ConsiderGameForBucket(bucket, game);
+    }
+
+    private static void RescanBucketLastPlayed(VirtualBucket bucket)
+    {
+        bucket.LastPlayed = DateTime.MinValue;
+        foreach (Galgame game in bucket.OrderedGames)
+            if (game.LastPlayTime > bucket.LastPlayed)
+                bucket.LastPlayed = game.LastPlayTime;
+    }
+
+    private void IndexStaffGames(Guid staffId, IEnumerable<Galgame> games) =>
+        UpdateStaffGameIndex(staffId, [], games);
+
+    private void UpdateStaffGameIndex(Guid staffId, IEnumerable<Galgame> oldGames, IEnumerable<Galgame> newGames)
+    {
+        foreach (Galgame game in oldGames)
+        {
+            if (!_staffIdsByGame.TryGetValue(game, out HashSet<Guid>? staffIds)) continue;
+            staffIds.Remove(staffId);
+            if (staffIds.Count == 0) _staffIdsByGame.Remove(game);
+        }
+        foreach (Galgame game in newGames)
+        {
+            if (!_staffIdsByGame.TryGetValue(game, out HashSet<Guid>? staffIds))
+                _staffIdsByGame[game] = staffIds = new HashSet<Guid>();
+            staffIds.Add(staffId);
+        }
+    }
+
+    private void RefreshDirtyStaff(Guid staffId, List<Category> notifyCategories)
+    {
+        if (!_knownStaffs.TryGetValue(staffId, out Staff? staff))
+        {
+            if (!_staffStates.Remove(staffId, out StaffVirtualState? removed)) return;
+            UpdateStaffGameIndex(staffId, removed.Games, []);
+            removed.StaffCategory = SyncVirtualCategory(_staffGroup!, staffId, removed.Name, removed.ImagePath,
+                DateTime.MinValue, [], false, removed.StaffCategory, notifyCategories);
+            removed.SeiyuCategory = SyncVirtualCategory(_seiyuGroup!, staffId, removed.Name, removed.ImagePath,
+                DateTime.MinValue, [], false, removed.SeiyuCategory, notifyCategories);
+            return;
+        }
+
+        SubscribeStaff(staff);
+        RegisterVirtualCategoryId(staffId);
+        _staffStates.TryGetValue(staffId, out StaffVirtualState? previous);
+        StaffVirtualState state = ComputeStaffState(staff);
+        if (previous is null || !AreSameGameList(previous.Games, state.Games))
+            UpdateStaffGameIndex(staffId, previous?.Games ?? [], state.Games);
+        _staffStates[staffId] = state;
+        state.StaffCategory = SyncVirtualCategory(_staffGroup!, staffId, state.Name, state.ImagePath,
+            state.LastPlayed, state.InStaff ? state.Games : [], false, previous?.StaffCategory, notifyCategories);
+        state.SeiyuCategory = SyncVirtualCategory(_seiyuGroup!, staffId, state.Name, state.ImagePath,
+            state.LastPlayed, state.InSeiyu ? state.Games : [], false, previous?.SeiyuCategory, notifyCategories);
+    }
+
+    private StaffVirtualState ComputeStaffState(Staff staff)
+    {
+        const string defaultStaffAvatar = "ms-appx:///Assets/Pictures/Akkarin.webp";
+        IEnumerable<StaffGame> staffGames = IsOnUiThreadCheck()
+            ? staff.Games
+            : SnapshotCollection(staff.Games);
+        List<Galgame> games = [];
+        bool hasSeiyu = false;
+        bool hasOther = false;
+        foreach (StaffGame? staffGame in staffGames)
+        {
+            if (staffGame?.Game is null) continue;
+            if (!games.Contains(staffGame.Game)) games.Add(staffGame.Game);
+            if (staffGame.Relation is null || staffGame.Relation.Count == 0)
+            {
+                hasOther = true;
                 continue;
             }
-
-            category.IsVirtual = true;
-            bool nameChanged = !string.Equals(category.Name, spec.Name, StringComparison.Ordinal);
-            bool gamesChanged = !AreSameGameList(category.GalgamesX, spec.Games);
-            bool imageChanged = !string.Equals(category.ImagePath, spec.ImagePath, StringComparison.Ordinal);
-            bool lastPlayedChanged = category.LastPlayed != lastPlayed;
-
-            if (!nameChanged && !gamesChanged && !imageChanged && !lastPlayedChanged)
+            foreach (Career career in staffGame.Relation)
             {
-                next.Add(category);
-                continue;
-            }
-
-            if (isOnUiThread)
-            {
-                if (gamesChanged)
-                {
-                    category.GalgamesX.Clear();
-                    category.GalgamesX.AddRange(spec.Games);
-                }
-                if (nameChanged) category.Name = spec.Name;
-                if (imageChanged) category.ImagePath = spec.ImagePath;
-                if (lastPlayedChanged) category.LastPlayed = lastPlayed;
-                if (gamesChanged) notifyCategories.Add(category);
-                next.Add(category);
-            }
-            else
-            {
-                // 后台线程不原地改动可能已被 UI 绑定的实例，也不延迟回写旧快照；
-                // 直接替换新实例以兼顾后台即时一致性与 UI 线程安全。
-                next.Add(CreateVirtualCategory(spec, lastPlayed, category.LastClicked));
+                if (career == Career.Seiyu) hasSeiyu = true;
+                else hasOther = true;
             }
         }
 
-        if (!AreSameCategoryList(group.Categories, next))
+        bool eligible = !string.IsNullOrWhiteSpace(staff.Name) && games.Count > 0 && (hasSeiyu || hasOther);
+        return new StaffVirtualState
         {
-            group.Categories = next;
+            Staff = staff,
+            Name = staff.Name ?? string.Empty,
+            ImagePath = !string.IsNullOrEmpty(staff.ImagePath) ? staff.ImagePath : defaultStaffAvatar,
+            Games = eligible ? games : [],
+            LastPlayed = eligible && games.Count > 0 ? games.Max(game => game.LastPlayTime) : DateTime.MinValue,
+            InStaff = eligible && hasOther,
+            InSeiyu = eligible && hasSeiyu,
+        };
+    }
+
+    private List<Category> GetGroupCategories(CategoryGroup group) =>
+        _pendingGroupCategories.TryGetValue(group, out List<Category>? categories) ? categories : group.Categories;
+
+    private List<Category> GetMutableGroupCategories(CategoryGroup group)
+    {
+        if (IsOnUiThreadCheck()) return group.Categories;
+        if (!_pendingGroupCategories.TryGetValue(group, out List<Category>? categories))
+        {
+            categories = group.Categories.ToList();
+            _pendingGroupCategories.Add(group, categories);
+        }
+        return categories;
+    }
+
+    private void FlushPendingGroupCategories()
+    {
+        foreach ((CategoryGroup group, List<Category> categories) in _pendingGroupCategories)
+        {
+            group.Categories = categories;
             _categoryIndexDirty = true;
         }
-        return hasNewIds;
+        _pendingGroupCategories.Clear();
     }
 
-    private static bool AreSameCategoryList(List<Category> current, List<Category> target)
+    private Category? SyncVirtualCategory(CategoryGroup group, Guid id, string name, string imagePath,
+        DateTime lastPlayed, List<Galgame> games, bool keepWhenEmpty, Category? current,
+        List<Category> notifyCategories)
     {
-        if (current.Count != target.Count) return false;
-        for (var i = 0; i < current.Count; i++)
-            if (!ReferenceEquals(current[i], target[i])) return false;
-        return true;
-    }
-
-    private static Category CreateVirtualCategory(VirtualCategorySpec spec, DateTime lastPlayed,
-        DateTime lastClicked = default)
-    {
-        Category category = new(spec.Name)
+        if (!keepWhenEmpty && games.Count == 0)
         {
-            Id = spec.Id,
+            if (current is null) return null;
+            GetMutableGroupCategories(group).Remove(current);
+            _categoryIndexDirty = true;
+            return null;
+        }
+
+        if (current is null)
+        {
+            Category created = CreateVirtualCategory(id, name, imagePath, lastPlayed, games);
+            GetMutableGroupCategories(group).Add(created);
+            _categoryIndexDirty = true;
+            return created;
+        }
+
+        current.IsVirtual = true;
+        bool nameChanged = !string.Equals(current.Name, name, StringComparison.Ordinal);
+        bool gamesChanged = !AreSameGameList(current.GalgamesX, games);
+        bool imageChanged = !string.Equals(current.ImagePath, imagePath, StringComparison.Ordinal);
+        bool lastPlayedChanged = current.LastPlayed != lastPlayed;
+        if (!nameChanged && !gamesChanged && !imageChanged && !lastPlayedChanged)
+            return current;
+
+        if (!IsOnUiThreadCheck())
+        {
+            Category replacement = CreateVirtualCategory(id, name, imagePath, lastPlayed, games, current.LastClicked);
+            List<Category> categories = GetMutableGroupCategories(group);
+            int index = categories.IndexOf(current);
+            if (index >= 0) categories[index] = replacement;
+            else categories.Add(replacement);
+            _categoryIndexDirty = true;
+            return replacement;
+        }
+
+        if (gamesChanged)
+        {
+            current.GalgamesX.Clear();
+            current.GalgamesX.AddRange(games);
+        }
+        if (nameChanged) current.Name = name;
+        if (imageChanged) current.ImagePath = imagePath;
+        if (lastPlayedChanged) current.LastPlayed = lastPlayed;
+        if (gamesChanged) notifyCategories.Add(current);
+        return current;
+    }
+
+    private static Category CreateVirtualCategory(Guid id, string name, string imagePath, DateTime lastPlayed,
+        List<Galgame> games, DateTime lastClicked = default)
+    {
+        Category category = new(name)
+        {
+            Id = id,
             IsVirtual = true,
-            ImagePath = spec.ImagePath,
+            ImagePath = imagePath,
             LastPlayed = lastPlayed,
             LastClicked = lastClicked,
         };
-        category.GalgamesX.AddRange(spec.Games);
+        category.GalgamesX.AddRange(games);
         return category;
+    }
+
+    private void PruneVirtualGroup(CategoryGroup group, IEnumerable<Guid> validIds)
+    {
+        HashSet<Guid> valid = new(validIds);
+        List<Category> current = GetGroupCategories(group);
+        if (current.All(category => valid.Contains(category.Id))) return;
+        List<Category> categories = GetMutableGroupCategories(group);
+        for (var index = categories.Count - 1; index >= 0; index--)
+        {
+            if (valid.Contains(categories[index].Id)) continue;
+            categories.RemoveAt(index);
+            _categoryIndexDirty = true;
+        }
     }
 
     private List<T> SnapshotCollection<T>(IEnumerable<T> source)
@@ -1599,5 +2144,52 @@ public class CategoryService : ICategoryService
         return true;
     }
 
-    private sealed record VirtualCategorySpec(Guid Id, string Name, List<Galgame> Games, string ImagePath);
+    private sealed class GameVirtualState
+    {
+        public int? Year;
+        public PlayTimeBucket PlayTime;
+        public HashSet<string> TagSet = new(StringComparer.Ordinal);
+        public DateTime LastPlayTime;
+        public float Rating;
+        public string Name = string.Empty;
+        public string ImagePath = string.Empty;
+    }
+
+    private sealed class VirtualBucket
+    {
+        public CategoryGroup Group;
+        public Guid Id;
+        public string Name;
+        public int? YearKey;
+        public bool KeepWhenEmpty;
+        public Category? Category;
+        public HashSet<Galgame> Games = new(ReferenceEqualityComparer.Instance);
+        public List<Galgame> OrderedGames = [];
+        public Galgame? Representative;
+        public DateTime LastPlayed = DateTime.MinValue;
+
+        public VirtualBucket(CategoryGroup group, Guid id, string name, bool keepWhenEmpty, Category? category,
+            int? yearKey = null)
+        {
+            Group = group;
+            Id = id;
+            Name = name;
+            YearKey = yearKey;
+            KeepWhenEmpty = keepWhenEmpty;
+            Category = category;
+        }
+    }
+
+    private sealed class StaffVirtualState
+    {
+        public Staff Staff = null!;
+        public string Name = string.Empty;
+        public string ImagePath = string.Empty;
+        public List<Galgame> Games = [];
+        public DateTime LastPlayed;
+        public bool InStaff;
+        public bool InSeiyu;
+        public Category? StaffCategory;
+        public Category? SeiyuCategory;
+    }
 }

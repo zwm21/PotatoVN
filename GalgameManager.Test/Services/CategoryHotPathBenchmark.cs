@@ -338,6 +338,67 @@ public class CategoryHotPathBenchmark
     }
 
     [Test]
+    public async Task CategoryIncrementalMutations()
+    {
+        DataShape shape = CreateTemplateDatabase();
+        await using LibraryContext context = await CreateInitializedContextAsync(shape.TemplatePath, "category-incremental");
+        int warmups = ReadInt("POTATOVN_PERF_WARMUP", 5);
+        int iterations = ReadInt("POTATOVN_PERF_ITERATIONS", 9);
+        context.Settings.IsDatabaseUsable = false;
+        Galgame game = context.GameService.Galgames[123];
+        DateTime initialLastPlayTime = game.LastPlayTime;
+
+        for (var i = 0; i < warmups; i++)
+        {
+            game.LastPlayTime = initialLastPlayTime.AddMinutes(i + 1);
+            await context.CategoryService.GetCategoryGroupsAsync();
+        }
+        List<Sample> lastPlaySamples = [];
+        for (var i = 0; i < iterations; i++)
+        {
+            lastPlaySamples.Add(await MeasureAsync(async () =>
+            {
+                game.LastPlayTime = initialLastPlayTime.AddMinutes(warmups + i + 1);
+                await context.CategoryService.GetCategoryGroupsAsync();
+            }));
+        }
+        Report("Category.Incremental.LastPlayTime", lastPlaySamples);
+
+        const string dirtyTag = "__incremental_tag__";
+        for (var i = 0; i < warmups; i++)
+        {
+            game.Tags.Value!.Add(dirtyTag);
+            await context.CategoryService.GetCategoryGroupsAsync();
+            game.Tags.Value!.Remove(dirtyTag);
+            await context.CategoryService.GetCategoryGroupsAsync();
+        }
+        List<Sample> tagSamples = [];
+        for (var i = 0; i < iterations; i++)
+        {
+            game.Tags.Value!.Add(dirtyTag);
+            tagSamples.Add(await MeasureAsync(() => context.CategoryService.GetCategoryGroupsAsync()));
+            game.Tags.Value!.Remove(dirtyTag);
+            await context.CategoryService.GetCategoryGroupsAsync();
+        }
+        Report("Category.Incremental.Tags", tagSamples);
+
+        Staff staff = context.StaffService.GetStaffs()[0];
+        string initialStaffName = staff.JapaneseName!;
+        for (var i = 0; i < warmups; i++)
+        {
+            staff.JapaneseName = $"{initialStaffName}-warmup-{i}";
+            await context.CategoryService.GetCategoryGroupsAsync();
+        }
+        List<Sample> staffSamples = [];
+        for (var i = 0; i < iterations; i++)
+        {
+            staff.JapaneseName = $"{initialStaffName}-{i}";
+            staffSamples.Add(await MeasureAsync(() => context.CategoryService.GetCategoryGroupsAsync()));
+        }
+        Report("Category.Incremental.Staff", staffSamples);
+    }
+
+    [Test]
     public async Task HomeView_FilterSort()
     {
         DataShape shape = CreateTemplateDatabase();
