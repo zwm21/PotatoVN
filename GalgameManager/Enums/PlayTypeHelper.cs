@@ -1,11 +1,17 @@
 ﻿using Windows.UI;
 using GalgameManager.Helpers;
+using GalgameManager.Models;
 using Microsoft.UI;
 
 namespace GalgameManager.Enums;
 
 public static class PlayTypeHelper
 {
+    internal static bool IsCurrentPlayType(Galgame? game, string playTypeString) =>
+        game is not null &&
+        Enum.TryParse(playTypeString, out PlayType playType) &&
+        game.PlayType == playType;
+
     public static string GetLocalized(this PlayType playType)
     {
         return ("PlayType_" + playType).GetLocalized();

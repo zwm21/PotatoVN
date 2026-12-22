@@ -14,7 +14,6 @@ namespace GalgameManager.Helpers;
 public static class DesktopShortcutHelper
 {
     private const int SOk = 0;
-    private const int SFalse = 1;
     private const uint CoinitMultithreaded = 0x0;
 
     [ComImport]

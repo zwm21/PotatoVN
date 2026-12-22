@@ -518,8 +518,6 @@ public partial class HomeViewModel : ObservableObject, INavigationAware
         {
             _infoService.Log(msg: e.ToString());
         }
-        return;
-
         async Task SetFilterList<T>(AdvancedCollectionView list, Dictionary<T, int> iter,
             Func<T, FilterBase> makeNewFilter, Func<FilterBase, T, bool> matchFilter) where T : notnull
         {
@@ -543,50 +541,22 @@ public partial class HomeViewModel : ObservableObject, INavigationAware
     }
 
     [RelayCommand]
-    private void SearchTagFilter()
-    {
-        try
-        {
-            TagFilters.RefreshFilter();
-        }
-        catch (Exception e)
-        {
-            _infoService.DeveloperEvent(e: e);
-        }
-    }
+    private void SearchTagFilter() => RefreshFilter(TagFilters);
 
     [RelayCommand]
-    private void SearchDeveloperFilter()
-    {
-        try
-        {
-            DeveloperFilters.RefreshFilter();
-        }
-        catch (Exception e)
-        {
-            _infoService.DeveloperEvent(e: e);
-        }
-    }
+    private void SearchDeveloperFilter() => RefreshFilter(DeveloperFilters);
 
     [RelayCommand]
-    private void SearchEngineFilter()
-    {
-        try
-        {
-            EngineFilters.RefreshFilter();
-        }
-        catch (Exception e)
-        {
-            _infoService.DeveloperEvent(e: e);
-        }
-    }
+    private void SearchEngineFilter() => RefreshFilter(EngineFilters);
 
     [RelayCommand]
-    private void SearchCategoryFilter()
+    private void SearchCategoryFilter() => RefreshFilter(CategoryFilters);
+
+    private void RefreshFilter(AdvancedCollectionView filters)
     {
         try
         {
-            CategoryFilters.RefreshFilter();
+            filters.RefreshFilter();
         }
         catch (Exception e)
         {
@@ -607,7 +577,6 @@ public partial class HomeViewModel : ObservableObject, INavigationAware
         ClearFilterSelection(SourceFilters);
         ClearFilterSelection(CategoryFilters);
         _filterService.ClearFilters();
-        return;
 
         static void ClearFilterSelection(AdvancedCollectionView filters)
         {
@@ -706,11 +675,6 @@ public partial class HomeViewModel : ObservableObject, INavigationAware
     private void Search(string searchKey)
     {
         SearchTitle = searchKey == string.Empty ? _uiSearch : _uiSearch + " ●";
-        RefreshFilterAndSelection();
-    }
-
-    private void RefreshFilterAndSelection()
-    {
         Source.RefreshFilter();
         NotifyBatchSelectionStateChanged();
     }
@@ -1152,7 +1116,6 @@ public partial class HomeViewModel : ObservableObject, INavigationAware
         }
     }
 
-    // private void OnGalgameLoadedEvent() => Source.Source = _galgameService.Galgames;
     private void OnGalgameLoadedEvent()
     {
         Source.Source = _galgameService.Galgames;
@@ -1282,15 +1245,8 @@ public partial class HomeViewModel : ObservableObject, INavigationAware
         await _galgameService.SaveGalgameAsync(CurrentContextGame);
     }
 
-    public bool IsCurrentPlayType(Galgame? game, string playTypeString)
-    {
-        if (game == null) return false;
-
-        if (!Enum.TryParse(playTypeString, out PlayType playType))
-            return false;
-
-        return game.PlayType == playType;
-    }
+    public bool IsCurrentPlayType(Galgame? game, string playTypeString) =>
+        PlayTypeHelper.IsCurrentPlayType(game, playTypeString);
 
     [RelayCommand]
     private async Task ShowChangePlayStatusDialog(Galgame? game)

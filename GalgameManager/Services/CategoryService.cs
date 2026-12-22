@@ -593,39 +593,27 @@ public class CategoryService : ICategoryService
     /// <summary>
     /// 获取开发商分类，如果没有则返回null
     /// </summary>
-    public Category? GetDeveloperCategory(Galgame galgame)
-    {
-        foreach(Category category in galgame.Categories)
-            if(_developerGroup!.Categories.Contains(category))
-                return category;
-        return null;
-    }
+    public Category? GetDeveloperCategory(Galgame galgame) =>
+        GetCategoryInGroup(galgame.Categories, _developerGroup!);
 
     /// <summary>
     /// 获取引擎分类，如果没有则返回null
     /// </summary>
-    public Category? GetEngineCategory(Galgame galgame)
+    public Category? GetEngineCategory(Galgame galgame) =>
+        GetCategoryInGroup(galgame.Categories, _engineGroup!);
+
+    /// <summary>
+    /// 获取状态分类，如果没有则返回null
+    /// </summary>
+    private Category? GetStatusCategory(Galgame galgame) =>
+        GetCategoryInGroup(galgame.Categories, _statusGroup!);
+
+    private static Category? GetCategoryInGroup(ObservableCollection<Category> categories, CategoryGroup group)
     {
-        foreach(Category category in galgame.Categories)
-            if(_engineGroup!.Categories.Contains(category))
+        foreach (Category category in categories)
+            if (group.Categories.Contains(category))
                 return category;
         return null;
-    }
-
-    /// <summary>
-    /// 获取状态分类，如果没有则返回null
-    /// </summary>
-    private Category? GetStatusCategory(IEnumerable<Category> categories)
-    {
-        return categories.FirstOrDefault(category => _statusGroup!.Categories.Contains(category));
-    }
-
-    /// <summary>
-    /// 获取状态分类，如果没有则返回null
-    /// </summary>
-    private Category? GetStatusCategory(Galgame galgame)
-    {
-        return GetStatusCategory(galgame.Categories);
     }
 
     private void InitStatusGroup()
@@ -1614,7 +1602,7 @@ public class CategoryService : ICategoryService
                 RegisterVirtualCategoryId(staff.Id);
                 StaffVirtualState state = ComputeStaffState(staff);
                 _staffStates[staff.Id] = state;
-                IndexStaffGames(staff.Id, state.Games);
+                UpdateStaffGameIndex(staff.Id, [], state.Games);
                 state.StaffCategory = SyncVirtualCategory(_staffGroup!, staff.Id, state.Name, state.ImagePath,
                     state.LastPlayed, state.InStaff ? state.Games : [], false,
                     staffCategories.GetValueOrDefault(staff.Id), notifyCategories);
@@ -1927,9 +1915,6 @@ public class CategoryService : ICategoryService
             if (game.LastPlayTime > bucket.LastPlayed)
                 bucket.LastPlayed = game.LastPlayTime;
     }
-
-    private void IndexStaffGames(Guid staffId, IEnumerable<Galgame> games) =>
-        UpdateStaffGameIndex(staffId, [], games);
 
     private void UpdateStaffGameIndex(Guid staffId, IEnumerable<Galgame> oldGames, IEnumerable<Galgame> newGames)
     {

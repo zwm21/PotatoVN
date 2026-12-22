@@ -189,17 +189,9 @@ public partial class LibraryViewModel(
                 foreach (GalgameSourceBase src in galSourceService.GetGalgameSources()
                              .Where(s => s.ParentSource == clickedItem))
                     Source.Add(src);
-                foreach (GalgameAndPath game in source.Galgames)
-                    Galgames.Add(game.Galgame);
             }
-            else
-            {
-                // _filterService.ClearFilters();
-                // _filterService.AddFilter(new SourceFilter(source));
-                // _navigationService.NavigateTo(typeof(HomeViewModel).FullName!);
-                foreach (GalgameAndPath game in source.Galgames)
-                    Galgames.Add(game.Galgame);
-            }
+            foreach (GalgameAndPath game in source.Galgames)
+                Galgames.Add(game.Galgame);
             source.LastClicked = DateTime.Now;
             galSourceService.Save(source);
             CurrentSource = source;
@@ -400,8 +392,6 @@ public partial class LibraryViewModel(
                 infoService.Info(InfoBarSeverity.Success, msg: "LibraryPage_Scan_Success".GetLocalized(source.Name));
             }
 
-            return;
-
             void AddSubSources(GalgameSourceBase parent, IEnumerable<GalgameSourceBase> allSources)
             {
                 foreach (GalgameSourceBase source in allSources.Where(s => s.ParentSource == parent))
@@ -509,15 +499,8 @@ public partial class LibraryViewModel(
 
     }
 
-    public bool IsCurrentPlayType(Galgame? game, string playTypeString)
-    {
-        if (game == null) return false;
-
-        if (!Enum.TryParse(playTypeString, out PlayType playType))
-            return false;
-
-        return game.PlayType == playType;
-    }
+    public bool IsCurrentPlayType(Galgame? game, string playTypeString) =>
+        PlayTypeHelper.IsCurrentPlayType(game, playTypeString);
 
     [RelayCommand]
     private async Task ShowChangePlayStatusDialog(Galgame? game)
@@ -674,12 +657,8 @@ public partial class LibraryViewModel(
             if (CurrentFolderSortKey != GalgameSourceSortKeys.Custom)
                 PersistCurrentFolderOrder();
             CurrentFolderSortKey = GalgameSourceSortKeys.Custom;
-            ApplySorting();
-            return;
         }
-
-        // 如果点击当前排序键，则切换排序方向
-        if (CurrentFolderSortKey == sortKey)
+        else if (CurrentFolderSortKey == sortKey)
         {
             FolderSortDescending = !FolderSortDescending;
         }
@@ -746,30 +725,19 @@ public partial class LibraryViewModel(
         Galgames.SortDescriptions.Clear();
         SortDirection gameDirection = GameSortDescending ? SortDirection.Descending : SortDirection.Ascending;
 
-        switch (CurrentSortKey)
+        SortDescription? gameSort = CurrentSortKey switch
         {
-            case SortKeys.Name:
-                Galgames.SortDescriptions.Add(new SortDescription(nameof(Galgame.Name), gameDirection));
-                break;
-            case SortKeys.LastPlay:
-                Galgames.SortDescriptions.Add(new SortDescription(nameof(Galgame.LastPlayTime), gameDirection));
-                break;
-            case SortKeys.Developer:
-                Galgames.SortDescriptions.Add(new SortDescription(nameof(Galgame.Developer), gameDirection));
-                break;
-            case SortKeys.Rating:
-                Galgames.SortDescriptions.Add(new SortDescription(nameof(Galgame.Rating), gameDirection));
-                break;
-            case SortKeys.ReleaseDate:
-                Galgames.SortDescriptions.Add(new SortDescription(nameof(Galgame.ReleaseDate), gameDirection));
-                break;
-            case SortKeys.AddTime:
-                Galgames.SortDescriptions.Add(new SortDescription(nameof(Galgame.AddTime), gameDirection));
-                break;
-            case SortKeys.Path:
-                Galgames.SortDescriptions.Add(new SortDescription(nameof(Galgame.LocalPath), gameDirection));
-                break;
-        }
+            SortKeys.Name => new(nameof(Galgame.Name), gameDirection),
+            SortKeys.LastPlay => new(nameof(Galgame.LastPlayTime), gameDirection),
+            SortKeys.Developer => new(nameof(Galgame.Developer), gameDirection),
+            SortKeys.Rating => new(nameof(Galgame.Rating), gameDirection),
+            SortKeys.ReleaseDate => new(nameof(Galgame.ReleaseDate), gameDirection),
+            SortKeys.AddTime => new(nameof(Galgame.AddTime), gameDirection),
+            SortKeys.Path => new(nameof(Galgame.LocalPath), gameDirection),
+            _ => null
+        };
+        if (gameSort is not null)
+            Galgames.SortDescriptions.Add(gameSort);
 
         // 应用文件夹排序逻辑
         if (Source.Count > 0)

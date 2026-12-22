@@ -67,24 +67,4 @@ public class JumpListService (IInfoService infoService)  : IJumpListService
             infoService.Event(EventType.NotCriticalUnexpectedError, InfoBarSeverity.Error, "添加JumpList失败", e);
         }
     }
-
-    public async Task RemoveFromJumpListAsync(Galgame galgame)
-    {
-        if (!RuntimeHelper.IsMSIX) return;
-        try
-        {
-            if (_jumpList == null) await Init();
-            IList<JumpListItem>? items = _jumpList!.Items;
-            JumpListItem? item = items.FirstOrDefault(i => i.Arguments == $"/j \"{galgame.Uuid}\"");
-            if (item != null)
-            {
-                items.Remove(item);
-                await _jumpList!.SaveAsync();
-            }
-        }
-        catch (Exception e)
-        {
-            infoService.Event(EventType.NotCriticalUnexpectedError, InfoBarSeverity.Error, "移除JumpList失败", e);
-        }
-    }
 }

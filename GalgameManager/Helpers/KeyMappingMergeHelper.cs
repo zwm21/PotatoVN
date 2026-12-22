@@ -243,6 +243,21 @@ public static class KeyMappingMergeHelper
         _ => 0,
     };
 
+    internal static bool IsModifierKey(VirtualKey key) =>
+        key is VirtualKey.Control or VirtualKey.LeftControl or VirtualKey.RightControl
+            or VirtualKey.Shift or VirtualKey.LeftShift or VirtualKey.RightShift
+            or VirtualKey.Menu or VirtualKey.LeftMenu or VirtualKey.RightMenu
+            or VirtualKey.LeftWindows or VirtualKey.RightWindows;
+
+    internal static int GetKeyOrder(VirtualKey key) => key switch
+    {
+        VirtualKey.LeftWindows or VirtualKey.RightWindows => 1,
+        VirtualKey.Control or VirtualKey.LeftControl or VirtualKey.RightControl => 2,
+        VirtualKey.Menu or VirtualKey.LeftMenu or VirtualKey.RightMenu => 3,
+        VirtualKey.Shift or VirtualKey.LeftShift or VirtualKey.RightShift => 4,
+        _ => 5
+    };
+
     private static bool IsMouseButtonCode(int key) => key is >= 1 and <= 7;
 
     private static bool ContainsSource(IEnumerable<List<int>> sources, IEnumerable<int> source) =>

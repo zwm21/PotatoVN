@@ -51,16 +51,6 @@ public static class PhraseHelper
             ? mapModel.BgmId
             : null;
 
-    public static async Task<int?> TryGetSteamIdAsync(string name) =>
-        await TryGetMapAsync(name) is { SteamId: > 0 } mapModel && mapModel.SteamSimilarity >= MinSimilarity
-            ? mapModel.SteamId
-            : null;
-
-    public static async Task<int?> TryGetSteamIdAsync(Galgame game) =>
-        await TryGetMapAsync(game) is { SteamId: > 0 } mapModel && mapModel.SteamSimilarity >= MinSimilarity
-            ? mapModel.SteamId
-            : null;
-
     public static async Task<MapModel?> TryGetMapAsync(Galgame game)
     {
         _isUsing = true;
@@ -78,34 +68,6 @@ public static class PhraseHelper
                     .FirstOrDefault(map => map.BgmSimilarity >= MinSimilarity);
             if (!string.IsNullOrEmpty(game.Name.Value))
                 result ??= await TryGetMapAsync(game.Name.Value);
-            return result;
-        }
-        finally
-        {
-            _isUsing = false;
-        }
-    }
-
-    /// <summary>
-    /// 获取别名列表，若无则返回空列表
-    /// </summary>
-    /// <param name="name"></param>
-    /// <returns></returns>
-    public static async Task<List<string>> TryGetAliasesAsync(string name)
-    {
-        List<string> result = [];
-        _isUsing = true;
-        try
-        {
-            Init();
-            if (_vnDbMapper is null) return result;
-            List<(MapModel model, double similarity)> tmp = await _vnDbMapper.TryGetMapsWithName(name, MinSimilarity);
-            if (tmp.Count > 0)
-            {
-                var vndbId = tmp[0].model.VndbId;
-                List<TitleModel> t = await _vnDbMapper.Db.Table<TitleModel>().Where(t => t.VndbId == vndbId).ToListAsync();
-                result.AddRange(t.Where(tit => !string.IsNullOrEmpty(tit.Title)).Select(title => title.Title!));
-            }
             return result;
         }
         finally

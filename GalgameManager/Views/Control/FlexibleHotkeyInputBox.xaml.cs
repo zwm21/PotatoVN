@@ -103,21 +103,10 @@ public sealed partial class FlexibleHotkeyInputBox : INotifyPropertyChanged
 
     private static void OnHotkeyKeysChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
     {
-        if (d is FlexibleHotkeyInputBox control)
-        {
-            // 根据当前模式更新显示
-            if (control.InputMode == InputMode.Dropdown)
-            {
-                // 在下拉模式下，先更新选择，然后更新显示文本
-                control.UpdateDropdownSelection();
-                control.UpdateDisplay();
-            }
-            else
-            {
-                // 在捕获模式下，正常更新显示
-                control.UpdateDisplay();
-            }
-        }
+        if (d is not FlexibleHotkeyInputBox control) return;
+        if (control.InputMode == InputMode.Dropdown)
+            control.UpdateDropdownSelection();
+        control.UpdateDisplay();
     }
 
     public string ButtonText
@@ -225,7 +214,7 @@ public sealed partial class FlexibleHotkeyInputBox : INotifyPropertyChanged
         _pressedKeys.Add(key);
         UpdateCaptureDisplay();
 
-        if (!IsModifierKey(key))
+        if (!KeyMappingMergeHelper.IsModifierKey(key))
         {
             CompleteCapture();
         }
@@ -234,11 +223,11 @@ public sealed partial class FlexibleHotkeyInputBox : INotifyPropertyChanged
     private void InputButton_KeyUp(object sender, KeyRoutedEventArgs e)
     {
         VirtualKey key = ResolvePhysicalModifier(e);
-        if (!_isCapturing || !IsModifierKey(key)) return;
+        if (!_isCapturing || !KeyMappingMergeHelper.IsModifierKey(key)) return;
 
         e.Handled = true;
         // 允许单独映射修饰键：若用户只按了一个或多个修饰键，在第一个松开事件到来时完成。
-        if (_pressedKeys.Count > 0 && _pressedKeys.All(IsModifierKey))
+        if (_pressedKeys.Count > 0 && _pressedKeys.All(KeyMappingMergeHelper.IsModifierKey))
         {
             CompleteCapture();
         }
@@ -327,7 +316,7 @@ public sealed partial class FlexibleHotkeyInputBox : INotifyPropertyChanged
         List<int> keys = new();
 
         // 添加键盘按键
-        keys.AddRange(_pressedKeys.OrderBy(GetKeyOrder).Select(k => (int)k));
+        keys.AddRange(_pressedKeys.OrderBy(KeyMappingMergeHelper.GetKeyOrder).Select(k => (int)k));
 
         // 添加鼠标按键（如果有）
         if (_mouseButtons.Count > 0)
@@ -339,7 +328,7 @@ public sealed partial class FlexibleHotkeyInputBox : INotifyPropertyChanged
         HotkeyKeys = keys;
 
         UpdateDisplay();
-        OnHotkeyChanged();
+        HotkeyChanged?.Invoke(this, EventArgs.Empty);
     }
 
     private void CancelCapture()
@@ -375,7 +364,7 @@ public sealed partial class FlexibleHotkeyInputBox : INotifyPropertyChanged
 
             if (_pressedKeys.Count > 0)
             {
-                IOrderedEnumerable<VirtualKey> sortedKeys = _pressedKeys.OrderBy(GetKeyOrder);
+                IOrderedEnumerable<VirtualKey> sortedKeys = _pressedKeys.OrderBy(KeyMappingMergeHelper.GetKeyOrder);
                 displayParts.AddRange(sortedKeys.Select(GetKeyDisplayName));
             }
 
@@ -402,28 +391,13 @@ public sealed partial class FlexibleHotkeyInputBox : INotifyPropertyChanged
         }
         else
         {
-            var displayParts = new List<string>();
-
-            foreach (var keyCode in HotkeyKeys)
-            {
-                if (IsMouseKeyCode(keyCode))
-                {
-                    displayParts.Add(GetMouseDisplayName(keyCode));
-                }
-                else
-                {
-                    displayParts.Add(GetKeyDisplayName((VirtualKey)keyCode));
-                }
-            }
-
-            // 排序：键盘按键在前，鼠标按键在后
-            var sortedParts = displayParts
-                .Select((part, index) => new { Part = part, Index = index, IsMouse = IsMouseKeyCode(HotkeyKeys[index]) })
-                .OrderBy(x => x.IsMouse ? 1 : 0)
-                .ThenBy(x => x.Index)
-                .Select(x => x.Part);
-
-            var displayText = string.Join(" + ", sortedParts);
+            var sortedKeyCodes = HotkeyKeys
+                .Select((keyCode, index) => (KeyCode: keyCode, Index: index))
+                .OrderBy(item => IsMouseKeyCode(item.KeyCode) ? 1 : 0)
+                .ThenBy(item => item.Index)
+                .Select(item => item.KeyCode);
+            var displayText = string.Join(" + ", sortedKeyCodes.Select(keyCode =>
+                IsMouseKeyCode(keyCode) ? GetMouseDisplayName(keyCode) : GetKeyDisplayName((VirtualKey)keyCode)));
 
             if (_isCapturing)
             {
@@ -432,17 +406,8 @@ public sealed partial class FlexibleHotkeyInputBox : INotifyPropertyChanged
                 ShowPlaceholder = Visibility.Collapsed;
                 HideText = Visibility.Collapsed;
             }
-            else if (InputMode == InputMode.Capture)
-            {
-                // 在捕获模式且非捕获状态下，显示在HotkeyDisplayText上
-                ButtonText = "";
-                HotkeyDisplayText = displayText;
-                ShowPlaceholder = Visibility.Collapsed;
-                HideText = Visibility.Visible;
-            }
             else
             {
-                // 在下拉模式下，只显示背景文本，避免重影
                 ButtonText = "";
                 HotkeyDisplayText = displayText;
                 ShowPlaceholder = Visibility.Collapsed;
@@ -512,26 +477,6 @@ public sealed partial class FlexibleHotkeyInputBox : INotifyPropertyChanged
         }
     }
 
-    private static bool IsModifierKey(VirtualKey key)
-    {
-        return key is VirtualKey.Control or VirtualKey.LeftControl or VirtualKey.RightControl
-                    or VirtualKey.Shift or VirtualKey.LeftShift or VirtualKey.RightShift
-                    or VirtualKey.Menu or VirtualKey.LeftMenu or VirtualKey.RightMenu
-                    or VirtualKey.LeftWindows or VirtualKey.RightWindows;
-    }
-
-    private static int GetKeyOrder(VirtualKey key)
-    {
-        return key switch
-        {
-            VirtualKey.LeftWindows or VirtualKey.RightWindows => 1,
-            VirtualKey.Control or VirtualKey.LeftControl or VirtualKey.RightControl => 2,
-            VirtualKey.Menu or VirtualKey.LeftMenu or VirtualKey.RightMenu => 3,
-            VirtualKey.Shift or VirtualKey.LeftShift or VirtualKey.RightShift => 4,
-            _ => 5
-        };
-    }
-
     private static string GetKeyDisplayName(VirtualKey key)
     {
         return key switch
@@ -569,16 +514,7 @@ public sealed partial class FlexibleHotkeyInputBox : INotifyPropertyChanged
             VirtualKey.Pause => "Pause",
             VirtualKey.Application => Localized("KeyMapping_Key_Menu", "菜单键"),
             VirtualKey.Sleep => Localized("KeyMapping_Key_Sleep", "休眠键"),
-            VirtualKey.Number0 => "0",
-            VirtualKey.Number1 => "1",
-            VirtualKey.Number2 => "2",
-            VirtualKey.Number3 => "3",
-            VirtualKey.Number4 => "4",
-            VirtualKey.Number5 => "5",
-            VirtualKey.Number6 => "6",
-            VirtualKey.Number7 => "7",
-            VirtualKey.Number8 => "8",
-            VirtualKey.Number9 => "9",
+            >= VirtualKey.Number0 and <= VirtualKey.Number9 => ((char)key).ToString(),
             >= VirtualKey.NumberPad0 and <= VirtualKey.NumberPad9 =>
                 LocalizedFormat("KeyMapping_Key_NumberPad_Format", "小键盘 {0}", (int)key - (int)VirtualKey.NumberPad0),
             VirtualKey.Multiply => LocalizedFormat("KeyMapping_Key_NumberPad_Format", "小键盘 {0}", "*"),
@@ -640,11 +576,6 @@ public sealed partial class FlexibleHotkeyInputBox : INotifyPropertyChanged
 
     public event EventHandler? HotkeyChanged;
 
-    private void OnHotkeyChanged()
-    {
-        HotkeyChanged?.Invoke(this, EventArgs.Empty);
-    }
-
     // 获取下拉选项
     public List<HotkeyOption> DropdownOptions => GetDropdownOptions();
 
@@ -666,14 +597,8 @@ public sealed partial class FlexibleHotkeyInputBox : INotifyPropertyChanged
         AddKeyboard(VirtualKey.RightShift);
 
         // 功能键
-        for (var i = 1; i <= 12; i++) // 只到F12，更常见的功能键
-        {
-            var key = (VirtualKey)(111 + i); // F1-F12
-            if (Enum.IsDefined(typeof(VirtualKey), key))
-            {
-                AddKeyboard(key);
-            }
-        }
+        for (var i = 1; i <= 12; i++)
+            AddKeyboard((VirtualKey)(111 + i));
 
         // 数字键（主键盘）- 优先级最高
         for (var i = 0; i < 10; i++)
@@ -736,7 +661,7 @@ public sealed partial class FlexibleHotkeyInputBox : INotifyPropertyChanged
                     if (HotkeyKeys.Count == 0 || HotkeyKeys[0] != selectedOption.KeyCode)
                     {
                         HotkeyKeys = new List<int> { selectedOption.KeyCode };
-                        OnHotkeyChanged();
+                        HotkeyChanged?.Invoke(this, EventArgs.Empty);
                         // 不需要手动调用UpdateDisplay，因为OnHotkeyKeysChanged会处理显示更新
                     }
                 }
@@ -837,9 +762,6 @@ public sealed partial class FlexibleHotkeyInputBox : INotifyPropertyChanged
 
                 // 确保没有默认选择
                 KeyDropdown.SelectedIndex = -1;
-
-                // 如果有现有按键，更新选择
-                UpdateDropdownSelection();
             }
         }
         catch (Exception ex)

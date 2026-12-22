@@ -4,6 +4,7 @@ using Windows.System;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Input;
 using CommunityToolkit.WinUI;
+using KeyMappingMergeHelper = GalgameManager.Helpers.KeyMappingMergeHelper;
 
 namespace GalgameManager.Views.Control;
 
@@ -112,7 +113,7 @@ public sealed partial class HotkeyInputBox : INotifyPropertyChanged
         e.Handled = true;
         
         // 检查是否是修饰键
-        if (IsModifierKey(e.Key))
+        if (KeyMappingMergeHelper.IsModifierKey(e.Key))
         {
             _pressedKeys.Add(e.Key);
         }
@@ -153,11 +154,11 @@ public sealed partial class HotkeyInputBox : INotifyPropertyChanged
     {
         _isCapturing = false;
         
-        List<VirtualKey> keys = _pressedKeys.OrderBy(GetKeyOrder).ToList();
+        List<VirtualKey> keys = _pressedKeys.OrderBy(KeyMappingMergeHelper.GetKeyOrder).ToList();
         HotkeyKeys = keys.Select(k => (int)k).ToList();
         
         UpdateDisplay();
-        OnHotkeyChanged();
+        HotkeyChanged?.Invoke(this, EventArgs.Empty);
     }
 
     private void CancelCapture()
@@ -170,7 +171,7 @@ public sealed partial class HotkeyInputBox : INotifyPropertyChanged
     {
         if (_isCapturing && _pressedKeys.Count > 0)
         {
-            IOrderedEnumerable<VirtualKey> sortedKeys = _pressedKeys.OrderBy(GetKeyOrder);
+            IOrderedEnumerable<VirtualKey> sortedKeys = _pressedKeys.OrderBy(KeyMappingMergeHelper.GetKeyOrder);
             ButtonText = string.Join(" + ", sortedKeys.Select(GetKeyDisplayName));
         }
     }
@@ -186,7 +187,7 @@ public sealed partial class HotkeyInputBox : INotifyPropertyChanged
         }
         else
         {
-            IOrderedEnumerable<VirtualKey> keys = HotkeyKeys.Select(k => (VirtualKey)k).OrderBy(GetKeyOrder);
+            IOrderedEnumerable<VirtualKey> keys = HotkeyKeys.Select(k => (VirtualKey)k).OrderBy(KeyMappingMergeHelper.GetKeyOrder);
             var displayText = string.Join(" + ", keys.Select(GetKeyDisplayName));
             
             if (_isCapturing)
@@ -216,26 +217,6 @@ public sealed partial class HotkeyInputBox : INotifyPropertyChanged
         }
     }
 
-    private static bool IsModifierKey(VirtualKey key)
-    {
-        return key is VirtualKey.Control or VirtualKey.LeftControl or VirtualKey.RightControl
-                    or VirtualKey.Shift or VirtualKey.LeftShift or VirtualKey.RightShift
-                    or VirtualKey.Menu or VirtualKey.LeftMenu or VirtualKey.RightMenu
-                    or VirtualKey.LeftWindows or VirtualKey.RightWindows;
-    }
-
-    private static int GetKeyOrder(VirtualKey key)
-    {
-        return key switch
-        {
-            VirtualKey.LeftWindows or VirtualKey.RightWindows => 1,
-            VirtualKey.Control or VirtualKey.LeftControl or VirtualKey.RightControl => 2,
-            VirtualKey.Menu or VirtualKey.LeftMenu or VirtualKey.RightMenu => 3,
-            VirtualKey.Shift or VirtualKey.LeftShift or VirtualKey.RightShift => 4,
-            _ => 5
-        };
-    }
-
     private static string GetKeyDisplayName(VirtualKey key)
     {
         return key switch
@@ -259,26 +240,11 @@ public sealed partial class HotkeyInputBox : INotifyPropertyChanged
             VirtualKey.Down => "↓",
             VirtualKey.Left => "←",
             VirtualKey.Right => "→",
-            VirtualKey.F1 => "F1",
-            VirtualKey.F2 => "F2",
-            VirtualKey.F3 => "F3",
-            VirtualKey.F4 => "F4",
-            VirtualKey.F5 => "F5",
-            VirtualKey.F6 => "F6",
-            VirtualKey.F7 => "F7",
-            VirtualKey.F8 => "F8",
-            VirtualKey.F9 => "F9",
-            VirtualKey.F10 => "F10",
-            VirtualKey.F11 => "F11",
-            VirtualKey.F12 => "F12",
+            >= VirtualKey.F1 and <= VirtualKey.F12 => $"F{(int)key - (int)VirtualKey.F1 + 1}",
             _ => key.ToString()
         };
     }
 
     public event EventHandler? HotkeyChanged;
     
-    private void OnHotkeyChanged()
-    {
-        HotkeyChanged?.Invoke(this, EventArgs.Empty);
-    }
 } 
