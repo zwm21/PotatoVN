@@ -114,14 +114,7 @@ public static partial class Utils
     public static bool ContainX(this string? self, string? target)
     {
         if (self == null || target == null) return false;
-        SearchTextCache cache = SearchTextCache.Instance;
-        string normalizedTarget = cache.GetContainNormalized(target);
-        if (normalizedTarget.Length == 0) return true;
-        string normalizedSelf = cache.GetContainNormalized(self);
-        if (normalizedSelf.Contains(normalizedTarget)) return true;
-        if (!SearchTextCache.IsFullyAscii(normalizedTarget)) return false;
-        if (cache.ContainsPinyin(self, normalizedTarget)) return true;
-        return cache.ContainsRomaji(self, normalizedTarget);
+        return SearchTextCache.Instance.Contains(self, target);
     }
 
     /// <summary>

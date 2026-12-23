@@ -592,60 +592,8 @@ public partial class GalgameCollectionService : IGalgameCollectionService
     public async Task<List<string>> GetSearchSuggestions(string current, bool searchName = true,
         bool searchDeveloper = true, bool searchTag = true, bool searchChineseName = true, bool searchOriginalName = true)
     {
-        List<string> matches = [];
-        await Task.Run(() =>
-        {
-            HashSet<string> seen = new(StringComparer.Ordinal);
-            HashSet<string> matched = new(StringComparer.Ordinal);
-            void Add(string? value)
-            {
-                if (value is null) return;
-                if (!seen.Add(value))
-                {
-                    if (matched.Contains(value)) matches.Add(value);
-                    return;
-                }
-                if (!value.ContainX(current)) return;
-                matched.Add(value);
-                matches.Add(value);
-            }
-
-            if (searchName)
-                foreach (Galgame galgame in _galgames)
-                    Add(galgame.Name.Value);
-            if (searchDeveloper)
-                foreach (Galgame galgame in _galgames)
-                    Add(galgame.Developer.Value);
-            if (searchTag)
-            {
-                foreach (Galgame galgame in _galgames)
-                {
-                    if (galgame.Tags.Value is null) continue;
-                    foreach (string tag in galgame.Tags.Value)
-                        Add(tag);
-                }
-            }
-            if (searchChineseName)
-                foreach (Galgame galgame in _galgames)
-                    Add(galgame.ChineseName.Value);
-            if (searchOriginalName)
-                foreach (Galgame galgame in _galgames)
-                    Add(galgame.OriginalName.Value);
-        });
-
-        List<(string Value, string Key)> keyed = new(matches.Count);
-        foreach (string value in matches)
-            keyed.Add((value, SearchTextCache.Instance.GetCompareNormalized(value)));
-        keyed.Sort((left, right) => string.CompareOrdinal(left.Key, right.Key));
-        List<string> result = [];
-        string? previousKey = null;
-        foreach ((string value, string key) in keyed)
-        {
-            if (key == previousKey) continue;
-            previousKey = key;
-            result.Add(value);
-        }
-        return result;
+        return await Task.Run(() => BuildSearchSuggestions(current, searchName, searchDeveloper, searchTag,
+            searchChineseName, searchOriginalName));
     }
 
     public Galgame? GetGalgameFromUid(GalgameUid? uid, GalgameUidFetchMode mode = GalgameUidFetchMode.Same)

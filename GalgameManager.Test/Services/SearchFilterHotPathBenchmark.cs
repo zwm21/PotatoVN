@@ -58,6 +58,8 @@ public class SearchFilterHotPathBenchmark
         BenchmarkData data = await CreateDataAsync();
         int warmups = ReadInt("POTATOVN_PERF_WARMUP", 5);
         int iterations = ReadInt("POTATOVN_PERF_ITERATIONS", 9);
+        int coldIterations = ReadInt("POTATOVN_PERF_COLD_ITERATIONS", 3);
+        bool resetSearchIndexes = ReadBool("POTATOVN_PERF_RESET_SEARCH_INDEXES", true);
         string[] queries = CreateQueries(data.Prefix);
 
         List<Sample> suggestionCold = [];
@@ -66,10 +68,20 @@ public class SearchFilterHotPathBenchmark
         List<Sample> filterWarm = [];
         foreach (string query in queries)
         {
-            SearchTextCache.Instance.Clear();
-            suggestionCold.Add(await MeasureAsync(async () => await data.GameService.GetSearchSuggestions(query)));
-            SearchTextCache.Instance.Clear();
-            filterCold.Add(await MeasureAsync(async () => await data.FilterService.SearchFilters(query)));
+            List<Sample> suggestionColdSamples = [];
+            List<Sample> filterColdSamples = [];
+            for (var i = 0; i < coldIterations; i++)
+            {
+                SearchTextCache.Instance.Clear();
+                if (resetSearchIndexes) data.GameService.ResetSearchSuggestionIndex();
+                suggestionColdSamples.Add(await MeasureAsync(async () =>
+                    await data.GameService.GetSearchSuggestions(query)));
+                SearchTextCache.Instance.Clear();
+                if (resetSearchIndexes) data.FilterService.ResetTagSnapshot();
+                filterColdSamples.Add(await MeasureAsync(async () => await data.FilterService.SearchFilters(query)));
+            }
+            suggestionCold.Add(MedianSample(suggestionColdSamples));
+            filterCold.Add(MedianSample(filterColdSamples));
             for (var i = 0; i < warmups; i++)
             {
                 await data.GameService.GetSearchSuggestions(query);
@@ -88,10 +100,14 @@ public class SearchFilterHotPathBenchmark
 
         for (var i = 0; i < suggestionCold.Count; i++)
         {
-            Report($"Search.Suggestions.Cold.{QueryName(queries[i])}", [suggestionCold[i]]);
-            Report($"Search.Suggestions.Warm.{QueryName(queries[i])}", [suggestionWarm[i]]);
-            Report($"Search.Filters.Cold.{QueryName(queries[i])}", [filterCold[i]]);
-            Report($"Search.Filters.Warm.{QueryName(queries[i])}", [filterWarm[i]]);
+            Report($"Search.Suggestions.Cold.{QueryName(queries[i])}", [suggestionCold[i]],
+                iterationsOverride: coldIterations);
+            Report($"Search.Suggestions.Warm.{QueryName(queries[i])}", [suggestionWarm[i]],
+                iterationsOverride: iterations);
+            Report($"Search.Filters.Cold.{QueryName(queries[i])}", [filterCold[i]],
+                iterationsOverride: coldIterations);
+            Report($"Search.Filters.Warm.{QueryName(queries[i])}", [filterWarm[i]],
+                iterationsOverride: iterations);
         }
 
         List<Sample> homeCold = [];
@@ -407,6 +423,9 @@ public class SearchFilterHotPathBenchmark
     private static int ReadInt(string name, int fallback) =>
         int.TryParse(Environment.GetEnvironmentVariable(name), out int value) ? value : fallback;
 
+    private static bool ReadBool(string name, bool fallback) =>
+        bool.TryParse(Environment.GetEnvironmentVariable(name), out bool value) ? value : fallback;
+
     private static SampleStart StartSample() => new(Stopwatch.GetTimestamp(), GC.GetTotalAllocatedBytes(true),
         GC.CollectionCount(0), GC.CollectionCount(1), GC.CollectionCount(2));
 
@@ -439,13 +458,15 @@ public class SearchFilterHotPathBenchmark
         return ordered[ordered.Length / 2];
     }
 
-    private static void Report(string name, IEnumerable<Sample> samples, long operationsPerSample = 1)
+    private static void Report(string name, IEnumerable<Sample> samples, long operationsPerSample = 1,
+        int? iterationsOverride = null)
     {
-        BenchmarkSummary summary = Summarize(name, samples, operationsPerSample);
+        BenchmarkSummary summary = Summarize(name, samples, operationsPerSample, iterationsOverride);
         TestContext.Progress.WriteLine($"PERF_RESULT {JsonSerializer.Serialize(summary)}");
     }
 
-    private static BenchmarkSummary Summarize(string name, IEnumerable<Sample> samples, long operationsPerSample)
+    private static BenchmarkSummary Summarize(string name, IEnumerable<Sample> samples, long operationsPerSample,
+        int? iterationsOverride = null)
     {
         List<Sample> list = samples.ToList();
         if (list.Count == 0)
@@ -455,7 +476,7 @@ public class SearchFilterHotPathBenchmark
         long[] allocated = list.Select(sample => sample.AllocatedBytes).OrderBy(value => value).ToArray();
         int p95Index = (int)Math.Ceiling(0.95 * milliseconds.Length) - 1;
         double medianMs = Median(milliseconds);
-        return new BenchmarkSummary(name, list.Count, operationsPerSample, medianMs, milliseconds[0],
+        return new BenchmarkSummary(name, iterationsOverride ?? list.Count, operationsPerSample, medianMs, milliseconds[0],
             milliseconds[p95Index], milliseconds[^1], Median(allocated), allocated.Sum(),
             Median(list.Select(sample => (double)sample.Gen0).ToArray()),
             Median(list.Select(sample => (double)sample.Gen1).ToArray()),

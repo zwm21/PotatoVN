@@ -40,6 +40,25 @@ internal sealed class LruCache<TKey, TValue> where TKey : notnull
         return true;
     }
 
+    public bool TryGetNoTouch(TKey key, out TValue value)
+    {
+        if (!_entries.TryGetValue(key, out LinkedListNode<Entry>? node))
+        {
+            value = default!;
+            return false;
+        }
+
+        value = node.Value.Value;
+        return true;
+    }
+
+    public void Touch(TKey key)
+    {
+        if (!_entries.TryGetValue(key, out LinkedListNode<Entry>? node)) return;
+        _order.Remove(node);
+        _order.AddFirst(node);
+    }
+
     public void Add(TKey key, TValue value)
     {
         if (_entries.TryGetValue(key, out LinkedListNode<Entry>? existing))

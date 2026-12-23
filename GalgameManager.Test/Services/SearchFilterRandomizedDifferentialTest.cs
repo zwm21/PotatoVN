@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Globalization;
 using CommunityToolkit.Mvvm.Messaging;
 using GalgameManager.Contracts.Phrase;
 using GalgameManager.Contracts.Services;
@@ -24,6 +25,8 @@ public class SearchFilterRandomizedDifferentialTest : ServiceTestBase
         "标签", "校园", "魔法", "中文 名称", "タグ", "ゆずソフト", "サクラノ詩",
         "Tag_One", "A-B C", "Hello World", "A_B", "A-B", "AB", "a b",
         "!!!", "___", "---", "a b_c-d", "Σigma", "emoji😀", "123", "v1.2",
+        "ASCII", "123456", "ｶﾀｶﾅ", "ひらがな", "漢字English123", "标签Tag123",
+        "ゆずソフトHTML", "〇", "龥", "龦", "𠀀", "　", "！？", "「」", "〜", "\0",
     ];
 
     [Test]
@@ -59,6 +62,54 @@ public class SearchFilterRandomizedDifferentialTest : ServiceTestBase
         }
 
         TestContext.Progress.WriteLine($"SEARCH_DIFF seed={Seed} rounds={Rounds} differences=0");
+    }
+
+    [Test]
+    public async Task SearchSuggestions_PreservesCompareKeyCollisionOrder()
+    {
+        GalgameCollectionService service = CreateGameService();
+        Galgame first = new("___") { Developer = "---", ChineseName = "!!!", OriginalName = "AB" };
+        first.Tags.Value!.Add("A-B");
+        first.Tags.Value!.Add("a b");
+        Galgame second = new("___") { Developer = "A-B C", ChineseName = "AB", OriginalName = "a b_c-d" };
+        second.Tags.Value!.Add("---");
+        service.Galgames.Add(first);
+        service.Galgames.Add(second);
+        SearchTextCache.Instance.Clear();
+
+        foreach (string query in new[] { "", "a", "___" })
+        {
+            List<string> expected = ReferenceSuggestions(service.Galgames.ToList(), query, true, true, true, true, true);
+            List<string> actual = await service.GetSearchSuggestions(query);
+            Assert.That(actual, Is.EqualTo(expected), $"Collision mismatch for query={query}");
+        }
+    }
+
+    [Test]
+    [NonParallelizable]
+    public async Task SearchSuggestions_RebindsIndexWhenCultureChanges()
+    {
+        CultureInfo originalCulture = CultureInfo.CurrentCulture;
+        try
+        {
+            CultureInfo.CurrentCulture = new CultureInfo("en-US");
+            GalgameCollectionService service = CreateGameService();
+            service.Galgames.Add(new Galgame("I") { Developer = "I", ChineseName = "I", OriginalName = "I" });
+            SearchTextCache.Instance.Clear();
+            Assert.That(await service.GetSearchSuggestions("i"), Is.EqualTo(new[] { "I" }));
+
+            CultureInfo.CurrentCulture = new CultureInfo("tr-TR");
+            List<string> expected = ReferenceSuggestions(service.Galgames.ToList(), "i",
+                true, true, true, true, true);
+            List<string> actual = await service.GetSearchSuggestions("i");
+            Assert.That(actual, Is.EqualTo(expected));
+            Assert.That(actual, Is.Empty);
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = originalCulture;
+            SearchTextCache.Instance.Clear();
+        }
     }
 
     [Test]

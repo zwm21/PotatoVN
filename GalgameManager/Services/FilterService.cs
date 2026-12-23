@@ -27,6 +27,7 @@ public class FilterService : IFilterService
     private readonly Func<IGalgameCollectionService> _galgameServiceProvider;
     private readonly SemaphoreSlim _persistLock = new(1, 1);
     private bool _isInitializing;
+    private TagSnapshot? _tagSnapshot;
 
     public FilterService(ILocalSettingsService localSettingsService)
         : this(
@@ -145,12 +146,12 @@ public class FilterService : IFilterService
         List<FilterBase> result = new();
         if (str.Contains('/'))
             str = str[..(str.LastIndexOf('/') - 1)];
+        SearchTextCache.SearchQuery query = SearchTextCache.Instance.CreateQuery(str);
 
         // 先刷新并快照 UI 线程管理的集合，避免后台 Task.Run 直接枚举引发跨线程集合修改竞争
         IEnumerable<CategoryGroup> categoryGroups = await _categoryServiceProvider().GetCategoryGroupsAsync();
         List<(CategoryGroupType Type, List<Category> Categories)> groupSnapshots = [];
-        List<string> allTags = [];
-        HashSet<string> uniqueTags = new(StringComparer.Ordinal);
+        IReadOnlyList<string> allTags = [];
         List<FilterBase> activeFilters = [];
         IStaffService staffService = _staffServiceProvider();
         Dictionary<Guid, Staff> staffMap = [];
@@ -172,15 +173,7 @@ public class FilterService : IFilterService
                 groupSnapshots.Add((categoryGroup.Type, categories));
             }
 
-            foreach (Galgame game in _galgameServiceProvider().Galgames)
-            {
-                if (game.Tags.Value is null) continue;
-                foreach (var tag in game.Tags.Value)
-                {
-                    if (uniqueTags.Add(tag)) allTags.Add(tag);
-                }
-            }
-
+            allTags = GetUniqueTagsSnapshot();
             activeFilters = [.. Filters];
         });
 
@@ -224,7 +217,7 @@ public class FilterService : IFilterService
             {
                 foreach (Category category in categories)
                 {
-                    if (!category.Name.ContainX(str)) continue;
+                    if (!SearchTextCache.Instance.Contains(category.Name, query)) continue;
                     switch (groupType)
                     {
                         case CategoryGroupType.ReleaseYear:
@@ -253,9 +246,9 @@ public class FilterService : IFilterService
                 }
             }
             //Tags
-            foreach (string tag in allTags)
+            foreach (string tag in SearchTextCache.Instance.FilterValues(allTags, query))
             {
-                if (tag.ContainX(str) && !activeTagNames.Contains(tag))
+                if (!activeTagNames.Contains(tag))
                     result.Add(new TagFilter(tag));
             }
             result.RemoveAll(filter => activeTagNames.Contains(filter.Name));
@@ -264,6 +257,64 @@ public class FilterService : IFilterService
                 result.Add(new VirtualGameFilter());
         });
         return result;
+    }
+
+    internal void ResetTagSnapshot() => _tagSnapshot = null;
+
+    private IReadOnlyList<string> GetUniqueTagsSnapshot()
+    {
+        ObservableCollection<Galgame> games = _galgameServiceProvider().Galgames;
+        if (_tagSnapshot is { } current && IsTagSnapshotCurrent(current, games)) return current.UniqueTags;
+
+        Galgame[] gameArray = [.. games];
+        string[]?[] tags = new string[]?[gameArray.Length];
+        HashSet<string> seen = new(StringComparer.Ordinal);
+        List<string> uniqueTags = [];
+        for (var i = 0; i < gameArray.Length; i++)
+        {
+            ObservableCollection<string>? gameTags = gameArray[i].Tags.Value;
+            tags[i] = gameTags is null ? null : [.. gameTags];
+            if (gameTags is null) continue;
+            foreach (string tag in gameTags)
+            {
+                if (seen.Add(tag)) uniqueTags.Add(tag);
+            }
+        }
+
+        _tagSnapshot = new TagSnapshot(gameArray, tags, uniqueTags.ToArray());
+        return _tagSnapshot.UniqueTags;
+    }
+
+    private static bool IsTagSnapshotCurrent(TagSnapshot snapshot, ObservableCollection<Galgame> games)
+    {
+        if (snapshot.Games.Length != games.Count) return false;
+        for (var i = 0; i < games.Count; i++)
+        {
+            Galgame game = games[i];
+            if (!ReferenceEquals(game, snapshot.Games[i])) return false;
+            string[]? tags = snapshot.Tags[i];
+            ObservableCollection<string>? currentTags = game.Tags.Value;
+            if (tags is null)
+            {
+                if (currentTags is { Count: > 0 }) return false;
+            }
+            else
+            {
+                if (currentTags is null || currentTags.Count != tags.Length) return false;
+                for (var j = 0; j < tags.Length; j++)
+                {
+                    if (!string.Equals(currentTags[j], tags[j], StringComparison.Ordinal)) return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    private sealed class TagSnapshot(Galgame[] games, string[]?[] tags, string[] uniqueTags)
+    {
+        public Galgame[] Games { get; } = games;
+        public string[]?[] Tags { get; } = tags;
+        public string[] UniqueTags { get; } = uniqueTags;
     }
 
     private void NotifyFiltersChanged()
