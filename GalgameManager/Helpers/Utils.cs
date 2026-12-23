@@ -9,7 +9,6 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.Web.WebView2.Core;
-using TinyPinyin;
 
 namespace GalgameManager.Helpers;
 
@@ -115,45 +114,22 @@ public static partial class Utils
     public static bool ContainX(this string? self, string? target)
     {
         if (self == null || target == null) return false;
-        self = self.ToLower().Replace(" ",string.Empty);
-        target = target.ToLower().Replace(" ",string.Empty);
-        if (self.Contains(target)) return true;
-        if (IsFullyAscii(target) == false) return false;
-        try
-        {
-            if (PinyinHelper.GetPinyinInitials(self).ToLower().Contains(target)) return true;
-            if (PinyinHelper.GetPinyin(self, string.Empty).ToLower().Contains(target)) return true;
-        }
-        catch (Exception)
-        {
-            //ignore
-        }
-        try
-        {
-            if (WanaKanaShaapu.WanaKana.ToRomaji(self).ToLower().Contains(target)) return true;
-        }
-        catch (Exception)
-        {
-            //ignore
-        }
-
-        return false;
-    }
-
-    private static bool IsFullyAscii(string str)
-    {
-        return str.All(c => c <= 127);
+        SearchTextCache cache = SearchTextCache.Instance;
+        string normalizedTarget = cache.GetContainNormalized(target);
+        if (normalizedTarget.Length == 0) return true;
+        string normalizedSelf = cache.GetContainNormalized(self);
+        if (normalizedSelf.Contains(normalizedTarget)) return true;
+        if (!SearchTextCache.IsFullyAscii(normalizedTarget)) return false;
+        if (cache.ContainsPinyin(self, normalizedTarget)) return true;
+        return cache.ContainsRomaji(self, normalizedTarget);
     }
 
     /// <summary>
     /// self与target比较，忽略大小写、下划线、连字符，空格
     /// </summary>
-    public static int CompareX(this string self, string target)
-    {
-        self = self.ToLower().Replace("_", string.Empty).Replace(" ", string.Empty).Replace("-", string.Empty);
-        target = target.ToLower().Replace("_", string.Empty).Replace(" ", string.Empty).Replace("-", string.Empty);
-        return string.Compare(self, target, StringComparison.Ordinal);
-    }
+    public static int CompareX(this string self, string target) =>
+        string.Compare(SearchTextCache.Instance.GetCompareNormalized(self),
+            SearchTextCache.Instance.GetCompareNormalized(target), StringComparison.Ordinal);
 
     /// <summary>
     /// 检查两个系统路径或符合Uri格式的路径（如ftp://123/a/b/c）是否相同

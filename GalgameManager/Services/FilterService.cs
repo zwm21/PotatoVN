@@ -150,6 +150,7 @@ public class FilterService : IFilterService
         IEnumerable<CategoryGroup> categoryGroups = await _categoryServiceProvider().GetCategoryGroupsAsync();
         List<(CategoryGroupType Type, List<Category> Categories)> groupSnapshots = [];
         List<string> allTags = [];
+        HashSet<string> uniqueTags = new(StringComparer.Ordinal);
         List<FilterBase> activeFilters = [];
         IStaffService staffService = _staffServiceProvider();
         Dictionary<Guid, Staff> staffMap = [];
@@ -175,7 +176,9 @@ public class FilterService : IFilterService
             {
                 if (game.Tags.Value is null) continue;
                 foreach (var tag in game.Tags.Value)
-                    allTags.Add(tag);
+                {
+                    if (uniqueTags.Add(tag)) allTags.Add(tag);
+                }
             }
 
             activeFilters = [.. Filters];
@@ -183,6 +186,37 @@ public class FilterService : IFilterService
 
         await Task.Run(() =>
         {
+            HashSet<int?> activeReleaseYears = [];
+            HashSet<PlayTimeBucket> activePlayTimeBuckets = [];
+            HashSet<Guid> activeStaffIds = [];
+            HashSet<string> activeCategoryNames = new(StringComparer.Ordinal);
+            HashSet<string> activeTagNames = new(StringComparer.Ordinal);
+            var hasVirtualGameFilter = false;
+            foreach (FilterBase filter in activeFilters)
+            {
+                switch (filter)
+                {
+                    case ReleaseYearFilter releaseYear:
+                        activeReleaseYears.Add(releaseYear.Year);
+                        break;
+                    case PlayTimeFilter playTime:
+                        activePlayTimeBuckets.Add(playTime.Bucket);
+                        break;
+                    case StaffFilter staff:
+                        activeStaffIds.Add(staff.Staff.Id);
+                        break;
+                    case CategoryFilter category:
+                        activeCategoryNames.Add(category.Name);
+                        break;
+                    case TagFilter tag:
+                        activeTagNames.Add(tag.Name);
+                        break;
+                    case VirtualGameFilter:
+                        hasVirtualGameFilter = true;
+                        break;
+                }
+            }
+
             //Category & 派生过滤维度
             HashSet<string> addedCategories = new();
             HashSet<Guid> addedStaffs = new();
@@ -195,38 +229,38 @@ public class FilterService : IFilterService
                     {
                         case CategoryGroupType.ReleaseYear:
                             int? year = CategoryDerivationHelper.ParseReleaseYearFromCategory(category);
-                            if (activeFilters.Any(f => f is ReleaseYearFilter ry && ry.Year == year) == false)
+                            if (!activeReleaseYears.Contains(year))
                                 result.Add(new ReleaseYearFilter(year));
                             break;
                         case CategoryGroupType.PlayTime:
                             if (CategoryDerivationHelper.GetPlayTimeBucketFromId(category.Id) is { } bucket &&
-                                activeFilters.Any(f => f is PlayTimeFilter pt && pt.Bucket == bucket) == false)
+                                !activePlayTimeBuckets.Contains(bucket))
                                 result.Add(new PlayTimeFilter(bucket));
                             break;
                         case CategoryGroupType.Staff:
                         case CategoryGroupType.Seiyu:
                             if (addedStaffs.Add(category.Id) &&
                                 staffMap.TryGetValue(category.Id, out Staff? staff) &&
-                                activeFilters.Any(f => f is StaffFilter sf && sf.Staff.Id == staff.Id) == false)
+                                !activeStaffIds.Contains(staff.Id))
                                 result.Add(new StaffFilter(staff));
                             break;
                         default:
                             if (addedCategories.Add(category.Name) &&
-                                activeFilters.Any(f => f is CategoryFilter && f.Name == category.Name) == false)
+                                !activeCategoryNames.Contains(category.Name))
                                 result.Add(new CategoryFilter(category));
                             break;
                     }
                 }
             }
             //Tags
-            HashSet<string> addedTags = new();
-            result.AddRange(from tag in allTags
-                where tag.ContainX(str)
-                where addedTags.Add(tag)
-                select new TagFilter(tag));
-            result.RemoveAll(filter => activeFilters.Any(f => f is TagFilter && f.Name == filter.Name));
+            foreach (string tag in allTags)
+            {
+                if (tag.ContainX(str) && !activeTagNames.Contains(tag))
+                    result.Add(new TagFilter(tag));
+            }
+            result.RemoveAll(filter => activeTagNames.Contains(filter.Name));
             //本地游戏
-            if (activeFilters.Any(f => f is VirtualGameFilter) == false)
+            if (!hasVirtualGameFilter)
                 result.Add(new VirtualGameFilter());
         });
         return result;

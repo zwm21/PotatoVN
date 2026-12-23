@@ -592,34 +592,60 @@ public partial class GalgameCollectionService : IGalgameCollectionService
     public async Task<List<string>> GetSearchSuggestions(string current, bool searchName = true,
         bool searchDeveloper = true, bool searchTag = true, bool searchChineseName = true, bool searchOriginalName = true)
     {
-        List<string> tmp = new();
+        List<string> matches = [];
         await Task.Run(() =>
         {
-            if (searchName) //Name
-                tmp.AddRange(from galgame in _galgames
-                    where galgame.Name.Value is not null && galgame.Name.Value.ContainX(current)
-                    select galgame.Name.Value);
-            if (searchDeveloper) //Developer
-                tmp.AddRange(from galgame in _galgames
-                    where galgame.Developer.Value is not null && galgame.Developer.Value.ContainX(current)
-                    select galgame.Developer.Value);
-            if (searchTag) //Tag
-                tmp.AddRange(from galgame in _galgames
-                    from tag in galgame.Tags.Value ?? new ObservableCollection<string>()
-                    where tag.ContainX(current)
-                    select tag);
-            if (searchChineseName) //ChineseName
-                tmp.AddRange(from galgame in _galgames
-                    where galgame.ChineseName.Value is not null && galgame.ChineseName.Value.ContainX(current)
-                    select galgame.ChineseName.Value);
-            if (searchOriginalName) //OriginalName
-                tmp.AddRange(from galgame in _galgames
-                    where galgame.OriginalName.Value is not null && galgame.OriginalName.Value.ContainX(current)
-                    select galgame.OriginalName.Value);
+            HashSet<string> seen = new(StringComparer.Ordinal);
+            HashSet<string> matched = new(StringComparer.Ordinal);
+            void Add(string? value)
+            {
+                if (value is null) return;
+                if (!seen.Add(value))
+                {
+                    if (matched.Contains(value)) matches.Add(value);
+                    return;
+                }
+                if (!value.ContainX(current)) return;
+                matched.Add(value);
+                matches.Add(value);
+            }
+
+            if (searchName)
+                foreach (Galgame galgame in _galgames)
+                    Add(galgame.Name.Value);
+            if (searchDeveloper)
+                foreach (Galgame galgame in _galgames)
+                    Add(galgame.Developer.Value);
+            if (searchTag)
+            {
+                foreach (Galgame galgame in _galgames)
+                {
+                    if (galgame.Tags.Value is null) continue;
+                    foreach (string tag in galgame.Tags.Value)
+                        Add(tag);
+                }
+            }
+            if (searchChineseName)
+                foreach (Galgame galgame in _galgames)
+                    Add(galgame.ChineseName.Value);
+            if (searchOriginalName)
+                foreach (Galgame galgame in _galgames)
+                    Add(galgame.OriginalName.Value);
         });
-        //去重
-        tmp.Sort((a,b)=> a.CompareX(b));
-        return tmp.Where((t, i) => i == 0 || t.CompareX(tmp[i - 1]) !=0).ToList();
+
+        List<(string Value, string Key)> keyed = new(matches.Count);
+        foreach (string value in matches)
+            keyed.Add((value, SearchTextCache.Instance.GetCompareNormalized(value)));
+        keyed.Sort((left, right) => string.CompareOrdinal(left.Key, right.Key));
+        List<string> result = [];
+        string? previousKey = null;
+        foreach ((string value, string key) in keyed)
+        {
+            if (key == previousKey) continue;
+            previousKey = key;
+            result.Add(value);
+        }
+        return result;
     }
 
     public Galgame? GetGalgameFromUid(GalgameUid? uid, GalgameUidFetchMode mode = GalgameUidFetchMode.Same)

@@ -412,21 +412,38 @@ public partial class HomeViewModel : ObservableObject, INavigationAware
     {
         try
         {
+            bool needsBuild = !_tagFilterCalc || !_developerFilterCalc || !_engineFilterCalc ||
+                              !_categoryFilterCalc || !_sourceFilterCalc || !_playStatusInit;
+            Dictionary<string, int> clickCount = needsBuild
+                ? await _localSettingsService.ReadSettingAsync<Dictionary<string, int>>(KeyValues.GameFilterClickCnt) ?? []
+                : [];
+            Dictionary<string, FilterBase> activeTagFilters = [];
+            Dictionary<Guid, FilterBase> activeCategoryFilters = [];
+            Dictionary<GalgameSourceBase, FilterBase> activeSourceFilters = new(ReferenceEqualityComparer.Instance);
+            if (needsBuild)
+            {
+                foreach (FilterBase filter in _filterService.GetFilters())
+                {
+                    switch (filter)
+                    {
+                        case TagFilter tag:
+                            activeTagFilters.TryAdd(tag.Name, tag);
+                            break;
+                        case CategoryFilter category:
+                            activeCategoryFilters.TryAdd(category.Category.Id, category);
+                            break;
+                        case SourceFilter source:
+                            activeSourceFilters.TryAdd(source.Source, source);
+                            break;
+                    }
+                }
+            }
             if (!_tagFilterCalc)
             {
-                Dictionary<string, int> allTags = []; //value为包含该tag的游戏数量
-                await Task.Run(() =>
-                {
-                    foreach (Galgame game in _galgameService.Galgames)
-                    foreach (var tag in game.Tags.Value ?? [])
-                        if (!string.IsNullOrWhiteSpace(tag))
-                        {
-                            allTags.TryAdd(tag, 0);
-                            allTags[tag]++;
-                        }
-                });
-                await SetFilterList(TagFilters, allTags, tag => new TagFilter(tag),
-                    (filter, tag) => filter is TagFilter t && t.Name == tag);
+                Dictionary<string, int> allTags = await Task.Run(() =>
+                    HomeFilterPanelBuilder.BuildTagCounts(_galgameService.Galgames)); //value为包含该tag的游戏数量
+                HomeFilterPanelBuilder.BuildFilterList(TagFilters, allTags, tag => tag, activeTagFilters,
+                    tag => new TagFilter(tag), _filterService, _localSettingsService, clickCount);
                 TagFilters.Filter = f => f is HomeViewModelFilter filter &&
                                          filter.Title.ContainX(TagFilterSearchKey);
                 _tagFilterCalc = true;
@@ -439,8 +456,9 @@ public partial class HomeViewModel : ObservableObject, INavigationAware
                     allDev.TryAdd(dev, 0);
                     allDev[dev] = dev.GalgamesX.Count;
                 }
-                await SetFilterList(DeveloperFilters, allDev, category => new CategoryFilter(category),
-                    (filter, category) => filter is CategoryFilter c && c.Category.Id == category.Id);
+                HomeFilterPanelBuilder.BuildFilterList(DeveloperFilters, allDev, category => category.Id,
+                    activeCategoryFilters, category => new CategoryFilter(category),
+                    _filterService, _localSettingsService, clickCount);
                 DeveloperFilters.Filter = f => f is HomeViewModelFilter filter &&
                                               filter.Title.ContainX(DeveloperFilterSearchKey);
                 _developerFilterCalc = true;
@@ -453,8 +471,9 @@ public partial class HomeViewModel : ObservableObject, INavigationAware
                     allEngines.TryAdd(engine, 0);
                     allEngines[engine] = engine.GalgamesX.Count;
                 }
-                await SetFilterList(EngineFilters, allEngines, category => new CategoryFilter(category),
-                    (filter, category) => filter is CategoryFilter c && c.Category.Id == category.Id);
+                HomeFilterPanelBuilder.BuildFilterList(EngineFilters, allEngines, category => category.Id,
+                    activeCategoryFilters, category => new CategoryFilter(category),
+                    _filterService, _localSettingsService, clickCount);
                 EngineFilters.Filter = f => f is HomeViewModelFilter filter &&
                                             filter.Title.ContainX(EngineFilterSearchKey);
                 _engineFilterCalc = true;
@@ -469,8 +488,9 @@ public partial class HomeViewModel : ObservableObject, INavigationAware
                     allCategories.TryAdd(category, 0);
                     allCategories[category] = category.GalgamesX.Count;
                 }
-                await SetFilterList(CategoryFilters, allCategories, category => new CategoryFilter(category),
-                    (filter, category) => filter is CategoryFilter c && c.Category.Id == category.Id);
+                HomeFilterPanelBuilder.BuildFilterList(CategoryFilters, allCategories, category => category.Id,
+                    activeCategoryFilters, category => new CategoryFilter(category),
+                    _filterService, _localSettingsService, clickCount);
                 CategoryFilters.Filter = f => f is HomeViewModelFilter filter &&
                                               filter.Title.ContainX(CategoryFilterSearchKey);
                 _categoryFilterCalc = true;
@@ -483,8 +503,9 @@ public partial class HomeViewModel : ObservableObject, INavigationAware
                     allSource.TryAdd(source, 0);
                     allSource[source] = source.GetGalgameList().Count();
                 }
-                await SetFilterList(SourceFilters, allSource, source => new SourceFilter(source),
-                    (filter, source) => filter is SourceFilter s && s.Source == source);
+                HomeFilterPanelBuilder.BuildFilterList(SourceFilters, allSource, source => source,
+                    activeSourceFilters, source => new SourceFilter(source),
+                    _filterService, _localSettingsService, clickCount);
                 _sourceFilterCalc = true;
             }
             if (!_playStatusInit)
@@ -493,8 +514,9 @@ public partial class HomeViewModel : ObservableObject, INavigationAware
                 Dictionary<Category, int> allStatus = [];
                 for(var i = 0; i < group.Categories.Count; i++)
                     allStatus.Add(group.Categories[i], i);
-                await SetFilterList(PlayStatusFilters, allStatus, status => new CategoryFilter(status),
-                    (filter, status) => filter is CategoryFilter ps && ps.Category.Id == status.Id);
+                HomeFilterPanelBuilder.BuildFilterList(PlayStatusFilters, allStatus, status => status.Id,
+                    activeCategoryFilters, status => new CategoryFilter(status),
+                    _filterService, _localSettingsService, clickCount);
                 _playStatusInit = true;
             }
             if (!_playStatusSelectedInit)
@@ -517,26 +539,6 @@ public partial class HomeViewModel : ObservableObject, INavigationAware
         catch (Exception e)
         {
             _infoService.Log(msg: e.ToString());
-        }
-        async Task SetFilterList<T>(AdvancedCollectionView list, Dictionary<T, int> iter,
-            Func<T, FilterBase> makeNewFilter, Func<FilterBase, T, bool> matchFilter) where T : notnull
-        {
-            list.Clear();
-            Dictionary<string, int> clickCount = await _localSettingsService
-                .ReadSettingAsync<Dictionary<string, int>>(KeyValues.GameFilterClickCnt) ?? [];
-            var maxTagCnt = iter.Count > 0 ? iter.Values.Max() : 0;
-            HashSet<FilterBase> activeFilters = new(_filterService.GetFilters());
-            foreach (KeyValuePair<T, int> kv in iter)
-            {
-                FilterBase? existFilter = activeFilters.FirstOrDefault(f => matchFilter(f, kv.Key));
-                FilterBase tmp = existFilter ?? makeNewFilter(kv.Key);
-                list.Add(new HomeViewModelFilter(tmp,
-                    kv.Value + maxTagCnt * clickCount.GetValueOrDefault(tmp.ToString()) * 0.3,
-                    _filterService, _localSettingsService, existFilter is null ? false : existFilter.Revert ? null : true));
-            }
-            list.SortDescriptions.Clear();
-            list.SortDescriptions.Add(new SortDescription(nameof(HomeViewModelFilter.SortPoint), SortDirection.Descending));
-            list.RefreshSorting();
         }
     }
 
@@ -1136,9 +1138,13 @@ public partial class HomeViewModel : ObservableObject, INavigationAware
         source.Refresh();
     }
 
+    internal static bool ShouldInvalidateTagFilters(GalgameChangeKind changes) =>
+        (changes & (GalgameChangeKind.Added | GalgameChangeKind.Metadata)) != 0;
+
     private void UpdateGalgame(object? sender, GalgameMutationEventArgs args)
     {
-        _tagFilterCalc = false;
+        if (ShouldInvalidateTagFilters(args.Changes))
+            _tagFilterCalc = false;
         if (args.Changes == GalgameChangeKind.None || args.Changes.HasFlag(GalgameChangeKind.Added)) return;
         UiThreadInvokeHelper.Invoke(() => RefreshMutatedGame(Source, args.Game, PrimaryKey));
     }
