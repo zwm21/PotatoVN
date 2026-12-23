@@ -434,19 +434,32 @@ public partial class App : Application
         {
             case WindowMode.Normal:
                 GetService<IPageService>().InitAsync();
+                nint hwnd = WinRT.Interop.WindowNative.GetWindowHandle(MainWindow!);
+                bool wasContentHidden = MainWindow?.Content is { Visibility: Visibility.Collapsed };
+                bool wasMinimized = IsWindowMinimized(MainWindow!);
+                bool wasVisibleOnScreen = IsWindowVisibleOnScreen(hwnd);
+                bool hasPendingCloak = hwnd != 0 && _cloakedWindowHandle == hwnd;
+                bool shouldCloak = WindowRevealState.ShouldCloakOnRestore(
+                    wasVisibleOnScreen, wasMinimized, wasContentHidden, hasPendingCloak);
+
                 EfficiencyModeUtilities.SetEfficiencyMode(false);
                 if (MainWindow?.Content is { } content)
                     content.Visibility = Visibility.Visible;
 
-                nint hwnd = WinRT.Interop.WindowNative.GetWindowHandle(MainWindow!);
-                _windowRevealCts?.Cancel();
-                long revealGeneration = WindowReveal.Begin();
-                CancellationTokenSource revealCts = new();
-                _windowRevealCts = revealCts;
-                bool cloaked = TrySetWindowCloaked(hwnd, true);
-                if (cloaked) _cloakedWindowHandle = hwnd;
-                bool cloakActive = cloaked || _cloakedWindowHandle == hwnd;
+                CancellationTokenSource? revealCts = null;
+                long revealGeneration = 0;
+                bool cloakActive = false;
                 bool revealScheduled = false;
+                if (shouldCloak)
+                {
+                    _windowRevealCts?.Cancel();
+                    revealGeneration = WindowReveal.Begin();
+                    revealCts = new CancellationTokenSource();
+                    _windowRevealCts = revealCts;
+                    bool cloaked = TrySetWindowCloaked(hwnd, true);
+                    if (cloaked) _cloakedWindowHandle = hwnd;
+                    cloakActive = cloaked || _cloakedWindowHandle == hwnd;
+                }
                 try
                 {
                     // 不用 WindowExtensions.Show：它的底层是 ShowWindow(hwnd, SW_NORMAL=1)，
@@ -487,7 +500,7 @@ public partial class App : Application
                     }
                     Status = WindowMode.Normal;
                     ForegroundTracker.Reset(IsMainWindowOrOwned(GetForegroundWindow(), MainWindow));
-                    if (cloakActive)
+                    if (cloakActive && revealCts is not null)
                     {
                         RevealWindowAfterRenderAsync(revealGeneration, hwnd, revealCts);
                         revealScheduled = true;
@@ -495,7 +508,7 @@ public partial class App : Application
                 }
                 finally
                 {
-                    if (!revealScheduled)
+                    if (!revealScheduled && revealCts is not null)
                     {
                         if (ReferenceEquals(_windowRevealCts, revealCts)) _windowRevealCts = null;
                         revealCts.Dispose();

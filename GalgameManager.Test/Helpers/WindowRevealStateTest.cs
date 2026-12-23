@@ -31,4 +31,20 @@ public class WindowRevealStateTest
 
         Assert.That(state.IsCurrent(generation), Is.False);
     }
+
+    [TestCase(true, false, false, false, false)]
+    [TestCase(false, false, false, false, true)]
+    [TestCase(true, true, false, false, true)]
+    [TestCase(true, false, true, false, true)]
+    [TestCase(true, false, false, true, true)]
+    public void ShouldCloakOnRestore_OnlyCloaksWhenNeeded(
+        bool isVisibleOnScreen,
+        bool isMinimized,
+        bool isContentHidden,
+        bool hasPendingCloak,
+        bool expected)
+    {
+        Assert.That(WindowRevealState.ShouldCloakOnRestore(
+            isVisibleOnScreen, isMinimized, isContentHidden, hasPendingCloak), Is.EqualTo(expected));
+    }
 }

@@ -9,4 +9,11 @@ internal sealed class WindowRevealState
     public void Cancel() => Interlocked.Increment(ref _generation);
 
     public bool IsCurrent(long generation) => Volatile.Read(ref _generation) == generation;
+
+    public static bool ShouldCloakOnRestore(
+        bool isVisibleOnScreen,
+        bool isMinimized,
+        bool isContentHidden,
+        bool hasPendingCloak) =>
+        !isVisibleOnScreen || isMinimized || isContentHidden || hasPendingCloak;
 }
