@@ -29,15 +29,12 @@ public class GetHeaderFromRssTask : QueueTaskBase<Galgame>, IGameProcessQueue
 
     private readonly IGalgameCollectionService _gameService;
     private readonly VndbPhraser _vndbParser;
-    private readonly IPvnService _pvnService;
     private readonly ILocalSettingsService _settingsService;
 
-    public GetHeaderFromRssTask(IGalgameCollectionService gameService, IPvnService pvnService,
-        ILocalSettingsService settingsService)
+    public GetHeaderFromRssTask(IGalgameCollectionService gameService, ILocalSettingsService settingsService)
     {
         _gameService = gameService;
         _vndbParser = (gameService.PhraserList[(int)RssType.Vndb] as VndbPhraser)!;
-        _pvnService = pvnService;
         _settingsService = settingsService;
     }
 
@@ -120,9 +117,6 @@ public class GetHeaderFromRssTask : QueueTaskBase<Galgame>, IGameProcessQueue
         await _gameService.SaveGalgameAsync(item);
         if (File.Exists(rawImage)) File.Delete(rawImage);
         if (url.StartsWith(PvnBannerUrlPrefix)) await MarkPvnBannerReplacedAsync(item.Uuid);
-        if (await _settingsService.ReadSettingAsync<bool>(KeyValues.SyncGames) &&
-            await _settingsService.ReadSettingAsync<bool>(KeyValues.SyncHeaderImage))
-            _pvnService.Upload(item, PvnUploadProperties.HeaderImageLoc);
         return;
 
         async Task<string?> GetPvnBannerUrlAsync() =>

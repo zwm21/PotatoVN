@@ -97,10 +97,6 @@ public class InfoService : IInfoService
     {
         switch (type)
         {
-            case EventType.PvnSyncEvent:
-                return await _localSettingsService.ReadSettingAsync<bool>(KeyValues.EventPvnSyncNotify);
-            case EventType.PvnSyncEmptyEvent:
-                return await _localSettingsService.ReadSettingAsync<bool>(KeyValues.EventPvnSyncEmptyNotify);
             case EventType.NotCriticalUnexpectedError:
                 return await _localSettingsService.ReadSettingAsync<bool>(KeyValues.DevelopmentMode);
             default:

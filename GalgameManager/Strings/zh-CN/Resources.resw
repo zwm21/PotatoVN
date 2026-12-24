@@ -300,38 +300,18 @@
   <data name="SettingsPage_Download_OverrideName.Description" xml:space="preserve">
     <value>使用来自信息源的游戏名覆盖游戏文件夹的名称</value>
   </data>
-  <data name="SettingsPage_CloudSyncTitle" xml:space="preserve">
-    <value>云同步</value>
-  </data>
-  <data name="SettingsPage_CloudSyncDescription" xml:space="preserve">
-    <value>与游戏存档相关的设置</value>
-  </data>
-  <data name="SettingsPage_CloudSync_Root" xml:space="preserve">
-    <value>云存档根目录</value>
-  </data>
+
+
+
   <data name="Error" xml:space="preserve">
     <value>错误</value>
   </data>
-  <data name="GalgameCollectionService_CloudRootNotSet" xml:space="preserve">
-    <value>未设置云端存档根文件夹,请在设置中设置</value>
-  </data>
-  <data name="GalgameCollectionService_SelectOperateTitle" xml:space="preserve">
-    <value>选择操作</value>
-  </data>
-  <data name="GalgameCollectionService_SelectOperateMsg" xml:space="preserve">
-    <value>检测到云端已有该游戏存档，请选择：
-若希望将本地存档覆盖云端存档，请选择本地
-若希望使用云端存档，丢弃本地存档，请选择云端</value>
-  </data>
-  <data name="GalgameCollectionService_Local" xml:space="preserve">
-    <value>本地</value>
-  </data>
-  <data name="GalgameCollectionService_Cloud" xml:space="preserve">
-    <value>云端</value>
-  </data>
-  <data name="GalgameCollectionService_FolderPickerDialog_ChoseAnotherFolder" xml:space="preserve">
-    <value>选择其他文件夹</value>
-  </data>
+
+
+
+
+
+
   <data name="GalgamePage_Play.Label" xml:space="preserve">
     <value>启动游戏</value>
   </data>
@@ -347,12 +327,8 @@
   <data name="GalgamePage_Save.Label" xml:space="preserve">
     <value>保存</value>
   </data>
-  <data name="GalgamePage_ChangeSavePosition.Label" xml:space="preserve">
-    <value>转换游戏存档位置</value>
-  </data>
-  <data name="GalgamePage_ChangeSavePosition.ToolTipService.ToolTip" xml:space="preserve">
-    <value>将游戏存档位置转换为云端存档</value>
-  </data>
+
+
   <data name="GalgamePage_Developers.Text" xml:space="preserve">
     <value>制作公司</value>
   </data>
@@ -368,9 +344,7 @@
   <data name="GalgamePage_Description.Text" xml:space="preserve">
     <value>简介</value>
   </data>
-  <data name="GalgameCollectionService_SelectSavePosition" xml:space="preserve">
-    <value>选择存档文件夹</value>
-  </data>
+
   <data name="GalgameCollectionService_NotExeFounded" xml:space="preserve">
     <value>未找到可执行文件</value>
   </data>
@@ -461,10 +435,7 @@
 
 
 
-  <data name="GalgameCollectionService_CreateSymbolicLinkFailed" xml:space="preserve">
-    <value>存档云端化失败啦！但是别担心，你的存档是安全的。
-以下为失败原因：</value>
-  </data>
+
   <data name="GalgamePage_TotalPlayTime.Text" xml:space="preserve">
     <value>游玩时间</value>
   </data>
@@ -1051,12 +1022,8 @@
   <data name="HomePage_ProcessNameSet" xml:space="preserve">
     <value>已成功指定游戏进程，重启游戏后生效</value>
   </data>
-  <data name="AccountPage_Pvn_SyncGame.Title" xml:space="preserve">
-    <value>游戏同步</value>
-  </data>
-  <data name="AccountPage_Pvn_SyncGame.Description" xml:space="preserve">
-    <value>是否将游戏状态(添加/游玩/删除等)上传到云存档根目录，并跨电脑同步</value>
-  </data>
+
+
   <data name="HomePage_Filter_DisplayVirtualGames.Label" xml:space="preserve">
     <value>显示非本地游戏</value>
   </data>
@@ -1326,120 +1293,52 @@
   <data name="Shell_AccountText.Text" xml:space="preserve">
     <value>账户</value>
   </data>
-  <data name="PvnServerType_OfficialServer" xml:space="preserve">
-    <value>官方服务器</value>
-  </data>
-  <data name="PvnServerType_CustomServer" xml:space="preserve">
-    <value>自定义服务器</value>
-  </data>
-  <data name="SelectPvnServerDialog_Title" xml:space="preserve">
-    <value>自定义服务器</value>
-  </data>
-  <data name="SelectPvnServerDialog_Placeholder" xml:space="preserve">
-    <value>服务器Url，如: https://114514.moe:1919</value>
-  </data>
-  <data name="SelectPvnServerDialog_Checking" xml:space="preserve">
-    <value>检测连接中</value>
-  </data>
-  <data name="SelectPvnServerDialog_Check" xml:space="preserve">
-    <value>检查</value>
-  </data>
-  <data name="AccountPage_Pvn_ServerType.Title" xml:space="preserve">
-    <value>服务器</value>
-  </data>
-  <data name="AccountPage_Pvn_ServerType_Description" xml:space="preserve">
-    <value>选择要连接至哪一个服务器，当前连接至：{0}</value>
-  </data>
+
+
+
+
+
+
+
+
   <data name="AccountPage_AccountStatus.Title" xml:space="preserve">
     <value>账号状态</value>
   </data>
-  <data name="AccountPage_Pvn_AccountStatus_Unlogin" xml:space="preserve">
-    <value>还没有登录PotatoVN账号呢~</value>
-  </data>
-  <data name="PvnLoginDialog.Title" xml:space="preserve">
-    <value>登录PotatoVN账号</value>
-  </data>
-  <data name="PvnLoginDialog_Account.Text" xml:space="preserve">
-    <value>账号</value>
-  </data>
-  <data name="PvnLoginDialog_Password.Text" xml:space="preserve">
-    <value>密码</value>
-  </data>
+
+
+
+
   <data name="Register" xml:space="preserve">
     <value>注册</value>
   </data>
-  <data name="PvnLoginDialog_UseThirdParty.Text" xml:space="preserve">
-    <value>或使用第三方账号来注册或登录：</value>
-  </data>
-  <data name="PvnLoginDialog_GettingServerInfo.Text" xml:space="preserve">
-    <value>获取服务器信息中...</value>
-  </data>
-  <data name="PvnService_PasswordIncorrect" xml:space="preserve">
-    <value>账户不存在或密码不正确</value>
-  </data>
-  <data name="PvnService_ServerUnavailable" xml:space="preserve">
-    <value>服务器不允许此方式登录或注册</value>
-  </data>
-  <data name="AccountPage_Pvn_LoginSuccess" xml:space="preserve">
-    <value>登录成功 </value>
-  </data>
-  <data name="AccountPage_Pvn_AccountStatus_Login" xml:space="preserve">
-    <value>用户ID:{0}, 登录方式:{1}</value>
-  </data>
+
+
+
+
+
+
   <data name="LoginMethodEnum_Default" xml:space="preserve">
     <value>账户密码</value>
   </data>
   <data name="LoginMethodEnum_Bangumi" xml:space="preserve">
     <value>Bangumi</value>
   </data>
-  <data name="PvnService_UserNameAlreadyTaken" xml:space="preserve">
-    <value>该用户名已被占用</value>
-  </data>
-  <data name="AccountPage_Pvn_RegisterSuccess" xml:space="preserve">
-    <value>注册并登录成功</value>
-  </data>
-  <data name="PvnService_NoBgmAccount" xml:space="preserve">
-    <value>登录Bangumi账户失败</value>
-  </data>
-  <data name="PvnService_ServerCannotConnectBgm" xml:space="preserve">
-    <value>服务器无法访问Bangumi服务器，请稍后重试</value>
-  </data>
-  <data name="AccountPage_Pvn_Logging" xml:space="preserve">
-    <value>正在连接至服务器，请稍后</value>
-  </data>
-  <data name="AccountPage_Pvn_SetAccount.Title" xml:space="preserve">
-    <value>账号管理</value>
-  </data>
-  <data name="AccountPage_Pvn_SetAccount.Description" xml:space="preserve">
-    <value>修改账号头像、昵称、密码等</value>
-  </data>
-  <data name="AccountPage_Pvn_SetAccount_Button.Content" xml:space="preserve">
-    <value>编辑</value>
-  </data>
-  <data name="PvnSetAccountDialog_UserDisplayName.Text" xml:space="preserve">
-    <value>昵称</value>
-  </data>
-  <data name="PvnSetAccountDialog_Placeholder.PlaceholderText" xml:space="preserve">
-    <value>填入新值来更改，留空则不变</value>
-  </data>
-  <data name="PvnSetAccountDialog_SetImgButton.Content" xml:space="preserve">
-    <value>选择</value>
-  </data>
-  <data name="PvnSetAccountDialog_Avatar.Text" xml:space="preserve">
-    <value>头像</value>
-  </data>
-  <data name="PvnServiceStatus_UploadingAvatar" xml:space="preserve">
-    <value>上传头像中...</value>
-  </data>
-  <data name="PvnServiceStatus_UploadingUserInfo" xml:space="preserve">
-    <value>更新用户信息中...</value>
-  </data>
-  <data name="AccountPage_Pvn_Modified" xml:space="preserve">
-    <value>更新用户信息成功！</value>
-  </data>
-  <data name="PvnServiceStatus_DownloadingAvatar" xml:space="preserve">
-    <value>下载PotatoVN用户头像中</value>
-  </data>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
   <data name="Shell_Info.Content" xml:space="preserve">
     <value>状态</value>
   </data>
@@ -1485,86 +1384,40 @@
   <data name="SettingsPage_Other_DevelopmentMode.NavigateUri" xml:space="preserve">
     <value>https://github.com/GoldenPotato137/PotatoVN/wiki/%E5%BC%80%E5%8F%91%E8%80%85%E6%A8%A1%E5%BC%8F</value>
   </data>
-  <data name="PvnSyncTask_Title" xml:space="preserve">
-    <value>PotatoVN同步任务</value>
-  </data>
-  <data name="PvnSyncTask_Error" xml:space="preserve">
-    <value>Pvn同步失败</value>
-  </data>
-  <data name="PvnSyncTask_GettingModifiedTimestamp" xml:space="preserve">
-    <value>正在查询Pvn服务器修改</value>
-  </data>
-  <data name="PvnSyncTask_GettingModifiedList" xml:space="preserve">
-    <value>获取更改列表中</value>
-  </data>
-  <data name="PvnSyncTask_Downloading" xml:space="preserve">
-    <value>正在更新游戏{0}(ID:{1})的信息</value>
-  </data>
-  <data name="PvnSyncTask_Uploading" xml:space="preserve">
-    <value>正在上传游戏:{0}</value>
-  </data>
-  <data name="PvnSyncTask_Error_Upload" xml:space="preserve">
-    <value>Pvn同步(上传)失败</value>
-  </data>
-  <data name="PvnSyncTask_Completed" xml:space="preserve">
-    <value>PotaotVN同步完成</value>
-  </data>
-  <data name="PvnSyncTask_Error_NotLogin" xml:space="preserve">
-    <value>未登录</value>
-  </data>
-  <data name="PvnSyncTask_Error_Network" xml:space="preserve">
-    <value>无法连接至服务器</value>
-  </data>
+
+
+
+
+
+
+
+
+
+
   <data name="BgmOAuthService_RefreshFailed" xml:space="preserve">
     <value>更新Bangumi Token失败</value>
   </data>
-  <data name="PvnSyncTask_Error_Upload_SaveSyncTime" xml:space="preserve">
-    <value>Pvn同步保存修改时间失败</value>
-  </data>
-  <data name="PvnSyncTask_Pull_Added" xml:space="preserve">
-    <value>从远端下载：{0} (id:{1})</value>
-  </data>
-  <data name="PvnSyncTask_Pull_Updated" xml:space="preserve">
-    <value>从远端更新：{0} (id:{1})</value>
-  </data>
-  <data name="PvnSyncTask_Pull_Deleted" xml:space="preserve">
-    <value>随远端删除：{0} (id:{1})</value>
-  </data>
-  <data name="PvnSyncTask_Commit" xml:space="preserve">
-    <value>上传游戏: {0} (id:{1}) / Type:{2}</value>
-  </data>
-  <data name="PvnSyncTask_NoChange" xml:space="preserve">
-    <value>已同步至最新状态，无更改</value>
-  </data>
+
+
+
+
+
+
   <data name="ShellPage_Info_Event" xml:space="preserve">
     <value>详情</value>
   </data>
-  <data name="SettingsPage_Notification_Pvn.Title" xml:space="preserve">
-    <value>Pvn同步事件通知</value>
-  </data>
-  <data name="SettingsPage_Notification_Pvn.Description" xml:space="preserve">
-    <value>是否启用Pvn同步事件(如同步完成/同步失败)通知</value>
-  </data>
-  <data name="SettingsPage_Notification_Pvn_Empty.Title" xml:space="preserve">
-    <value>Pvn同步空事件通知</value>
-  </data>
-  <data name="SettingsPage_Notification_Pvn_Empty.Description" xml:space="preserve">
-    <value>是否启用Pvn同步空事件（即已是最新状态，什么都没有做）的通知</value>
-  </data>
+
+
+
+
 
 
   <data name="GalgamePage_Characters.Text" xml:space="preserve">
     <value>角色</value>
   </data>
-  <data name="PvnSyncTask_Error_Delete" xml:space="preserve">
-    <value>Pvn同步上传删除记录(id:{0})失败</value>
-  </data>
-  <data name="PvnSyncTask_Deleting" xml:space="preserve">
-    <value>正在上传删除记录(id:{0})</value>
-  </data>
-  <data name="PvnSyncTask_Commit_Delete" xml:space="preserve">
-    <value>删除游戏 id:{0}</value>
-  </data>
+
+
+
   <data name="GalgameCharacterPage_BirthDate.Text" xml:space="preserve">
     <value>生日</value>
   </data>
@@ -1619,24 +1472,12 @@
   <data name="GalgameFolder_GetGalgameInfo_Waiting" xml:space="preserve">
     <value>等待角色信息下载完成</value>
   </data>
-  <data name="PvnService_UploadImageFailed" xml:space="preserve">
-    <value>上传游戏{0}封面失败</value>
-  </data>
-  <data name="AccountPage_Pvn_CloudStorage.Title" xml:space="preserve">
-    <value>Pvn云存储空间</value>
-  </data>
-  <data name="AccountPage_Pvn_CloudStorage.Description" xml:space="preserve">
-    <value>这些空间用来放同步到云端的游戏封面</value>
-  </data>
-  <data name="AccountPage_Pvn_SpaceUsedPercent" xml:space="preserve">
-    <value>已使用 {0}%</value>
-  </data>
-  <data name="PvnService_DownloadAvatarFailed" xml:space="preserve">
-    <value>下载Pvn账户头像失败</value>
-  </data>
-  <data name="PvnService_UploadAvatarFailed" xml:space="preserve">
-    <value>上传账户头像失败</value>
-  </data>
+
+
+
+
+
+
   <data name="App_Error" xml:space="preserve">
     <value>Oops, 上次运行崩溃了</value>
   </data>
@@ -2470,27 +2311,13 @@
   <data name="SettingsPage_Start_AutoStartFail" xml:space="preserve">
     <value>修改自动启动设置失败</value>
   </data>
-  <data name="AccountPage_Pvn_LoginedDescription" xml:space="preserve">
-    <value>用户ID:{0}, 登录有效至:{1}, 下次刷新登录:{2}</value>
-  </data>
-  <data name="AccountPage_Pvn_RefreshToken.Title" xml:space="preserve">
-    <value>刷新登录</value>
-  </data>
-  <data name="AccountPage_Pvn_RefreshToken.Description" xml:space="preserve">
-    <value>立刻刷新登录，并更新账户信息。</value>
-  </data>
-  <data name="AccountPage_Pvn_TokenExpired" xml:space="preserve">
-    <value>该账户登录已过期，无法直接刷新登录，请重新登录此账号（先登出再登录）</value>
-  </data>
-  <data name="PvnService_TokenRefreshed" xml:space="preserve">
-    <value>已成功刷新PotatoVN账户登录~</value>
-  </data>
-  <data name="PvnService_TokenRefreshFailed" xml:space="preserve">
-    <value>刷新PotatoVN账户登录失败</value>
-  </data>
-  <data name="AccountPage_Pvn_RefreshSuccess" xml:space="preserve">
-    <value>已成功刷新PotatoVN账户登录~</value>
-  </data>
+
+
+
+
+
+
+
   <data name="GalgameCollectionService_UpgradeToLiteDB_Failed" xml:space="preserve">
     <value>数据升级失败 （游戏列表）</value>
   </data>
@@ -2695,45 +2522,19 @@
   <data name="StaffService_Export" xml:space="preserve">
     <value>正在导出staff：{0}</value>
   </data>
-  <data name="PvnService_AccountTokenExpire" xml:space="preserve">
-    <value>该账户登录已过期，请重新登录。</value>
-  </data>
-  <data name="PvnService_UploadingAvatar" xml:space="preserve">
-    <value>上传头像中，请稍等</value>
-  </data>
-  <data name="AccountPage_Pvn_SyncCharacter.Title" xml:space="preserve">
-    <value>同步游戏角色</value>
-  </data>
-  <data name="AccountPage_Pvn_SyncCharacter.Description" xml:space="preserve">
-    <value>是否在同步时上传/下载游戏的游戏角色</value>
-  </data>
-  <data name="AccountPage_Pvn_SyncOption.Text" xml:space="preserve">
-    <value>同步选项</value>
-  </data>
-  <data name="PvnSyncTask_Pull_Staff" xml:space="preserve">
-    <value>从远端下载staff：{0}</value>
-  </data>
-  <data name="PvnSyncTask_Pull_Staff_Get" xml:space="preserve">
-    <value>正在获取staff修改列表</value>
-  </data>
-  <data name="PvnSyncTask_Staff_Commit" xml:space="preserve">
-    <value>正在上传staff：{0}</value>
-  </data>
-  <data name="PvnSyncTask_Staff_Commit_Success" xml:space="preserve">
-    <value>上传staff: {0} (id: {1})</value>
-  </data>
-  <data name="PvnSyncTask_Pull_Staff_Success" xml:space="preserve">
-    <value>更新staff：{0}  (id：{1})</value>
-  </data>
-  <data name="AccountPage_Pvn_SyncStaff.Title" xml:space="preserve">
-    <value>同步staff</value>
-  </data>
-  <data name="AccountPage_Pvn_SyncStaff.Description" xml:space="preserve">
-    <value>是否在同步时上传/下载staff信息</value>
-  </data>
-  <data name="PvnSyncTask_GettingServerInfo" xml:space="preserve">
-    <value>正在获取服务器信息</value>
-  </data>
+
+
+
+
+
+
+
+
+
+
+
+
+
   <data name="SettingsPage_Theme_Language.Text" xml:space="preserve">
     <value>软件语言</value>
   </data>
@@ -3256,9 +3057,7 @@
   <data name="GetGalgameInFolderTask_CheckResult" xml:space="preserve">
     <value>查看扫描结果</value>
   </data>
-  <data name="PvnSyncTask_DownloadingGameImage" xml:space="preserve">
-    <value>正在下载游戏 {0} 的图片</value>
-  </data>
+
   <data name="Shell_SourceScanResult.Content" xml:space="preserve">
     <value>扫描记录</value>
   </data>
@@ -3292,94 +3091,38 @@
   <data name="ScanResultPage_SeeRelatedGame.Content" xml:space="preserve">
     <value>查看相关游戏</value>
   </data>
-  <data name="PvnSyncTask_PullGame_Title" xml:space="preserve">
-    <value>PotatoVN同步任务：下载游戏</value>
-  </data>
-  <data name="PvnSyncTask_PullGame_Waiting" xml:space="preserve">
-    <value>还有 {0} 个游戏排队中</value>
-  </data>
-  <data name="PvnSyncTask_PullGame_Progress" xml:space="preserve">
-    <value>正在下载以下游戏信息：</value>
-  </data>
-  <data name="PvnSyncTask_PullStaff_Title" xml:space="preserve">
-    <value>PotatoVN同步任务：下载Staff</value>
-  </data>
-  <data name="PvnSyncTask_PullStaff_Progress" xml:space="preserve">
-    <value>正在下载以下Staff信息：</value>
-  </data>
-  <data name="PvnSyncTask_PullStaff_Waiting" xml:space="preserve">
-    <value>还有 {0} 个Staff排队中</value>
-  </data>
-  <data name="PvnSyncTask_PullStaff_Success" xml:space="preserve">
-    <value>Staff {0} (ID: {1}) 同步成功</value>
-  </data>
-  <data name="PvnSyncTask_PullStaff_Deleted" xml:space="preserve">
-    <value>Staff {0} (ID: {1}) 已删除</value>
-  </data>
-  <data name="PvnSyncTask_PullStaff_Error" xml:space="preserve">
-    <value>Staff {0} 同步失败</value>
-  </data>
-  <data name="PvnSyncTask_PullingGames" xml:space="preserve">
-    <value>正在下载游戏信息中</value>
-  </data>
-  <data name="PvnSyncTask_PullingStaffs" xml:space="preserve">
-    <value>正在下载staff信息中</value>
-  </data>
 
 
 
 
-  <data name="GalgameCollectionService_SavePathIsSymbolicLink" xml:space="preserve">
-    <value>这个存档看起来已经在云端了，已修改本游戏云存档位置记录值~</value>
-  </data>
-  <data name="AccountPage_Pvn_SyncHeaderImage.Title" xml:space="preserve">
-    <value>同步Header图</value>
-  </data>
-  <data name="AccountPage_Pvn_SyncHeaderImage.Description" xml:space="preserve">
-    <value>是否在同步时上传/下载游戏Header图</value>
-  </data>
-  <data name="AccountPage_Pvn_BatchUpload.Title" xml:space="preserve">
-    <value>批量上传</value>
-  </data>
-  <data name="AccountPage_Pvn_BatchUpload.Description" xml:space="preserve">
-    <value>将所有游戏数据以选定的属性上传到服务器</value>
-  </data>
-  <data name="AccountPage_Pvn_BatchUpload_Button.Content" xml:space="preserve">
-    <value>上传</value>
-  </data>
-  <data name="PvnBatchUploadDialog_Title" xml:space="preserve">
-    <value>批量上传至PotatoVN</value>
-  </data>
-  <data name="PvnBatchUploadDialog_Description.Text" xml:space="preserve">
-    <value>选择要为所有游戏上传的游戏属性：</value>
-  </data>
-  <data name="PvnBatchUploadDialog_Upload" xml:space="preserve">
-    <value>上传</value>
-  </data>
-  <data name="PvnBatchUploadDialog_Infos.Content" xml:space="preserve">
-    <value>游戏信息</value>
-  </data>
-  <data name="PvnBatchUploadDialog_ImageLoc.Content" xml:space="preserve">
-    <value>游戏图片</value>
-  </data>
-  <data name="PvnBatchUploadDialog_Review.Content" xml:space="preserve">
-    <value>评价与评论</value>
-  </data>
-  <data name="PvnBatchUploadDialog_PlayTime.Content" xml:space="preserve">
-    <value>游玩时间与次数</value>
-  </data>
-  <data name="PvnBatchUploadDialog_Character.Content" xml:space="preserve">
-    <value>游戏角色</value>
-  </data>
-  <data name="PvnBatchUploadDialog_HeaderImageLoc.Content" xml:space="preserve">
-    <value>头图</value>
-  </data>
-  <data name="AccountPage_Pvn_BatchUploading" xml:space="preserve">
-    <value>正在开始批量上传...</value>
-  </data>
-  <data name="AccountPage_Pvn_BatchUploadStarted" xml:space="preserve">
-    <value>已开始批量上传{1}个游戏中的{0}个</value>
-  </data>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
   <data name="GalgameSourcePage_Setting_CheckOnStart.Title" xml:space="preserve">
     <value>启动时检查</value>
   </data>
@@ -3523,12 +3266,8 @@
   <data name="LockSwitchButton.OffContent" xml:space="preserve">
     <value>已解锁</value>
   </data>
-  <data name="GalgamePage_ChangeSavePosFailed" xml:space="preserve">
-    <value>转换存档位置失败</value>
-  </data>
-  <data name="GalgameCollectionService_SavePathIsCloudRoot" xml:space="preserve">
-    <value>你选错目录啦，这里应该选择这个游戏的存档文件夹，而不是云存档根目录~</value>
-  </data>
+
+
   <data name="HomePage_AddNewGame_Local.Text" xml:space="preserve">
     <value>本地游戏</value>
   </data>
@@ -4127,30 +3866,14 @@
   <data name="StorePluginDialog_WaitingOffload" xml:space="preserve">
     <value>请重启软件后再添加插件</value>
   </data>
-  <data name="SettingsViewModel_SelectRemoteFolder_Title" xml:space="preserve">
-    <value>请选择云存档根目录</value>
-  </data>
-  <data name="SettingsViewModel_SelectRemoteFolder_Choose" xml:space="preserve">
-    <value>选择</value>
-  </data>
-  <data name="GalgameCollectionService_SelectSavePosition_File" xml:space="preserve">
-    <value>选择存档文件</value>
-  </data>
-  <data name="GalgameCollectionService_SelectSavePosition_Folder" xml:space="preserve">
-    <value>选择存档文件夹</value>
-  </data>
-  <data name="GalgameCollectionService_SelectSaveType_Content" xml:space="preserve">
-    <value>请选择存档类型（单文件/文件夹）</value>
-  </data>
-  <data name="GalgameCollectionService_SelectSaveType_Title" xml:space="preserve">
-    <value>确认</value>
-  </data>
-  <data name="GalgameCollectionService_SelectSaveType_File" xml:space="preserve">
-    <value>文件</value>
-  </data>
-  <data name="GalgameCollectionService_SelectSaveType_Folder" xml:space="preserve">
-    <value>文件夹</value>
-  </data>
+
+
+
+
+
+
+
+
   <data name="GalgameSettingViewModel_ShowStandardFolderPicker_Title" xml:space="preserve">
     <value>选择一个文件夹</value>
   </data>
@@ -4211,9 +3934,7 @@
   <data name="PluginPage_HotReloadDialog_Title" xml:space="preserve">
     <value>热重载插件</value>
   </data>
-  <data name="GalgameCollectionService_FolderOrFilePickerDialog_Other" xml:space="preserve">
-    <value>其他</value>
-  </data>
+
   <data name="StorePlugin_Installed" xml:space="preserve">
     <value>已安装</value>
   </data>

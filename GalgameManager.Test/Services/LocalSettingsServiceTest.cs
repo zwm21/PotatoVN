@@ -91,7 +91,6 @@ public class LocalSettingsServiceTest
                      KeyValues.NotifyWhenGetGalgameInFolder,
                      KeyValues.NotifyWhenUnpackGame,
                      KeyValues.NotifyPlayTimeSummary,
-                     KeyValues.EventPvnSyncNotify,
                      KeyValues.DisplayVirtualGame,
                      KeyValues.SpecialDisplayVirtualGame,
                      KeyValues.HomeFilterShowPlayStatusAndSourcePanel,
@@ -99,9 +98,6 @@ public class LocalSettingsServiceTest
                      KeyValues.HomeFilterShowTagPanel,
                      KeyValues.LibraryNavBar,
                      KeyValues.LibraryStatistics,
-                     KeyValues.SyncGameCharacters,
-                     KeyValues.SyncStaff,
-                     KeyValues.SyncHeaderImage,
                      KeyValues.GalgamePageNewLayout_ShowPainter,
                      KeyValues.GalgamePageNewLayout_ShowSeiyu,
                      KeyValues.GalgamePageNewLayout_ShowWriter,
@@ -158,27 +154,4 @@ public class LocalSettingsServiceTest
             Is.EqualTo(default(SortKeys)));
     }
 
-    /// <summary>
-    /// RemoteFolder 的默认值依赖 OneDrive 环境变量，属于唯一一个「跑不同机器结果不同」的 case。
-    /// 这里显式清掉相关环境变量，钉住「无 OneDrive 时默认值为 null」这一半行为；
-    /// 另一半（有 OneDrive 时的路径拼接）依赖真实文件系统，留给手工验证。
-    /// </summary>
-    [Test]
-    public void TryGetDefaultValue_RemoteFolder_WithoutOneDrive_ReturnsNull()
-    {
-        string? originalConsumer = Environment.GetEnvironmentVariable("OneDriveConsumer");
-        string? original = Environment.GetEnvironmentVariable("OneDrive");
-        try
-        {
-            Environment.SetEnvironmentVariable("OneDriveConsumer", null);
-            Environment.SetEnvironmentVariable("OneDrive", null);
-
-            Assert.That(LocalSettingsService.TryGetDefaultValue<string>(KeyValues.RemoteFolder), Is.Null);
-        }
-        finally
-        {
-            Environment.SetEnvironmentVariable("OneDriveConsumer", originalConsumer);
-            Environment.SetEnvironmentVariable("OneDrive", original);
-        }
-    }
 }

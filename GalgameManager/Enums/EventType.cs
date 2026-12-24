@@ -2,6 +2,7 @@
 
 public enum EventType
 {
+    // 保留历史数值占位，避免事件编号漂移。
     PvnSyncEvent,
     PvnSyncEmptyEvent,
     PvnAccountEvent,

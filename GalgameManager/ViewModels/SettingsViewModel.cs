@@ -52,9 +52,6 @@ public partial class SettingsViewModel : ObservableObject, INavigationAware
     public readonly string UiRssDescription = ResourceLoader.GetString("SettingsPage_RssDescription");
     public readonly string UiDownloadTitle = ResourceLoader.GetString("SettingsPage_DownloadTitle");
     public readonly string UiDownloadDescription = ResourceLoader.GetString("SettingsPage_DownloadDescription");
-    public readonly string UiCloudSyncTitle = ResourceLoader.GetString("SettingsPage_CloudSyncTitle");
-    public readonly string UiCloudSyncDescription = ResourceLoader.GetString("SettingsPage_CloudSyncDescription");
-    public readonly string UiCloudSyncRoot = ResourceLoader.GetString("SettingsPage_CloudSync_Root");
     public readonly string UiLibraryTitle = "SettingsPage_LibraryTitle".GetLocalized();
     public readonly string UiLibraryDescription = "SettingsPage_LibraryDescription".GetLocalized();
     public readonly string UiLibraryMetaBackup = "SettingsPage_Library_MetaBackup".GetLocalized();
@@ -160,8 +157,6 @@ public partial class SettingsViewModel : ObservableObject, INavigationAware
         _regexRemoveBorder = _localSettingsService.ReadSettingAsync<bool>(KeyValues.RegexRemoveBorder).Result;
         _gameFolderMustContain = _localSettingsService.ReadSettingAsync<string>(KeyValues.GameFolderMustContain).Result ?? "";
         _gameFolderShouldContain = _localSettingsService.ReadSettingAsync<string>(KeyValues.GameFolderShouldContain).Result ?? "";
-        //CLOUD
-        RemoteFolder = _localSettingsService.ReadSettingAsync<string>(KeyValues.RemoteFolder).Result ?? "";
         //QUICK_START
         _startPage = _localSettingsService.ReadSettingAsync<PageEnum>(KeyValues.StartPage).Result;
         QuitStart = _localSettingsService.ReadSettingAsync<bool>(KeyValues.QuitStart).Result;
@@ -174,8 +169,6 @@ public partial class SettingsViewModel : ObservableObject, INavigationAware
         NotifyWhenUnpackGame = _localSettingsService.ReadSettingAsync<bool>(KeyValues.NotifyWhenUnpackGame).Result;
         NotifyPlayTimeSummary = _localSettingsService.ReadSettingAsync<bool>(KeyValues.NotifyPlayTimeSummary).Result;
         BreakReminderInterval = _localSettingsService.ReadSettingAsync<int>(KeyValues.BreakReminderInterval).Result;
-        _eventPvnSync = _localSettingsService.ReadSettingAsync<bool>(KeyValues.EventPvnSyncNotify).Result;
-        _eventPvnSyncEmpty = _localSettingsService.ReadSettingAsync<bool>(KeyValues.EventPvnSyncEmptyNotify).Result;
         //Other
         MemoryImprove = _localSettingsService.ReadSettingAsync<bool>(KeyValues.MemoryImprove).Result;
         _fingerprintPlanEnabled = _localSettingsService.ReadSettingAsync<bool>(KeyValues.FingerprintPlanEnabled).Result;
@@ -832,30 +825,6 @@ public partial class SettingsViewModel : ObservableObject, INavigationAware
 
     #endregion
 
-    #region CLOUD
-
-    [ObservableProperty] private string? _remoteFolder;
-    partial void OnRemoteFolderChanged(string? value)
-    {
-        _localSettingsService.SaveSettingAsync(KeyValues.RemoteFolder, value);
-    }
-    [RelayCommand]
-    private async Task SelectRemoteFolder()
-    {
-        await Task.CompletedTask;
-        var suggestedPath = RemoteFolder ?? Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
-        PvnFolderPicker picker = new()
-        {
-            Title = "SettingsViewModel_SelectRemoteFolder_Title".GetLocalized(),
-            OkButtonLabel = "SettingsViewModel_SelectRemoteFolder_Choose".GetLocalized(),
-            InitialDirectory = suggestedPath,
-        };
-        PickerResult result = picker.ShowDialog();
-        RemoteFolder = result == PickerResult.OK ? picker.SelectedPath : suggestedPath;
-    }
-
-    #endregion
-
     #region QUIT_START
 
     [ObservableProperty] private bool _quitStart;
@@ -1201,8 +1170,6 @@ public partial class SettingsViewModel : ObservableObject, INavigationAware
     [ObservableProperty] private bool _notifyWhenUnpackGame;
     [ObservableProperty] private bool _notifyPlayTimeSummary;
     [ObservableProperty] private int _breakReminderInterval;
-    [ObservableProperty] private bool _eventPvnSync;
-    [ObservableProperty] private bool _eventPvnSyncEmpty;
 
     partial void OnNotifyWhenGetGalgameInFolderChanged(bool value) => _localSettingsService.SaveSettingAsync(KeyValues.NotifyWhenGetGalgameInFolder, value);
 
@@ -1221,15 +1188,6 @@ public partial class SettingsViewModel : ObservableObject, INavigationAware
         _localSettingsService.SaveSettingAsync(KeyValues.BreakReminderInterval, clamped);
         if (clamped != value) BreakReminderInterval = clamped;
     }
-
-    partial void OnEventPvnSyncChanged(bool value)
-    {
-        _localSettingsService.SaveSettingAsync(KeyValues.EventPvnSyncNotify, value);
-        if (!value)
-            EventPvnSyncEmpty = false;
-    }
-
-    partial void OnEventPvnSyncEmptyChanged(bool value) => _localSettingsService.SaveSettingAsync(KeyValues.EventPvnSyncEmptyNotify, value);
 
     partial void OnEventWhenGetGalgameInFolderEmptyChanged(bool value) =>
         _localSettingsService.SaveSettingAsync(KeyValues.EventGetGalgameInFolderEmpty, value);

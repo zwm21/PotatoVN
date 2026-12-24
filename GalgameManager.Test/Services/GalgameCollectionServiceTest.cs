@@ -283,10 +283,10 @@ public class GalgameCollectionServiceTest : ServiceTestBase
         parsed.CnName = "搜刮到的中文名";
         parsed.Name.Value = "Parsed Original Name";
         SetupPhraser(service, RssType.Bangumi, parsed);
-        // 后台任务工厂返回真实任务实例（构造依赖真实service与mock的PvnService）；
-        // AddBgTask是mock不会真正Run，任务实例只入队不执行，不会触发网络下载
+        // 后台任务工厂返回真实任务实例（构造依赖真实 service）；
+        // AddBgTask 是 mock，不会真正 Run，任务实例只入队不执行，不会触发网络下载。
         BgTaskService.Setup(x => x.CreateBgTask<GetHeaderFromRssTask>(It.IsAny<object[]>()))
-            .Returns(() => new GetHeaderFromRssTask(service, new Mock<IPvnService>().Object, Settings));
+            .Returns(() => new GetHeaderFromRssTask(service, Settings));
         GalgameSourceBase source = new Mock<GalgameSourceBase>().Object;
         _galSrcService.Setup(x => x.GetSourcePath(GalgameSourceType.Virtual, "游戏甲")).Returns("游戏甲");
         _galSrcService.Setup(x => x.GetGalgameSource(GalgameSourceType.Virtual, "游戏甲"))
@@ -358,7 +358,7 @@ public class GalgameCollectionServiceTest : ServiceTestBase
         parsed.Name.Value = "Parsed";
         SetupPhraser(service, RssType.Bangumi, parsed);
         BgTaskService.Setup(x => x.CreateBgTask<GetHeaderFromRssTask>(It.IsAny<object[]>()))
-            .Returns(() => new GetHeaderFromRssTask(service, new Mock<IPvnService>().Object, Settings));
+            .Returns(() => new GetHeaderFromRssTask(service, Settings));
         GalgameSourceBase source = new Mock<GalgameSourceBase>().Object;
         _galSrcService.Setup(x => x.GetSourcePath(GalgameSourceType.Virtual, "游戏甲")).Returns("游戏甲");
         _galSrcService.Setup(x => x.GetGalgameSource(GalgameSourceType.Virtual, "游戏甲"))
@@ -389,7 +389,7 @@ public class GalgameCollectionServiceTest : ServiceTestBase
             .ReturnsAsync((Galgame?)null);
         service.PhraserList[(int)RssType.Bangumi] = phraser.Object;
         BgTaskService.Setup(x => x.CreateBgTask<GetHeaderFromRssTask>(It.IsAny<object[]>()))
-            .Returns(() => new GetHeaderFromRssTask(service, new Mock<IPvnService>().Object, Settings));
+            .Returns(() => new GetHeaderFromRssTask(service, Settings));
         GalgameSourceBase source = new Mock<GalgameSourceBase>().Object;
         _galSrcService.Setup(x => x.GetSourcePath(GalgameSourceType.Virtual, "游戏甲")).Returns("游戏甲");
         _galSrcService.Setup(x => x.GetGalgameSource(GalgameSourceType.Virtual, "游戏甲"))

@@ -297,38 +297,18 @@
   <data name="SettingsPage_Download_OverrideName.Description" xml:space="preserve">
     <value>Use game names from the information source to override game folder names</value>
   </data>
-  <data name="SettingsPage_CloudSyncTitle" xml:space="preserve">
-    <value>Cloud Sync</value>
-  </data>
-  <data name="SettingsPage_CloudSyncDescription" xml:space="preserve">
-    <value>Settings related to the game saves</value>
-  </data>
-  <data name="SettingsPage_CloudSync_Root" xml:space="preserve">
-    <value>Cloud Saves Root</value>
-  </data>
+
+
+
   <data name="Error" xml:space="preserve">
     <value>Error</value>
   </data>
-  <data name="GalgameCollectionService_CloudRootNotSet" xml:space="preserve">
-    <value>No cloud saves root folder, please set it in settings</value>
-  </data>
-  <data name="GalgameCollectionService_SelectOperateTitle" xml:space="preserve">
-    <value>Select action</value>
-  </data>
-  <data name="GalgameCollectionService_SelectOperateMsg" xml:space="preserve">
-    <value>Detected save in cloud. Please choose one of the following operations:
-If you would like to upload local saves to cloud, pls chose Local.
-If you would like to use cloud saves, dropping local saves, pls chose Cloud.</value>
-  </data>
-  <data name="GalgameCollectionService_Local" xml:space="preserve">
-    <value>Local</value>
-  </data>
-  <data name="GalgameCollectionService_Cloud" xml:space="preserve">
-    <value>Cloud</value>
-  </data>
-  <data name="GalgameCollectionService_FolderPickerDialog_ChoseAnotherFolder" xml:space="preserve">
-    <value>Select another folder</value>
-  </data>
+
+
+
+
+
+
   <data name="GalgamePage_Play.Label" xml:space="preserve">
     <value>Play</value>
   </data>
@@ -338,9 +318,7 @@ If you would like to use cloud saves, dropping local saves, pls chose Cloud.</va
   <data name="GalgamePage_Save.Label" xml:space="preserve">
     <value>Save</value>
   </data>
-  <data name="GalgamePage_ChangeSavePosition.Label" xml:space="preserve">
-    <value>Convert save location</value>
-  </data>
+
   <data name="GalgamePage_Developers.Text" xml:space="preserve">
     <value>Developers</value>
   </data>
@@ -356,9 +334,7 @@ If you would like to use cloud saves, dropping local saves, pls chose Cloud.</va
   <data name="GalgamePage_Description.Text" xml:space="preserve">
     <value>Description</value>
   </data>
-  <data name="GalgameCollectionService_SelectSavePosition" xml:space="preserve">
-    <value>Select game save folder</value>
-  </data>
+
   <data name="GalgameCollectionService_NotExeFounded" xml:space="preserve">
     <value>No executable found</value>
   </data>
@@ -449,10 +425,7 @@ This software will use regular expressions to match game folder names and take t
 
 
 
-  <data name="GalgameCollectionService_CreateSymbolicLinkFailed" xml:space="preserve">
-    <value>Failed to archive cloud! Don't worry, your save is secure.
-Failure reasons:</value>
-  </data>
+
   <data name="GalgamePage_TotalPlayTime.Text" xml:space="preserve">
     <value>Time Played</value>
   </data>
@@ -985,12 +958,8 @@ If play time can record correctly, just cancel this popup.
   <data name="HomePage_ProcessNameSet" xml:space="preserve">
     <value>The game process has been successfully specified. Restart this game to take effect</value>
   </data>
-  <data name="AccountPage_Pvn_SyncGame.Title" xml:space="preserve">
-    <value>Game Sync</value>
-  </data>
-  <data name="AccountPage_Pvn_SyncGame.Description" xml:space="preserve">
-    <value>Whether to upload the game status (add/play/delete, etc.) to the cloud archive root and sync across computer</value>
-  </data>
+
+
   <data name="HomePage_Filter_DisplayVirtualGames.Label" xml:space="preserve">
     <value>Show non-installed games</value>
   </data>
@@ -1230,120 +1199,52 @@ If play time can record correctly, just cancel this popup.
   <data name="Shell_AccountText.Text" xml:space="preserve">
     <value>Account</value>
   </data>
-  <data name="PvnServerType_OfficialServer" xml:space="preserve">
-    <value>Official Server</value>
-  </data>
-  <data name="PvnServerType_CustomServer" xml:space="preserve">
-    <value>Custom Server</value>
-  </data>
-  <data name="SelectPvnServerDialog_Title" xml:space="preserve">
-    <value>Custom Server</value>
-  </data>
-  <data name="SelectPvnServerDialog_Placeholder" xml:space="preserve">
-    <value>Server URL, e.g. https://114514.moe: 1919</value>
-  </data>
-  <data name="SelectPvnServerDialog_Checking" xml:space="preserve">
-    <value>Checking Connection</value>
-  </data>
-  <data name="SelectPvnServerDialog_Check" xml:space="preserve">
-    <value>Check</value>
-  </data>
-  <data name="AccountPage_Pvn_ServerType.Title" xml:space="preserve">
-    <value>Server</value>
-  </data>
-  <data name="AccountPage_Pvn_ServerType_Description" xml:space="preserve">
-    <value>Select which server to connect to. Currently connected to: {0}</value>
-  </data>
+
+
+
+
+
+
+
+
   <data name="AccountPage_AccountStatus.Title" xml:space="preserve">
     <value>Account Status</value>
   </data>
-  <data name="AccountPage_Pvn_AccountStatus_Unlogin" xml:space="preserve">
-    <value>No PotatoVN account yet!</value>
-  </data>
-  <data name="PvnLoginDialog.Title" xml:space="preserve">
-    <value>Login to PotatoVN account</value>
-  </data>
-  <data name="PvnLoginDialog_Account.Text" xml:space="preserve">
-    <value>Account</value>
-  </data>
-  <data name="PvnLoginDialog_Password.Text" xml:space="preserve">
-    <value>Password</value>
-  </data>
+
+
+
+
   <data name="Register" xml:space="preserve">
     <value>Registration</value>
   </data>
-  <data name="PvnLoginDialog_UseThirdParty.Text" xml:space="preserve">
-    <value>Or sign up or sign in to:  Using a third-party account</value>
-  </data>
-  <data name="PvnLoginDialog_GettingServerInfo.Text" xml:space="preserve">
-    <value>Getting server information...</value>
-  </data>
-  <data name="PvnService_PasswordIncorrect" xml:space="preserve">
-    <value>Account does not exist or password is incorrect</value>
-  </data>
-  <data name="PvnService_ServerUnavailable" xml:space="preserve">
-    <value>Server does not allow this login or registration method</value>
-  </data>
-  <data name="AccountPage_Pvn_LoginSuccess" xml:space="preserve">
-    <value>Login Success </value>
-  </data>
-  <data name="AccountPage_Pvn_AccountStatus_Login" xml:space="preserve">
-    <value>User ID: {0}, Login method: {1}</value>
-  </data>
+
+
+
+
+
+
   <data name="LoginMethodEnum_Default" xml:space="preserve">
     <value>Account password</value>
   </data>
   <data name="LoginMethodEnum_Bangumi" xml:space="preserve">
     <value>Bangumi</value>
   </data>
-  <data name="PvnService_UserNameAlreadyTaken" xml:space="preserve">
-    <value>This username is already taken</value>
-  </data>
-  <data name="AccountPage_Pvn_RegisterSuccess" xml:space="preserve">
-    <value>Registration and login successful</value>
-  </data>
-  <data name="PvnService_NoBgmAccount" xml:space="preserve">
-    <value>Failed to log in to Bangumi account</value>
-  </data>
-  <data name="PvnService_ServerCannotConnectBgm" xml:space="preserve">
-    <value>Server cannot access Bangumi server, please try again later</value>
-  </data>
-  <data name="AccountPage_Pvn_Logging" xml:space="preserve">
-    <value>Connecting to server, please wait</value>
-  </data>
-  <data name="AccountPage_Pvn_SetAccount.Title" xml:space="preserve">
-    <value>Account Management</value>
-  </data>
-  <data name="AccountPage_Pvn_SetAccount.Description" xml:space="preserve">
-    <value>Modify account avatar, nickname, password, etc.</value>
-  </data>
-  <data name="AccountPage_Pvn_SetAccount_Button.Content" xml:space="preserve">
-    <value>Edit</value>
-  </data>
-  <data name="PvnSetAccountDialog_UserDisplayName.Text" xml:space="preserve">
-    <value>Nickname</value>
-  </data>
-  <data name="PvnSetAccountDialog_Placeholder.PlaceholderText" xml:space="preserve">
-    <value>Enter a new value to change; leave blank to keep current.</value>
-  </data>
-  <data name="PvnSetAccountDialog_SetImgButton.Content" xml:space="preserve">
-    <value>Select</value>
-  </data>
-  <data name="PvnSetAccountDialog_Avatar.Text" xml:space="preserve">
-    <value>Avatar</value>
-  </data>
-  <data name="PvnServiceStatus_UploadingAvatar" xml:space="preserve">
-    <value>Uploading avatar...</value>
-  </data>
-  <data name="PvnServiceStatus_UploadingUserInfo" xml:space="preserve">
-    <value>Updating user information...</value>
-  </data>
-  <data name="AccountPage_Pvn_Modified" xml:space="preserve">
-    <value>User information updated successfully!</value>
-  </data>
-  <data name="PvnServiceStatus_DownloadingAvatar" xml:space="preserve">
-    <value>Downloading PotatoVN user avatar</value>
-  </data>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
   <data name="Shell_Info.Content" xml:space="preserve">
     <value>Status</value>
   </data>
@@ -1389,86 +1290,40 @@ If play time can record correctly, just cancel this popup.
   <data name="SettingsPage_Other_DevelopmentMode.NavigateUri" xml:space="preserve">
     <value>https://github.com/GoldenPotato137/PotatoVN/wiki/%E5%BC%80%E5%8F%91%E8%80%85%E6%A8%A1%E5%BC%8F</value>
   </data>
-  <data name="PvnSyncTask_Title" xml:space="preserve">
-    <value>PotatoVN Sync Task</value>
-  </data>
-  <data name="PvnSyncTask_Error" xml:space="preserve">
-    <value>Pvn Sync Failed</value>
-  </data>
-  <data name="PvnSyncTask_GettingModifiedTimestamp" xml:space="preserve">
-    <value>Querying Pvn server for changes</value>
-  </data>
-  <data name="PvnSyncTask_GettingModifiedList" xml:space="preserve">
-    <value>Getting list of changes</value>
-  </data>
-  <data name="PvnSyncTask_Downloading" xml:space="preserve">
-    <value>Updating information for game {0} (ID:{1})</value>
-  </data>
-  <data name="PvnSyncTask_Uploading" xml:space="preserve">
-    <value>Uploading game: {0}</value>
-  </data>
-  <data name="PvnSyncTask_Error_Upload" xml:space="preserve">
-    <value>Pvn Sync (Upload) Failed</value>
-  </data>
-  <data name="PvnSyncTask_Completed" xml:space="preserve">
-    <value>PotatoVN Sync Completed</value>
-  </data>
-  <data name="PvnSyncTask_Error_NotLogin" xml:space="preserve">
-    <value>Not logged in</value>
-  </data>
-  <data name="PvnSyncTask_Error_Network" xml:space="preserve">
-    <value>Unable to connect to server</value>
-  </data>
+
+
+
+
+
+
+
+
+
+
   <data name="BgmOAuthService_RefreshFailed" xml:space="preserve">
     <value>Bangumi Token refresh failed</value>
   </data>
-  <data name="PvnSyncTask_Error_Upload_SaveSyncTime" xml:space="preserve">
-    <value>Failed to save Pvn sync modification time</value>
-  </data>
-  <data name="PvnSyncTask_Pull_Added" xml:space="preserve">
-    <value>Downloaded from remote: {0} (id:{1})</value>
-  </data>
-  <data name="PvnSyncTask_Pull_Updated" xml:space="preserve">
-    <value>Updated from remote: {0} (id:{1})</value>
-  </data>
-  <data name="PvnSyncTask_Pull_Deleted" xml:space="preserve">
-    <value>Deleted from remote: {0} (id:{1})</value>
-  </data>
-  <data name="PvnSyncTask_Commit" xml:space="preserve">
-    <value>Uploading game: {0} (id:{1}) / Type:{2}</value>
-  </data>
-  <data name="PvnSyncTask_NoChange" xml:space="preserve">
-    <value>Synchronized to latest state, no changes</value>
-  </data>
+
+
+
+
+
+
   <data name="ShellPage_Info_Event" xml:space="preserve">
     <value>Details</value>
   </data>
-  <data name="SettingsPage_Notification_Pvn.Title" xml:space="preserve">
-    <value>Pvn Synchronization Event Notification</value>
-  </data>
-  <data name="SettingsPage_Notification_Pvn.Description" xml:space="preserve">
-    <value>Enable Pvn synchronization event notifications (e.g., sync complete/sync failed)</value>
-  </data>
-  <data name="SettingsPage_Notification_Pvn_Empty.Title" xml:space="preserve">
-    <value>Pvn Sync Empty Event Notification</value>
-  </data>
-  <data name="SettingsPage_Notification_Pvn_Empty.Description" xml:space="preserve">
-    <value>Enable notifications for Pvn Sync empty events (i.e., already up to date, nothing was done)</value>
-  </data>
+
+
+
+
 
 
   <data name="GalgamePage_Characters.Text" xml:space="preserve">
     <value>Character</value>
   </data>
-  <data name="PvnSyncTask_Error_Delete" xml:space="preserve">
-    <value>Failed to upload Pvn Sync deletion record (id:{0})</value>
-  </data>
-  <data name="PvnSyncTask_Deleting" xml:space="preserve">
-    <value>Uploading deletion record (id:{0})</value>
-  </data>
-  <data name="PvnSyncTask_Commit_Delete" xml:space="preserve">
-    <value>Delete game id:{0}</value>
-  </data>
+
+
+
   <data name="GalgameCharacterPage_BirthDate.Text" xml:space="preserve">
     <value>Birthday</value>
   </data>
@@ -1523,24 +1378,12 @@ If play time can record correctly, just cancel this popup.
   <data name="GalgameFolder_GetGalgameInfo_Waiting" xml:space="preserve">
     <value>Waiting for character info download to complete</value>
   </data>
-  <data name="PvnService_UploadImageFailed" xml:space="preserve">
-    <value>Upload game {0} cover failed</value>
-  </data>
-  <data name="AccountPage_Pvn_CloudStorage.Title" xml:space="preserve">
-    <value>Pvn Cloud Storage</value>
-  </data>
-  <data name="AccountPage_Pvn_CloudStorage.Description" xml:space="preserve">
-    <value>These spaces are used to store game covers synced to the cloud.</value>
-  </data>
-  <data name="AccountPage_Pvn_SpaceUsedPercent" xml:space="preserve">
-    <value>Used {0}%</value>
-  </data>
-  <data name="PvnService_DownloadAvatarFailed" xml:space="preserve">
-    <value>Failed to download Pvn account avatar</value>
-  </data>
-  <data name="PvnService_UploadAvatarFailed" xml:space="preserve">
-    <value>Failed to upload account avatar</value>
-  </data>
+
+
+
+
+
+
   <data name="App_Error" xml:space="preserve">
     <value>Oops, the last run crashed</value>
   </data>
@@ -2319,27 +2162,13 @@ If play time can record correctly, just cancel this popup.
   <data name="SettingsPage_Start_AutoStartFail" xml:space="preserve">
     <value>Failed to modify auto-start settings</value>
   </data>
-  <data name="AccountPage_Pvn_LoginedDescription" xml:space="preserve">
-    <value>User ID: {0}, Login valid until: {1}, Next login refresh: {2}</value>
-  </data>
-  <data name="AccountPage_Pvn_RefreshToken.Title" xml:space="preserve">
-    <value>Refresh Login</value>
-  </data>
-  <data name="AccountPage_Pvn_RefreshToken.Description" xml:space="preserve">
-    <value>Refresh login immediately and update account information.</value>
-  </data>
-  <data name="AccountPage_Pvn_TokenExpired" xml:space="preserve">
-    <value>This account login has expired and cannot be refreshed directly. Please re-login to this account (log out first, then log in).</value>
-  </data>
-  <data name="PvnService_TokenRefreshed" xml:space="preserve">
-    <value>PotatoVN account login successfully refreshed.</value>
-  </data>
-  <data name="PvnService_TokenRefreshFailed" xml:space="preserve">
-    <value>Failed to refresh PotatoVN account login.</value>
-  </data>
-  <data name="AccountPage_Pvn_RefreshSuccess" xml:space="preserve">
-    <value>PotatoVN account login successfully refreshed.</value>
-  </data>
+
+
+
+
+
+
+
   <data name="GalgameCollectionService_UpgradeToLiteDB_Failed" xml:space="preserve">
     <value>Data upgrade failed (Game list)</value>
   </data>
@@ -2541,45 +2370,19 @@ If play time can record correctly, just cancel this popup.
   <data name="StaffService_Export" xml:space="preserve">
     <value>Exporting staff: {0}</value>
   </data>
-  <data name="PvnService_AccountTokenExpire" xml:space="preserve">
-    <value>Your account login has expired, please log in again.</value>
-  </data>
-  <data name="PvnService_UploadingAvatar" xml:space="preserve">
-    <value>Uploading avatar, please wait.</value>
-  </data>
-  <data name="AccountPage_Pvn_SyncCharacter.Title" xml:space="preserve">
-    <value>Sync game characters</value>
-  </data>
-  <data name="AccountPage_Pvn_SyncCharacter.Description" xml:space="preserve">
-    <value>Upload/download game characters during synchronization?</value>
-  </data>
-  <data name="AccountPage_Pvn_SyncOption.Text" xml:space="preserve">
-    <value>Sync Options</value>
-  </data>
-  <data name="PvnSyncTask_Pull_Staff" xml:space="preserve">
-    <value>Downloading staff from remote: {0}</value>
-  </data>
-  <data name="PvnSyncTask_Pull_Staff_Get" xml:space="preserve">
-    <value>Retrieving staff update list</value>
-  </data>
-  <data name="PvnSyncTask_Staff_Commit" xml:space="preserve">
-    <value>Uploading staff: {0}</value>
-  </data>
-  <data name="PvnSyncTask_Staff_Commit_Success" xml:space="preserve">
-    <value>Uploaded staff: {0} (id: {1})</value>
-  </data>
-  <data name="PvnSyncTask_Pull_Staff_Success" xml:space="preserve">
-    <value>Updated staff: {0} (id: {1})</value>
-  </data>
-  <data name="AccountPage_Pvn_SyncStaff.Title" xml:space="preserve">
-    <value>Sync Staff</value>
-  </data>
-  <data name="AccountPage_Pvn_SyncStaff.Description" xml:space="preserve">
-    <value>Upload/download staff information when syncing?</value>
-  </data>
-  <data name="PvnSyncTask_GettingServerInfo" xml:space="preserve">
-    <value>Retrieving server information</value>
-  </data>
+
+
+
+
+
+
+
+
+
+
+
+
+
   <data name="SettingsPage_Theme_Language.Text" xml:space="preserve">
     <value>App Language</value>
   </data>
@@ -2947,74 +2750,30 @@ If play time can record correctly, just cancel this popup.
   <data name="Settings_Game_AlwaysMuteInBackground.Description" xml:space="preserve">
     <value>Overrides individual game settings. If enabled, all games will be muted when in the background.</value>
   </data>
-  <data name="PvnSyncTask_PullStaff_Title" xml:space="preserve">
-    <value>PotatoVN Sync Task: Pull Staff</value>
-  </data>
-  <data name="PvnSyncTask_PullStaff_Progress" xml:space="preserve">
-    <value>Downloading following staff information:</value>
-  </data>
-  <data name="PvnSyncTask_PullStaff_Waiting" xml:space="preserve">
-    <value>Still {0} staff in queue</value>
-  </data>
-  <data name="PvnSyncTask_PullStaff_Success" xml:space="preserve">
-    <value>Staff {0} (ID: {1}) synced successfully</value>
-  </data>
-  <data name="PvnSyncTask_PullStaff_Deleted" xml:space="preserve">
-    <value>Staff {0} (ID: {1}) deleted</value>
-  </data>
-  <data name="PvnSyncTask_PullStaff_Error" xml:space="preserve">
-    <value>Staff {0} sync failed</value>
-  </data>
 
 
-  <data name="AccountPage_Pvn_SyncHeaderImage.Title" xml:space="preserve">
-    <value>Sync Header Images</value>
-  </data>
-  <data name="AccountPage_Pvn_SyncHeaderImage.Description" xml:space="preserve">
-    <value>Upload/download game header images when syncing?</value>
-  </data>
-  <data name="AccountPage_Pvn_BatchUpload.Title" xml:space="preserve">
-    <value>Batch Upload</value>
-  </data>
-  <data name="AccountPage_Pvn_BatchUpload.Description" xml:space="preserve">
-    <value>Upload all games data to server with selected properties</value>
-  </data>
-  <data name="AccountPage_Pvn_BatchUpload_Button.Content" xml:space="preserve">
-    <value>Upload</value>
-  </data>
-  <data name="PvnBatchUploadDialog_Title" xml:space="preserve">
-    <value>Batch Upload to PotatoVN</value>
-  </data>
-  <data name="PvnBatchUploadDialog_Description.Text" xml:space="preserve">
-    <value>Select which game properties to upload for all games:</value>
-  </data>
-  <data name="PvnBatchUploadDialog_Upload" xml:space="preserve">
-    <value>Upload</value>
-  </data>
-  <data name="PvnBatchUploadDialog_Infos.Content" xml:space="preserve">
-    <value>Game Information</value>
-  </data>
-  <data name="PvnBatchUploadDialog_ImageLoc.Content" xml:space="preserve">
-    <value>Game Images</value>
-  </data>
-  <data name="PvnBatchUploadDialog_Review.Content" xml:space="preserve">
-    <value>Reviews &amp; Comments</value>
-  </data>
-  <data name="PvnBatchUploadDialog_PlayTime.Content" xml:space="preserve">
-    <value>Play Time &amp; Count</value>
-  </data>
-  <data name="PvnBatchUploadDialog_Character.Content" xml:space="preserve">
-    <value>Game Characters</value>
-  </data>
-  <data name="PvnBatchUploadDialog_HeaderImageLoc.Content" xml:space="preserve">
-    <value>Header Images</value>
-  </data>
-  <data name="AccountPage_Pvn_BatchUploading" xml:space="preserve">
-    <value>Starting batch upload...</value>
-  </data>
-  <data name="AccountPage_Pvn_BatchUploadStarted" xml:space="preserve">
-    <value>Batch upload started for {0} of {1} games</value>
-  </data>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
   <data name="GalgameSourcePage_Setting_CheckOnStart.Title" xml:space="preserve">
     <value>Check on startup</value>
   </data>
@@ -3542,18 +3301,10 @@ If play time can record correctly, just cancel this popup.
   <data name="Shell_PluginStore.Content" xml:space="preserve">
     <value>Plugin Store</value>
   </data>
-  <data name="SettingsViewModel_SelectRemoteFolder_Title" xml:space="preserve">
-    <value>Choose cloud save root folder</value>
-  </data>
-  <data name="SettingsViewModel_SelectRemoteFolder_Choose" xml:space="preserve">
-    <value>Choose</value>
-  </data>
-  <data name="GalgameCollectionService_SelectSavePosition_File" xml:space="preserve">
-    <value>Select game save file</value>
-  </data>
-  <data name="GalgameCollectionService_SelectSavePosition_Folder" xml:space="preserve">
-    <value>Choose save folder</value>
-  </data>
+
+
+
+
   <data name="StorePlugin_Installed" xml:space="preserve">
     <value>Installed</value>
   </data>

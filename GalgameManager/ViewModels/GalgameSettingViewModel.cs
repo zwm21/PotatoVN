@@ -33,7 +33,6 @@ public partial class GalgameSettingViewModel : ObservableObject, INavigationAwar
     private readonly GalgameCollectionService _galService;
     private readonly GalgameSourceCollectionService _sourceService;
     private readonly INavigationService _navigationService;
-    private readonly IPvnService _pvnService;
     private readonly IInfoService _infoService;
     private readonly ILocalSettingsService _settingsService;
     private readonly IMessenger _bus;
@@ -62,14 +61,13 @@ public partial class GalgameSettingViewModel : ObservableObject, INavigationAwar
         ?? "GalgameSettingPage_SavePositionNotSet".GetLocalized();
 
     public GalgameSettingViewModel(IGalgameCollectionService galCollectionService, INavigationService navigationService,
-        IPvnService pvnService, IInfoService infoService, IGalgameSourceCollectionService sourceService,
+        IInfoService infoService, IGalgameSourceCollectionService sourceService,
         ILocalSettingsService settingsService, IMessenger bus)
     {
         Gal = new Galgame();
         _galService = (GalgameCollectionService)galCollectionService;
         _sourceService = (GalgameSourceCollectionService)sourceService;
         _navigationService = navigationService;
-        _pvnService = pvnService;
         _infoService = infoService;
         _settingsService = settingsService;
         _bus = bus;
@@ -88,7 +86,6 @@ public partial class GalgameSettingViewModel : ObservableObject, INavigationAwar
             _sourceService.Save(source);
         await _galService.SaveGalgameAsync(Gal);
         _ = await NotifyKeyMappingsChangedAsync();
-        _pvnService.Upload(Gal, PvnUploadProperties.Infos | PvnUploadProperties.ImageLoc);
         Gal.PropertyChanged -= HandleGalPropertyChanged;
         _bus.Unregister<GalgameParsingEventArgs>(this);
     }
@@ -314,10 +311,7 @@ public partial class GalgameSettingViewModel : ObservableObject, INavigationAwar
                 $"{Gal.Name.Value}_Header_{DateTime.Now.ToUnixTime()}.png");
             await Task.Run(() => DownloadHelper.ProcessImageAsync(imagePath, targetPath, false));
             Gal.HeaderImagePath.Value = targetPath;
-            Gal.HeaderImageUrl = imgUrl; //若imgUrl不为空，说明是从网络获取的图片，优先使用URL以便同步服务上传；若imgUrl为空，同步系统会上传选择图片
-            if (await _settingsService.ReadSettingAsync<bool>(KeyValues.SyncGames) &&
-                await _settingsService.ReadSettingAsync<bool>(KeyValues.SyncHeaderImage))
-                Gal.PvnUploadProperties |= PvnUploadProperties.HeaderImageLoc;
+            Gal.HeaderImageUrl = imgUrl;
         }
         finally
         {
@@ -343,7 +337,6 @@ public partial class GalgameSettingViewModel : ObservableObject, INavigationAwar
             if (!File.Exists(tmp)) throw new PvnException("DownloadImageFailed".GetLocalized());
             DownloadHelper.DeleteImgIfExists(Gal.ImagePath.Value);
             Gal.ImagePath.Value = tmp;
-            Gal.PvnUploadProperties |= PvnUploadProperties.ImageLoc;
         }
         finally
         {

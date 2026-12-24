@@ -18,16 +18,13 @@ public partial class PlayedTimeViewModel : ObservableObject, INavigationAware
     public Galgame Game = new();
     public ObservableCollection<PlayTimeViewModelItem> Items { get; } = new();
     private readonly INavigationService _navigationService;
-    private readonly IPvnService _pvnService;
     private readonly GalgameCollectionService _galgameCollectionService;
     private double _totalWidth; // 柱状图绘制区域总宽度
     
-    public PlayedTimeViewModel(INavigationService navigationService, IGalgameCollectionService gameCollectionService,
-        IPvnService pvnService)
+    public PlayedTimeViewModel(INavigationService navigationService, IGalgameCollectionService gameCollectionService)
     {
         _navigationService = navigationService;
         _galgameCollectionService = (gameCollectionService as GalgameCollectionService)!;
-        _pvnService = pvnService;
     }
 
     public void OnNavigatedTo(object parameter)
@@ -80,7 +77,6 @@ public partial class PlayedTimeViewModel : ObservableObject, INavigationAware
         Game.LastPlayTime = Game.PlayedTime.Count > 0
             ? Game.PlayedTime.Keys.Select(Utils.TryParseDateGuessCulture).Max()
             : DateTime.MinValue;
-        _pvnService.Upload(Game, PvnUploadProperties.PlayTime);
     }
 }
 

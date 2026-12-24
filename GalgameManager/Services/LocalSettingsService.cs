@@ -1,5 +1,4 @@
 using System.Configuration;
-using System.Diagnostics;
 using Windows.Storage;
 using Windows.System;
 using GalgameManager.Contracts.Services;
@@ -13,7 +12,6 @@ using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using LiteDB;
 using Serilog;
-using FileAttributes = System.IO.FileAttributes;
 
 namespace GalgameManager.Services;
 
@@ -189,7 +187,7 @@ public class LocalSettingsService : ILocalSettingsService
     {
         if (await ReadSettingAsync<bool>(KeyValues.ManagedSettingsPathsUpgraded)) return;
         string dataRoot = AppStoragePaths.LocalDataPath;
-        string[] accountKeys = [KeyValues.BangumiAccount, KeyValues.BangumiOAuthState, KeyValues.PvnAccount];
+        string[] accountKeys = [KeyValues.BangumiAccount, KeyValues.BangumiOAuthState];
         bool success = true;
 
         foreach (string key in accountKeys)
@@ -282,7 +280,7 @@ public class LocalSettingsService : ILocalSettingsService
                 if (lookup == CacheLookupResult.Missing)
                 {
                     T? defaultValue = TryGetDefaultValue<T>(key);
-                    if (key != KeyValues.RemoteFolder && IsImmutableSettingType(typeof(T)))
+                    if (IsImmutableSettingType(typeof(T)))
                         TryStoreDefaultValue(key, typeof(T), defaultValue);
                     return defaultValue;
                 }
@@ -452,7 +450,7 @@ public class LocalSettingsService : ILocalSettingsService
     }
 
     private static bool IsAccountSettingKey(string key) =>
-        key is KeyValues.BangumiAccount or KeyValues.BangumiOAuthState or KeyValues.PvnAccount;
+        key is KeyValues.BangumiAccount or KeyValues.BangumiOAuthState;
 
     private static T? HydrateSettingValue<T>(string key, T? value) =>
         IsAccountSettingKey(key)
@@ -499,45 +497,6 @@ public class LocalSettingsService : ILocalSettingsService
         {
             case KeyValues.RssType:
                 return (T?)(object?)RssType.Bangumi;
-            case KeyValues.RemoteFolder:
-                var saveFolderName = "GameSaves";
-                // NOTE(kuriko): 优先使用个人版 OneDrive，其次使用任意可行的 OneDrive 路径
-                //      防止默认值为 SharePoint 等 OneDrive 路径
-                var root = Environment.GetEnvironmentVariable("OneDriveConsumer")
-                           ?? Environment.GetEnvironmentVariable("OneDrive");
-                if (root.IsNullOrWhiteSpace()) return (T?)(object?)null;;
-
-                root = root.Trim();
-                var finalPath = Path.Combine(root, saveFolderName);
-                if (Path.Exists(finalPath)) return (T?)(object?)finalPath;
-
-                // Note(kuriko): 进行一次快速的搜索
-                try
-                {
-                    var maxSearchDepth = 2;
-                    var maxSearchTimeout = 500;
-
-                    Stopwatch sw = Stopwatch.StartNew();
-                    EnumerationOptions options = new()
-                    {
-                        IgnoreInaccessible = true,
-                        RecurseSubdirectories = true,
-                        MaxRecursionDepth = maxSearchDepth,
-                        AttributesToSkip = FileAttributes.ReparsePoint
-                                           | FileAttributes.System | FileAttributes.Hidden,
-                    };
-                    IEnumerable<string> dirs = Directory.EnumerateDirectories(root, "*", options);
-                    foreach (var dir in dirs)
-                    {
-                        if (sw.ElapsedMilliseconds > maxSearchTimeout) break;
-                        if (string.Equals(Path.GetFileName(dir), saveFolderName, StringComparison.OrdinalIgnoreCase))
-                        {
-                            finalPath = dir;
-                            break;
-                        }
-                    }
-                } catch (Exception) { /* ignroed */ }
-                return (T?)(object?)finalPath;
             case KeyValues.SortKeys:
                 return (T?)(object?)new [] { SortKeys.LastPlay , SortKeys.Developer};
             case KeyValues.PrimarySortKey:
@@ -586,7 +545,6 @@ public class LocalSettingsService : ILocalSettingsService
                 return (T?)(object)WindowMode.Minimize;
             case KeyValues.NotifyWhenGetGalgameInFolder:
             case KeyValues.NotifyWhenUnpackGame:
-            case KeyValues.EventPvnSyncNotify:
             case KeyValues.NotifyPlayTimeSummary:
                 return (T?)(object)true;
             case KeyValues.DisplayVirtualGame:
@@ -596,9 +554,6 @@ public class LocalSettingsService : ILocalSettingsService
             case KeyValues.HomeFilterShowTagPanel:
             case KeyValues.LibraryNavBar:
             case KeyValues.LibraryStatistics:
-            case KeyValues.SyncGameCharacters:
-            case KeyValues.SyncStaff:
-            case KeyValues.SyncHeaderImage:
             case KeyValues.GalgamePageNewLayout_ShowPainter:
             case KeyValues.GalgamePageNewLayout_ShowSeiyu:
             case KeyValues.GalgamePageNewLayout_ShowWriter:

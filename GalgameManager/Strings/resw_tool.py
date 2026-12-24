@@ -255,14 +255,20 @@ class ResourceManager:
         updated_files = []
         for lang, file_path in self.language_files.items():
             try:
-                text, _newline = self._read_text(file_path)
+                text, newline = self._read_text(file_path)
                 pattern = self._data_block_pattern(key)
                 new_text, count = pattern.subn("", text, count=1)
+                if count == 0:
+                    empty_value_pattern = re.compile(
+                        rf'^[ \t]*<data name="{re.escape(key)}"[^>]*>\s*<value\s*/>\s*</data>[ \t]*(?:\r?\n)?',
+                        re.DOTALL | re.MULTILINE,
+                    )
+                    new_text, count = empty_value_pattern.subn("", text, count=1)
                 if count == 0:
                     continue
                 # Avoid leaving a blank line gap when possible.
                 new_text = re.sub(r"\n{3,}", "\n\n", new_text)
-                new_text = re.sub(r"\n+</root>\s*$", "\n</root>\n", new_text)
+                new_text = re.sub(r"(?:\r?\n)+</root>\s*$", f"{newline}</root>{newline}", new_text)
                 if not self._write_text_validated(file_path, new_text):
                     print(f"删除后校验失败: {lang}")
                     continue

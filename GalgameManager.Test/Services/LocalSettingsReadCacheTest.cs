@@ -233,31 +233,6 @@ public class LocalSettingsReadCacheTest
         Assert.That(oauth, Is.Not.Null);
         Assert.That(oauth!.Avatar, Is.EqualTo(expectedBgmAvatar));
 
-        string expectedPvnAvatar = ManagedPathHelper.ResolveManagedPath("Images/pvn.png",
-            AppStoragePaths.LocalDataPath)!;
-        PvnAccount pvn = new()
-        {
-            Token = "token",
-            Id = 1,
-            UserName = "user",
-            UserDisplayName = "display",
-            Avatar = "Images/pvn.png",
-            ExpireTimestamp = 123,
-            LoginMethod = PvnAccount.LoginMethodEnum.Default,
-            TotalSpace = 100,
-            UsedSpace = 10,
-        };
-        await _service.SaveSettingAsync(KeyValues.PvnAccount, pvn);
-        PvnAccount? pvnFirst = ReadSync<PvnAccount?>(_service, KeyValues.PvnAccount);
-        PvnAccount? pvnSecond = ReadSync<PvnAccount?>(_service, KeyValues.PvnAccount);
-        Assert.That(pvnFirst, Is.Not.Null);
-        Assert.That(pvnSecond, Is.Not.Null);
-        Assert.That(pvnFirst, Is.Not.SameAs(pvnSecond));
-        Assert.That(pvnFirst!.Avatar, Is.EqualTo(expectedPvnAvatar));
-        Assert.That(pvnSecond!.Avatar, Is.EqualTo(expectedPvnAvatar));
-
-        await _service.SaveSettingAsync<PvnAccount?>(KeyValues.PvnAccount, null, false, true);
-        Assert.That(ReadSync<PvnAccount?>(_service, KeyValues.PvnAccount), Is.Null);
     }
 
     [Test]
@@ -338,31 +313,6 @@ public class LocalSettingsReadCacheTest
             int databaseValue = item is null ? 0 : JsonConvert.DeserializeObject<int>(item.Value);
             Assert.That(serviceValues[key], Is.EqualTo(databaseValue),
                 $"key '{key}' 的缓存读回值应与 LiteDB 实际记录一致");
-        }
-    }
-
-    [Test]
-    [NonParallelizable]
-    public void MissingRemoteFolder_DoesNotCacheDefaultValue()
-    {
-        string? originalOneDrive = Environment.GetEnvironmentVariable("OneDrive");
-        string? originalConsumer = Environment.GetEnvironmentVariable("OneDriveConsumer");
-        try
-        {
-            Environment.SetEnvironmentVariable("OneDriveConsumer", null);
-            Environment.SetEnvironmentVariable("OneDrive", null);
-            Assert.That(ReadSync<string>(_service, KeyValues.RemoteFolder), Is.Null);
-
-            string root = Path.Combine(_testDir, "OneDrive");
-            string saves = Path.Combine(root, "GameSaves");
-            Directory.CreateDirectory(saves);
-            Environment.SetEnvironmentVariable("OneDrive", root);
-            Assert.That(ReadSync<string>(_service, KeyValues.RemoteFolder), Is.EqualTo(saves));
-        }
-        finally
-        {
-            Environment.SetEnvironmentVariable("OneDrive", originalOneDrive);
-            Environment.SetEnvironmentVariable("OneDriveConsumer", originalConsumer);
         }
     }
 

@@ -132,7 +132,6 @@ public partial class App : Application
             services.AddSingleton<InMemoryLogSink>();
             services.AddSingleton<ISidebarService, SidebarService>();
             services.AddSingleton<IBgTaskService, BgTaskService>();
-            services.AddSingleton<IPvnService, PvnService>();
             services.AddSingleton<IVndbAuthService, VndbAuthService>();
             services.AddSingleton<ISteamService, SteamService>();
             services.AddSingleton<ISourceScanResultService, SourceScanResultService>();

@@ -15,15 +15,10 @@ public class GetGalgameCharactersFromRssTask : BgTaskBase, IGameProcessQueue
     private readonly object _runningTasksLock = new();
     private readonly ConcurrentDictionary<Galgame, string> _runningTasksMsg = new();
     private readonly object _changeMsgLock = new();
-    private readonly ILocalSettingsService _settings;
-    private readonly IPvnService _pvnService;
     private readonly IGalgameCollectionService _gameService;
 
-    public GetGalgameCharactersFromRssTask(ILocalSettingsService settings, IPvnService pvnService,
-        IGalgameCollectionService gameService)
+    public GetGalgameCharactersFromRssTask(IGalgameCollectionService gameService)
     {
-        _settings = settings;
-        _pvnService = pvnService;
         _gameService = gameService;
     }
     
@@ -137,9 +132,6 @@ public class GetGalgameCharactersFromRssTask : BgTaskBase, IGameProcessQueue
             Message = "Galgame_GetCharacterInfo_Saving".GetLocalized(),
         });
         await _gameService.SaveGalgameAsync(game);
-        if (await _settings.ReadSettingAsync<bool>(KeyValues.SyncGames))
-            _pvnService.Upload(game, PvnUploadProperties.Character);
-        
         FileHelper.SaveWithoutJson(game.GetLogName(), log, "Logs");
         await Task.Delay(1000); //等待文件保存
         onProgress.Invoke(new Progress

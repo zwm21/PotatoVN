@@ -3,6 +3,7 @@ namespace GalgameManager.Enums;
 public static class KeyValues
 {
     //设置与杂项
+    // 历史键仅用于敏感信息过滤与旧数据兼容，不再参与业务读写。
     public const string RemoteFolder = "remoteFolder";
     public const string SortKeys = "sortKeys";
     public const string SortKeysAscending = "sortKeysAscending";
@@ -24,10 +25,8 @@ public static class KeyValues
     //账户相关
     public const string BangumiAccount = "bangumiAccount"; //BgmAccount?, Bangumi账户, 若为null则未登录
     public const string BangumiOAuthStateLastUpdate = "bangumiOAuthStateLastUpdate";
-    public const string PvnServerType = "pvnServerType"; //enum: PvnServerType, 服务器类型（官方/自定义）
-    public const string PvnServerEndpoint = "pvnServerEndpoint"; //string, 自定义服务器Url
-    public const string PvnAccount = "pvnAccount"; //PvnAccount?, PotatoVN账户, 若为null则未登录
-    public const string PvnAccountUserName = "pvnAccountUserName"; //string, PotatoVN账户名
+    public const string PvnAccount = "pvnAccount"; // 历史凭据键，仅用于敏感信息过滤与旧数据兼容
+    public const string PvnAccountUserName = "pvnAccountUserName"; // 历史用户名键，仅用于敏感信息过滤与旧数据兼容
     public const string VndbAccount = "vndbAccount"; //VndbAccount?, Vndb账户, 若为null则未登录
 
     //游玩相关
@@ -64,16 +63,6 @@ public static class KeyValues
     public const string MultiStreamPageList = "multiStreamPageList"; //List<IGalgameManager.MultiStreamPage.Lists.IList>, 主页列表
     public const string PluginPaths = "pluginPaths"; // List<string>,插件路径列表
     public const string ToUpgradePlugin = "toUpgradePlugin"; // List<ToInstallStorePlugin>, 待升级的插件列表，下次启动时升级
-    //数据同步
-    public const string PvnSyncTimestamp = "pvnSyncTimestamp"; //long, 上一次同步时间戳
-    public const string PvnSyncStaffTimestamp = "pvnSyncStaffTimestamp"; //long, 上次同步staff的时间戳
-    public const string SyncGames = "syncGames"; //bool, 是否同步游戏（游玩时长/状态/列表）
-    public const string ToDeleteGames = "toDeleteGames"; //List<int>, 待删除的游戏id
-    public const string SyncGameCharacters = "syncGameCharacters"; //bool, 是否同步游戏角色
-    public const string SyncStaff = "syncStaff"; //bool, 是否同步staff
-    public const string SyncHeaderImage = "syncHeaderImage"; //bool, 是否同步header图
-    public const string ToDeleteStaff = "toDeleteStaff"; //List<int>, 待删除的staff pvn id
-
     //搜刮设置
     public const string RssType = "rssType";
     public const string OverrideLocalName = "overrideLocalName";
@@ -145,8 +134,6 @@ public static class KeyValues
     public const string NotifyWhenUnpackGame = "notifyWhenUnpackGame"; //bool, 完成解压游戏
     public const string NotifyPlayTimeSummary = "notifyPlayTimeSummary"; //bool, 游戏结束后是否弹出「本次游玩小结」托盘气泡
     public const string BreakReminderInterval = "breakReminderInterval"; //int, 定时休息提醒间隔（分钟），0表示关闭
-    public const string EventPvnSyncNotify = "eventPvnSyncNotify"; //bool, 是否通知PotatoVN同步事件
-    public const string EventPvnSyncEmptyNotify = "eventPvnSyncEmptyNotify"; //bool, 是否通知PotatoVN同步空事件（即已是最新）
 
     //软件本体设置相关
     public const string MemoryImprove = "memoryImprove"; //bool, 是否启用内存优化

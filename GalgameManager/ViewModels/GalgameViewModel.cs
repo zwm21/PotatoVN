@@ -31,7 +31,6 @@ public partial class GalgameViewModel : ObservableObject, INavigationAware
     private readonly IStaffService _staffService;
     private readonly INavigationService _navigationService;
     private readonly ILocalSettingsService _localSettingsService;
-    private readonly IPvnService _pvnService;
     private readonly IInfoService _infoService;
     private readonly IPluginService _pluginService;
     private readonly IGameLaunchService _gameLaunchService; // 按明确安装实例启动游戏
@@ -52,7 +51,6 @@ public partial class GalgameViewModel : ObservableObject, INavigationAware
     public bool HasMultipleInstallations => Installations.Count > 1;
     public ObservableCollection<GamePanelBase> Panels { get; } = [];
     [NotifyCanExecuteChangedFor(nameof(PlayCommand))]
-    [NotifyCanExecuteChangedFor(nameof(ChangeSavePositionCommand))]
     [NotifyCanExecuteChangedFor(nameof(ResetExePathCommand))]
     [NotifyCanExecuteChangedFor(nameof(DeleteFromDiskCommand))]
     [NotifyCanExecuteChangedFor(nameof(SetLocalPathCommand))]
@@ -117,7 +115,7 @@ public partial class GalgameViewModel : ObservableObject, INavigationAware
 
     public GalgameViewModel(IGalgameCollectionService dataCollectionService, IStaffService staffService,
         INavigationService navigationService, ILocalSettingsService localSettingsService,
-        IPvnService pvnService, IInfoService infoService, IGalgameSourceCollectionService sourceService,
+        IInfoService infoService, IGalgameSourceCollectionService sourceService,
         IPluginService pluginService, IGameLaunchService gameLaunchService, IBgTaskService bgTaskService)
     {
         _galgameService = (GalgameCollectionService)dataCollectionService;
@@ -125,7 +123,6 @@ public partial class GalgameViewModel : ObservableObject, INavigationAware
         _staffService = staffService;
         _navigationService = navigationService;
         _localSettingsService = localSettingsService;
-        _pvnService = pvnService;
         _infoService = infoService;
         _pluginService = pluginService;
         _gameLaunchService = gameLaunchService;
@@ -389,25 +386,6 @@ public partial class GalgameViewModel : ObservableObject, INavigationAware
     }
 
     [RelayCommand(CanExecute = nameof(IsLocalGame))]
-    private async Task ChangeSavePosition()
-    {
-        if (Item?.PreferredLocalInstallation is not { } installation) return;
-        try
-        {
-            await _galgameService.ChangeGalgameSavePosition(Item, installation);
-            Update(Item);
-        }
-        catch (PvnException e)
-        {
-            _infoService.Info(InfoBarSeverity.Error, "GalgamePage_ChangeSavePosFailed".GetLocalized(), e.Message);
-        }
-        catch (Exception e)
-        {
-            _infoService.Info(InfoBarSeverity.Error, "GalgamePage_ChangeSavePosFailed".GetLocalized(), e.ToString());
-        }
-    }
-
-    [RelayCommand(CanExecute = nameof(IsLocalGame))]
     private async Task ResetExePath()
     {
         if (Item?.PreferredLocalInstallation is not { } installation ||
@@ -660,7 +638,6 @@ public partial class GalgameViewModel : ObservableObject, INavigationAware
             await DisplayMsg(result.Item1.ToInfoBarSeverity(), result.Item2);
         }
         await _galgameService.SaveGalgameAsync(Item);
-        _pvnService.Upload(Item, PvnUploadProperties.Review);
     }
 
     [RelayCommand]

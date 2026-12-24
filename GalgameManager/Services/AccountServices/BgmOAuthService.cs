@@ -16,7 +16,6 @@ public class BgmOAuthService : IBgmOAuthService
 {
     private readonly ILocalSettingsService _localSettingsService;
     private readonly IInfoService _infoService;
-    private IPvnService? _pvnService;
     private readonly IConfiguration _config;
     private readonly TimeSpan _minRefreshTime = new(2, 0, 0, 0);
     private bool _isInitialized;
@@ -116,7 +115,7 @@ public class BgmOAuthService : IBgmOAuthService
         HttpClient client = GetHttpClient();
         try
         {
-            HttpResponseMessage response = await client.GetAsync(new Uri(await BaseUriAsync(), 
+            HttpResponseMessage response = await client.GetAsync(new Uri(BaseUri,
                 "bangumi/oauth").AddQuery("code", code));
             if (!response.IsSuccessStatusCode) return;
             JObject json = JObject.Parse(await response.Content.ReadAsStringAsync());
@@ -164,7 +163,7 @@ public class BgmOAuthService : IBgmOAuthService
         HttpClient client = GetHttpClient();
         try
         {
-            HttpResponseMessage response = await client.GetAsync(new Uri(await BaseUriAsync(), 
+            HttpResponseMessage response = await client.GetAsync(new Uri(BaseUri,
                 "bangumi/refresh").AddQuery("refreshToken", account.BangumiRefreshToken));
             if (response.IsSuccessStatusCode == false)
             {
@@ -262,13 +261,7 @@ public class BgmOAuthService : IBgmOAuthService
         await _localSettingsService.RemoveSettingAsync(KeyValues.BangumiAccount);
     }
 
-    private async Task<Uri> BaseUriAsync()
-    {
-        _pvnService ??= App.GetService<IPvnService>();
-        PvnServerInfo? serverInfo = await _pvnService.GetServerInfoAsync();
-        if (serverInfo?.BangumiOauth2Enable == true) return _pvnService.BaseUri;
-        return new Uri(_config["Urls:PotatoVNOfficialServer"]!);
-    }
+    private Uri BaseUri => new(_config["Urls:PotatoVNOfficialServer"]!);
 
     private static HttpClient GetHttpClient()
     {

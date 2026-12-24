@@ -297,38 +297,18 @@
   <data name="SettingsPage_Download_OverrideName.Description" xml:space="preserve">
     <value>情報源からのゲーム名を使用してゲームフォルダ名を上書きする</value>
   </data>
-  <data name="SettingsPage_CloudSyncTitle" xml:space="preserve">
-    <value>クラウド同期</value>
-  </data>
-  <data name="SettingsPage_CloudSyncDescription" xml:space="preserve">
-    <value>ゲームセーブに関連する設定</value>
-  </data>
-  <data name="SettingsPage_CloudSync_Root" xml:space="preserve">
-    <value>クラウドセーブのルートフォルダ</value>
-  </data>
+
+
+
   <data name="Error" xml:space="preserve">
     <value>エラー</value>
   </data>
-  <data name="GalgameCollectionService_CloudRootNotSet" xml:space="preserve">
-    <value>クラウドセーブのルートフォルダが設定されていません。設定で指定してください。</value>
-  </data>
-  <data name="GalgameCollectionService_SelectOperateTitle" xml:space="preserve">
-    <value>操作を選択</value>
-  </data>
-  <data name="GalgameCollectionService_SelectOperateMsg" xml:space="preserve">
-    <value>クラウドにこのゲームセーブが既に存在します。選択してください：
-ローカルセーブでクラウドセーブを上書きしたい場合は、「ローカル」を選択してください。
-クラウドセーブを使用し、ローカルセーブを破棄したい場合は、「クラウド」を選択してください。</value>
-  </data>
-  <data name="GalgameCollectionService_Local" xml:space="preserve">
-    <value>ローカル</value>
-  </data>
-  <data name="GalgameCollectionService_Cloud" xml:space="preserve">
-    <value>クラウド</value>
-  </data>
-  <data name="GalgameCollectionService_FolderPickerDialog_ChoseAnotherFolder" xml:space="preserve">
-    <value>他のフォルダを選択</value>
-  </data>
+
+
+
+
+
+
   <data name="GalgamePage_Play.Label" xml:space="preserve">
     <value>ゲームを開始</value>
   </data>
@@ -338,9 +318,7 @@
   <data name="GalgamePage_Save.Label" xml:space="preserve">
     <value>保存</value>
   </data>
-  <data name="GalgamePage_ChangeSavePosition.Label" xml:space="preserve">
-    <value>セーブ場所を変更</value>
-  </data>
+
   <data name="GalgamePage_Developers.Text" xml:space="preserve">
     <value>開発会社</value>
   </data>
@@ -356,9 +334,7 @@
   <data name="GalgamePage_Description.Text" xml:space="preserve">
     <value>概要</value>
   </data>
-  <data name="GalgameCollectionService_SelectSavePosition" xml:space="preserve">
-    <value>セーブフォルダを選択</value>
-  </data>
+
   <data name="GalgameCollectionService_NotExeFounded" xml:space="preserve">
     <value>実行ファイルが見つかりません</value>
   </data>
@@ -449,10 +425,7 @@
 
 
 
-  <data name="GalgameCollectionService_CreateSymbolicLinkFailed" xml:space="preserve">
-    <value>セーブデータのクラウド化に失敗しました！でもご安心ください、セーブデータは安全です。
-失敗原因は以下の通りです：</value>
-  </data>
+
   <data name="GalgamePage_TotalPlayTime.Text" xml:space="preserve">
     <value>プレイ時間</value>
   </data>
@@ -985,12 +958,8 @@
   <data name="HomePage_ProcessNameSet" xml:space="preserve">
     <value>ゲームプロセスが正常に指定されました。ゲームを再起動すると有効になります。</value>
   </data>
-  <data name="AccountPage_Pvn_SyncGame.Title" xml:space="preserve">
-    <value>ゲーム同期</value>
-  </data>
-  <data name="AccountPage_Pvn_SyncGame.Description" xml:space="preserve">
-    <value>ゲームの状態（追加/プレイ/削除など）をクラウドセーブのルートディレクトリにアップロードし、PC間で同期しますか？</value>
-  </data>
+
+
   <data name="HomePage_Filter_DisplayVirtualGames.Label" xml:space="preserve">
     <value>仮想ゲームを表示</value>
   </data>
@@ -1230,120 +1199,52 @@
   <data name="Shell_AccountText.Text" xml:space="preserve">
     <value>アカウント</value>
   </data>
-  <data name="PvnServerType_OfficialServer" xml:space="preserve">
-    <value>公式サーバー</value>
-  </data>
-  <data name="PvnServerType_CustomServer" xml:space="preserve">
-    <value>カスタムサーバー</value>
-  </data>
-  <data name="SelectPvnServerDialog_Title" xml:space="preserve">
-    <value>カスタムサーバー</value>
-  </data>
-  <data name="SelectPvnServerDialog_Placeholder" xml:space="preserve">
-    <value>サーバーURL、例: https://114514.moe:1919</value>
-  </data>
-  <data name="SelectPvnServerDialog_Checking" xml:space="preserve">
-    <value>接続を確認中</value>
-  </data>
-  <data name="SelectPvnServerDialog_Check" xml:space="preserve">
-    <value>確認</value>
-  </data>
-  <data name="AccountPage_Pvn_ServerType.Title" xml:space="preserve">
-    <value>サーバー</value>
-  </data>
-  <data name="AccountPage_Pvn_ServerType_Description" xml:space="preserve">
-    <value>接続するサーバーを選択してください。現在接続中：{0}</value>
-  </data>
+
+
+
+
+
+
+
+
   <data name="AccountPage_AccountStatus.Title" xml:space="preserve">
     <value>アカウント状態</value>
   </data>
-  <data name="AccountPage_Pvn_AccountStatus_Unlogin" xml:space="preserve">
-    <value>PotatoVNアカウントにまだログインしていません。</value>
-  </data>
-  <data name="PvnLoginDialog.Title" xml:space="preserve">
-    <value>PotatoVNアカウントにログイン</value>
-  </data>
-  <data name="PvnLoginDialog_Account.Text" xml:space="preserve">
-    <value>アカウント</value>
-  </data>
-  <data name="PvnLoginDialog_Password.Text" xml:space="preserve">
-    <value>パスワード</value>
-  </data>
+
+
+
+
   <data name="Register" xml:space="preserve">
     <value>登録</value>
   </data>
-  <data name="PvnLoginDialog_UseThirdParty.Text" xml:space="preserve">
-    <value>またはサードパーティアカウントを使用して登録またはログイン:</value>
-  </data>
-  <data name="PvnLoginDialog_GettingServerInfo.Text" xml:space="preserve">
-    <value>サーバー情報を取得中...</value>
-  </data>
-  <data name="PvnService_PasswordIncorrect" xml:space="preserve">
-    <value>アカウントが存在しないか、パスワードが正しくありません</value>
-  </data>
-  <data name="PvnService_ServerUnavailable" xml:space="preserve">
-    <value>サーバーはこの方法でのログインまたは登録を許可していません</value>
-  </data>
-  <data name="AccountPage_Pvn_LoginSuccess" xml:space="preserve">
-    <value>ログイン成功</value>
-  </data>
-  <data name="AccountPage_Pvn_AccountStatus_Login" xml:space="preserve">
-    <value>ユーザーID:{0}、ログイン方法:{1}</value>
-  </data>
+
+
+
+
+
+
   <data name="LoginMethodEnum_Default" xml:space="preserve">
     <value>アカウントパスワード</value>
   </data>
   <data name="LoginMethodEnum_Bangumi" xml:space="preserve">
     <value>Bangumi</value>
   </data>
-  <data name="PvnService_UserNameAlreadyTaken" xml:space="preserve">
-    <value>このユーザー名は既に使用されています</value>
-  </data>
-  <data name="AccountPage_Pvn_RegisterSuccess" xml:space="preserve">
-    <value>登録とログインが成功しました</value>
-  </data>
-  <data name="PvnService_NoBgmAccount" xml:space="preserve">
-    <value>Bangumiアカウントへのログインに失敗しました</value>
-  </data>
-  <data name="PvnService_ServerCannotConnectBgm" xml:space="preserve">
-    <value>サーバーがBangumiサーバーにアクセスできません。後でもう一度お試しください</value>
-  </data>
-  <data name="AccountPage_Pvn_Logging" xml:space="preserve">
-    <value>サーバーに接続中です。しばらくお待ちください</value>
-  </data>
-  <data name="AccountPage_Pvn_SetAccount.Title" xml:space="preserve">
-    <value>アカウント管理</value>
-  </data>
-  <data name="AccountPage_Pvn_SetAccount.Description" xml:space="preserve">
-    <value>アカウントのアバター、ニックネーム、パスワードなどを変更する</value>
-  </data>
-  <data name="AccountPage_Pvn_SetAccount_Button.Content" xml:space="preserve">
-    <value>編集</value>
-  </data>
-  <data name="PvnSetAccountDialog_UserDisplayName.Text" xml:space="preserve">
-    <value>ニックネーム</value>
-  </data>
-  <data name="PvnSetAccountDialog_Placeholder.PlaceholderText" xml:space="preserve">
-    <value>新しい値を入力して変更、空欄の場合は変更なし</value>
-  </data>
-  <data name="PvnSetAccountDialog_SetImgButton.Content" xml:space="preserve">
-    <value>選択</value>
-  </data>
-  <data name="PvnSetAccountDialog_Avatar.Text" xml:space="preserve">
-    <value>アバター</value>
-  </data>
-  <data name="PvnServiceStatus_UploadingAvatar" xml:space="preserve">
-    <value>アバターをアップロード中...</value>
-  </data>
-  <data name="PvnServiceStatus_UploadingUserInfo" xml:space="preserve">
-    <value>ユーザー情報を更新中...</value>
-  </data>
-  <data name="AccountPage_Pvn_Modified" xml:space="preserve">
-    <value>ユーザー情報の更新に成功しました！</value>
-  </data>
-  <data name="PvnServiceStatus_DownloadingAvatar" xml:space="preserve">
-    <value>PotatoVNユーザーアバターをダウンロード中</value>
-  </data>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
   <data name="Shell_Info.Content" xml:space="preserve">
     <value>ステータス</value>
   </data>
@@ -1389,86 +1290,40 @@
   <data name="SettingsPage_Other_DevelopmentMode.NavigateUri" xml:space="preserve">
     <value>https://github.com/GoldenPotato137/PotatoVN/wiki/%E5%BC%80%E5%8F%91%E8%80%85%E6%A8%A1%E5%BC%8F</value>
   </data>
-  <data name="PvnSyncTask_Title" xml:space="preserve">
-    <value>PotatoVN同期タスク</value>
-  </data>
-  <data name="PvnSyncTask_Error" xml:space="preserve">
-    <value>Pvn同期失敗</value>
-  </data>
-  <data name="PvnSyncTask_GettingModifiedTimestamp" xml:space="preserve">
-    <value>Pvnサーバーの変更を照会中</value>
-  </data>
-  <data name="PvnSyncTask_GettingModifiedList" xml:space="preserve">
-    <value>変更リストを取得中</value>
-  </data>
-  <data name="PvnSyncTask_Downloading" xml:space="preserve">
-    <value>ゲーム{0}(ID:{1})の情報を更新中</value>
-  </data>
-  <data name="PvnSyncTask_Uploading" xml:space="preserve">
-    <value>ゲームをアップロード中:{0}</value>
-  </data>
-  <data name="PvnSyncTask_Error_Upload" xml:space="preserve">
-    <value>Pvn同期(アップロード)失敗</value>
-  </data>
-  <data name="PvnSyncTask_Completed" xml:space="preserve">
-    <value>PotaotVN同期完了</value>
-  </data>
-  <data name="PvnSyncTask_Error_NotLogin" xml:space="preserve">
-    <value>未ログイン</value>
-  </data>
-  <data name="PvnSyncTask_Error_Network" xml:space="preserve">
-    <value>サーバーに接続できません</value>
-  </data>
+
+
+
+
+
+
+
+
+
+
   <data name="BgmOAuthService_RefreshFailed" xml:space="preserve">
     <value>Bangumiトークンの更新に失敗しました</value>
   </data>
-  <data name="PvnSyncTask_Error_Upload_SaveSyncTime" xml:space="preserve">
-    <value>Pvn同期で変更時間の保存に失敗しました</value>
-  </data>
-  <data name="PvnSyncTask_Pull_Added" xml:space="preserve">
-    <value>リモートからダウンロード中：{0} (id:{1})</value>
-  </data>
-  <data name="PvnSyncTask_Pull_Updated" xml:space="preserve">
-    <value>リモートから更新中：{0} (id:{1})</value>
-  </data>
-  <data name="PvnSyncTask_Pull_Deleted" xml:space="preserve">
-    <value>リモートと共に削除：{0} (id:{1})</value>
-  </data>
-  <data name="PvnSyncTask_Commit" xml:space="preserve">
-    <value>ゲームをアップロード: {0} (id:{1}) / タイプ:{2}</value>
-  </data>
-  <data name="PvnSyncTask_NoChange" xml:space="preserve">
-    <value>最新の状態に同期済み、変更なし</value>
-  </data>
+
+
+
+
+
+
   <data name="ShellPage_Info_Event" xml:space="preserve">
     <value>詳細</value>
   </data>
-  <data name="SettingsPage_Notification_Pvn.Title" xml:space="preserve">
-    <value>Pvn同期イベント通知</value>
-  </data>
-  <data name="SettingsPage_Notification_Pvn.Description" xml:space="preserve">
-    <value>Pvn同期イベント(同期完了/同期失敗など)の通知を有効にしますか</value>
-  </data>
-  <data name="SettingsPage_Notification_Pvn_Empty.Title" xml:space="preserve">
-    <value>Pvn同期空イベント通知</value>
-  </data>
-  <data name="SettingsPage_Notification_Pvn_Empty.Description" xml:space="preserve">
-    <value>Pvn同期空イベント（つまり、既に最新の状態であり、何も行われていない）の通知を有効にしますか</value>
-  </data>
+
+
+
+
 
 
   <data name="GalgamePage_Characters.Text" xml:space="preserve">
     <value>キャラクター</value>
   </data>
-  <data name="PvnSyncTask_Error_Delete" xml:space="preserve">
-    <value>Pvn同期削除記録(id:{0})のアップロードに失敗しました</value>
-  </data>
-  <data name="PvnSyncTask_Deleting" xml:space="preserve">
-    <value>削除記録 (id:{0}) をアップロード中</value>
-  </data>
-  <data name="PvnSyncTask_Commit_Delete" xml:space="preserve">
-    <value>ゲーム id: {0}を削除</value>
-  </data>
+
+
+
   <data name="GalgameCharacterPage_BirthDate.Text" xml:space="preserve">
     <value>誕生日</value>
   </data>
@@ -1523,24 +1378,12 @@
   <data name="GalgameFolder_GetGalgameInfo_Waiting" xml:space="preserve">
     <value>キャラクター情報のダウンロード完了を待機中</value>
   </data>
-  <data name="PvnService_UploadImageFailed" xml:space="preserve">
-    <value>ゲーム{0}のカバーのアップロードに失敗しました</value>
-  </data>
-  <data name="AccountPage_Pvn_CloudStorage.Title" xml:space="preserve">
-    <value>Pvnクラウドストレージ</value>
-  </data>
-  <data name="AccountPage_Pvn_CloudStorage.Description" xml:space="preserve">
-    <value>これらのスペースは、クラウドに同期されたゲームのカバーを保存するために使用されます</value>
-  </data>
-  <data name="AccountPage_Pvn_SpaceUsedPercent" xml:space="preserve">
-    <value>使用済み {0}%</value>
-  </data>
-  <data name="PvnService_DownloadAvatarFailed" xml:space="preserve">
-    <value>Pvnアカウントアバターのダウンロードに失敗しました</value>
-  </data>
-  <data name="PvnService_UploadAvatarFailed" xml:space="preserve">
-    <value>アカウントアバターのアップロードに失敗しました</value>
-  </data>
+
+
+
+
+
+
   <data name="App_Error" xml:space="preserve">
     <value>おっと、前回の実行はクラッシュしました</value>
   </data>
@@ -2324,27 +2167,13 @@
   <data name="SettingsPage_Start_AutoStartFail" xml:space="preserve">
     <value>自動起動設定の変更に失敗しました</value>
   </data>
-  <data name="AccountPage_Pvn_LoginedDescription" xml:space="preserve">
-    <value>ユーザーID:{0}, ログイン有効期限:{1}, 次回ログイン更新:{2}</value>
-  </data>
-  <data name="AccountPage_Pvn_RefreshToken.Title" xml:space="preserve">
-    <value>ログインを更新</value>
-  </data>
-  <data name="AccountPage_Pvn_RefreshToken.Description" xml:space="preserve">
-    <value>すぐにログインを更新し、アカウント情報を更新します。</value>
-  </data>
-  <data name="AccountPage_Pvn_TokenExpired" xml:space="preserve">
-    <value>このアカウントのログインは期限切れです。直接ログインを更新することはできません。このアカウントに再度ログインしてください（一度ログアウトしてからログインしてください）</value>
-  </data>
-  <data name="PvnService_TokenRefreshed" xml:space="preserve">
-    <value>PotatoVNアカウントのログインを正常に更新しました。</value>
-  </data>
-  <data name="PvnService_TokenRefreshFailed" xml:space="preserve">
-    <value>PotatoVNアカウントのログイン更新に失敗しました</value>
-  </data>
-  <data name="AccountPage_Pvn_RefreshSuccess" xml:space="preserve">
-    <value>PotatoVNアカウントのログインを正常に更新しました。</value>
-  </data>
+
+
+
+
+
+
+
   <data name="GalgameCollectionService_UpgradeToLiteDB_Failed" xml:space="preserve">
     <value>データ更新失敗（ゲームリスト）</value>
   </data>
@@ -2546,45 +2375,19 @@
   <data name="StaffService_Export" xml:space="preserve">
     <value>スタッフをエクスポート中：{0}</value>
   </data>
-  <data name="PvnService_AccountTokenExpire" xml:space="preserve">
-    <value>このアカウントのログインは期限切れです。再度ログインしてください。</value>
-  </data>
-  <data name="PvnService_UploadingAvatar" xml:space="preserve">
-    <value>アバターをアップロード中、しばらくお待ちください</value>
-  </data>
-  <data name="AccountPage_Pvn_SyncCharacter.Title" xml:space="preserve">
-    <value>ゲームキャラクターを同期</value>
-  </data>
-  <data name="AccountPage_Pvn_SyncCharacter.Description" xml:space="preserve">
-    <value>ゲームの同期時にゲームキャラクターをアップロード/ダウンロードしますか</value>
-  </data>
-  <data name="AccountPage_Pvn_SyncOption.Text" xml:space="preserve">
-    <value>同期オプション</value>
-  </data>
-  <data name="PvnSyncTask_Pull_Staff" xml:space="preserve">
-    <value>リモートからスタッフをダウンロード中：{0}</value>
-  </data>
-  <data name="PvnSyncTask_Pull_Staff_Get" xml:space="preserve">
-    <value>スタッフの変更リストを取得しています</value>
-  </data>
-  <data name="PvnSyncTask_Staff_Commit" xml:space="preserve">
-    <value>スタッフをアップロードしています：{0}</value>
-  </data>
-  <data name="PvnSyncTask_Staff_Commit_Success" xml:space="preserve">
-    <value>スタッフ{0}をアップロードしました:  (ID: {1})</value>
-  </data>
-  <data name="PvnSyncTask_Pull_Staff_Success" xml:space="preserve">
-    <value>スタッフを更新しました：{0} (ID：{1})</value>
-  </data>
-  <data name="AccountPage_Pvn_SyncStaff.Title" xml:space="preserve">
-    <value>スタッフを同期</value>
-  </data>
-  <data name="AccountPage_Pvn_SyncStaff.Description" xml:space="preserve">
-    <value>同期時にスタッフ情報をアップロード/ダウンロードしますか？</value>
-  </data>
-  <data name="PvnSyncTask_GettingServerInfo" xml:space="preserve">
-    <value>サーバー情報を取得しています</value>
-  </data>
+
+
+
+
+
+
+
+
+
+
+
+
+
   <data name="SettingsPage_Theme_Language.Text" xml:space="preserve">
     <value>ソフトウェアの言語</value>
   </data>
@@ -2954,72 +2757,28 @@
   <data name="Settings_Game_AlwaysMuteInBackground.Description" xml:space="preserve">
     <value>個別のゲーム設定を上書きします。有効にすると、すべてのゲームがバックグラウンド時にミュートされます。</value>
   </data>
-  <data name="PvnSyncTask_PullStaff_Title" xml:space="preserve">
-    <value>PotatoVN同期タスク：スタッフのダウンロード</value>
-  </data>
-  <data name="PvnSyncTask_PullStaff_Progress" xml:space="preserve">
-    <value>以下のスタッフ情報をダウンロード中：</value>
-  </data>
-  <data name="PvnSyncTask_PullStaff_Waiting" xml:space="preserve">
-    <value>まだ {0} 人のスタッフが待機中</value>
-  </data>
-  <data name="PvnSyncTask_PullStaff_Success" xml:space="preserve">
-    <value>スタッフ {0} (ID: {1}) の同期が成功しました</value>
-  </data>
-  <data name="PvnSyncTask_PullStaff_Deleted" xml:space="preserve">
-    <value>スタッフ {0} (ID: {1}) が削除されました</value>
-  </data>
-  <data name="PvnSyncTask_PullStaff_Error" xml:space="preserve">
-    <value>スタッフ {0} の同期に失敗しました</value>
-  </data>
-  <data name="AccountPage_Pvn_SyncHeaderImage.Title" xml:space="preserve">
-    <value>ヘッダー画像を同期</value>
-  </data>
-  <data name="AccountPage_Pvn_SyncHeaderImage.Description" xml:space="preserve">
-    <value>同期時にゲームのヘッダー画像をアップロード/ダウンロードしますか？</value>
-  </data>
-  <data name="AccountPage_Pvn_BatchUpload.Title" xml:space="preserve">
-    <value>一括アップロード</value>
-  </data>
-  <data name="AccountPage_Pvn_BatchUpload.Description" xml:space="preserve">
-    <value>選択したプロパティですべてのゲームデータをサーバーにアップロード</value>
-  </data>
-  <data name="AccountPage_Pvn_BatchUpload_Button.Content" xml:space="preserve">
-    <value>アップロード</value>
-  </data>
-  <data name="PvnBatchUploadDialog_Title" xml:space="preserve">
-    <value>PotatoVNへ一括アップロード</value>
-  </data>
-  <data name="PvnBatchUploadDialog_Description.Text" xml:space="preserve">
-    <value>すべてのゲームでアップロードするゲームプロパティを選択してください：</value>
-  </data>
-  <data name="PvnBatchUploadDialog_Upload" xml:space="preserve">
-    <value>アップロード</value>
-  </data>
-  <data name="PvnBatchUploadDialog_Infos.Content" xml:space="preserve">
-    <value>ゲーム情報</value>
-  </data>
-  <data name="PvnBatchUploadDialog_ImageLoc.Content" xml:space="preserve">
-    <value>ゲーム画像</value>
-  </data>
-  <data name="PvnBatchUploadDialog_Review.Content" xml:space="preserve">
-    <value>レビューコメント</value>
-  </data>
-  <data name="PvnBatchUploadDialog_PlayTime.Content" xml:space="preserve">
-    <value>プレイ時間・回数</value>
-  </data>
-  <data name="PvnBatchUploadDialog_Character.Content" xml:space="preserve">
-    <value>ゲームキャラクター</value>
-  </data>
-  <data name="PvnBatchUploadDialog_HeaderImageLoc.Content" xml:space="preserve">
-    <value>ヘッダー画像</value>
-  </data>
-  <data name="AccountPage_Pvn_BatchUploading" xml:space="preserve">
-    <value>一括アップロードを開始中...</value>
-  </data>
-  <data name="AccountPage_Pvn_BatchUploadStarted" xml:space="preserve">
-    <value>{1}ゲーム中{0}ゲームの一括アップロードを開始しました</value>
-  </data>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
   <data name="GalgameSourcePage_Setting_CheckOnStart.Title" xml:space="preserve">
     <value>起動時にチェック</value>
   </data>
@@ -3472,12 +3231,6 @@
     <value>キャラクターを削除しました</value>
   </data>
   <assembly alias="System.Windows.Forms" name="System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089" />
-  <data name="SettingsViewModel_SelectRemoteFolder_Title" type="System.Resources.ResXNullRef, System.Windows.Forms">
-    <value />
-  </data>
-  <data name="SettingsViewModel_SelectRemoteFolder_Choose" type="System.Resources.ResXNullRef, System.Windows.Forms">
-    <value />
-  </data>
   <data name="StorePlugin_Installed" xml:space="preserve">
     <value>導入済み</value>
   </data>

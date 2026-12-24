@@ -123,9 +123,6 @@ public static class ManagedPathHelper
             case BgmAccount bgm:
                 bgm.Avatar = ResolveOrRelocateManagedPath(bgm.Avatar, dataRoot) ?? string.Empty;
                 break;
-            case PvnAccount pvn:
-                pvn.Avatar = ResolveOrRelocateManagedPath(pvn.Avatar, dataRoot);
-                break;
         }
 
         return account;

@@ -277,11 +277,8 @@
     <None Remove="Views\Dialog\ChangePlayStatusDialog.xaml" />
     <None Remove="Views\Dialog\ChangeSourceDialog.xaml" />
     <None Remove="Views\Dialog\ManageGalgamePageLayoutDialog.xaml" />
-    <None Remove="Views\Dialog\PvnLoginDialog.xaml" />
-    <None Remove="Views\Dialog\PvnSetAccountDialog.xaml" />
     <None Remove="Views\Dialog\SelectGameDialog.xaml" />
     <None Remove="Views\Dialog\SelectProcessDialog.xaml" />
-    <None Remove="Views\Dialog\SelectPvnServerDialog.xaml" />
     <None Remove="Views\GalgamePagePanel\GameDescriptionPanel.xaml" />
   </ItemGroup>
 
@@ -322,7 +319,6 @@
       <PrivateAssets>all</PrivateAssets>
     </PackageReference>
     <PackageReference Include="Microsoft.Xaml.Behaviors.WinUI.Managed" Version="2.0.9" />
-    <PackageReference Include="PotatoVN.Client" Version="1.0.11" />
     <PackageReference Include="PotatoVnDBMapper" Version="1.1.1" />
     <PackageReference Include="Refit" Version="8.0.0" />
     <PackageReference Include="Refit.Newtonsoft.Json" Version="8.0.0" />
@@ -356,15 +352,6 @@
       <Generator>MSBuild:Compile</Generator>
     </Page>
     <Page Update="Views\Dialog\ChangeSourceDialog.xaml">
-      <Generator>MSBuild:Compile</Generator>
-    </Page>
-    <Page Update="Views\Dialog\PvnSetAccountDialog.xaml">
-      <Generator>MSBuild:Compile</Generator>
-    </Page>
-    <Page Update="Views\Dialog\PvnLoginDialog.xaml">
-      <Generator>MSBuild:Compile</Generator>
-    </Page>
-    <Page Update="Views\Dialog\SelectPvnServerDialog.xaml">
       <Generator>MSBuild:Compile</Generator>
     </Page>
     <Page Update="Views\Dialog\SelectProcessDialog.xaml">

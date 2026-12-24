@@ -222,8 +222,6 @@ public class RecordPlayTimeTask : BgTaskBase
                 ShowPlayTimeSummaryNotification(notifyPlayTimeSummary, timeAsHour);
             });
             await App.GetService<IGalgameCollectionService>().SaveGalgameAsync(Galgame);
-            if(await App.GetService<ILocalSettingsService>().ReadSettingAsync<bool>(KeyValues.SyncGames))
-                App.GetService<IPvnService>().Upload(Galgame, PvnUploadProperties.PlayTime);
         });
 
         _ = RecordPlayTimeAsync();

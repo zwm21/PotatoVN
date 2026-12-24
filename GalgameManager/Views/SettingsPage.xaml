@@ -552,37 +552,6 @@
                     </control:SettingExpander.SettingContent>
                 </control:SettingExpander>
 
-                <!-- 云同步 -->
-                <control:SettingExpander
-                    SettingTitle="{x:Bind ViewModel.UiCloudSyncTitle}"
-                    SettingDescription="{x:Bind ViewModel.UiCloudSyncDescription}"
-                    SettingIcon="&#xE753;">
-                    <control:SettingExpander.SettingContent>
-                        <StackPanel Style="{StaticResource SettingStackPanelStyle}">
-                            <!-- 云同步根目录 -->
-                            <control:Panel>
-                                <Grid>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto" />
-                                        <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="Auto" />
-                                    </Grid.ColumnDefinitions>
-                                    <TextBlock Grid.Column="0" Text="{x:Bind ViewModel.UiCloudSyncRoot}" Margin="0 0 25 0"
-                                               VerticalAlignment="Center" />
-                                    <TextBlock
-                                        Grid.Column="1"
-                                        Text="{x:Bind ViewModel.RemoteFolder, Mode=OneWay}"
-                                        HorizontalAlignment="Stretch"
-                                        VerticalAlignment="Center"
-                                        Margin="0 0 25 0" />
-                                    <Button Grid.Column="2" x:Uid="Select" MinWidth="75"
-                                            Command="{x:Bind ViewModel.SelectRemoteFolderCommand}" />
-                                </Grid>
-                            </control:Panel>
-                        </StackPanel>
-                    </control:SettingExpander.SettingContent>
-                </control:SettingExpander>
-
                 <!-- 启动 -->
                 <control:SettingExpander
                     x:Uid="SettingsPage_Start"
@@ -680,16 +649,6 @@
                             <control:Panel>
                                 <local:SettingToggleSwitch x:Uid="SettingsPage_Notification_Unpack"
                                                            IsOn="{x:Bind ViewModel.NotifyWhenUnpackGame, Mode=TwoWay}"/>
-                            </control:Panel>
-                            <!-- Pvn同步事件通知 -->
-                            <control:Panel>
-                                <StackPanel Style="{StaticResource SettingStackPanelStyle}">
-                                    <local:SettingToggleSwitch x:Uid="SettingsPage_Notification_Pvn"
-                                                               IsOn="{x:Bind ViewModel.EventPvnSync, Mode=TwoWay}"/>
-                                    <local:SettingToggleSwitch x:Uid="SettingsPage_Notification_Pvn_Empty"
-                                                               Visibility="{x:Bind ViewModel.EventPvnSync, Mode=OneWay}"
-                                                               IsOn="{x:Bind ViewModel.EventPvnSyncEmpty, Mode=TwoWay}"/>
-                                </StackPanel>
                             </control:Panel>
                         </StackPanel>
                     </control:SettingExpander.SettingContent>

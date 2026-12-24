@@ -5,6 +5,7 @@ using GalgameManager.Activation;
 using GalgameManager.Contracts.Services;
 using GalgameManager.Enums;
 using GalgameManager.Helpers;
+using GalgameManager.Models.BgTasks;
 using GalgameManager.Views;
 using H.NotifyIcon;
 using Microsoft.UI.Xaml;
@@ -29,7 +30,6 @@ public class ActivationService : IActivationService
     private readonly IFilterService _filterService;
     private readonly IPageService _pageService;
     private readonly IBgTaskService _bgTaskService;
-    private readonly IPvnService _pvnService;
     private readonly IPluginService _pluginService;
     private readonly IInfoService _infoService;
 
@@ -39,7 +39,7 @@ public class ActivationService : IActivationService
         IGalgameCollectionService galgameCollectionService,
         ICategoryService categoryService,IBgmOAuthService bgmOAuthService,
         IAuthenticationService authenticationService, ILocalSettingsService localSettingsService,
-        IFilterService filterService, IPageService pageService, IBgTaskService bgTaskService, IPvnService pvnService,
+        IFilterService filterService, IPageService pageService, IBgTaskService bgTaskService,
         IInfoService infoService, IStaffService staffService, IPluginService pluginService)
     {
         _activationHandlers = activationHandlers;
@@ -53,7 +53,6 @@ public class ActivationService : IActivationService
         _filterService = filterService;
         _pageService = pageService;
         _bgTaskService = bgTaskService;
-        _pvnService = pvnService;
         _infoService = infoService;
         _staffService = staffService;
         _pluginService = pluginService;
@@ -205,9 +204,11 @@ public class ActivationService : IActivationService
             activateWindow = !await _localSettingsService.ReadSettingAsync<bool>(KeyValues.MinToTrayWhenAutoStart);
         if (activateWindow) App.SetWindowMode(WindowMode.Normal);
         await _pluginService.InitAsync();
-        if (IsRestart() == false && !isUpgradeUiTest)
+        if (IsRestart() == false && !isUpgradeUiTest &&
+            await _localSettingsService.ReadSettingAsync<bool>(KeyValues.FingerprintPlanEnabled) &&
+            _bgTaskService.GetBgTask<FingerprintUploadTask>(string.Empty) is null)
         {
-            _pvnService.Startup();
+            _ = _bgTaskService.AddBgTask(new FingerprintUploadTask());
         }
         if (!isUpgradeUiTest)
         {

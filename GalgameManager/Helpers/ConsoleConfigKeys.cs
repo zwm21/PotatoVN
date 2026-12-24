@@ -74,13 +74,7 @@ public static class ConsoleConfigKeys
         new(Enums.KeyValues.NotifyWhenGetGalgameInFolder, ConsoleConfigValueKind.Bool, "完成扫描文件夹通知"),
         new(Enums.KeyValues.EventGetGalgameInFolderEmpty, ConsoleConfigValueKind.Bool, "扫描文件夹空结果通知"),
         new(Enums.KeyValues.NotifyWhenUnpackGame, ConsoleConfigValueKind.Bool, "完成解压通知"),
-        new(Enums.KeyValues.EventPvnSyncNotify, ConsoleConfigValueKind.Bool, "同步事件通知"),
-        new(Enums.KeyValues.EventPvnSyncEmptyNotify, ConsoleConfigValueKind.Bool, "同步空事件通知"),
         new(Enums.KeyValues.NotifyPlayTimeSummary, ConsoleConfigValueKind.Bool, "退出游戏后弹游玩小结"),
-        new(Enums.KeyValues.SyncGames, ConsoleConfigValueKind.Bool, "同步游玩时长/状态/列表"),
-        new(Enums.KeyValues.SyncGameCharacters, ConsoleConfigValueKind.Bool, "同步游戏角色"),
-        new(Enums.KeyValues.SyncStaff, ConsoleConfigValueKind.Bool, "同步 staff"),
-        new(Enums.KeyValues.SyncHeaderImage, ConsoleConfigValueKind.Bool, "同步 header 图"),
         new(Enums.KeyValues.FingerprintPlanEnabled, ConsoleConfigValueKind.Bool, "加入指纹共享计划"),
         new(Enums.KeyValues.DevelopmentMode, ConsoleConfigValueKind.Bool, "开发者模式"),
 
