@@ -80,4 +80,12 @@ internal sealed class LruCache<TKey, TValue> where TKey : notnull
         Entry entry = new(key, value);
         _entries.Add(key, _order.AddFirst(entry));
     }
+
+    public bool Remove(TKey key)
+    {
+        if (!_entries.TryGetValue(key, out LinkedListNode<Entry>? node)) return false;
+        _order.Remove(node);
+        _entries.Remove(key);
+        return true;
+    }
 }
