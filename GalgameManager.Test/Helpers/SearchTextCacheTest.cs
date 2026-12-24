@@ -48,6 +48,26 @@ public class SearchTextCacheTest
     }
 
     [Test]
+    public void CompiledQuery_MatchesContainsAndReleasesScope()
+    {
+        SearchTextCache cache = SearchTextCache.Instance;
+        cache.Clear();
+        string[] values = ["标签", "ゆずソフト", "Hello World", "___"];
+        foreach (string target in new[] { "bq", "biaoqian", "yuzusofuto", "missing", "" })
+        {
+            using (SearchTextCache.CompiledQuery query = cache.CompileQuery(target))
+            {
+                foreach (string value in values)
+                    Assert.That(query.Contains(value), Is.EqualTo(cache.Contains(value, target)),
+                        $"target={target}, value={value}");
+            }
+        }
+
+        cache.Clear();
+        Assert.That(cache.Contains("标签", "bq"), Is.True);
+    }
+
+    [Test]
     public void UnicodeGates_CoverEveryChangedBmpCharacter()
     {
         SearchTextCache.Instance.Clear();

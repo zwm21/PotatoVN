@@ -22,34 +22,47 @@ internal sealed class ImagePathBitmapCache
 
     private readonly LruCache<ImagePathCacheKey, BitmapImage> _cache;
     private readonly Func<bool> _isOnUiThread;
+    private readonly Func<string, long?> _getLastWriteTicks;
 
-    public ImagePathBitmapCache(int capacity, Func<bool>? isOnUiThread = null)
+    public ImagePathBitmapCache(int capacity, Func<bool>? isOnUiThread = null,
+        Func<string, long?>? getLastWriteTicks = null)
     {
         _cache = new LruCache<ImagePathCacheKey, BitmapImage>(capacity);
         _isOnUiThread = isOnUiThread ?? HasUiThreadAccess;
+        _getLastWriteTicks = getLastWriteTicks ?? TryGetLastWriteTicks;
     }
 
     public BitmapImage GetOrCreate(string path, int? decodeWidth, int? decodeHeight, bool cacheLocal)
     {
-        ImagePathSourceKind source = ClassifySource(path);
-        long? lastWriteTicks = source switch
-        {
-            ImagePathSourceKind.StaticResource => 0,
-            ImagePathSourceKind.LocalFile => TryGetLastWriteTicks(GetLocalPath(path)),
-            _ => null,
-        };
-        bool useCache = _isOnUiThread() && (source == ImagePathSourceKind.StaticResource ||
-                         (source == ImagePathSourceKind.LocalFile && cacheLocal && lastWriteTicks.HasValue));
-        ImagePathCacheKey key = default;
-        if (useCache)
-        {
-            key = new ImagePathCacheKey(path, lastWriteTicks ?? 0, decodeWidth ?? 0, decodeHeight ?? 0);
-            if (_cache.TryGet(key, out BitmapImage? cached)) return cached;
-        }
+        bool useCache = TryGetCacheKey(path, decodeWidth, decodeHeight, cacheLocal, out ImagePathCacheKey key);
+        if (useCache && _cache.TryGet(key, out BitmapImage? cached)) return cached;
 
         BitmapImage created = CreateBitmap(path, decodeWidth, decodeHeight);
         if (useCache) _cache.Add(key, created);
         return created;
+    }
+
+    internal bool TryGetCacheKey(string path, int? decodeWidth, int? decodeHeight, bool cacheLocal,
+        out ImagePathCacheKey key)
+    {
+        ImagePathSourceKind source = ClassifySource(path);
+        bool onUiThread = _isOnUiThread();
+        long? lastWriteTicks = null;
+        if (source == ImagePathSourceKind.StaticResource)
+            lastWriteTicks = 0;
+        else if (onUiThread && source == ImagePathSourceKind.LocalFile && cacheLocal)
+            lastWriteTicks = _getLastWriteTicks(GetLocalPath(path));
+
+        bool useCache = onUiThread && (source == ImagePathSourceKind.StaticResource ||
+                         (source == ImagePathSourceKind.LocalFile && cacheLocal && lastWriteTicks.HasValue));
+        if (!useCache)
+        {
+            key = default;
+            return false;
+        }
+
+        key = new ImagePathCacheKey(path, lastWriteTicks ?? 0, decodeWidth ?? 0, decodeHeight ?? 0);
+        return true;
     }
 
     private static BitmapImage CreateBitmap(string path, int? decodeWidth, int? decodeHeight)

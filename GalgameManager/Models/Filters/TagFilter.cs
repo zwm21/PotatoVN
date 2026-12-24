@@ -6,6 +6,7 @@ namespace GalgameManager.Models.Filters;
 public class TagFilter : FilterBase
 {
     private readonly string _tag;
+    internal string Tag => _tag;
 
     public TagFilter(string tag)
     {

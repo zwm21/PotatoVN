@@ -42,6 +42,8 @@ public partial class HomeViewModel : ObservableObject, INavigationAware
     private readonly ICategoryService _categoryService;
     private bool _addGameToTop; // 手动排序下，首页单个添加的新游戏是否默认置顶
     private readonly SemaphoreSlim _addGameToTopLock = new(1, 1);
+    private Func<Galgame, bool>? _compiledFilterPredicate;
+    private SearchTextCache.CompiledQuery? _compiledSearchQuery;
     [ObservableProperty] private bool _isPhrasing;
     [ObservableProperty] private Stretch _stretch;
     [ObservableProperty] private bool _fixHorizontalPicture; // 是否修复横向图片（截断为标准的长方形）
@@ -154,16 +156,8 @@ public partial class HomeViewModel : ObservableObject, INavigationAware
             _galgameService.Galgames.CollectionChanged += OnGalgamesCollectionChanged;
             _sourceService.OnSourceChanged += HandleSourceChanged;
             _filterService.OnFilterChanged += HandleFilterChanged;
-            Source.Filter = g =>
-            {
-                if (g is Galgame game && _filterService.ApplyFilters(game))
-                {
-                    return SearchKey.IsNullOrEmpty() || game.ApplySearchKey(SearchKey);
-                }
-
-                return false;
-            };
-            Source.Refresh();
+            Source.Filter = FilterGame;
+            RefreshSourceWithCompiledFilter(Source.Refresh);
         }
         catch (Exception e)
         {
@@ -614,7 +608,46 @@ public partial class HomeViewModel : ObservableObject, INavigationAware
     {
         UpdateFilterMsg();
         UpdateCategoryPanelForceVisibility();
-        Source.Refresh();
+        // RefreshFilter 会重新应用当前排序描述，并保留 Custom 排序下的源顺序。
+        RefreshSourceWithCompiledFilter(Source.RefreshFilter);
+    }
+
+    private bool FilterGame(object item)
+    {
+        if (item is not Galgame game) return false;
+        if (_compiledFilterPredicate is { } compiledFilter)
+        {
+            if (!compiledFilter(game)) return false;
+            SearchTextCache.CompiledQuery? compiledQuery = _compiledSearchQuery;
+            return compiledQuery is null || game.ApplySearchKey(compiledQuery);
+        }
+        if (!_filterService.ApplyFilters(game)) return false;
+        return SearchKey.IsNullOrEmpty() || game.ApplySearchKey(SearchKey);
+    }
+
+    private void RefreshSourceWithCompiledFilter(Action refresh)
+    {
+        Func<Galgame, bool>? compiledFilter = null;
+        SearchTextCache.CompiledQuery? compiledQuery = null;
+        if (_filterService is FilterService filterService)
+        {
+            compiledFilter = filterService.CompileFilterPredicate();
+            compiledQuery = SearchKey.IsNullOrEmpty()
+                ? null
+                : SearchTextCache.Instance.CompileQuery(SearchKey);
+        }
+        _compiledFilterPredicate = compiledFilter;
+        _compiledSearchQuery = compiledQuery;
+        try
+        {
+            refresh();
+        }
+        finally
+        {
+            _compiledFilterPredicate = null;
+            _compiledSearchQuery = null;
+            compiledQuery?.Dispose();
+        }
     }
 
     private void UpdateFilterMsg()
@@ -677,7 +710,7 @@ public partial class HomeViewModel : ObservableObject, INavigationAware
     private void Search(string searchKey)
     {
         SearchTitle = searchKey == string.Empty ? _uiSearch : _uiSearch + " ●";
-        Source.RefreshFilter();
+        RefreshSourceWithCompiledFilter(Source.RefreshFilter);
         NotifyBatchSelectionStateChanged();
     }
 
@@ -1121,7 +1154,7 @@ public partial class HomeViewModel : ObservableObject, INavigationAware
     private void OnGalgameLoadedEvent()
     {
         Source.Source = _galgameService.Galgames;
-        Source.Refresh();
+        RefreshSourceWithCompiledFilter(Source.Refresh);
         NotifyBatchSelectionStateChanged();
     }
 
@@ -1146,7 +1179,8 @@ public partial class HomeViewModel : ObservableObject, INavigationAware
         if (ShouldInvalidateTagFilters(args.Changes))
             _tagFilterCalc = false;
         if (args.Changes == GalgameChangeKind.None || args.Changes.HasFlag(GalgameChangeKind.Added)) return;
-        UiThreadInvokeHelper.Invoke(() => RefreshMutatedGame(Source, args.Game, PrimaryKey));
+        UiThreadInvokeHelper.Invoke(() =>
+            RefreshSourceWithCompiledFilter(() => RefreshMutatedGame(Source, args.Game, PrimaryKey)));
     }
 
     [RelayCommand]

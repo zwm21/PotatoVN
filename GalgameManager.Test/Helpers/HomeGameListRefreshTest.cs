@@ -138,6 +138,27 @@ public class HomeGameListRefreshTest
         });
     }
 
+    [TestCase(false)]
+    [TestCase(true)]
+    public void RefreshFilter_WithSortDescriptions_ReappliesSortOrder(bool liveShaping)
+    {
+        Galgame a = CreateGame("A", new DateTime(2026, 1, 3));
+        Galgame b = CreateGame("B", new DateTime(2026, 1, 1));
+        Galgame c = CreateGame("C", new DateTime(2026, 1, 2));
+        (_, AdvancedCollectionView view) = CreateView(liveShaping, a, b, c);
+        view.Filter = game => ((Galgame)game).Name.Value != "hidden";
+        view.SortDescriptions.Add(new SortDescription(nameof(Galgame.LastFetchInfoTime), SortDirection.Ascending));
+        Assert.That(ViewGames(view), Is.EqualTo(new[] { b, c, a }));
+
+        b.Name.Value = "hidden";
+        view.RefreshFilter();
+        Assert.That(ViewGames(view), Is.EqualTo(new[] { c, a }));
+
+        b.Name.Value = "B";
+        view.RefreshFilter();
+        Assert.That(ViewGames(view), Is.EqualTo(new[] { b, c, a }));
+    }
+
     [TestCase(SortKeys.Custom)]
     [TestCase(SortKeys.LastFetchInfoTime)]
     public void RefreshMutatedGame_AbsentOrStaleGameIsIgnored(SortKeys primaryKey)

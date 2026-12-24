@@ -6,6 +6,7 @@ namespace GalgameManager.Models.Filters;
 public class CategoryFilter : FilterBase
 {
     public Category Category => _category!;
+    internal Category? CategoryOrNull => _category;
     
     private readonly Category? _category;
     

@@ -5,6 +5,7 @@ using GalgameManager.Enums;
 using GalgameManager.Helpers;
 using GalgameManager.Models;
 using GalgameManager.Models.Filters;
+using GalgameManager.Models.Sources;
 using GalgameManager.WinApp.Base.Models.Filters;
 
 namespace GalgameManager.Services;
@@ -79,6 +80,149 @@ public class FilterService : IFilterService
     {
         return Filters.All(filter => filter.Revert ^ filter.Apply(galgame));
     }
+
+    internal Func<Galgame, bool> CompileFilterPredicate()
+    {
+        if (Filters.Count == 0) return AlwaysTrueFilter;
+
+        List<Func<Galgame, bool>> predicates = new(Filters.Count);
+        HashSet<Galgame>? positive = null;
+        HashSet<Galgame>? excluded = null;
+        foreach (FilterBase filter in Filters)
+        {
+            Type filterType = filter.GetType();
+            if (filterType == typeof(CategoryFilter))
+            {
+                Category? category = ((CategoryFilter)filter).CategoryOrNull;
+                if (category is null)
+                {
+                    if (filter.Revert) return AlwaysFalseFilter;
+                    continue;
+                }
+                AddSnapshotConstraint(ref positive, ref excluded, BuildGameSet(category.GalgamesX), filter.Revert);
+            }
+            else if (filterType == typeof(SourceFilter))
+            {
+                List<Models.Sources.GalgameAndPath> entries = ((SourceFilter)filter).Source.Galgames;
+                HashSet<Galgame> members = new(entries.Count, ReferenceEqualityComparer.Instance);
+                foreach (Models.Sources.GalgameAndPath entry in entries)
+                    if (entry.Galgame is not null) members.Add(entry.Galgame);
+                AddSnapshotConstraint(ref positive, ref excluded, members, filter.Revert);
+            }
+            else if (filterType == typeof(StaffFilter))
+            {
+                ObservableCollection<StaffGame> games = ((StaffFilter)filter).Staff.Games;
+                HashSet<Galgame> members = new(games.Count, ReferenceEqualityComparer.Instance);
+                foreach (StaffGame staffGame in games)
+                    if (staffGame.Game is not null) members.Add(staffGame.Game);
+                AddSnapshotConstraint(ref positive, ref excluded, members, filter.Revert);
+            }
+            else
+            {
+                predicates.Add(CompileLiveFilter(filter));
+            }
+        }
+
+        if (positive is not null)
+        {
+            if (excluded is not null) positive.ExceptWith(excluded);
+            if (positive.Count == 0) return AlwaysFalseFilter;
+            predicates.Insert(0, game => positive.Contains(game));
+        }
+        else if (excluded is not null)
+        {
+            predicates.Insert(0, game => !excluded.Contains(game));
+        }
+
+        if (predicates.Count == 0) return AlwaysTrueFilter;
+        if (predicates.Count == 1) return predicates[0];
+        Func<Galgame, bool>[] compiled = predicates.ToArray();
+        return game =>
+        {
+            for (var i = 0; i < compiled.Length; i++)
+                if (!compiled[i](game)) return false;
+            return true;
+        };
+    }
+
+    private static void AddSnapshotConstraint(ref HashSet<Galgame>? positive, ref HashSet<Galgame>? excluded,
+        HashSet<Galgame> members, bool revert)
+    {
+        if (!revert)
+        {
+            if (positive is null)
+            {
+                positive = members;
+                return;
+            }
+            if (positive.Count > members.Count)
+                (positive, members) = (members, positive);
+            positive.RemoveWhere(game => !members.Contains(game));
+            return;
+        }
+
+        if (positive is not null)
+        {
+            foreach (Galgame game in members)
+                positive.Remove(game);
+            return;
+        }
+
+        if (excluded is null)
+            excluded = members;
+        else
+            excluded.UnionWith(members);
+    }
+
+    private static HashSet<Galgame> BuildGameSet(IReadOnlyList<Galgame> games)
+    {
+        HashSet<Galgame> members = new(games.Count, ReferenceEqualityComparer.Instance);
+        for (var i = 0; i < games.Count; i++)
+            if (games[i] is not null) members.Add(games[i]);
+        return members;
+    }
+
+    private static Func<Galgame, bool> CompileLiveFilter(FilterBase filter)
+    {
+        bool revert = filter.Revert;
+        Type filterType = filter.GetType();
+        if (filterType == typeof(TagFilter))
+        {
+            string tag = ((TagFilter)filter).Tag;
+            return revert
+                ? game => !(game.Tags.Value is { } tags && tags.Contains(tag))
+                : game => game.Tags.Value is { } tags && tags.Contains(tag);
+        }
+        if (filterType == typeof(ReleaseYearFilter))
+        {
+            int? year = ((ReleaseYearFilter)filter).Year;
+            return revert
+                ? game => CategoryDerivationHelper.TryGetReleaseYear(game) != year
+                : game => CategoryDerivationHelper.TryGetReleaseYear(game) == year;
+        }
+        if (filterType == typeof(PlayTimeFilter))
+        {
+            PlayTimeBucket bucket = ((PlayTimeFilter)filter).Bucket;
+            return revert
+                ? game => CategoryDerivationHelper.GetPlayTimeBucket(game.TotalPlayTime) != bucket
+                : game => CategoryDerivationHelper.GetPlayTimeBucket(game.TotalPlayTime) == bucket;
+        }
+        if (filterType == typeof(VirtualGameFilter))
+            return revert ? game => !IsLocalGame(game) : static game => IsLocalGame(game);
+
+        return revert ? game => !filter.Apply(game) : game => filter.Apply(game);
+    }
+
+    private static bool IsLocalGame(Galgame game)
+    {
+        ReadOnlyObservableCollection<GalgameAndPath> entries = game.SourceEntries;
+        for (var i = 0; i < entries.Count; i++)
+            if (entries[i].IsLocalInstallation) return true;
+        return false;
+    }
+
+    private static readonly Func<Galgame, bool> AlwaysTrueFilter = static _ => true;
+    private static readonly Func<Galgame, bool> AlwaysFalseFilter = static _ => false;
 
     public void AddFilter(FilterBase filter)
     {

@@ -84,6 +84,37 @@ internal sealed class SearchTextCache
             return ContainsLocked(self, query, out _);
     }
 
+    /// <summary>
+    /// 编译一次查询并在返回的作用域内持有缓存锁，避免逐字段进出锁；调用方必须在 try/finally 中释放。
+    /// </summary>
+    public CompiledQuery CompileQuery(string target)
+    {
+        Monitor.Enter(_lock);
+        try
+        {
+            SearchQuery query = CreateQueryLocked(target);
+            return new CompiledQuery(this, query, CultureInfo.CurrentCulture.Name);
+        }
+        catch
+        {
+            Monitor.Exit(_lock);
+            throw;
+        }
+    }
+
+    private void ReleaseCompiledQuery() => Monitor.Exit(_lock);
+
+    private bool ContainsCompiledLocked(string self, SearchQuery query, string cultureName)
+    {
+        var key = (self, cultureName);
+        if (!_cache.TryGetNoTouch(key, out TextVariants? variants))
+        {
+            variants = new TextVariants(self);
+            _cache.Add(key, variants);
+        }
+        return ContainsLocked(variants, query);
+    }
+
     public List<KeyedText> FilterKeyed(IEnumerable<string?> values, string target)
     {
         lock (_lock)
@@ -600,6 +631,36 @@ internal sealed class SearchTextCache
         bool IsFullyAscii)
     {
         public int Length => Normalized.Length;
+    }
+
+    public sealed class CompiledQuery : IDisposable
+    {
+        private SearchTextCache? _cache;
+        private readonly SearchQuery _query;
+        private readonly string _cultureName;
+        private bool _disposed;
+
+        internal CompiledQuery(SearchTextCache cache, SearchQuery query, string cultureName)
+        {
+            _cache = cache;
+            _query = query;
+            _cultureName = cultureName;
+        }
+
+        public bool Contains(string self)
+        {
+            if (_disposed || _cache is null) throw new ObjectDisposedException(nameof(CompiledQuery));
+            return _cache.ContainsCompiledLocked(self, _query, _cultureName);
+        }
+
+        public void Dispose()
+        {
+            if (_disposed) return;
+            _disposed = true;
+            SearchTextCache? cache = _cache;
+            _cache = null;
+            cache?.ReleaseCompiledQuery();
+        }
     }
 
     internal readonly record struct KeyedText(string Value, string Key);
