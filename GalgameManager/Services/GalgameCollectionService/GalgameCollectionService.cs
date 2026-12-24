@@ -28,6 +28,7 @@ public partial class GalgameCollectionService : IGalgameCollectionService
     /// _galgames 无序, _displayGalgames有序，<br/>
     /// <b>所有对这个数组的操作均应该使用UI线程执行，以防出现COMException</b>
     private readonly BatchObservableCollection<Galgame> _galgames = new();
+    private readonly GalgameLookupIndex _lookupIndex;
     // A removed game can still be referenced by an in-flight parser/image task. Keep a weak, instance-specific
     // tombstone so those tasks cannot upsert the deleted row again. The instance check also prevents an old task
     // from overwriting a newly-added game that happens to reuse the same UUID.
@@ -57,6 +58,7 @@ public partial class GalgameCollectionService : IGalgameCollectionService
         IMessenger bus)
     {
         LocalSettingsService = localSettingsService;
+        _lookupIndex = new GalgameLookupIndex(_galgames);
         _galgames.CollectionChanged += HandleGamesCollectionChanged;
         LocalSettingsService.OnSettingChanged += async (key, _) => await OnSettingChanged(key);
         _jumpListService = jumpListService;
@@ -81,6 +83,7 @@ public partial class GalgameCollectionService : IGalgameCollectionService
         await LoadGalgames();
         await _jumpListService.CheckJumpListAsync(_galgames);
         await Upgrade();
+        _lookupIndex.RefreshAll();
     }
 
     public async Task StartAsync()
@@ -146,6 +149,7 @@ public partial class GalgameCollectionService : IGalgameCollectionService
                 g.Ids = g.Ids.ResizeArray(Galgame.PhraserNumber);
             }
         }
+        _lookupIndex.RefreshAll();
         GalgameLoadedEvent?.Invoke();
     }
 
@@ -301,6 +305,7 @@ public partial class GalgameCollectionService : IGalgameCollectionService
 
     private void RaiseGalgameMutated(GalgameMutationEventArgs args)
     {
+        _lookupIndex.RefreshGame(args.Game);
         EventHandler<GalgameMutationEventArgs>? handlers = GalgameMutated;
         if (handlers is null) return;
         foreach (Delegate invocation in handlers.GetInvocationList())
@@ -600,7 +605,7 @@ public partial class GalgameCollectionService : IGalgameCollectionService
     {
         if (uid is null) return null;
         if (mode == GalgameUidFetchMode.Same)
-            return _galgames.FirstOrDefault(g => g.Uid.IsSame(uid));
+            return _lookupIndex.GetGalgameFromUidSame(uid);
         if (mode == GalgameUidFetchMode.MaxSimilarity)
         {
             var max = 0;
@@ -627,6 +632,7 @@ public partial class GalgameCollectionService : IGalgameCollectionService
     {
         lock (_gamePersistenceLock)
         {
+            _lookupIndex.OnCollectionChanged(args);
             switch (args.Action)
             {
                 case NotifyCollectionChangedAction.Add:
@@ -682,14 +688,12 @@ public partial class GalgameCollectionService : IGalgameCollectionService
 
     public Galgame? GetGalgameFromId(string? id, RssType rssType)
     {
-        if (id is null) return null;
-        return _galgames.FirstOrDefault(g => g.Ids[(int)rssType] == id);
+        return _lookupIndex.GetGalgameFromId(id, rssType);
     }
 
     public Galgame? GetGalgameFromName(string? name)
     {
-        if (string.IsNullOrEmpty(name)) return null;
-        return _galgames.FirstOrDefault(g => g.Name.Value == name);
+        return _lookupIndex.GetGalgameFromName(name);
     }
 
     public Task SaveGalgamesAsync()
@@ -705,6 +709,7 @@ public partial class GalgameCollectionService : IGalgameCollectionService
                     .Select(game => ManagedPathHelper.ToStorageDocument(game, AppStoragePaths.LocalDataPath))
                     .ToList();
                 _rawDbSet.Upsert(documents);
+                _lookupIndex.RefreshAll();
             }
         });
     }
@@ -713,6 +718,7 @@ public partial class GalgameCollectionService : IGalgameCollectionService
     {
         lock (_gamePersistenceLock)
         {
+            _lookupIndex.RefreshGame(galgame);
             if (!CanPersistGameLocked(galgame)) return;
             _rawDbSet.Upsert(ManagedPathHelper.ToStorageDocument(galgame, AppStoragePaths.LocalDataPath));
         }

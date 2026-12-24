@@ -167,6 +167,7 @@ public partial class GalgameSettingViewModel : ObservableObject, INavigationAwar
                     continue;
                 Gal.Ids[i] = null;
             }
+            Gal.RaisePropertyChanged(nameof(Galgame.Ids));
         }
 
         try

@@ -389,6 +389,7 @@ public partial class GalgameSourceViewModel : ObservableObject, INavigationAware
                         continue;
                     galgame.Ids[i] = null;
                 }
+                galgame.RaisePropertyChanged(nameof(Galgame.Ids));
             }
         }
         

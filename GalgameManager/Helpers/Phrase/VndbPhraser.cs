@@ -143,6 +143,7 @@ public class VndbPhraser : IGalInfoPhraser, IGalStatusSync, IGalCharacterPhraser
         MapModel? map = await PhraseHelper.TryGetMapAsync(galgame);
         if (map is null) return;
         galgame.Ids[(int)RssType.Vndb] = map.VndbId.ToString();
+        galgame.RaisePropertyChanged(nameof(Galgame.Ids));
     }
 
     private static VndbQuery CreateVnNameSearchQuery(string name)

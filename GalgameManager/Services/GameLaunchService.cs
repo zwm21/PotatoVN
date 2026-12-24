@@ -110,6 +110,7 @@ public sealed class GameLaunchService(
         if (isSteam && game.GetId(RssType.Steam) == -1)
         {
             game.Ids[(int)RssType.Steam] = await TryGetSteamIdAsync(installation);
+            game.RaisePropertyChanged(nameof(Galgame.Ids));
             if (string.IsNullOrEmpty(game.Ids[(int)RssType.Steam]))
             {
                 infoService.Info(Microsoft.UI.Xaml.Controls.InfoBarSeverity.Warning,

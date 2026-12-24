@@ -388,6 +388,7 @@ public class PvnService : IPvnService
         foreach (Galgame gal in _gameService.Galgames)
         {
             gal.Ids[(int)RssType.PotatoVn] = null;
+            gal.RaisePropertyChanged(nameof(Galgame.Ids));
             gal.PvnLastCharacterFetchTime = 0;
             await _gameService.SaveGalgameAsync(gal);
         }

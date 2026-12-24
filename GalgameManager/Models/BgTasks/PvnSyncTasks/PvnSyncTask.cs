@@ -152,6 +152,7 @@ public class PvnSyncTask : BgTaskBase
                         "PvnSyncTask_Uploading".GetLocalized(game.Name.Value!));
                     var id = await UploadGame(game);
                     game.Ids[(int)RssType.PotatoVn] = id.ToString();
+                    game.RaisePropertyChanged(nameof(Galgame.Ids));
                     await gameService.SaveGalgameAsync(game);
                     await settingsService.SaveSettingAsync(KeyValues.PvnSyncTimestamp, DateTime.Now.ToUnixTime());
                     Result += "PvnSyncTask_Commit".GetLocalized(game.Name.Value!, id, uploadProperties.ToString()) + "\n";
@@ -415,6 +416,7 @@ public class PvnSyncTask : BgTaskBase
                 case 404: //Not Found：该id游戏不存在（导入了旧数据 or 来自其他服务器）
                 case 400: //Bad Request：不是该id游戏的拥有者（导入的数据是来自别人的or别的服务器的）
                     galgame.Ids[(int)RssType.PotatoVn] = null;
+                    galgame.RaisePropertyChanged(nameof(Galgame.Ids));
                     _infoService.DeveloperEvent(
                         msg: $"Game {galgame.Name.Value} is not found on server, remove id and retry.");
                     return await UploadGame(galgame, true);

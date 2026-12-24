@@ -112,6 +112,7 @@ public partial class ConfirmGalInfoDialog
             {
                 Galgame.Ids[(int)rssType] = null;
             }
+            Galgame.RaisePropertyChanged(nameof(Galgame.Ids));
         }
 
         await _service.ParseGalInfoOnlyAsync(Galgame, targetRssType);

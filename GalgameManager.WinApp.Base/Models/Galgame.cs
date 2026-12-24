@@ -87,7 +87,17 @@ public partial class Galgame : ObservableObject, IDisplayableGameObject
     [ObservableProperty] private PlayType _playType;
     // ReSharper disable once MemberCanBePrivate.Global
     // ReSharper disable once FieldCanBeMadeReadOnly.Global
-    public string?[] Ids { get; set; } = new string?[PhraserNumber]; //magic number: 钦定了一个最大Phraser数目
+    private string?[] _ids = new string?[PhraserNumber];
+    public string?[] Ids
+    {
+        get => _ids;
+        set
+        {
+            if (ReferenceEquals(_ids, value)) return;
+            _ids = value;
+            OnPropertyChanged(nameof(Ids));
+        }
+    } //magic number: 钦定了一个最大Phraser数目
     /// 插件专用的id存储
     public Dictionary<int,  string?> IdForPlugins { get; set; } = [];
     [JsonIgnore][BsonIgnore] public readonly ObservableCollection<Category> Categories = new();
@@ -598,6 +608,7 @@ public partial class Galgame : ObservableObject, IDisplayableGameObject
             if (parts[0].GetRssType() is not { } type) continue;
             Ids[(int)type] = parts[1] == "null" ? null : parts[1];
         }
+        RaisePropertyChanged(nameof(Ids));
     }
 
     /// <summary>
@@ -615,6 +626,7 @@ public partial class Galgame : ObservableObject, IDisplayableGameObject
             Ids[(int)rss] = id == "null" ? null : id;
         }
         Ids[(int)RssType.Mixed] = mixedId.TrimEnd(',');
+        RaisePropertyChanged(nameof(Ids));
     }
 
     /// 检查是否所有的id都为空
