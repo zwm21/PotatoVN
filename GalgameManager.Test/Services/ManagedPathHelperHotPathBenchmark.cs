@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Diagnostics;
 using System.Runtime;
 using System.Runtime.InteropServices;
@@ -14,6 +15,10 @@ public class ManagedPathHelperHotPathBenchmark
 {
     private const int GameCount = 2_000;
     private const int CharactersPerGame = 20;
+    private const int HydratedPathCount = 40_000;
+
+    private static readonly SearchValues<char> BenchmarkInvalidFileNameChars =
+        SearchValues.Create(Path.GetInvalidFileNameChars());
 
     private string _dataRoot = null!;
     private List<Galgame> _games = null!;
@@ -84,7 +89,117 @@ public class ManagedPathHelperHotPathBenchmark
             return checksum;
         }, _relativePaths.Length);
 
+        string[] hydratedPaths = CreateHydratedPaths(_games);
+        MeasureScenario("ManagedPathHelper.ResolveOrRelocateManagedPath.HydratedAbsolute.Legacy", warmups,
+            iterations, () =>
+            {
+                long checksum = 0;
+                for (var i = 0; i < hydratedPaths.Length; i++)
+                    checksum += ResolveHydratedLegacy(hydratedPaths[i], _dataRoot).Length;
+                return checksum;
+            }, hydratedPaths.Length);
+
+        MeasureScenario("ManagedPathHelper.ResolveOrRelocateManagedPath.HydratedAbsolute.FastPath", warmups,
+            iterations, () =>
+            {
+                long checksum = 0;
+                for (var i = 0; i < hydratedPaths.Length; i++)
+                    checksum += ManagedPathHelper.ResolveOrRelocateManagedPath(hydratedPaths[i], _dataRoot)?.Length ?? 0;
+                return checksum;
+            }, hydratedPaths.Length);
+
         ReportEnvironment();
+    }
+
+    private static string[] CreateHydratedPaths(List<Galgame> games)
+    {
+        string[] paths = new string[HydratedPathCount];
+        for (var i = 0; i < paths.Length; i++)
+        {
+            Galgame game = games[i / CharactersPerGame];
+            GalgameCharacter character = game.Characters[i % CharactersPerGame];
+            paths[i] = (i & 1) == 0 ? character.ImagePath! : character.PreviewImagePath!;
+        }
+        return paths;
+    }
+
+    private static string ResolveHydratedLegacy(string path, string dataRoot)
+    {
+        string? fullRoot = TryGetFullRootLegacy(dataRoot);
+        if (fullRoot is null) return path;
+        try
+        {
+            string full = Path.GetFullPath(path);
+            if (!IsWithinRootLegacy(fullRoot, full)) return path;
+            string currentRelative = Path.GetRelativePath(fullRoot, full).Replace('\\', '/');
+            if (!TryNormalizeManagedRelativeLegacy(currentRelative, out string? managed)) return path;
+            string resolved = Path.GetFullPath(Path.Combine(fullRoot,
+                managed!.Replace('/', Path.DirectorySeparatorChar)));
+            return IsWithinRootLegacy(fullRoot, resolved) ? resolved : path;
+        }
+        catch (Exception)
+        {
+            return path;
+        }
+    }
+
+    private static string? TryGetFullRootLegacy(string dataRoot)
+    {
+        try
+        {
+            return Path.GetFullPath(dataRoot);
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+    }
+
+    private static bool IsWithinRootLegacy(string root, string fullPath)
+    {
+        string relative = Path.GetRelativePath(root, fullPath);
+        return relative != "." && relative != ".." &&
+               !relative.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal) &&
+               !Path.IsPathRooted(relative);
+    }
+
+    private static bool TryNormalizeManagedRelativeLegacy(string path, out string? relative)
+    {
+        relative = null;
+        if (string.IsNullOrWhiteSpace(path) || Path.IsPathRooted(path)) return false;
+        string normalized = path.Replace('\\', '/');
+        string[] segments = normalized.Split('/');
+        if (segments.Length < 2 ||
+            !(segments[0].Equals("Images", StringComparison.OrdinalIgnoreCase) ||
+              segments[0].Equals("Plugins", StringComparison.OrdinalIgnoreCase)))
+            return false;
+        for (var i = 0; i < segments.Length; i++)
+        {
+            string segment = segments[i];
+            if (string.IsNullOrEmpty(segment) || segment is "." or "..") return false;
+            if (segment.EndsWith(' ') || segment.EndsWith('.')) return false;
+            if (segment.AsSpan().ContainsAny(BenchmarkInvalidFileNameChars)) return false;
+            if (IsReservedNameLegacy(segment)) return false;
+        }
+        segments[0] = string.Equals(segments[0], "Images", StringComparison.OrdinalIgnoreCase)
+            ? "Images"
+            : "Plugins";
+        relative = string.Join('/', segments);
+        return true;
+    }
+
+    private static bool IsReservedNameLegacy(string segment)
+    {
+        int dot = segment.IndexOf('.');
+        string stem = dot >= 0 ? segment[..dot] : segment;
+        return stem.Equals("CON", StringComparison.OrdinalIgnoreCase) ||
+               stem.Equals("PRN", StringComparison.OrdinalIgnoreCase) ||
+               stem.Equals("AUX", StringComparison.OrdinalIgnoreCase) ||
+               stem.Equals("NUL", StringComparison.OrdinalIgnoreCase) ||
+               (stem.Length == 4 &&
+                (stem.StartsWith("COM", StringComparison.OrdinalIgnoreCase) ||
+                 stem.StartsWith("LPT", StringComparison.OrdinalIgnoreCase)) &&
+                stem[3] is >= '1' and <= '9');
     }
 
     private List<Galgame> CreateGames()

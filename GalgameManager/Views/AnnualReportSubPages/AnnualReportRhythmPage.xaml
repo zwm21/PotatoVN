@@ -9,7 +9,7 @@
 
     <Page.Resources>
         <converter:BoolToVisibilityConverter x:Key="BoolToVisibilityConverter"/>
-        <converter:ImagePathConverter x:Key="ImagePathConverter"/>
+        <converter:ImagePathConverter x:Key="ImagePathConverter" DecodePixelWidth="160"/>
     </Page.Resources>
 
     <local:AnnualReportStatePanel IsLoading="{x:Bind ViewModel.IsLoading, Mode=OneWay}"

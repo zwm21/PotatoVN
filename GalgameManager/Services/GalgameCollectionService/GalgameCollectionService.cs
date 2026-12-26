@@ -131,14 +131,14 @@ public partial class GalgameCollectionService : IGalgameCollectionService
                 galgames = _dbSet.FindAll().ToList();
             else
                 galgames = LocalSettingsService.ReadSettingAsync<List<Galgame>>(KeyValues.Galgames, true).Result ?? [];
+            foreach (Galgame galgame in galgames)
+                ManagedPathHelper.HydrateGalgame(galgame, AppStoragePaths.LocalDataPath);
         }); //用Task.Run运行，防止阻塞UI线程
         lock (_gamePersistenceLock)
         {
             _galgames.SyncCollection(galgames);
             RebuildUuidIndex();
         }
-        foreach (Galgame galgame in _galgames)
-            ManagedPathHelper.HydrateGalgame(galgame, AppStoragePaths.LocalDataPath);
 
         foreach (Galgame g in _galgames)
         {

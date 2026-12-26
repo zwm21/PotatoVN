@@ -8,7 +8,7 @@
     xmlns:converter="using:GalgameManager.Helpers.Converter">
 
     <Page.Resources>
-        <converter:ImagePathConverter x:Key="ImagePathConverter"/>
+        <converter:ImagePathConverter x:Key="ImagePathConverter" DecodePixelWidth="96"/>
         <converter:BoolToVisibilityConverter x:Key="BoolToVisibilityConverter"/>
     </Page.Resources>
 

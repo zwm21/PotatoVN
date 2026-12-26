@@ -246,6 +246,78 @@ public class ManagedPathHelperTest
     }
 
     [Test]
+    public void ResolveOrRelocateManagedPath_AlreadyHydratedManagedPath_FastPathReturnsInput()
+    {
+        string path = Path.Combine(_root, "Images", "nested", "cover.jpg");
+
+        Assert.That(ManagedPathHelper.ResolveOrRelocateManagedPath(path, _root), Is.EqualTo(path));
+    }
+
+    [Test]
+    public void ResolveOrRelocateManagedPath_CaseDifferenceUnderRoot_FastPathReturnsInput()
+    {
+        string path = Path.Combine(_root, "Images", "cover.jpg").ToUpperInvariant();
+
+        Assert.That(ManagedPathHelper.ResolveOrRelocateManagedPath(path, _root), Is.EqualTo(path));
+    }
+
+    [Test]
+    public void ResolveOrRelocateManagedPath_DotDotTraversal_FallsBackToNormalization()
+    {
+        string path = Path.Combine(_root, "Images", "..", "Images", "cover.jpg");
+        string expected = Path.Combine(_root, "Images", "cover.jpg");
+
+        Assert.That(ManagedPathHelper.ResolveOrRelocateManagedPath(path, _root), Is.EqualTo(expected));
+    }
+
+    [Test]
+    public void ResolveOrRelocateManagedPath_DotDotEscape_StaysUnchanged()
+    {
+        string path = Path.Combine(_root, "Images", "..", "secret.jpg");
+
+        Assert.That(ManagedPathHelper.ResolveOrRelocateManagedPath(path, _root), Is.EqualTo(path));
+    }
+
+    [Test]
+    public void ResolveOrRelocateManagedPath_SamePrefixDifferentDirectory_IsNotFastPathMatched()
+    {
+        string siblingRoot = _root + "2";
+        Directory.CreateDirectory(siblingRoot);
+        string path = Path.Combine(siblingRoot, "Images", "x.jpg");
+
+        Assert.That(ManagedPathHelper.ResolveOrRelocateManagedPath(path, _root), Is.EqualTo(path));
+    }
+
+    [Test]
+    public void ResolveOrRelocateManagedPath_InvalidCharOrReservedName_FallsBackAndStaysUnchanged()
+    {
+        string invalid = Path.Combine(_root, "Images", "a?.jpg");
+        string reserved = Path.Combine(_root, "Images", "CON.txt");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(ManagedPathHelper.ResolveOrRelocateManagedPath(invalid, _root), Is.EqualTo(invalid));
+            Assert.That(ManagedPathHelper.ResolveOrRelocateManagedPath(reserved, _root), Is.EqualTo(reserved));
+        });
+    }
+
+    [Test]
+    public void ResolveOrRelocateManagedPath_SwitchingDataRoot_ResolvesAgainstCurrentRoot()
+    {
+        string root2 = Path.Combine(_root, "second");
+        Directory.CreateDirectory(root2);
+        string path1 = Path.Combine(_root, "Images", "a.jpg");
+        string path2 = Path.Combine(root2, "Plugins", "StorePlugin", "plugin.dll");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(ManagedPathHelper.ResolveOrRelocateManagedPath(path1, _root), Is.EqualTo(path1));
+            Assert.That(ManagedPathHelper.ResolveOrRelocateManagedPath(path2, root2), Is.EqualTo(path2));
+            Assert.That(ManagedPathHelper.ResolveOrRelocateManagedPath(path1, _root), Is.EqualTo(path1));
+        });
+    }
+
+    [Test]
     public void HydrateAccount_BgmAvatar_ResolvesRelativePath()
     {
         BgmAccount account = new() { Avatar = "Images/bgmAvatar.jpg" };

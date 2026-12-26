@@ -16,7 +16,7 @@
 
     <Page.Resources>
         <converter:EnumToStringConverter x:Key="EnumToStringConverter" />
-        <converter:ImagePathConverter x:Key="ImagePathConverter" />
+        <converter:ImagePathConverter x:Key="ImagePathConverter" DecodePixelWidth="460" />
         <converter:DateTimeToStringConverter x:Key="DateTimeToStringConverter" />
         <cmtkConverters:StringVisibilityConverter x:Key="StringVisibilityConverter" />
         <cmtkConverters:CollectionVisibilityConverter x:Key="CollectionVisibilityConverter" />

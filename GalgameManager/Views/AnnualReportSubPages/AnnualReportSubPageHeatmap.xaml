@@ -12,7 +12,7 @@
     mc:Ignorable="d">
 
     <Page.Resources>
-        <converter:ImagePathConverter x:Key="ImagePathConverter" />
+        <converter:ImagePathConverter x:Key="ImagePathConverter" DecodePixelWidth="64" />
         <converter:BoolToVisibilityConverter x:Key="BoolToVisibilityConverter" />
     </Page.Resources>
 

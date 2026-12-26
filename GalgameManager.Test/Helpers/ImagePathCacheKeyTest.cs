@@ -121,4 +121,24 @@ public class ImagePathCacheKeyTest
 
         Assert.That(cache.TryGetCacheKey("C:\\images\\missing.png", 300, 0, cacheLocal: true, out _), Is.False);
     }
+
+    [Test]
+    public void TryGetCacheKey_TimestampChange_ProducesDifferentKey()
+    {
+        long ticks = 100;
+        ImagePathBitmapCache cache = new(4, () => true, _ => ticks);
+
+        bool firstCached = cache.TryGetCacheKey("C:\\images\\a.png", 400, 0, cacheLocal: true,
+            out ImagePathCacheKey firstKey);
+        ticks = 200;
+        bool secondCached = cache.TryGetCacheKey("C:\\images\\a.png", 400, 0, cacheLocal: true,
+            out ImagePathCacheKey secondKey);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(firstCached, Is.True);
+            Assert.That(secondCached, Is.True);
+            Assert.That(secondKey, Is.Not.EqualTo(firstKey));
+        });
+    }
 }

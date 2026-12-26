@@ -61,7 +61,7 @@ public sealed partial class AccountPanel
 
     private static void UpdateAvatar(AccountPanel panel)
     {
-        panel.ImageBrush.ImageSource = new ImagePathConverter().Convert(panel.Avatar, default!, 
+        panel.ImageBrush.ImageSource = new ImagePathConverter { DecodePixelWidth = 160 }.Convert(panel.Avatar, default!,
             panel.DefaultAvatar, default!) as BitmapImage;
     }
 

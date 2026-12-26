@@ -13,7 +13,7 @@
     AutomationProperties.AutomationId="ProducerPage">
 
     <Page.Resources>
-        <converter:ImagePathConverter x:Key="ImagePathConverter" />
+        <converter:ImagePathConverter x:Key="ImagePathConverter" DecodePixelWidth="460" />
         <cmtkConverters:StringVisibilityConverter x:Key="StringVisibilityConverter" />
         <cmtkConverters:CollectionVisibilityConverter x:Key="CollectionVisibilityConverter" />
         <converter:BoolToVisibilityConverter x:Key="BoolToVisibilityConverter" />

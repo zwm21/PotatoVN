@@ -14,7 +14,7 @@
     <Page.Resources>
         <converter:DateTimeToStringConverter x:Key="DateTimeToStringConverter" />
         <converter:DownloadCountToStringConverter x:Key="DownloadCountToStringConverter" />
-        <converter:ImagePathConverter x:Key="ImagePathConverter" />
+        <converter:ImagePathConverter x:Key="ImagePathConverter" DecodePixelWidth="128" />
         <converter:StorePluginStatusToOpacityConverter x:Key="StorePluginStatusToOpacityConverter" />
         <converter:StorePluginStatusToTextConverter x:Key="StorePluginStatusToTextConverter" />
         <converter:BoolToVisibilityConverter x:Key="BoolToVisibilityConverter" />

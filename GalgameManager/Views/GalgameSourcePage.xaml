@@ -19,7 +19,7 @@
 
     <Page.Resources>
         <converter:EnumToStringConverter x:Key="EnumStringConverter" />
-        <converter:ImagePathConverter x:Key="ImagePathConverter" />
+        <converter:ImagePathConverter x:Key="ImagePathConverter" DecodePixelWidth="160" />
         <converter:EnumEqualsConverter x:Key="EnumEqualsConverter"/>
 
         <MenuFlyout Placement="Right" x:Key="GameItemFlyout">

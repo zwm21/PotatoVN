@@ -15,7 +15,7 @@
     <UserControl.Resources>
         <converter:DateTimeToStringConverter x:Key="DateTimeToStringConverter" />
         <converter:BoolToVisibilityConverter x:Key="BoolToVisibilityConverter" />
-        <converter:ImagePathConverter x:Key="ImagePathConverter"/>
+        <converter:ImagePathConverter x:Key="ImagePathConverter" DecodePixelWidth="460"/>
         <converter:DefaultStringToVisibilityConverter x:Key="DefaultStringToVisibilityConverter" />
         <converter:ReleaseDateToVisibilityConverter x:Key="ReleaseDateToVisibilityConverter" />
     </UserControl.Resources>

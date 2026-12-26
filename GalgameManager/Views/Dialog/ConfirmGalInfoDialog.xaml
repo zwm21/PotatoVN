@@ -12,7 +12,7 @@
     MinWidth="600">
 
     <ContentDialog.Resources>
-        <converter:ImagePathConverter x:Key="ImagePathConverter"/>
+        <converter:ImagePathConverter x:Key="ImagePathConverter" DecodePixelWidth="256"/>
     </ContentDialog.Resources>
 
     <Grid>

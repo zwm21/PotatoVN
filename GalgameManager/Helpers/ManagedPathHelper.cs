@@ -32,6 +32,8 @@ public static class ManagedPathHelper
         ($"/AppData/Local/PotatoVN/{PluginsFolderName}/", PluginsFolderName),
     ];
 
+    private static volatile RootCacheEntry? _rootCache;
+
     public static string? NormalizeForPersistence(string? path, string dataRoot)
     {
         TryNormalizeForPersistence(path, dataRoot, out string? normalized);
@@ -65,9 +67,41 @@ public static class ManagedPathHelper
             return root is null ? relative : ResolveManagedRelative(relative!, root, path);
         }
         if (!Path.IsPathRooted(path) || IsNetworkPath(path)) return path;
-        string? fullRoot = TryGetFullRoot(dataRoot);
+        RootCacheEntry? rootEntry = GetRootCacheEntry(dataRoot);
+        if (rootEntry is not null && IsNormalizedManagedPathUnderRoot(path, rootEntry.FullRootWithSeparator))
+            return path;
+        string? fullRoot = rootEntry?.FullRoot;
         if (!TryGetRootedManagedRelativePath(path, fullRoot, out relative)) return path;
         return fullRoot is null ? relative : ResolveManagedRelative(relative!, fullRoot, path);
+    }
+
+    private static bool IsNormalizedManagedPathUnderRoot(string path, string fullRootWithSeparator)
+    {
+        if (!path.StartsWith(fullRootWithSeparator, StringComparison.OrdinalIgnoreCase)) return false;
+        if (path.Length <= fullRootWithSeparator.Length) return false;
+
+        ReadOnlySpan<char> remaining = path.AsSpan(fullRootWithSeparator.Length);
+        if (remaining[^1] == Path.DirectorySeparatorChar) return false;
+
+        var segmentCount = 0;
+        var segmentStart = 0;
+        for (var i = 0; i <= remaining.Length; i++)
+        {
+            if (i < remaining.Length && remaining[i] != Path.DirectorySeparatorChar) continue;
+            ReadOnlySpan<char> segment = remaining[segmentStart..i];
+            if (segment.IsEmpty) return false;
+            if ((segment.Length == 1 && segment[0] == '.') ||
+                (segment.Length == 2 && segment[0] == '.' && segment[1] == '.'))
+                return false;
+            if (segment[^1] is ' ' or '.') return false;
+            if (segment.ContainsAny(InvalidFileNameChars)) return false;
+            if (IsReservedName(segment)) return false;
+            if (segmentCount == 0 && !IsManagedFolderName(segment)) return false;
+            segmentCount++;
+            segmentStart = i + 1;
+        }
+
+        return segmentCount >= 2;
     }
 
     public static BsonDocument ToStorageDocument<T>(T entity, string dataRoot)
@@ -219,16 +253,40 @@ public static class ManagedPathHelper
         return false;
     }
 
-    private static string? TryGetFullRoot(string dataRoot)
+    private static string? TryGetFullRoot(string dataRoot) => GetRootCacheEntry(dataRoot)?.FullRoot;
+
+    private static RootCacheEntry? GetRootCacheEntry(string dataRoot)
     {
+        RootCacheEntry? cached = _rootCache;
+        if (cached is not null && string.Equals(cached.DataRoot, dataRoot, StringComparison.Ordinal))
+            return cached;
         try
         {
-            return Path.GetFullPath(dataRoot);
+            string fullRoot = Path.GetFullPath(dataRoot);
+            RootCacheEntry entry = new(dataRoot, fullRoot);
+            _rootCache = entry;
+            return entry;
         }
         catch (Exception)
         {
             return null;
         }
+    }
+
+    private sealed class RootCacheEntry
+    {
+        public RootCacheEntry(string dataRoot, string fullRoot)
+        {
+            DataRoot = dataRoot;
+            FullRoot = fullRoot;
+            FullRootWithSeparator = Path.EndsInDirectorySeparator(fullRoot)
+                ? fullRoot
+                : fullRoot + Path.DirectorySeparatorChar;
+        }
+
+        public string DataRoot { get; }
+        public string FullRoot { get; }
+        public string FullRootWithSeparator { get; }
     }
 
     private static string ResolveManagedRelative(string relative, string fullRoot, string originalPath)
@@ -308,14 +366,18 @@ public static class ManagedPathHelper
         return true;
     }
 
-    private static bool IsManagedFolderName(string value) =>
-        string.Equals(value, ImagesFolderName, StringComparison.OrdinalIgnoreCase) ||
-        string.Equals(value, PluginsFolderName, StringComparison.OrdinalIgnoreCase);
+    private static bool IsManagedFolderName(string value) => IsManagedFolderName(value.AsSpan());
 
-    private static bool IsReservedName(string segment)
+    private static bool IsManagedFolderName(ReadOnlySpan<char> value) =>
+        value.Equals(ImagesFolderName, StringComparison.OrdinalIgnoreCase) ||
+        value.Equals(PluginsFolderName, StringComparison.OrdinalIgnoreCase);
+
+    private static bool IsReservedName(string segment) => IsReservedName(segment.AsSpan());
+
+    private static bool IsReservedName(ReadOnlySpan<char> segment)
     {
         int dot = segment.IndexOf('.');
-        string stem = dot >= 0 ? segment[..dot] : segment;
+        ReadOnlySpan<char> stem = dot >= 0 ? segment[..dot] : segment;
         return stem.Equals("CON", StringComparison.OrdinalIgnoreCase) ||
                stem.Equals("PRN", StringComparison.OrdinalIgnoreCase) ||
                stem.Equals("AUX", StringComparison.OrdinalIgnoreCase) ||

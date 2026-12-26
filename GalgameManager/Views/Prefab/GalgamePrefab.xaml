@@ -8,7 +8,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
     <UserControl.Resources>
-        <converter:ImagePathConverter x:Key="ImagePathConverter" />
+        <converter:ImagePathConverter x:Key="ImagePathConverter" DecodePixelWidth="400" />
         <converter:PlayTypeToSolidColorBrushConverter x:Key="PlayTypeConverter" />
         <converter:GameToOpacityConverter x:Key="GameToOpacityConverter" />
         <converter:SourcesToStringConverter x:Key="SourcesToStringConverter" />
