@@ -2,7 +2,13 @@
 <ResourceDictionary
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:tb="using:H.NotifyIcon">
+    xmlns:tb="using:H.NotifyIcon"
+    xmlns:converter="using:GalgameManager.Helpers.Converter">
+
+    <converter:ImagePathConverter x:Key="GalgameCardImagePathConverter" DecodePixelWidth="400" />
+    <converter:PlayTypeToSolidColorBrushConverter x:Key="GalgameCardPlayTypeConverter" />
+    <converter:GameToOpacityConverter x:Key="GalgameCardGameToOpacityConverter" />
+    <converter:SourcesToStringConverter x:Key="GalgameCardSourcesToStringConverter" />
 
     <XamlUICommand x:Key="SetWindowNormalCommand" />
 

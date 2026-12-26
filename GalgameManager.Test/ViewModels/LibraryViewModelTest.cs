@@ -129,6 +129,62 @@ public class LibraryViewModelTest : ServiceTestBase
     }
 
     [Test]
+    public void OnNavigatedTo_SubdirectoryReturn_SkipsRebuildAndRestoresCurrentSource()
+    {
+        LibraryViewModel vm = CreateViewModel();
+        vm.OnNavigatedTo(null!, NavigationMode.New);
+        vm.NavigateToCommand.Execute(_childSource);
+        int tick = vm.AnimateTick;
+
+        vm.OnNavigatedFrom();
+        vm.OnNavigatedTo(null!, NavigationMode.Back);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(vm.CurrentSource, Is.SameAs(_childSource));
+            Assert.That(vm.AnimateTick, Is.EqualTo(tick));
+        });
+        vm.OnNavigatedFrom();
+    }
+
+    [Test]
+    public void OnNavigatedTo_SubdirectoryReturn_RebuildsWhenGamesChanged()
+    {
+        LibraryViewModel vm = CreateViewModel();
+        vm.OnNavigatedTo(null!, NavigationMode.New);
+        vm.NavigateToCommand.Execute(_childSource);
+        int tick = vm.AnimateTick;
+
+        vm.OnNavigatedFrom();
+        Galgame newGame = new("新增游戏");
+        _childSource.Galgames.Add(new GalgameAndPath(newGame, CreateDir("Root/Child/NewGame"), _childSource));
+        vm.OnNavigatedTo(null!, NavigationMode.Back);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(vm.CurrentSource, Is.SameAs(_childSource));
+            Assert.That(vm.AnimateTick, Is.EqualTo(tick + 1));
+            Assert.That(vm.Galgames.Cast<Galgame>(), Is.EqualTo(new[] { newGame }));
+        });
+        vm.OnNavigatedFrom();
+    }
+
+    [Test]
+    public void OnNavigatedTo_RootReturn_RebuildsWhenSourcesChanged()
+    {
+        LibraryViewModel vm = CreateViewModel();
+        vm.OnNavigatedTo(null!, NavigationMode.New);
+        int tick = vm.AnimateTick;
+
+        vm.OnNavigatedFrom();
+        _sources.Add(new GalgameFolderSource(CreateDir("Added")));
+        vm.OnNavigatedTo(null!, NavigationMode.New);
+
+        Assert.That(vm.AnimateTick, Is.EqualTo(tick + 1));
+        vm.OnNavigatedFrom();
+    }
+
+    [Test]
     public void Search_CompiledQuery_MatchesLiveApplySearchKey_AndExternalRefreshFallsBackLive()
     {
         LibraryViewModel vm = CreateViewModel();

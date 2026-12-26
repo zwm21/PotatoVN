@@ -48,6 +48,8 @@ public class GameSaveHotPathBenchmark : ServiceTestBase
         RunSyncScenario("SaveGalgameAsync.ToStorageDocument", warmups, iterations,
             () => ManagedPathHelper.ToStorageDocument(game, AppStoragePaths.LocalDataPath));
         RunSyncScenario("SaveGalgameAsync.DeepClone", warmups, iterations, () => game.DeepClone());
+        RunSyncScenario("SaveGalgameAsync.CreateMetaSnapshot", warmups, iterations,
+            () => LocalFolderSourceService.CreateMetaSnapshot(game));
     }
 
     private static void RunSyncScenario(string name, int warmups, int iterations, Func<object> action)

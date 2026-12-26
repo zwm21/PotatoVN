@@ -33,6 +33,8 @@ public partial class LibraryViewModel(
     [ObservableProperty, NotifyPropertyChangedFor(nameof(IsBackEnabled))]
     private GalgameSourceBase? _currentSource;
     private GalgameSourceBase? _lastBackSource;
+    private GalgameSourceBase? _lastDisplayedSource;
+    private bool _hasDisplayed;
     private static GalgameSourceBase? _beforeNavigateFromSource; //用于从该页跳转到Galgame详情界面后返回时直接回到某个库的界面
     internal static void ResetRememberedSourceForTest() => _beforeNavigateFromSource = null;
     private static readonly List<GetGalgameInfoFromRssTask> RssTasks = [];
@@ -167,7 +169,10 @@ public partial class LibraryViewModel(
         if (!IsCurrentViewUnchanged(target, sortChanged))
             NavigateTo(target); //显示根库 / 指定库
         else
-            LogExists = CurrentSource is not null && scanResultService.GetScanResult(CurrentSource.Id) is not null;
+        {
+            CurrentSource = target;
+            LogExists = target is not null && scanResultService.GetScanResult(target.Id) is not null;
+        }
         _beforeNavigateFromSource = null;
         galSourceService.OnSourceChanged += HandleSourceCollectionChanged;
         foreach (GetGalgameInfoFromRssTask task in RssTasks.Where(t => t.IsRunning))
@@ -176,7 +181,7 @@ public partial class LibraryViewModel(
 
     private bool IsCurrentViewUnchanged(GalgameSourceBase? target, bool sortChanged)
     {
-        if (sortChanged || !ReferenceEquals(CurrentSource, target)) return false;
+        if (!_hasDisplayed || sortChanged || !ReferenceEquals(_lastDisplayedSource, target)) return false;
 
         List<IDisplayableGameObject> expected = [];
         if (target is null)
@@ -221,6 +226,8 @@ public partial class LibraryViewModel(
 
     private void HandleSourceCollectionChanged()
     {
+        _lastDisplayedSource = null;
+        _hasDisplayed = false;
         CurrentSource = _lastBackSource = null;
         NavigateTo(null);
     }
@@ -294,6 +301,8 @@ public partial class LibraryViewModel(
             }
         }
         LogExists = CurrentSource is not null && scanResultService.GetScanResult(CurrentSource.Id) is not null;
+        _lastDisplayedSource = clickedItem as GalgameSourceBase;
+        _hasDisplayed = true;
     }
 
     public bool TryGoBack()

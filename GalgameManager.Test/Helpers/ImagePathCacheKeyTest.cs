@@ -125,12 +125,14 @@ public class ImagePathCacheKeyTest
     [Test]
     public void TryGetCacheKey_TimestampChange_ProducesDifferentKey()
     {
+        long now = 0;
         long ticks = 100;
-        ImagePathBitmapCache cache = new(4, () => true, _ => ticks);
+        ImagePathBitmapCache cache = new(4, () => true, _ => ticks, () => now);
 
         bool firstCached = cache.TryGetCacheKey("C:\\images\\a.png", 400, 0, cacheLocal: true,
             out ImagePathCacheKey firstKey);
         ticks = 200;
+        now = 2000;
         bool secondCached = cache.TryGetCacheKey("C:\\images\\a.png", 400, 0, cacheLocal: true,
             out ImagePathCacheKey secondKey);
 
@@ -139,6 +141,97 @@ public class ImagePathCacheKeyTest
             Assert.That(firstCached, Is.True);
             Assert.That(secondCached, Is.True);
             Assert.That(secondKey, Is.Not.EqualTo(firstKey));
+        });
+    }
+
+    [Test]
+    public void TryGetCacheKey_WithinTimestampTtl_ReadsStatOnce()
+    {
+        long now = 0;
+        var statCount = 0;
+        ImagePathBitmapCache cache = new(4, () => true, _ =>
+        {
+            statCount++;
+            return 123;
+        }, () => now);
+
+        for (var i = 0; i < 5; i++)
+            Assert.That(cache.TryGetCacheKey("C:\\images\\a.png", 400, 0, cacheLocal: true, out _), Is.True);
+
+        Assert.That(statCount, Is.EqualTo(1));
+    }
+
+    [Test]
+    public void TryGetCacheKey_AfterTimestampTtlExpires_ReadsStatAgain()
+    {
+        long now = 0;
+        long ticks = 100;
+        var statCount = 0;
+        ImagePathBitmapCache cache = new(4, () => true, _ =>
+        {
+            statCount++;
+            return ticks;
+        }, () => now);
+
+        cache.TryGetCacheKey("C:\\images\\a.png", 400, 0, cacheLocal: true, out ImagePathCacheKey firstKey);
+        now = 1999;
+        cache.TryGetCacheKey("C:\\images\\a.png", 400, 0, cacheLocal: true, out _);
+        Assert.That(statCount, Is.EqualTo(1));
+
+        now = 2000;
+        ticks = 200;
+        cache.TryGetCacheKey("C:\\images\\a.png", 400, 0, cacheLocal: true, out ImagePathCacheKey thirdKey);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(statCount, Is.EqualTo(2));
+            Assert.That(thirdKey.LastWriteTicks, Is.EqualTo(200));
+            Assert.That(thirdKey, Is.Not.EqualTo(firstKey));
+        });
+    }
+
+    [Test]
+    public void InvalidatePath_ForcesImmediateStatRefresh()
+    {
+        long now = 0;
+        long ticks = 100;
+        var statCount = 0;
+        ImagePathBitmapCache cache = new(4, () => true, _ =>
+        {
+            statCount++;
+            return ticks;
+        }, () => now);
+
+        cache.TryGetCacheKey("file:///C:/images/a.png", 400, 0, cacheLocal: true, out ImagePathCacheKey firstKey);
+        ticks = 200;
+        cache.InvalidatePath("C:\\images\\a.png");
+        cache.TryGetCacheKey("file:///C:/images/a.png", 400, 0, cacheLocal: true, out ImagePathCacheKey secondKey);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(statCount, Is.EqualTo(2));
+            Assert.That(secondKey, Is.Not.EqualTo(firstKey));
+        });
+    }
+
+    [Test]
+    public void TryGetCacheKey_NonCachedOrOffUi_DoesNotTouchTimestampCache()
+    {
+        long now = 0;
+        var statCount = 0;
+        Func<string, long?> getTicks = _ =>
+        {
+            statCount++;
+            return 123;
+        };
+        ImagePathBitmapCache uiCache = new(4, () => true, getTicks, () => now);
+        ImagePathBitmapCache offUiCache = new(4, () => false, getTicks, () => now);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(uiCache.TryGetCacheKey("C:\\images\\a.png", 400, 0, cacheLocal: false, out _), Is.False);
+            Assert.That(offUiCache.TryGetCacheKey("C:\\images\\a.png", 400, 0, cacheLocal: true, out _), Is.False);
+            Assert.That(statCount, Is.Zero);
         });
     }
 }

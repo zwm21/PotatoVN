@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using System.Web;
 using GalgameManager.Contracts.Services;
 using GalgameManager.Core.Contracts.Services;
@@ -98,8 +99,8 @@ public class LocalFolderSourceService : IGalgameSourceService
     public static Task FolderBaseSaveMeta(Galgame targetGame, string pvnPath,
         LocalInstallationConfig? installationConfig = null, IFileService? fileService = null)
     {
-        // 在调用线程完成 JSON 快照，后台只操作克隆对象，避免遍历活着的 ObservableCollection
-        Galgame meta = targetGame.DeepClone();
+        // 在调用线程完成字段级快照，后台只操作独立副本，避免遍历活着的 ObservableCollection
+        Galgame meta = CreateMetaSnapshot(targetGame);
         LocalInstallationConfig? configSnapshot = installationConfig?.Clone();
         string key;
         try
@@ -113,6 +114,111 @@ public class LocalFolderSourceService : IGalgameSourceService
         return SerialTaskQueue.Enqueue(key, () => FolderBaseSaveMetaWrite(meta, pvnPath, configSnapshot,
             fileService ?? App.GetService<IFileService>()));
     }
+
+    internal static Galgame CreateMetaSnapshot(Galgame source)
+    {
+        Galgame snapshot = new()
+        {
+            Uuid = source.Uuid,
+            ImagePath = CloneLockable(source.ImagePath),
+            HeaderImagePath = CloneLockable(source.HeaderImagePath),
+            HeaderImageUrl = source.HeaderImageUrl,
+            PlayedTime = new Dictionary<string, int>(source.PlayedTime),
+            Name = CloneLockable(source.Name),
+            CnName = source.CnName,
+            OriginalName = CloneLockable(source.OriginalName),
+            ChineseName = CloneLockable(source.ChineseName),
+            Description = CloneLockable(source.Description),
+            Developer = CloneLockable(source.Developer),
+            Engine = CloneLockable(source.Engine),
+            LastPlayTime = source.LastPlayTime,
+            ExpectedPlayTime = CloneLockable(source.ExpectedPlayTime),
+            Rating = CloneLockable(source.Rating),
+            ReleaseDate = CloneLockable(source.ReleaseDate),
+            LastFetchInfoTime = source.LastFetchInfoTime,
+            AddTime = source.AddTime,
+            Characters = new ObservableCollection<GalgameCharacter>(source.Characters.Select(CloneCharacter)),
+            PlayCount = source.PlayCount,
+            Tags = CloneTags(source.Tags),
+            TotalPlayTime = source.TotalPlayTime,
+            EnableMagpie = source.EnableMagpie,
+            MuteInBackground = source.MuteInBackground,
+            KeyReMap = source.KeyReMap,
+            KeyMappings = source.KeyMappings.Select(CloneKeyMapping).ToList(),
+            RssType = source.RssType,
+            PlayType = source.PlayType,
+            Ids = (string?[])source.Ids.Clone(),
+            IdForPlugins = new Dictionary<int, string?>(source.IdForPlugins),
+            PreferredInstallationId = source.PreferredInstallationId,
+            Comment = source.Comment,
+            MyRate = source.MyRate,
+            PrivateComment = source.PrivateComment,
+            PvnUpdate = source.PvnUpdate,
+            PvnUploadProperties = source.PvnUploadProperties,
+            AutoFetchStatus = source.AutoFetchStatus is null
+                ? null!
+                : new Galgame.GalgameAutoFetchStatus
+                {
+                    HeaderImage = source.AutoFetchStatus.HeaderImage,
+                    Staff = source.AutoFetchStatus.Staff,
+                },
+        };
+
+#pragma warning disable CS0618
+        snapshot.Path = source.Path;
+        snapshot.DetectedSavePosition = source.DetectedSavePosition;
+        snapshot.ExePath = source.ExePath;
+        snapshot.ExeArguments = source.ExeArguments;
+        snapshot.ProcessName = source.ProcessName;
+        snapshot.TextPath = source.TextPath;
+        snapshot.RunAsAdmin = source.RunAsAdmin;
+        snapshot.RunInLocaleEmulator = source.RunInLocaleEmulator;
+        snapshot.DetectedSavePath = source.DetectedSavePath;
+        snapshot.SavePath = source.SavePath;
+        snapshot.HighDpi = source.HighDpi;
+#pragma warning restore CS0618
+        return snapshot;
+    }
+
+    private static LockableProperty<T> CloneLockable<T>(LockableProperty<T> source) =>
+        new(source.Value!) { IsLock = source.IsLock };
+
+    private static LockableProperty<ObservableCollection<string>> CloneTags(
+        LockableProperty<ObservableCollection<string>> source)
+    {
+        ObservableCollection<string>? values = source.Value is null
+            ? null
+            : new ObservableCollection<string>(source.Value);
+        return new LockableProperty<ObservableCollection<string>>(values!) { IsLock = source.IsLock };
+    }
+
+    private static GalgameCharacter CloneCharacter(GalgameCharacter source) => new()
+    {
+        Ids = (string?[])source.Ids.Clone(),
+        Name = source.Name,
+        Relation = source.Relation,
+        PreviewImagePath = source.PreviewImagePath,
+        ImagePath = source.ImagePath,
+        Summary = source.Summary,
+        Gender = source.Gender,
+        BirthYear = source.BirthYear,
+        BirthMon = source.BirthMon,
+        BirthDay = source.BirthDay,
+        BirthDate = source.BirthDate,
+        BloodType = source.BloodType,
+        Height = source.Height,
+        Weight = source.Weight,
+        BWH = source.BWH,
+    };
+
+    private static KeyMapping CloneKeyMapping(KeyMapping source) => new()
+    {
+        From = new List<int>(source.From),
+        To = new List<int>(source.To),
+        Remark = source.Remark,
+        IsEnabled = source.IsEnabled,
+        IsGlobal = source.IsGlobal,
+    };
 
     private static void FolderBaseSaveMetaWrite(Galgame meta, string pvnPath,
         LocalInstallationConfig? installationConfig, IFileService fileService)
