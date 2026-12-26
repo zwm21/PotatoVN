@@ -380,7 +380,7 @@
             </NavigationView.HeaderTemplate>
 
             <Grid Margin="{StaticResource NavigationViewPageContentMargin}">
-                <Frame x:Name="NavigationFrame" Grid.Row="0" />
+                <Frame x:Name="NavigationFrame" Grid.Row="0" CacheSize="16" />
 
                 <Grid
                     Grid.Row="0"

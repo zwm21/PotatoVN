@@ -27,6 +27,9 @@ public partial class CategoryViewModel : ObservableObject, INavigationBackHandle
     private bool _suppressSettingSave;
     private bool _isSuppressingHistory;
     private SearchTextCache.CompiledQuery? _compiledSearchQuery;
+    private CategoryGroup? _lastSyncedGroup;
+    private CategorySortKey _lastSyncedSortKey;
+    private bool _lastSyncedDescending;
     // ReSharper disable once CollectionNeverQueried.Global
     // 必须用new ObservableCollection<Category>()初始化
     public readonly AdvancedCollectionView Source;
@@ -61,7 +64,13 @@ public partial class CategoryViewModel : ObservableObject, INavigationBackHandle
     {
         List<Category> sorted = CategoryDerivationHelper.SortCategories(
             group.Categories, group.Type, SortKey, IsDescending);
-        _sourceItems.SyncCollection(sorted, sort: true);
+        if (!IsSourceInSync(group, sorted))
+        {
+            _sourceItems.SyncCollection(sorted, sort: true);
+            _lastSyncedGroup = group;
+            _lastSyncedSortKey = SortKey;
+            _lastSyncedDescending = IsDescending;
+        }
         RefreshSourceFilter();
 
         bool isVirtual = CategoryDerivationHelper.IsVirtualGroupType(group.Type);
@@ -74,6 +83,16 @@ public partial class CategoryViewModel : ObservableObject, INavigationBackHandle
         IsDeveloperGroup = group.Type == CategoryGroupType.Developer;
         
         _ = _localSettingsService.SaveSettingAsync(KeyValues.CategoryGroup, group.Name);
+    }
+
+    private bool IsSourceInSync(CategoryGroup group, List<Category> sorted)
+    {
+        if (!ReferenceEquals(_lastSyncedGroup, group) || _lastSyncedSortKey != SortKey ||
+            _lastSyncedDescending != IsDescending || _sourceItems.Count != sorted.Count)
+            return false;
+        for (var i = 0; i < sorted.Count; i++)
+            if (!ReferenceEquals(_sourceItems[i], sorted[i])) return false;
+        return true;
     }
     
     [ObservableProperty] private bool _canDeleteCategoryGroup; //能否删除当前分类组（仅custom分类组能删除）

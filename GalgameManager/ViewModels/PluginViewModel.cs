@@ -20,7 +20,9 @@ public partial class PluginViewModel(IPluginService pluginService, IInfoService 
 {
     [ObservableProperty] private bool _isDevMode;
     public ObservableCollection<PluginSettingViewModel> Plugins = [];
-    private ObservableCollection<PluginX> _plugins = null!;
+    private ObservableCollection<PluginX>? _plugins;
+    private bool _pluginsSubscribed;
+    private int _navigationVersion;
 
     public static event Action<Guid>? DevPluginHotReloaded;
 
@@ -31,11 +33,16 @@ public partial class PluginViewModel(IPluginService pluginService, IInfoService 
 
     public async void OnNavigatedTo(object parameter)
     {
+        int version = ++_navigationVersion;
         try
         {
-            _plugins = await pluginService.GetAllPluginsAsync();
+            ObservableCollection<PluginX> plugins = await pluginService.GetAllPluginsAsync();
+            if (version != _navigationVersion) return;
+            UnsubscribePlugins();
+            _plugins = plugins;
             PluginsOnCollectionChanged(null!, null!);
             _plugins.CollectionChanged += PluginsOnCollectionChanged;
+            _pluginsSubscribed = true;
             IsDevMode = await settingsService.ReadSettingAsync<bool>(KeyValues.DevelopmentMode);
         }
         catch (Exception)
@@ -46,6 +53,14 @@ public partial class PluginViewModel(IPluginService pluginService, IInfoService 
 
     public void OnNavigatedFrom()
     {
+        _navigationVersion++;
+        UnsubscribePlugins();
+    }
+
+    private void UnsubscribePlugins()
+    {
+        if (!_pluginsSubscribed || _plugins is null) return;
+        _pluginsSubscribed = false;
         _plugins.CollectionChanged -= PluginsOnCollectionChanged;
     }
 

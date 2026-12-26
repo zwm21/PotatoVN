@@ -8,6 +8,7 @@
     xmlns:core="using:Microsoft.Xaml.Interactions.Core"
     xmlns:interactivity="using:Microsoft.Xaml.Interactivity"
     xmlns:converter="using:GalgameManager.Helpers.Converter"
+    NavigationCacheMode="Enabled"
     mc:Ignorable="d">
     
     <Page.Resources>
@@ -28,7 +29,7 @@
             </core:EventTriggerBehavior>
         </interactivity:Interaction.Behaviors>
         
-        <TextBlock Grid.Row="0" Text="{x:Bind ViewModel.Game.Name.Value}" Style="{ThemeResource TitleTextBlockStyle}"/>
+        <TextBlock Grid.Row="0" Text="{x:Bind ViewModel.Game.Name.Value, Mode=OneWay}" Style="{ThemeResource TitleTextBlockStyle}"/>
 
         <CommandBar  Grid.Row="1" Background="Transparent" DefaultLabelPosition="Right"  Margin="0 -40 0 0">
             <AppBarButton x:Uid="Back" Command="{x:Bind ViewModel.BackCommand}"

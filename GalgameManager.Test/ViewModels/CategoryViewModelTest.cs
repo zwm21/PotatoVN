@@ -259,6 +259,26 @@ public class CategoryViewModelTest
     }
 
     [Test]
+    public async Task OnNavigatedTo_UnchangedGroup_DoesNotRebuildSourceItems()
+    {
+        CategoryGroup group = new("状态", CategoryGroupType.Status);
+        Category category = new("在玩") { Id = Guid.NewGuid() };
+        category.GalgamesX.Add(new Galgame("Game"));
+        group.Categories.Add(category);
+        _categoryService.SetupGet(x => x.StatusGroup).Returns(group);
+        _categoryService.Setup(x => x.GetCategoryGroupsAsync()).ReturnsAsync([group]);
+
+        await _viewModel.OnNavigatedToAsync(null!, NavigationMode.New);
+        var sourceItems = (System.Collections.ObjectModel.ObservableCollection<Category>)_viewModel.Source.Source;
+        var collectionChangedCount = 0;
+        sourceItems.CollectionChanged += (_, _) => collectionChangedCount++;
+
+        await _viewModel.OnNavigatedToAsync(null!, NavigationMode.Back);
+
+        Assert.That(collectionChangedCount, Is.Zero);
+    }
+
+    [Test]
     public async Task TryGoBack_SkipsDeletedCategoryGroup()
     {
         CategoryGroup statusGroup = new("状态", CategoryGroupType.Status);

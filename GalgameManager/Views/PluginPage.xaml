@@ -6,6 +6,7 @@
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:control="using:GalgameManager.Views.Control"
     xmlns:viewModels="using:GalgameManager.ViewModels"
+    NavigationCacheMode="Enabled"
     mc:Ignorable="d">
 
     <Grid x:Name="ContentArea">

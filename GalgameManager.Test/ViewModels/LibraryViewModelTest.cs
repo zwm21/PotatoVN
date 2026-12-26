@@ -106,6 +106,75 @@ public class LibraryViewModelTest : ServiceTestBase
         vm.OnNavigatedFrom();
     }
 
+    [Test]
+    public void OnNavigatedTo_ReusesSourceInstanceAndSkipsRebuildWhenUnchanged()
+    {
+        LibraryViewModel vm = CreateViewModel();
+        vm.OnNavigatedTo(null!, NavigationMode.New);
+        var firstSource = vm.Source;
+        int firstTick = vm.AnimateTick;
+        vm.SearchKey = "NoSuchSource";
+        vm.SearchCommand.Execute("NoSuchSource");
+        Assert.That(vm.Source.Count, Is.Zero);
+
+        vm.OnNavigatedFrom();
+        vm.OnNavigatedTo(null!, NavigationMode.New);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(vm.Source, Is.SameAs(firstSource));
+            Assert.That(vm.AnimateTick, Is.EqualTo(firstTick));
+        });
+        vm.OnNavigatedFrom();
+    }
+
+    [Test]
+    public void Search_CompiledQuery_MatchesLiveApplySearchKey_AndExternalRefreshFallsBackLive()
+    {
+        LibraryViewModel vm = CreateViewModel();
+        vm.OnNavigatedTo(null!, NavigationMode.New);
+
+        Galgame chinese = new("中文游戏");
+        Galgame tagged = new("タグGame");
+        Galgame english = new("missing name");
+        Galgame[] games = [chinese, tagged, english];
+        vm.Source.Clear();
+        foreach (Galgame game in games)
+            vm.Source.Add(game);
+
+        foreach (string key in new[] { string.Empty, "中文", "Tag", "missing", "zhongwen", "NoSuchGame" })
+        {
+            vm.SearchKey = key;
+            vm.SearchCommand.Execute(key);
+            string[] expected = games
+                .Where(game => game.ApplySearchKey(key))
+                .Select(game => game.Name.Value!)
+                .OrderBy(name => name, StringComparer.Ordinal)
+                .ToArray();
+            string[] actual = vm.Source.Cast<Galgame>()
+                .Select(game => game.Name.Value!)
+                .OrderBy(name => name, StringComparer.Ordinal)
+                .ToArray();
+            Assert.That(actual, Is.EqualTo(expected), $"compiled library search mismatch for key '{key}'");
+        }
+
+        // 外部直接 Source.RefreshFilter() 时未持有 CompiledQuery，应回退到实时 ApplySearchKey
+        vm.SearchKey = "Tag";
+        vm.Source.RefreshFilter();
+        string[] liveExpected = games
+            .Where(game => game.ApplySearchKey("Tag"))
+            .Select(game => game.Name.Value!)
+            .OrderBy(name => name, StringComparer.Ordinal)
+            .ToArray();
+        string[] liveActual = vm.Source.Cast<Galgame>()
+            .Select(game => game.Name.Value!)
+            .OrderBy(name => name, StringComparer.Ordinal)
+            .ToArray();
+        Assert.That(liveActual, Is.EqualTo(liveExpected));
+
+        vm.OnNavigatedFrom();
+    }
+
     [TearDown]
     public void TearDown()
     {

@@ -92,6 +92,9 @@ public abstract class ServiceTestBase
 public class FakeLocalSettingsService : ILocalSettingsService
 {
     private readonly Dictionary<string, string> _settings = new();
+    private readonly object _trackingLock = new();
+    private readonly List<string> _savedKeys = [];
+    private readonly List<string> _readKeys = [];
 
     public FakeLocalSettingsService(LiteDatabase database, string rootDir)
     {
@@ -103,6 +106,33 @@ public class FakeLocalSettingsService : ILocalSettingsService
     public event ILocalSettingsService.Delegate? OnSettingChanged;
 
     public void RaiseSettingChanged(string key, object? value) => OnSettingChanged?.Invoke(key, value);
+
+    public int OnSettingChangedSubscriberCount => OnSettingChanged?.GetInvocationList().Length ?? 0;
+
+    public IReadOnlyList<string> SavedKeys
+    {
+        get
+        {
+            lock (_trackingLock) return _savedKeys.ToArray();
+        }
+    }
+
+    public IReadOnlyList<string> ReadKeys
+    {
+        get
+        {
+            lock (_trackingLock) return _readKeys.ToArray();
+        }
+    }
+
+    public void ClearTracking()
+    {
+        lock (_trackingLock)
+        {
+            _savedKeys.Clear();
+            _readKeys.Clear();
+        }
+    }
 
     public DirectoryInfo LocalFolder { get; }
 
@@ -123,6 +153,7 @@ public class FakeLocalSettingsService : ILocalSettingsService
     public Task<T?> ReadSettingAsync<T>(string key, bool isLarge = false, List<JsonConverter>? converters = null,
         bool typeNameHandling = false)
     {
+        lock (_trackingLock) _readKeys.Add(key);
         if (!_settings.TryGetValue(key, out var json)) return Task.FromResult<T?>(default);
         return Task.FromResult(JsonConvert.DeserializeObject<T>(json, CreateSerializerSettings(converters,
             typeNameHandling)));
@@ -134,12 +165,14 @@ public class FakeLocalSettingsService : ILocalSettingsService
     public Task SaveSettingAsync<T>(string key, T value, bool isLarge = false, bool triggerEventWhenNull = false,
         List<JsonConverter>? converters = null, bool typeNameHandling = false)
     {
+        lock (_trackingLock) _savedKeys.Add(key);
         _settings[key] = JsonConvert.SerializeObject(value, CreateSerializerSettings(converters, typeNameHandling));
         return Task.CompletedTask;
     }
 
     public Task RemoveSettingAsync(string key, bool isLarge = false)
     {
+        lock (_trackingLock) _savedKeys.Add(key);
         _settings.Remove(key);
         return Task.CompletedTask;
     }

@@ -1,4 +1,5 @@
-﻿using System.Collections.ObjectModel;
+﻿using System.Collections;
+using System.Collections.ObjectModel;
 using Windows.Storage;
 using Windows.System;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -36,9 +37,42 @@ public partial class LibraryViewModel(
     internal static void ResetRememberedSourceForTest() => _beforeNavigateFromSource = null;
     private static readonly List<GetGalgameInfoFromRssTask> RssTasks = [];
     [ObservableProperty] private int _animateTick; // 用于触发目录动画
-    [ObservableProperty]
-    private AdvancedCollectionView _source = null!;
+    private AdvancedCollectionView? _source;
+    private SearchTextCache.CompiledQuery? _compiledSearchQuery;
+    public AdvancedCollectionView Source => _source ??= new AdvancedCollectionView(
+        new ObservableCollection<IDisplayableGameObject>(), true) { Filter = FilterItem };
     public AdvancedCollectionView Galgames = new(new ObservableCollection<Galgame>());
+
+    private bool FilterItem(object item)
+    {
+        if (item is GalgameSourceBase source)
+            return SearchKey.IsNullOrEmpty() || source.ApplySearchKey(SearchKey);
+        if (item is Galgame game)
+        {
+            if (SearchKey.IsNullOrEmpty()) return true;
+            return _compiledSearchQuery is { } query
+                ? game.ApplySearchKey(query)
+                : game.ApplySearchKey(SearchKey);
+        }
+        return false;
+    }
+
+    private void RefreshSourceFilter()
+    {
+        SearchTextCache.CompiledQuery? query = SearchKey.IsNullOrEmpty()
+            ? null
+            : SearchTextCache.Instance.CompileQuery(SearchKey);
+        _compiledSearchQuery = query;
+        try
+        {
+            Source.RefreshFilter();
+        }
+        finally
+        {
+            _compiledSearchQuery = null;
+            query?.Dispose();
+        }
+    }
 
     #region UI
 
@@ -87,7 +121,7 @@ public partial class LibraryViewModel(
     private void Search(string searchKey)
     {
         SearchTitle = searchKey == string.Empty ? UiSearch : UiSearch + " ●";
-        Source.RefreshFilter();
+        RefreshSourceFilter();
     }
 
     #endregion
@@ -106,6 +140,11 @@ public partial class LibraryViewModel(
 
     public void OnNavigatedTo(object parameter, NavigationMode navigationMode)
     {
+        SortKeys previousSortKey = CurrentSortKey;
+        var previousGameSortDescending = GameSortDescending;
+        GalgameSourceSortKeys previousFolderSortKey = CurrentFolderSortKey;
+        var previousFolderSortDescending = FolderSortDescending;
+
         // 加载排序设置
         CurrentSortKey = (SortKeys)settingsService.ReadSettingAsync<int>(KeyValues.LibrarySortKey).Result;
         GameSortDescending = settingsService.ReadSettingAsync<bool>(KeyValues.LibraryGameSortDescending).Result;
@@ -113,17 +152,10 @@ public partial class LibraryViewModel(
         CurrentFolderSortKey = (GalgameSourceSortKeys)settingsService.ReadSettingAsync<int>(KeyValues.LibraryFolderSortKey).Result;
         FolderSortDescending = settingsService.ReadSettingAsync<bool>(KeyValues.LibraryFolderSortDescending).Result;
 
-        Source = new AdvancedCollectionView(new ObservableCollection<IDisplayableGameObject>(), true)
-        {
-            Filter = s =>
-            {
-                if (s is GalgameSourceBase source)
-                    return SearchKey.IsNullOrEmpty() || source.ApplySearchKey(SearchKey);
-                if (s is Galgame game)
-                    return SearchKey.IsNullOrEmpty() || game.ApplySearchKey(SearchKey);
-                return false;
-            }
-        };
+        bool sortChanged = previousSortKey != CurrentSortKey || previousGameSortDescending != GameSortDescending ||
+                           previousFolderSortKey != CurrentFolderSortKey ||
+                           previousFolderSortDescending != FolderSortDescending;
+
         IsStatisticsVisible = settingsService.ReadSettingAsync<bool>(KeyValues.LibraryStatistics).Result;
         IsNavBarVisible = settingsService.ReadSettingAsync<bool>(KeyValues.LibraryNavBar).Result;
         DisplayPlayTypePolygon = settingsService.ReadSettingAsync<bool>(KeyValues.DisplayPlayTypePolygon).Result;
@@ -131,11 +163,49 @@ public partial class LibraryViewModel(
         bool hasExplicitTarget = navigationMode != NavigationMode.Back && parameter is GalgameSourceBase;
         if (!hasExplicitTarget && _beforeNavigateFromSource is not null)
             parameter = _beforeNavigateFromSource;
-        NavigateTo(parameter as GalgameSourceBase); //显示根库 / 指定库
+        GalgameSourceBase? target = parameter as GalgameSourceBase;
+        if (!IsCurrentViewUnchanged(target, sortChanged))
+            NavigateTo(target); //显示根库 / 指定库
+        else
+            LogExists = CurrentSource is not null && scanResultService.GetScanResult(CurrentSource.Id) is not null;
         _beforeNavigateFromSource = null;
         galSourceService.OnSourceChanged += HandleSourceCollectionChanged;
         foreach (GetGalgameInfoFromRssTask task in RssTasks.Where(t => t.IsRunning))
             task.OnProgress += HandleGetGalInfoProgressChanged;
+    }
+
+    private bool IsCurrentViewUnchanged(GalgameSourceBase? target, bool sortChanged)
+    {
+        if (sortChanged || !ReferenceEquals(CurrentSource, target)) return false;
+
+        List<IDisplayableGameObject> expected = [];
+        if (target is null)
+        {
+            foreach (GalgameSourceBase src in galSourceService.GetGalgameSources())
+                if (src.ParentSource is null) expected.Add(src);
+        }
+        else if (target.SubSources.Count > 0)
+        {
+            foreach (GalgameSourceBase src in galSourceService.GetGalgameSources())
+                if (ReferenceEquals(src.ParentSource, target)) expected.Add(src);
+        }
+
+        if (Source.Source is not IList currentSourceItems) return false;
+        if (currentSourceItems.Count != expected.Count) return false;
+        HashSet<object> currentItems = new(ReferenceEqualityComparer.Instance);
+        foreach (object item in currentSourceItems) currentItems.Add(item);
+        foreach (IDisplayableGameObject item in expected)
+            if (!currentItems.Remove(item)) return false;
+
+        var expectedGameCount = target?.Galgames.Count ?? 0;
+        if (Galgames.Source is not IList currentGames) return false;
+        if (currentGames.Count != expectedGameCount) return false;
+        if (target is null) return true;
+        HashSet<object> currentGameSet = new(ReferenceEqualityComparer.Instance);
+        foreach (object game in currentGames) currentGameSet.Add(game);
+        foreach (GalgameAndPath game in target.Galgames)
+            if (!currentGameSet.Remove(game.Galgame)) return false;
+        return true;
     }
 
     public void OnNavigatedFrom()

@@ -42,6 +42,10 @@ public partial class HomeViewModel : ObservableObject, INavigationAware
     private readonly ICategoryService _categoryService;
     private bool _addGameToTop; // 手动排序下，首页单个添加的新游戏是否默认置顶
     private readonly SemaphoreSlim _addGameToTopLock = new(1, 1);
+    private int _navigationVersion;
+    private bool _eventsSubscribed;
+    private bool _sortInitialized;
+    private CancellationTokenSource? _navigateFromDelayCts;
     private Func<Galgame, bool>? _compiledFilterPredicate;
     private SearchTextCache.CompiledQuery? _compiledSearchQuery;
     private SearchTextCache.CompiledQuery? _compiledTagFilterQuery;
@@ -119,11 +123,14 @@ public partial class HomeViewModel : ObservableObject, INavigationAware
 
     public async void OnNavigatedTo(object parameter)
     {
+        int version = ++_navigationVersion;
+        CancelPendingNavigateFrom();
         try
         {
             IsBatchMode = false;
             SearchTitle = SearchKey == string.Empty ? _uiSearch : _uiSearch + " ●";
-            Source.Source = _galgameService.Galgames;
+            if (!ReferenceEquals(Source.Source, _galgameService.Galgames))
+                Source.Source = _galgameService.Galgames;
 
             //Read Settings
             Stretch = await _localSettingsService.ReadSettingAsync<bool>(KeyValues.FixHorizontalPicture)
@@ -140,33 +147,72 @@ public partial class HomeViewModel : ObservableObject, INavigationAware
             HomeFilterShowCategoryPanel = await _localSettingsService.ReadSettingAsync<bool>(KeyValues.HomeFilterShowCategoryPanel);
             GameToOpacityConverter.SpecialDisplayVirtualGame = SpecialDisplayVirtualGame;
             _addGameToTop = await _localSettingsService.ReadSettingAsync<bool>(KeyValues.AddGameToTop);
+            if (version != _navigationVersion) return;
 
-            PrimaryKey = (SortKeys)_localSettingsService.ReadSettingAsync<int>(KeyValues.PrimarySortKey).Result;
-            IsPrimaryDescending = _localSettingsService.ReadSettingAsync<bool>(KeyValues.PrimarySortDescending).Result;
-
-            SecondaryKey = (SortKeys)_localSettingsService.ReadSettingAsync<int>(KeyValues.SecondarySortKey).Result;
-            IsSecondaryDescending = _localSettingsService.ReadSettingAsync<bool>(KeyValues.SecondarySortDescending).Result;
+            SortKeys primaryKey = (SortKeys)_localSettingsService.ReadSettingAsync<int>(KeyValues.PrimarySortKey).Result;
+            var primaryDescending = _localSettingsService.ReadSettingAsync<bool>(KeyValues.PrimarySortDescending).Result;
+            SortKeys secondaryKey = (SortKeys)_localSettingsService.ReadSettingAsync<int>(KeyValues.SecondarySortKey).Result;
+            var secondaryDescending = _localSettingsService.ReadSettingAsync<bool>(KeyValues.SecondarySortDescending).Result;
+            bool sortChanged = !_sortInitialized || primaryKey != PrimaryKey ||
+                               primaryDescending != IsPrimaryDescending ||
+                               secondaryKey != SecondaryKey || secondaryDescending != IsSecondaryDescending;
+            PrimaryKey = primaryKey;
+            IsPrimaryDescending = primaryDescending;
+            SecondaryKey = secondaryKey;
+            IsSecondaryDescending = secondaryDescending;
             FilterInit();
 
-            var customOrderList = _localSettingsService
-                                 .ReadSettingAsync<List<string>>(KeyValues.CustomSortOrder, true).Result
-                                  ?? [];
-            ApplySort(customOrderList);
+            if (primaryKey == SortKeys.Custom)
+            {
+                List<string>? customOrderList = _localSettingsService
+                    .ReadSettingAsync<List<string>>(KeyValues.CustomSortOrder, true).Result;
+                ApplySortCore(customOrderList, saveSettings: false);
+            }
+            else if (sortChanged)
+            {
+                ApplySortCore(null, saveSettings: false);
+            }
 
-            //Add Event
-            _galgameService.GalgameLoadedEvent += OnGalgameLoadedEvent;
-            _galgameService.GalgameMutated += UpdateGalgame;
-            _localSettingsService.OnSettingChanged += OnSettingChanged;
-            _galgameService.Galgames.CollectionChanged += OnGalgamesCollectionChanged;
-            _sourceService.OnSourceChanged += HandleSourceChanged;
-            _filterService.OnFilterChanged += HandleFilterChanged;
-            Source.Filter = FilterGame;
+            SubscribeEvents();
+            if (Source.Filter is null) Source.Filter = FilterGame;
             RefreshSourceWithCompiledFilter(Source.Refresh);
         }
         catch (Exception e)
         {
             _infoService.Event(EventType.PageError, InfoBarSeverity.Error, "Oops, something went wrong", e);
         }
+    }
+
+    private void SubscribeEvents()
+    {
+        if (_eventsSubscribed) return;
+        _eventsSubscribed = true;
+        _galgameService.GalgameLoadedEvent += OnGalgameLoadedEvent;
+        _galgameService.GalgameMutated += UpdateGalgame;
+        _localSettingsService.OnSettingChanged += OnSettingChanged;
+        _galgameService.Galgames.CollectionChanged += OnGalgamesCollectionChanged;
+        _sourceService.OnSourceChanged += HandleSourceChanged;
+        _filterService.OnFilterChanged += HandleFilterChanged;
+    }
+
+    private void UnsubscribeEvents()
+    {
+        if (!_eventsSubscribed) return;
+        _eventsSubscribed = false;
+        _galgameService.GalgameLoadedEvent -= OnGalgameLoadedEvent;
+        _galgameService.GalgameMutated -= UpdateGalgame;
+        _localSettingsService.OnSettingChanged -= OnSettingChanged;
+        _galgameService.Galgames.CollectionChanged -= OnGalgamesCollectionChanged;
+        _sourceService.OnSourceChanged -= HandleSourceChanged;
+        _filterService.OnFilterChanged -= HandleFilterChanged;
+    }
+
+    private void CancelPendingNavigateFrom()
+    {
+        CancellationTokenSource? cts = _navigateFromDelayCts;
+        _navigateFromDelayCts = null;
+        cts?.Cancel();
+        cts?.Dispose();
     }
 
     private void OnSettingChanged(string key, object? value)
@@ -184,23 +230,42 @@ public partial class HomeViewModel : ObservableObject, INavigationAware
 
     public async void OnNavigatedFrom()
     {
+        int version = ++_navigationVersion;
+        CancellationTokenSource cts = new();
+        CancellationTokenSource? previous = _navigateFromDelayCts;
+        _navigateFromDelayCts = cts;
+        previous?.Cancel();
+        previous?.Dispose();
         try
         {
-            await Task.Delay(200); //等待动画结束
+            await Task.Delay(200, cts.Token); //等待动画结束
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+
+        if (version != _navigationVersion) return;
+        try
+        {
             if (await _localSettingsService.ReadSettingAsync<bool>(KeyValues.KeepFilters) == false)
                 _filterService.ClearFilters();
-            _galgameService.GalgameMutated -= UpdateGalgame;
-            _galgameService.GalgameLoadedEvent -= OnGalgameLoadedEvent;
-            _galgameService.Galgames.CollectionChanged -= OnGalgamesCollectionChanged;
-            _sourceService.OnSourceChanged -= HandleSourceChanged;
-            _localSettingsService.OnSettingChanged -= OnSettingChanged;
-            _filterService.OnFilterChanged -= HandleFilterChanged;
+            if (version != _navigationVersion) return;
+            UnsubscribeEvents();
         }
         catch (Exception e)
         {
             _infoService.Event(EventType.PageError, InfoBarSeverity.Error, "Oops, something went wrong", e);
         }
+        finally
+        {
+            if (ReferenceEquals(_navigateFromDelayCts, cts))
+                _navigateFromDelayCts = null;
+            cts.Dispose();
+        }
     }
+
+    internal bool EventsSubscribed => _eventsSubscribed;
 
     partial void OnIsBatchModeChanged(bool value)
     {
@@ -390,12 +455,12 @@ public partial class HomeViewModel : ObservableObject, INavigationAware
 
     private void FilterInit()
     {
-        TagFilters.Source = _tagFiltersC;
-        DeveloperFilters.Source = _developerFiltersC;
-        EngineFilters.Source = _engineFiltersC;
-        SourceFilters.Source = _sourceFiltersC;
-        PlayStatusFilters.Source = _playStatusFiltersC;
-        CategoryFilters.Source = _categoryFiltersC;
+        if (!ReferenceEquals(TagFilters.Source, _tagFiltersC)) TagFilters.Source = _tagFiltersC;
+        if (!ReferenceEquals(DeveloperFilters.Source, _developerFiltersC)) DeveloperFilters.Source = _developerFiltersC;
+        if (!ReferenceEquals(EngineFilters.Source, _engineFiltersC)) EngineFilters.Source = _engineFiltersC;
+        if (!ReferenceEquals(SourceFilters.Source, _sourceFiltersC)) SourceFilters.Source = _sourceFiltersC;
+        if (!ReferenceEquals(PlayStatusFilters.Source, _playStatusFiltersC)) PlayStatusFilters.Source = _playStatusFiltersC;
+        if (!ReferenceEquals(CategoryFilters.Source, _categoryFiltersC)) CategoryFilters.Source = _categoryFiltersC;
         _tagFilterCalc = false;
         _playStatusSelectedInit = false;
         _developerFilterCalc = false;
@@ -1001,10 +1066,13 @@ public partial class HomeViewModel : ObservableObject, INavigationAware
     }
 
     [RelayCommand]
-    private void ApplySort(List<string>? customOrder = null)
+    private void ApplySort(List<string>? customOrder = null) => ApplySortCore(customOrder, saveSettings: true);
+
+    private void ApplySortCore(List<string>? customOrder, bool saveSettings)
     {
         if (_suppressSort) return;
-        SaveSortSettings();
+        if (saveSettings) SaveSortSettings();
+        _sortInitialized = true;
 
         // 手动排序：只由主排序键决定，忽略次排序键
         if (PrimaryKey == SortKeys.Custom)

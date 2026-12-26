@@ -15,7 +15,7 @@ namespace GalgameManager.ViewModels;
 
 public partial class PlayedTimeViewModel : ObservableObject, INavigationAware
 {
-    public Galgame Game = new();
+    [ObservableProperty] private Galgame _game = new();
     public ObservableCollection<PlayTimeViewModelItem> Items { get; } = new();
     private readonly INavigationService _navigationService;
     private readonly GalgameCollectionService _galgameCollectionService;

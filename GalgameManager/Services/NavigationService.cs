@@ -17,9 +17,10 @@ namespace GalgameManager.Services;
 public class NavigationService : INavigationService
 {
     private readonly IPageService _pageService;
+    private readonly NavigationMemoryReclaimer _memoryReclaimer = new(TimeSpan.FromSeconds(1.5));
     private object? _lastParameterUsed;
     private Frame? _frame;
-    private bool _isMemoryImprove;
+    private volatile bool _isMemoryImprove;
     private (string pageKey, object? param, bool clearNavigation)? _lastFailedNavigation;
     private Stack<string?> _historyTitles = [];
 
@@ -59,12 +60,31 @@ public class NavigationService : INavigationService
                 _lastFailedNavigation.Value.clearNavigation);
         };
         localSettingsService.OnSettingChanged += OnSettingChanged;
+        // ReadSettingAsync 在非大值路径必须同步返回；这里额外用 IsCompletedSuccessfully 兜底，避免构造期阻塞死锁。
+        Task<bool> memoryImproveTask = localSettingsService.ReadSettingAsync<bool>(KeyValues.MemoryImprove);
+        if (memoryImproveTask.IsCompletedSuccessfully)
+            _isMemoryImprove = memoryImproveTask.Result;
+        else
+            _ = memoryImproveTask.ContinueWith(task =>
+            {
+                if (task.IsCompletedSuccessfully) _isMemoryImprove = task.Result;
+            }, TaskScheduler.Default);
     }
 
     private void OnSettingChanged(string key, object? value)
     {
-        if (key == KeyValues.MemoryImprove)
-            _isMemoryImprove = value is true;
+        if (key != KeyValues.MemoryImprove) return;
+        _isMemoryImprove = value is true;
+        if (!_isMemoryImprove) _memoryReclaimer.Cancel();
+    }
+
+    private void UpdateMemoryImproveReclaim(Page? pageBeforeNavigation)
+    {
+        NavigationCacheMode cacheMode = pageBeforeNavigation?.NavigationCacheMode ?? NavigationCacheMode.Disabled;
+        if (NavigationMemoryReclaimer.ShouldSchedule(_isMemoryImprove, cacheMode))
+            _ = _memoryReclaimer.Schedule();
+        else
+            _memoryReclaimer.Cancel();
     }
 
     private void RegisterFrameEvents()
@@ -90,6 +110,7 @@ public class NavigationService : INavigationService
             if (_historyTitles.Count > 0) _historyTitles.Pop();
             Title = _historyTitles.Count > 0 ? _historyTitles.Peek() : null;
             var vmBeforeNavigation = _frame.GetPageViewModel();
+            Page? pageBeforeNavigation = _frame.Content as Page;
             Type? backPageType = _frame.BackStack.LastOrDefault()?.SourcePageType;
             using IDisposable scope = EnterPageXamlScope(backPageType);
             _frame.GoBack();
@@ -97,6 +118,7 @@ public class NavigationService : INavigationService
             {
                 navigationAware.OnNavigatedFrom();
             }
+            UpdateMemoryImproveReclaim(pageBeforeNavigation);
 
             return true;
         }
@@ -126,6 +148,7 @@ public class NavigationService : INavigationService
         {
             _frame.Tag = clearNavigation;
             var vmBeforeNavigation = _frame.GetPageViewModel();
+            Page? pageBeforeNavigation = _frame.Content as Page;
             using IDisposable scope = EnterPageXamlScope(pageType);
             var navigated = _frame.Navigate(pageType, parameter);
             if (navigated)
@@ -136,8 +159,8 @@ public class NavigationService : INavigationService
                 {
                     navigationAware.OnNavigatedFrom();
                 }
-                if(_isMemoryImprove)
-                    GC.Collect(); //临时解决切换界面时内存不释放的问题（见：https://github.com/microsoft/microsoft-ui-xaml/issues/5978）
+                // 见 https://github.com/microsoft/microsoft-ui-xaml/issues/5978：延迟到转场后在后台轻量回收。
+                UpdateMemoryImproveReclaim(pageBeforeNavigation);
             }
             return navigated;
         }

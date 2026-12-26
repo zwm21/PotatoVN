@@ -8,6 +8,7 @@
     xmlns:viewModels="using:GalgameManager.ViewModels"
     xmlns:converter="using:GalgameManager.Helpers.Converter"
     xmlns:models="using:GalgameManager.Models"
+    NavigationCacheMode="Enabled"
     mc:Ignorable="d">
 
     <Page.Resources>
