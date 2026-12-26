@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Numerics;
 using CommunityToolkit.Mvvm.Messaging;
 using GalgameManager.Contracts.Services;
 using GalgameManager.Enums;
@@ -7,18 +8,22 @@ using GalgameManager.Models;
 using GalgameManager.ViewModels;
 using GalgameManager.Views.Dialog;
 using GalgameManager.WinApp.Base.Models.Msgs;
+using Microsoft.UI.Composition;
 using Microsoft.UI.Input;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Hosting;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Navigation;
 using Microsoft.VisualBasic;
+using Windows.Foundation;
 using Windows.Storage;
 using Windows.Storage.Streams;
 using Windows.System;
+using Windows.UI.ViewManagement;
 
 namespace GalgameManager.Views;
 
@@ -35,6 +40,15 @@ public sealed partial class ShellPage : Page
     private readonly List<NavigationViewItem> _pluginMenuItems = []; //所有放在menu的插件按钮
     private readonly List<NavigationViewItem> _pluginFooterItems = []; //所有放在footer的插件按钮
     private readonly bool _isSegoeFluentIconsInstalled = Utils.IsFontInstalled("Segoe Fluent Icons");
+    private const double SelectionIndicatorHeight = 16;
+    private const double SelectionIndicatorLeftInset = 4;
+    private static readonly TimeSpan SelectionIndicatorDuration = TimeSpan.FromMilliseconds(160);
+    private readonly UISettings _uiSettings = new();
+    private Visual? _indicatorVisual;
+    private CubicBezierEasingFunction? _indicatorEasing;
+    private NavigationViewItem? _indicatorTargetItem;
+    private Vector3 _indicatorTargetTranslation;
+    private bool _indicatorHasPositioned;
 
     public ShellPage(ShellViewModel viewModel, ILocalSettingsService localSettingsService, ISidebarService sidebarService)
     {
@@ -42,12 +56,15 @@ public sealed partial class ShellPage : Page
         _localSettingsService = localSettingsService;
         _sidebarService = sidebarService;
         InitializeComponent();
+        InitializeSelectionIndicator();
         AutomationProperties.SetAutomationId(NavigationViewControl, "AppNavigation");
         AutomationProperties.SetAutomationId(HomeNavItem, "HomeNavItem");
         AutomationProperties.SetAutomationId(LibraryNavItem, "LibraryNavItem");
         AutomationProperties.SetAutomationId(CategoryNavItem, "CategoryNavItem");
 
         ViewModel.NavigationService.Frame = NavigationFrame;
+        // 先于 NavigationViewService 订阅，确保在 Frame 导航与页面布局前启动指示条动画。
+        NavigationViewControl.ItemInvoked += NavigationViewControl_OnItemInvokedBeforeNavigate;
         ViewModel.NavigationViewService.Initialize(NavigationViewControl);
         NavigationViewControl.ItemInvoked += NavigationViewControl_OnItemInvoked;
         InitializeSidebarButtonMap();
@@ -139,6 +156,7 @@ public sealed partial class ShellPage : Page
         NavigationViewControl.AddHandler(PointerPressedEvent,
             new PointerEventHandler(NavigationViewControl_OnPointerPressed), false);
 
+        SyncSelectionIndicatorToCurrentSelection(animate: false);
         await RefreshBackgroundAsync();
         //横幅图真，刷新加载横幅图
         WeakReferenceMessenger.Default.Register<GalgamePlayedMessage>
@@ -174,6 +192,8 @@ public sealed partial class ShellPage : Page
 
     private async void OnNavigated(object sender, NavigationEventArgs e)
     {
+        NavigationViewItem? selectedItem = ViewModel.NavigationViewService.GetSelectedItem(e.SourcePageType);
+        MoveSelectionIndicatorTo(selectedItem, animate: _indicatorHasPositioned);
         var isHome = ViewModel.NavigationService.Frame?.Content is HomeDetailPage;
         if (isHome == _wasHomeDetailPage) return;
         _wasHomeDetailPage = isHome;
@@ -405,6 +425,102 @@ public sealed partial class ShellPage : Page
             Right = AppTitleBar.Margin.Right,
             Bottom = AppTitleBar.Margin.Bottom
         };
+        DispatcherQueue.TryEnqueue(() => SyncSelectionIndicatorToCurrentSelection(animate: false));
+    }
+
+    private void NavigationViewControl_SizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        SyncSelectionIndicatorToCurrentSelection(animate: false);
+    }
+
+    private void NavigationViewControl_OnItemInvokedBeforeNavigate(NavigationView sender,
+        NavigationViewItemInvokedEventArgs args)
+    {
+        NavigationViewItem? target = args.IsSettingsInvoked
+            ? SettingsNavItem
+            : args.InvokedItemContainer as NavigationViewItem;
+        if (target is null) return;
+        if (!args.IsSettingsInvoked && target.GetValue(NavigationHelper.NavigateToProperty) is not string) return;
+        MoveSelectionIndicatorTo(target, animate: true);
+    }
+
+    private void InitializeSelectionIndicator()
+    {
+        // 使用 Composition Translation 而非 Visual.Offset，避免 XAML 布局阶段覆盖动画坐标。
+        ElementCompositionPreview.SetIsTranslationEnabled(SelectionIndicatorOverlay, true);
+        _indicatorVisual = ElementCompositionPreview.GetElementVisual(SelectionIndicatorOverlay);
+        _indicatorEasing = _indicatorVisual.Compositor.CreateCubicBezierEasingFunction(
+            new Vector2(0.1f, 0.9f), new Vector2(0.2f, 1.0f));
+    }
+
+    private void SyncSelectionIndicatorToCurrentSelection(bool animate)
+    {
+        NavigationViewItem? target = NavigationViewControl.SelectedItem as NavigationViewItem;
+        if (target is null && NavigationFrame.Content is { } content)
+            target = ViewModel.NavigationViewService.GetSelectedItem(content.GetType());
+        MoveSelectionIndicatorTo(target, animate);
+    }
+
+    private void MoveSelectionIndicatorTo(NavigationViewItem? target, bool animate)
+    {
+        if (_indicatorVisual is null || _indicatorEasing is null) return;
+        bool paneHidden = NavigationViewControl.DisplayMode == NavigationViewDisplayMode.Minimal &&
+                          !NavigationViewControl.IsPaneOpen;
+        if (paneHidden || target is null || !target.IsLoaded || !RootGrid.IsLoaded ||
+            target.Visibility != Visibility.Visible || target.ActualWidth <= 0 || target.ActualHeight <= 0)
+        {
+            HideSelectionIndicator();
+            return;
+        }
+
+        Rect bounds;
+        try
+        {
+            bounds = target.TransformToVisual(RootGrid)
+                .TransformBounds(new Rect(0, 0, target.ActualWidth, target.ActualHeight));
+        }
+        catch (ArgumentException)
+        {
+            HideSelectionIndicator();
+            return;
+        }
+
+        Vector3 translation = new(
+            (float)(bounds.X + SelectionIndicatorLeftInset),
+            (float)(bounds.Y + (bounds.Height - SelectionIndicatorHeight) / 2.0),
+            0f);
+
+        if (_indicatorHasPositioned && ReferenceEquals(_indicatorTargetItem, target) &&
+            Vector3.DistanceSquared(_indicatorTargetTranslation, translation) < 0.25f)
+            return;
+
+        _indicatorTargetItem = target;
+        _indicatorTargetTranslation = translation;
+
+        if (!_indicatorHasPositioned || !animate || !_uiSettings.AnimationsEnabled)
+        {
+            _indicatorVisual.StopAnimation("Translation");
+            _indicatorVisual.Properties.InsertVector3("Translation", translation);
+            SelectionIndicatorOverlay.Opacity = 1;
+            _indicatorHasPositioned = true;
+            return;
+        }
+
+        // 仅设置终点关键帧，Composition 会自动从当前在途值接续，连点不会跳回或瞬切。
+        Vector3KeyFrameAnimation animation = _indicatorVisual.Compositor.CreateVector3KeyFrameAnimation();
+        animation.Duration = SelectionIndicatorDuration;
+        animation.InsertKeyFrame(1.0f, translation, _indicatorEasing);
+        _indicatorVisual.StartAnimation("Translation", animation);
+        SelectionIndicatorOverlay.Opacity = 1;
+    }
+
+    private void HideSelectionIndicator()
+    {
+        if (_indicatorVisual is not null)
+            _indicatorVisual.StopAnimation("Translation");
+        _indicatorTargetItem = null;
+        _indicatorHasPositioned = false;
+        SelectionIndicatorOverlay.Opacity = 0;
     }
 
     private KeyboardAccelerator BuildKeyboardAccelerator(VirtualKey key, VirtualKeyModifiers? modifiers = null)
@@ -478,6 +594,8 @@ public sealed partial class ShellPage : Page
                      .OrderBy(button => button.Order))
             AddPluginButton(button, NavigationViewControl.FooterMenuItems,
                 NavigationViewControl.FooterMenuItems.IndexOf(SettingsNavItem), _pluginFooterItems);
+
+        DispatcherQueue.TryEnqueue(() => SyncSelectionIndicatorToCurrentSelection(animate: false));
     }
 
     private void ClearPluginItems()

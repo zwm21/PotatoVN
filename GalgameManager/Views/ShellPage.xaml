@@ -50,7 +50,13 @@
             IsSettingsVisible="False"
             OpenPaneLength="72"
             PaneDisplayMode="Left"
-            SelectedItem="{x:Bind ViewModel.Selected, Mode=OneWay}">
+            SelectedItem="{x:Bind ViewModel.Selected, Mode=OneWay}"
+            SizeChanged="NavigationViewControl_SizeChanged">
+            <NavigationView.Resources>
+                <!-- 隐藏原生指示条（固定时长且快速连点易瞬切/溢出），改由 SelectionIndicatorOverlay 驱动 -->
+                <x:Double x:Key="NavigationViewSelectionIndicatorWidth">0</x:Double>
+                <x:Double x:Key="NavigationViewSelectionIndicatorHeight">0</x:Double>
+            </NavigationView.Resources>
             <NavigationView.MenuItems>
                 <NavigationViewItem
                     x:Name="MultiStreamNavItem"
@@ -420,5 +426,18 @@
                 </Grid>
             </Grid>
         </NavigationView>
+
+        <Rectangle
+            x:Name="SelectionIndicatorOverlay"
+            Width="3"
+            Height="16"
+            HorizontalAlignment="Left"
+            VerticalAlignment="Top"
+            Canvas.ZIndex="2"
+            Fill="{ThemeResource NavigationViewSelectionIndicatorForeground}"
+            IsHitTestVisible="False"
+            Opacity="0"
+            RadiusX="2"
+            RadiusY="2" />
     </Grid>
 </Page>
