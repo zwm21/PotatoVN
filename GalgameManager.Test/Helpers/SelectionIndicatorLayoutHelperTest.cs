@@ -43,4 +43,91 @@ public class SelectionIndicatorLayoutHelperTest
             Assert.That(SelectionIndicatorLayoutHelper.IsBoundsWithinPane(0, 70, 72, 0), Is.False);
         });
     }
+
+    [Test]
+    public void HorizontalPill_NormalItem_ComputesExpectedGeometry()
+    {
+        bool ok = SelectionIndicatorLayoutHelper.TryComputeHorizontalPillGeometry(
+            0, 80, 40, 400, 48, 0, 0, 3,
+            out double x, out double y, out double width);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(ok, Is.True);
+            Assert.That(x, Is.EqualTo(0));
+            Assert.That(y, Is.EqualTo(37));
+            Assert.That(width, Is.EqualTo(80));
+        });
+    }
+
+    [Test]
+    public void HorizontalPill_WithInsets_ShrinksAndLiftsPill()
+    {
+        bool ok = SelectionIndicatorLayoutHelper.TryComputeHorizontalPillGeometry(
+            4, 84, 44, 400, 48, 4, 4, 3,
+            out double x, out double y, out double width);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(ok, Is.True);
+            Assert.That(x, Is.EqualTo(8));
+            Assert.That(y, Is.EqualTo(37));
+            Assert.That(width, Is.EqualTo(72));
+        });
+    }
+
+    [Test]
+    public void HorizontalPill_WidthChange_ProducesUpdatedWidth()
+    {
+        bool narrow = SelectionIndicatorLayoutHelper.TryComputeHorizontalPillGeometry(
+            10, 70, 40, 400, 48, 0, 0, 3, out _, out _, out double narrowWidth);
+        bool wide = SelectionIndicatorLayoutHelper.TryComputeHorizontalPillGeometry(
+            10, 170, 40, 400, 48, 0, 0, 3, out _, out _, out double wideWidth);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(narrow, Is.True);
+            Assert.That(wide, Is.True);
+            Assert.That(narrowWidth, Is.EqualTo(60));
+            Assert.That(wideWidth, Is.EqualTo(160));
+        });
+    }
+
+    [Test]
+    public void HorizontalPill_OutOfBoundsOrOverflow_IsRejected()
+    {
+        Assert.Multiple(() =>
+        {
+            // 项越出宿主右侧（如「更多」溢出菜单 / 启动瞬态坐标）
+            Assert.That(SelectionIndicatorLayoutHelper.TryComputeHorizontalPillGeometry(
+                124, 194, 40, 120, 48, 0, 0, 3, out _, out _, out _), Is.False);
+            // 项左侧越过 -2 容差
+            Assert.That(SelectionIndicatorLayoutHelper.TryComputeHorizontalPillGeometry(
+                -3, 70, 40, 400, 48, 0, 0, 3, out _, out _, out _), Is.False);
+            // 纵向落在宿主顶部菜单栏之外
+            Assert.That(SelectionIndicatorLayoutHelper.TryComputeHorizontalPillGeometry(
+                0, 80, 60, 400, 48, 0, 4, 3, out _, out _, out _), Is.False);
+            // inset 吃掉全部宽度
+            Assert.That(SelectionIndicatorLayoutHelper.TryComputeHorizontalPillGeometry(
+                0, 8, 40, 400, 48, 4, 0, 3, out _, out _, out _), Is.False);
+        });
+    }
+
+    [Test]
+    public void HorizontalPill_InvalidNumbers_AreRejected()
+    {
+        Assert.Multiple(() =>
+        {
+            Assert.That(SelectionIndicatorLayoutHelper.TryComputeHorizontalPillGeometry(
+                double.NaN, 80, 40, 400, 48, 0, 0, 3, out _, out _, out _), Is.False);
+            Assert.That(SelectionIndicatorLayoutHelper.TryComputeHorizontalPillGeometry(
+                0, double.PositiveInfinity, 40, 400, 48, 0, 0, 3, out _, out _, out _), Is.False);
+            Assert.That(SelectionIndicatorLayoutHelper.TryComputeHorizontalPillGeometry(
+                0, 80, 40, 0, 48, 0, 0, 3, out _, out _, out _), Is.False);
+            Assert.That(SelectionIndicatorLayoutHelper.TryComputeHorizontalPillGeometry(
+                0, 80, 40, 400, 48, -1, 0, 3, out _, out _, out _), Is.False);
+            Assert.That(SelectionIndicatorLayoutHelper.TryComputeHorizontalPillGeometry(
+                0, 80, 40, 400, 48, 0, 0, 0, out _, out _, out _), Is.False);
+        });
+    }
 }

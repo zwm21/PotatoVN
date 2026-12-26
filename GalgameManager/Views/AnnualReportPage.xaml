@@ -17,6 +17,11 @@
         <controls:SelectorBar x:Name="TabSelectorBar"
                               SelectionChanged="{x:Bind ViewModel.SelectorBar_SelectionChanged}"
                               Grid.Row="0">
+            <controls:SelectorBar.Resources>
+                <!-- 隐藏原生指示条，改由 SelectionIndicatorHost 上的 Composition 滑块驱动 -->
+                <SolidColorBrush x:Key="SelectorBarItemPillFill" Color="Transparent"/>
+                <SolidColorBrush x:Key="SelectorBarItemDisabledPillFill" Color="Transparent"/>
+            </controls:SelectorBar.Resources>
             <controls:SelectorBarItem x:Uid="AnnualReportPage_Tab_Heatmap" IsSelected="True"/>
             <controls:SelectorBarItem x:Uid="AnnualReportPage_Tab_Overview"/>
             <controls:SelectorBarItem x:Uid="AnnualReportPage_Tab_Rhythm"/>
@@ -26,6 +31,16 @@
             <controls:SelectorBarItem x:Uid="AnnualReportPage_Tab_Collection"/>
             <controls:SelectorBarItem x:Uid="AnnualReportPage_Tab_Evaluation"/>
         </controls:SelectorBar>
+
+        <Grid x:Name="SelectionIndicatorHost"
+              Grid.Row="0"
+              IsHitTestVisible="False"
+              Canvas.ZIndex="2"/>
+
+        <Rectangle x:Name="SelectionIndicatorBrushProbe"
+                   Grid.Row="0"
+                   Visibility="Collapsed"
+                   Fill="{ThemeResource NavigationViewSelectionIndicatorForeground}"/>
 
         <Grid Grid.Row="1"
               Visibility="{x:Bind ViewModel.YearSelectorVisibility, Mode=OneWay}"

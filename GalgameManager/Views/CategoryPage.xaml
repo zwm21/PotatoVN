@@ -119,8 +119,46 @@
                         Background="Transparent"
                         Margin="0,0,0,5">
             <NavigationView.Resources>
-                <SolidColorBrush x:Key="NavigationViewContentBackground" Color="Transparent"/>
-                <SolidColorBrush x:Key="NavigationViewContentGridBorderBrush" Color="Transparent"/>
+                <ResourceDictionary>
+                    <SolidColorBrush x:Key="NavigationViewContentBackground" Color="Transparent"/>
+                    <SolidColorBrush x:Key="NavigationViewContentGridBorderBrush" Color="Transparent"/>
+                    <!-- 隐藏原生顶部指示条，改由 CategorySelectionIndicatorHost 上的 Composition 滑块驱动 -->
+                    <SolidColorBrush x:Key="NavigationViewSelectionIndicatorForeground" Color="Transparent"/>
+                    <ResourceDictionary.ThemeDictionaries>
+                        <ResourceDictionary x:Key="Light">
+                            <SolidColorBrush x:Key="TopNavigationViewItemBackgroundPointerOver" Color="Transparent"/>
+                            <SolidColorBrush x:Key="TopNavigationViewItemBackgroundPressed" Color="Transparent"/>
+                            <SolidColorBrush x:Key="TopNavigationViewItemBackgroundSelected" Color="Transparent"/>
+                            <SolidColorBrush x:Key="TopNavigationViewItemBackgroundSelectedPointerOver" Color="Transparent"/>
+                            <SolidColorBrush x:Key="TopNavigationViewItemBackgroundSelectedPressed" Color="Transparent"/>
+                            <SolidColorBrush x:Key="NavigationViewItemBackgroundPointerOver" Color="Transparent"/>
+                            <SolidColorBrush x:Key="NavigationViewItemBackgroundPressed" Color="Transparent"/>
+                            <SolidColorBrush x:Key="NavigationViewItemBackgroundSelected" Color="Transparent"/>
+                            <SolidColorBrush x:Key="NavigationViewItemBackgroundSelectedPointerOver" Color="Transparent"/>
+                            <SolidColorBrush x:Key="NavigationViewItemBackgroundSelectedPressed" Color="Transparent"/>
+                            <StaticResource x:Key="TopNavigationViewItemForegroundPointerOver" ResourceKey="TextFillColorSecondaryBrush"/>
+                            <StaticResource x:Key="TopNavigationViewItemForegroundSelectedPointerOver" ResourceKey="TextFillColorSecondaryBrush"/>
+                            <StaticResource x:Key="TopNavigationViewItemForegroundPressed" ResourceKey="TextFillColorTertiaryBrush"/>
+                            <StaticResource x:Key="TopNavigationViewItemForegroundSelectedPressed" ResourceKey="TextFillColorTertiaryBrush"/>
+                        </ResourceDictionary>
+                        <ResourceDictionary x:Key="Dark">
+                            <SolidColorBrush x:Key="TopNavigationViewItemBackgroundPointerOver" Color="Transparent"/>
+                            <SolidColorBrush x:Key="TopNavigationViewItemBackgroundPressed" Color="Transparent"/>
+                            <SolidColorBrush x:Key="TopNavigationViewItemBackgroundSelected" Color="Transparent"/>
+                            <SolidColorBrush x:Key="TopNavigationViewItemBackgroundSelectedPointerOver" Color="Transparent"/>
+                            <SolidColorBrush x:Key="TopNavigationViewItemBackgroundSelectedPressed" Color="Transparent"/>
+                            <SolidColorBrush x:Key="NavigationViewItemBackgroundPointerOver" Color="Transparent"/>
+                            <SolidColorBrush x:Key="NavigationViewItemBackgroundPressed" Color="Transparent"/>
+                            <SolidColorBrush x:Key="NavigationViewItemBackgroundSelected" Color="Transparent"/>
+                            <SolidColorBrush x:Key="NavigationViewItemBackgroundSelectedPointerOver" Color="Transparent"/>
+                            <SolidColorBrush x:Key="NavigationViewItemBackgroundSelectedPressed" Color="Transparent"/>
+                            <StaticResource x:Key="TopNavigationViewItemForegroundPointerOver" ResourceKey="TextFillColorSecondaryBrush"/>
+                            <StaticResource x:Key="TopNavigationViewItemForegroundSelectedPointerOver" ResourceKey="TextFillColorSecondaryBrush"/>
+                            <StaticResource x:Key="TopNavigationViewItemForegroundPressed" ResourceKey="TextFillColorTertiaryBrush"/>
+                            <StaticResource x:Key="TopNavigationViewItemForegroundSelectedPressed" ResourceKey="TextFillColorTertiaryBrush"/>
+                        </ResourceDictionary>
+                    </ResourceDictionary.ThemeDictionaries>
+                </ResourceDictionary>
             </NavigationView.Resources>
             <NavigationView.MenuItemTemplate>
                 <DataTemplate x:DataType="models:CategoryGroup">
@@ -158,5 +196,18 @@
                 </ItemsRepeater>
             </ScrollViewer>
         </NavigationView>
+
+        <!-- 与顶部导航条同高，避免把溢出菜单/瞬态坐标画到下方分类网格 -->
+        <Grid x:Name="CategorySelectionIndicatorHost"
+              Grid.Row="1"
+              Height="48"
+              VerticalAlignment="Top"
+              IsHitTestVisible="False"
+              Canvas.ZIndex="2"/>
+
+        <Rectangle x:Name="CategorySelectionIndicatorBrushProbe"
+                   Grid.Row="1"
+                   Visibility="Collapsed"
+                   Fill="{ThemeResource NavigationViewSelectionIndicatorForeground}"/>
     </Grid>
 </Page>
