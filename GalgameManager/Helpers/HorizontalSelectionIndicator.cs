@@ -11,9 +11,9 @@ using Windows.UI.ViewManagement;
 namespace GalgameManager.Helpers;
 
 /// <summary>
-/// 横向二级菜单（SelectorBar / 顶部 NavigationView）的全宽细条 Composition 指示条。<br/>
-/// 用 ShapeVisual + RoundedRectangleGeometry 同时动画 Offset/Size，快速连点时从当前在途值接续，
-/// 圆角不变形；布局稳定性护栏与主侧栏一致（LayoutUpdated 有限重试、EffectiveViewportChanged、
+/// 横向二级菜单（SelectorBar / 顶部 NavigationView）的 16×3 居中圆角短条 Composition 指示条。<br/>
+/// 用 ShapeVisual + RoundedRectangleGeometry 仅动画 Offset，快速连点时从当前在途值接续；
+/// 布局稳定性护栏与主侧栏一致（LayoutUpdated 有限重试、EffectiveViewportChanged、
 /// 宿主可见性恢复、越界坐标拒绝）。
 /// </summary>
 internal sealed class HorizontalSelectionIndicator
@@ -25,9 +25,9 @@ internal sealed class HorizontalSelectionIndicator
     private readonly FrameworkElement _host;
     private readonly Func<FrameworkElement?> _targetResolver;
     private readonly Func<Brush?> _brushProvider;
-    private readonly double _horizontalInset;
-    private readonly double _bottomInset;
+    private readonly float _pillWidth;
     private readonly float _pillHeight;
+    private readonly double _bottomInset;
     private readonly UISettings _uiSettings = new();
     private ShapeVisual? _shapeVisual;
     private CompositionRoundedRectangleGeometry? _geometry;
@@ -37,7 +37,6 @@ internal sealed class HorizontalSelectionIndicator
     private bool _hasPositioned;
     private double _currentX;
     private double _currentY;
-    private double _currentWidth;
     private bool _layoutSyncSubscribed;
     private int _layoutSyncAttempts;
 
@@ -45,16 +44,16 @@ internal sealed class HorizontalSelectionIndicator
         FrameworkElement host,
         Func<FrameworkElement?> targetResolver,
         Func<Brush?> brushProvider,
-        double horizontalInset,
-        double bottomInset,
-        double pillHeight)
+        double pillWidth,
+        double pillHeight,
+        double bottomInset)
     {
         _host = host;
         _targetResolver = targetResolver;
         _brushProvider = brushProvider;
-        _horizontalInset = horizontalInset;
-        _bottomInset = bottomInset;
+        _pillWidth = (float)pillWidth;
         _pillHeight = (float)pillHeight;
+        _bottomInset = bottomInset;
 
         _host.Loaded += OnHostLoaded;
         _host.SizeChanged += OnHostSizeChanged;
@@ -212,8 +211,8 @@ internal sealed class HorizontalSelectionIndicator
         if (!SelectionIndicatorLayoutHelper.TryComputeHorizontalPillGeometry(
                 bounds.Left, bounds.Right, bounds.Bottom,
                 hostWidth, hostHeight,
-                _horizontalInset, _bottomInset, _pillHeight,
-                out double pillX, out double pillY, out double pillWidth))
+                _pillWidth, _pillHeight, _bottomInset,
+                out double pillX, out double pillY))
         {
             Hide();
             return IndicatorSyncResult.Retry;
@@ -223,40 +222,29 @@ internal sealed class HorizontalSelectionIndicator
 
         if (_hasPositioned && ReferenceEquals(_target, target) &&
             Math.Abs(_currentX - pillX) < PositionTolerance &&
-            Math.Abs(_currentY - pillY) < PositionTolerance &&
-            Math.Abs(_currentWidth - pillWidth) < PositionTolerance)
+            Math.Abs(_currentY - pillY) < PositionTolerance)
             return IndicatorSyncResult.Settled;
 
         SetTarget(target);
         _currentX = pillX;
         _currentY = pillY;
-        _currentWidth = pillWidth;
 
         Vector2 offset = new((float)pillX, (float)pillY);
-        Vector2 size = new((float)pillWidth, _pillHeight);
 
         if (!_hasPositioned || !animate || !_uiSettings.AnimationsEnabled)
         {
             _geometry.StopAnimation("Offset");
-            _geometry.StopAnimation("Size");
             _geometry.Offset = offset;
-            _geometry.Size = size;
             _shapeVisual.Opacity = 1f;
             _hasPositioned = true;
             return IndicatorSyncResult.Settled;
         }
 
-        // 仅设置终点关键帧：Composition 会从当前在途位置/宽度接续，连点不跳回且圆角不拉伸。
-        Compositor compositor = _shapeVisual.Compositor;
-        Vector2KeyFrameAnimation offsetAnimation = compositor.CreateVector2KeyFrameAnimation();
+        // 仅设置终点关键帧：Composition 会从当前在途位置接续，连点不跳回。
+        Vector2KeyFrameAnimation offsetAnimation = _shapeVisual.Compositor.CreateVector2KeyFrameAnimation();
         offsetAnimation.Duration = Duration;
         offsetAnimation.InsertKeyFrame(1f, offset, _easing);
         _geometry.StartAnimation("Offset", offsetAnimation);
-
-        Vector2KeyFrameAnimation sizeAnimation = compositor.CreateVector2KeyFrameAnimation();
-        sizeAnimation.Duration = Duration;
-        sizeAnimation.InsertKeyFrame(1f, size, _easing);
-        _geometry.StartAnimation("Size", sizeAnimation);
 
         _shapeVisual.Opacity = 1f;
         return IndicatorSyncResult.Settled;
@@ -273,7 +261,7 @@ internal sealed class HorizontalSelectionIndicator
         float radius = _pillHeight / 2f;
         geometry.CornerRadius = new Vector2(radius, radius);
         geometry.Offset = Vector2.Zero;
-        geometry.Size = new Vector2(0f, _pillHeight);
+        geometry.Size = new Vector2(_pillWidth, _pillHeight);
 
         CompositionColorBrush brush = compositor.CreateColorBrush(GetThemeColor());
         CompositionSpriteShape spriteShape = compositor.CreateSpriteShape(geometry);
@@ -318,10 +306,7 @@ internal sealed class HorizontalSelectionIndicator
     private void Hide()
     {
         if (_geometry is not null)
-        {
             _geometry.StopAnimation("Offset");
-            _geometry.StopAnimation("Size");
-        }
         SetTarget(null);
         _hasPositioned = false;
         if (_shapeVisual is not null)

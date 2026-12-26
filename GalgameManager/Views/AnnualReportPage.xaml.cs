@@ -27,9 +27,9 @@ public sealed partial class AnnualReportPage : Page
             SelectionIndicatorHost,
             ResolveSelectedTabItem,
             () => SelectionIndicatorBrushProbe.Fill,
-            horizontalInset: 0,
-            bottomInset: 0,
-            pillHeight: 3);
+            pillWidth: 16,
+            pillHeight: 3,
+            bottomInset: 0);
         TabSelectorBar.SelectionChanged += TabSelectorBar_SelectionChanged;
         TabSelectorBar.SizeChanged += TabSelectorBar_SizeChanged;
         Loaded += AnnualReportPage_Loaded;

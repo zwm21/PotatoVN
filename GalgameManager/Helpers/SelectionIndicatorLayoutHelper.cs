@@ -33,39 +33,35 @@ internal static class SelectionIndicatorLayoutHelper
     }
 
     /// <summary>
-    /// 计算横向二级菜单（SelectorBar / 顶部 NavigationView）全宽细条指示条的几何位置。<br/>
+    /// 计算横向二级菜单（SelectorBar / 顶部 NavigationView）固定宽度居中短条指示条的几何位置。<br/>
     /// 项需落在宿主水平范围内（允许 <see cref="EdgeTolerance"/> 容差），避免把溢出菜单或
     /// 启动瞬态坐标画到内容区；越界或非法数值返回 false。
     /// </summary>
     public static bool TryComputeHorizontalPillGeometry(
         double itemLeft, double itemRight, double itemBottom,
         double hostWidth, double hostHeight,
-        double horizontalInset, double bottomInset, double pillHeight,
-        out double pillX, out double pillY, out double pillWidth)
+        double pillWidth, double pillHeight, double bottomInset,
+        out double pillX, out double pillY)
     {
         pillX = 0;
         pillY = 0;
-        pillWidth = 0;
 
         if (!double.IsFinite(itemLeft) || !double.IsFinite(itemRight) || !double.IsFinite(itemBottom) ||
             !double.IsFinite(hostWidth) || !double.IsFinite(hostHeight) ||
-            !double.IsFinite(horizontalInset) || !double.IsFinite(bottomInset) || !double.IsFinite(pillHeight))
+            !double.IsFinite(pillWidth) || !double.IsFinite(pillHeight) || !double.IsFinite(bottomInset))
             return false;
-        if (hostWidth <= 0 || hostHeight <= 0 || pillHeight <= 0) return false;
-        if (horizontalInset < 0 || bottomInset < 0) return false;
+        if (hostWidth <= 0 || hostHeight <= 0 || pillWidth <= 0 || pillHeight <= 0) return false;
+        if (bottomInset < 0) return false;
         if (itemRight <= itemLeft) return false;
         if (itemLeft < -EdgeTolerance || itemRight > hostWidth + EdgeTolerance) return false;
 
-        double x = itemLeft + horizontalInset;
-        double width = itemRight - itemLeft - horizontalInset * 2;
+        double x = (itemLeft + itemRight - pillWidth) / 2.0;
         double y = itemBottom - bottomInset - pillHeight;
-        if (width <= 0) return false;
-        if (x < -EdgeTolerance || x + width > hostWidth + EdgeTolerance) return false;
+        if (x < -EdgeTolerance || x + pillWidth > hostWidth + EdgeTolerance) return false;
         if (y < 0 || y + pillHeight > hostHeight + 0.5) return false;
 
         pillX = x;
         pillY = y;
-        pillWidth = width;
         return true;
     }
 }

@@ -207,7 +207,10 @@
 
         <Rectangle x:Name="CategorySelectionIndicatorBrushProbe"
                    Grid.Row="1"
-                   Visibility="Collapsed"
+                   Width="0"
+                   Height="0"
+                   Opacity="0"
+                   IsHitTestVisible="False"
                    Fill="{ThemeResource NavigationViewSelectionIndicatorForeground}"/>
     </Grid>
 </Page>

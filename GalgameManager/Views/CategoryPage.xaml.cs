@@ -31,9 +31,9 @@ public sealed partial class CategoryPage : Page
             CategorySelectionIndicatorHost,
             ResolveSelectedCategoryItem,
             () => CategorySelectionIndicatorBrushProbe.Fill,
-            horizontalInset: 4,
-            bottomInset: 4,
-            pillHeight: 3);
+            pillWidth: 16,
+            pillHeight: 3,
+            bottomInset: 4);
         CategoryNavView.SelectionChanged += CategoryNavView_SelectionChanged;
         CategoryNavView.ItemInvoked += CategoryNavView_ItemInvoked;
         CategoryNavView.SizeChanged += CategoryNavView_SizeChanged;
