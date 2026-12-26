@@ -344,6 +344,8 @@ def main():
 
     if not rm.language_files:
         print("未找到任何语言资源文件")
+        if args.command == "validate":
+            sys.exit(1)
         return
 
     print(f"找到语言文件: {', '.join(rm.language_files.keys())}")

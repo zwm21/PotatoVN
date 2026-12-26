@@ -22,19 +22,128 @@ on:
       - 'GalgameManager/**'
       - 'GalgameManager.Core/**'
       - 'GalgameManager.WinApp.Base/**'
+      - 'GalgameManager.Test/**'
+      - 'Directory.Build.props'
+      - '.editorconfig'
+      - '.github/workflows/build.yml'
   pull_request:
     paths:
       - 'GalgameManager/**'
       - 'GalgameManager.Core/**'
       - 'GalgameManager.WinApp.Base/**'
+      - 'GalgameManager.Test/**'
+      - 'Directory.Build.props'
+      - '.editorconfig'
+      - '.github/workflows/build.yml'
 
 permissions:
-  # 创建 Release 与上传资产需要写权限
-  contents: write
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  build:
+  verify:
     runs-on: windows-latest
+    permissions:
+      contents: read
+    outputs:
+      should_build: ${{ steps.scope.outputs.should_build }}
+
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v4
+      with:
+        # 动态版本需要完整 git 历史：提交总数与"自 manifest 改动以来的提交数"都靠 rev-list 计算，
+        # 浅克隆（默认 depth=1）下这两个值会退化为 1 / 0
+        fetch-depth: 0
+
+    - name: Check diff scope & WinApp.Base notice
+      id: scope
+      shell: pwsh
+      run: |
+        $shouldBuild = $true
+        $range = ""
+        if ("${{ github.event_name }}" -eq "pull_request") {
+            $range = "${{ github.event.pull_request.base.sha }}...${{ github.sha }}"
+        } elseif ("${{ github.event_name }}" -eq "push") {
+            $before = "${{ github.event.before }}"
+            if ($before -and $before -notmatch '^0+$') {
+                try {
+                    git cat-file -e "${before}^{commit}" 2>$null
+                    if ($LASTEXITCODE -eq 0) { $range = "$before..${{ github.sha }}" }
+                } catch {
+                    $range = ""
+                }
+            }
+        }
+
+        if ($range) {
+            git diff --check $range
+            if ($LASTEXITCODE -ne 0) { throw "git diff --check $range 失败" }
+            $files = @(git -c core.quotepath=false diff --name-only $range)
+            if (@($files | Where-Object { $_ -match '^GalgameManager\.WinApp\.Base/' }).Count -gt 0) {
+                Write-Output "::warning::检测到 GalgameManager.WinApp.Base 变更，请确认未删除或破坏既有公共签名并保留 TypeForwardedTo。"
+            }
+            $shouldBuild = @($files | Where-Object {
+                $_ -match '^(GalgameManager|GalgameManager\.Core|GalgameManager\.WinApp\.Base)/' -or
+                $_ -match '^(Directory\.Build\.props|\.github/workflows/build\.yml)$'
+            }).Count -gt 0
+        } else {
+            Write-Host "无有效 diff 区间，跳过区间检查"
+            $shouldBuild = $true
+        }
+
+        echo "should_build=$($shouldBuild.ToString().ToLower())" >> $env:GITHUB_OUTPUT
+        Write-Host "should_build=$shouldBuild"
+
+    - name: Setup Python
+      uses: actions/setup-python@v5
+      with:
+        python-version: '3.12'
+
+    - name: Validate resw resources
+      shell: pwsh
+      run: |
+        [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+        $output = python -X utf8 GalgameManager/Strings/resw_tool.py --dir GalgameManager/Strings validate 2>&1
+        $code = $LASTEXITCODE
+        $output | ForEach-Object { Write-Host $_ }
+        if ($code -ne 0) { throw "resw_tool.py validate 失败，退出码 $code" }
+        $text = $output -join "`n"
+        foreach ($lang in @("en-US", "ja-JP", "zh-CN")) {
+            if ($text -notmatch ("\[OK\] " + [regex]::Escape($lang) + "\b")) {
+                throw "resw_tool.py validate 未确认语言 $lang 参与校验"
+            }
+        }
+        Write-Host "三语言资源校验通过"
+
+    - name: Install .NET SDK
+      uses: actions/setup-dotnet@v4
+      with:
+        dotnet-version: 8.0.x
+
+    - name: Setup MSBuild.exe
+      uses: microsoft/setup-msbuild@v2
+
+    - name: Run offline unit tests
+      run: dotnet test GalgameManager.Test/GalgameManager.Test.csproj -c Release -p:Platform=x64 --filter "TestCategory!=E2E&TestCategory!=Phraser" --logger "trx;LogFileName=unit-tests.trx" --results-directory TestResults
+
+    - name: Upload unit test results
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: unit-test-results
+        path: TestResults/*.trx
+        if-no-files-found: warn
+
+  build:
+    needs: verify
+    if: github.event_name == 'workflow_dispatch' || needs.verify.outputs.should_build == 'true'
+    runs-on: windows-latest
+    permissions:
+      contents: write
 
     steps:
     - uses: actions/checkout@v4
@@ -107,12 +216,8 @@ jobs:
       run: |
         pwsh -NoProfile -File GalgameManager/BuildScripts/Optimize-PortableLayout.ps1 -Target publish/portable -DeleteWinmd:$true
         if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-        foreach ($name in @("Microsoft.WindowsAppRuntime.dll", "GalgameManager.exe", "GalgameManager.deps.json", "resources.pri")) {
-            if (-not (Test-Path "publish/portable/$name")) {
-                Write-Error "整理后输出目录中未找到 $name"
-                exit 1
-            }
-        }
+        pwsh -NoProfile -File GalgameManager/BuildScripts/Test-PortableLayout.ps1 -Target publish/portable
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
     # 动态版本号取构建期写入的资源文件（GalgameManager.csproj 的 GenerateBuildVersionInfo 目标），
     # 形如 1.10.3.7|1868|e9bc64d|ad402163：动态版本|提交总数|7位hash|未提交改动哈希。
