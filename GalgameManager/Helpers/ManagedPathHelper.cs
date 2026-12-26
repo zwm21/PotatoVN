@@ -1,3 +1,4 @@
+using System.Buffers;
 using GalgameManager.Models;
 using LiteDB;
 using Newtonsoft.Json;
@@ -13,6 +14,23 @@ public static class ManagedPathHelper
 {
     private const string ImagesFolderName = "Images";
     private const string PluginsFolderName = "Plugins";
+
+    private static readonly SearchValues<char> InvalidFileNameChars =
+        SearchValues.Create(Path.GetInvalidFileNameChars());
+
+    private static readonly (string Marker, string Folder)[] LegacyMarkers =
+    [
+        ($"/UserData/{ImagesFolderName}/", ImagesFolderName),
+        ($"/UserData/{PluginsFolderName}/", PluginsFolderName),
+        ($"/LocalState/{ImagesFolderName}/", ImagesFolderName),
+        ($"/LocalState/{PluginsFolderName}/", PluginsFolderName),
+    ];
+
+    private static readonly (string Marker, string Folder)[] LocalAppDataMarkers =
+    [
+        ($"/AppData/Local/PotatoVN/{ImagesFolderName}/", ImagesFolderName),
+        ($"/AppData/Local/PotatoVN/{PluginsFolderName}/", PluginsFolderName),
+    ];
 
     public static string? NormalizeForPersistence(string? path, string dataRoot)
     {
@@ -34,24 +52,22 @@ public static class ManagedPathHelper
     {
         if (string.IsNullOrWhiteSpace(path) || Path.IsPathRooted(path) || IsUri(path)) return path;
         if (TryNormalizeManagedRelativePath(path, out string? relative) == false) return path;
-
-        try
-        {
-            string root = Path.GetFullPath(dataRoot);
-            string full = Path.GetFullPath(Path.Combine(root,
-                relative!.Replace('/', Path.DirectorySeparatorChar)));
-            return IsWithinRoot(root, full) ? full : path;
-        }
-        catch (Exception)
-        {
-            return path;
-        }
+        string? root = TryGetFullRoot(dataRoot);
+        return root is null ? path : ResolveManagedRelative(relative!, root, path);
     }
 
     public static string? ResolveOrRelocateManagedPath(string? path, string dataRoot)
     {
-        string? relative = NormalizeForPersistence(path, dataRoot);
-        return ResolveManagedPath(relative, dataRoot);
+        if (string.IsNullOrWhiteSpace(path) || IsUri(path)) return path;
+        if (TryNormalizeManagedRelativePath(path, out string? relative))
+        {
+            string? root = TryGetFullRoot(dataRoot);
+            return root is null ? relative : ResolveManagedRelative(relative!, root, path);
+        }
+        if (!Path.IsPathRooted(path) || IsNetworkPath(path)) return path;
+        string? fullRoot = TryGetFullRoot(dataRoot);
+        if (!TryGetRootedManagedRelativePath(path, fullRoot, out relative)) return path;
+        return fullRoot is null ? relative : ResolveManagedRelative(relative!, fullRoot, path);
     }
 
     public static BsonDocument ToStorageDocument<T>(T entity, string dataRoot)
@@ -137,63 +153,62 @@ public static class ManagedPathHelper
             return true;
         }
 
-        if (!Path.IsPathRooted(path) ||
-            path.StartsWith(@"\\", StringComparison.Ordinal) ||
-            path.StartsWith("//", StringComparison.Ordinal)) return false;
+        if (!Path.IsPathRooted(path) || IsNetworkPath(path)) return false;
+        return TryGetRootedManagedRelativePath(path, TryGetFullRoot(dataRoot), out relative);
+    }
 
-        try
+    private static bool TryGetRootedManagedRelativePath(string path, string? fullRoot, out string? relative)
+    {
+        relative = null;
+        if (fullRoot is not null)
         {
-            string root = Path.GetFullPath(dataRoot);
-            string full = Path.GetFullPath(path);
-            if (IsWithinRoot(root, full))
+            try
             {
-                string currentRelative = Path.GetRelativePath(root, full)
-                    .Replace('\\', '/');
-                if (TryNormalizeManagedRelativePath(currentRelative, out managedRelative))
+                string full = Path.GetFullPath(path);
+                if (IsWithinRoot(fullRoot, full))
                 {
-                    relative = managedRelative;
-                    return true;
+                    string currentRelative = Path.GetRelativePath(fullRoot, full)
+                        .Replace('\\', '/');
+                    if (TryNormalizeManagedRelativePath(currentRelative, out string? managedRelative))
+                    {
+                        relative = managedRelative;
+                        return true;
+                    }
                 }
             }
-        }
-        catch (Exception)
-        {
-            // 非法路径保守地按外部路径处理。
+            catch (Exception)
+            {
+                // 非法路径保守地按外部路径处理。
+            }
         }
 
+        return TryGetLegacyManagedRelativePath(path, out relative);
+    }
+
+    private static bool TryGetLegacyManagedRelativePath(string path, out string? relative)
+    {
+        relative = null;
         string normalizedPath = path.Replace('\\', '/');
-        (string Marker, string Folder)[] legacyMarkers =
-        [
-            ($"/UserData/{ImagesFolderName}/", ImagesFolderName),
-            ($"/UserData/{PluginsFolderName}/", PluginsFolderName),
-            ($"/LocalState/{ImagesFolderName}/", ImagesFolderName),
-            ($"/LocalState/{PluginsFolderName}/", PluginsFolderName)
-        ];
-        foreach ((string marker, string folder) in legacyMarkers)
+        foreach ((string marker, string folder) in LegacyMarkers)
         {
             int index = normalizedPath.LastIndexOf(marker, StringComparison.OrdinalIgnoreCase);
             if (index < 0 || !IsRecognizedLegacyRoot(normalizedPath, index, marker)) continue;
             string legacyRelative = folder + "/" + normalizedPath[(index + marker.Length)..];
-            if (TryNormalizeManagedRelativePath(legacyRelative, out managedRelative))
+            if (TryNormalizeManagedRelativePath(legacyRelative, out string? managedRelative))
             {
                 relative = managedRelative;
                 return true;
             }
         }
 
-        (string Marker, string Folder)[] localAppDataMarkers =
-        [
-            ($"/AppData/Local/PotatoVN/{ImagesFolderName}/", ImagesFolderName),
-            ($"/AppData/Local/PotatoVN/{PluginsFolderName}/", PluginsFolderName)
-        ];
         if (normalizedPath.Contains("/Users/", StringComparison.OrdinalIgnoreCase))
         {
-            foreach ((string marker, string folder) in localAppDataMarkers)
+            foreach ((string marker, string folder) in LocalAppDataMarkers)
             {
                 int index = normalizedPath.LastIndexOf(marker, StringComparison.OrdinalIgnoreCase);
                 if (index < 0) continue;
                 string legacyRelative = folder + "/" + normalizedPath[(index + marker.Length)..];
-                if (TryNormalizeManagedRelativePath(legacyRelative, out managedRelative))
+                if (TryNormalizeManagedRelativePath(legacyRelative, out string? managedRelative))
                 {
                     relative = managedRelative;
                     return true;
@@ -202,6 +217,32 @@ public static class ManagedPathHelper
         }
 
         return false;
+    }
+
+    private static string? TryGetFullRoot(string dataRoot)
+    {
+        try
+        {
+            return Path.GetFullPath(dataRoot);
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+    }
+
+    private static string ResolveManagedRelative(string relative, string fullRoot, string originalPath)
+    {
+        try
+        {
+            string full = Path.GetFullPath(Path.Combine(fullRoot,
+                relative.Replace('/', Path.DirectorySeparatorChar)));
+            return IsWithinRoot(fullRoot, full) ? full : originalPath;
+        }
+        catch (Exception)
+        {
+            return originalPath;
+        }
     }
 
     private static bool IsRecognizedLegacyRoot(string normalizedPath, int markerIndex, string marker)
@@ -245,7 +286,7 @@ public static class ManagedPathHelper
     {
         relative = null;
         if (string.IsNullOrWhiteSpace(path) || Path.IsPathRooted(path) || IsUri(path)) return false;
-        if (path.StartsWith(@"\\", StringComparison.Ordinal) || path.StartsWith("//", StringComparison.Ordinal)) return false;
+        if (IsNetworkPath(path)) return false;
 
         string normalized = path.Replace('\\', '/');
         string[] segments = normalized.Split('/');
@@ -256,7 +297,7 @@ public static class ManagedPathHelper
             string segment = segments[i];
             if (string.IsNullOrEmpty(segment) || segment is "." or "..") return false;
             if (segment.EndsWith(' ') || segment.EndsWith('.')) return false;
-            if (segment.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0) return false;
+            if (segment.AsSpan().ContainsAny(InvalidFileNameChars)) return false;
             if (IsReservedName(segment)) return false;
         }
 
@@ -294,6 +335,9 @@ public static class ManagedPathHelper
     }
 
     private static bool IsUri(string path) => path.Contains("://", StringComparison.Ordinal);
+
+    private static bool IsNetworkPath(string path) =>
+        path.StartsWith(@"\\", StringComparison.Ordinal) || path.StartsWith("//", StringComparison.Ordinal);
 
     private static void NormalizeGalgameDocument(BsonDocument document, string dataRoot)
     {

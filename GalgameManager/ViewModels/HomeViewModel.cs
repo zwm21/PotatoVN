@@ -44,6 +44,10 @@ public partial class HomeViewModel : ObservableObject, INavigationAware
     private readonly SemaphoreSlim _addGameToTopLock = new(1, 1);
     private Func<Galgame, bool>? _compiledFilterPredicate;
     private SearchTextCache.CompiledQuery? _compiledSearchQuery;
+    private SearchTextCache.CompiledQuery? _compiledTagFilterQuery;
+    private SearchTextCache.CompiledQuery? _compiledDeveloperFilterQuery;
+    private SearchTextCache.CompiledQuery? _compiledEngineFilterQuery;
+    private SearchTextCache.CompiledQuery? _compiledCategoryFilterQuery;
     [ObservableProperty] private bool _isPhrasing;
     [ObservableProperty] private Stretch _stretch;
     [ObservableProperty] private bool _fixHorizontalPicture; // 是否修复横向图片（截断为标准的长方形）
@@ -438,8 +442,7 @@ public partial class HomeViewModel : ObservableObject, INavigationAware
                     HomeFilterPanelBuilder.BuildTagCounts(_galgameService.Galgames)); //value为包含该tag的游戏数量
                 HomeFilterPanelBuilder.BuildFilterList(TagFilters, allTags, tag => tag, activeTagFilters,
                     tag => new TagFilter(tag), _filterService, _localSettingsService, clickCount);
-                TagFilters.Filter = f => f is HomeViewModelFilter filter &&
-                                         filter.Title.ContainX(TagFilterSearchKey);
+                ConfigureTagFilter();
                 _tagFilterCalc = true;
             }
             if (!_developerFilterCalc)
@@ -453,8 +456,7 @@ public partial class HomeViewModel : ObservableObject, INavigationAware
                 HomeFilterPanelBuilder.BuildFilterList(DeveloperFilters, allDev, category => category.Id,
                     activeCategoryFilters, category => new CategoryFilter(category),
                     _filterService, _localSettingsService, clickCount);
-                DeveloperFilters.Filter = f => f is HomeViewModelFilter filter &&
-                                              filter.Title.ContainX(DeveloperFilterSearchKey);
+                ConfigureDeveloperFilter();
                 _developerFilterCalc = true;
             }
             if (!_engineFilterCalc)
@@ -468,8 +470,7 @@ public partial class HomeViewModel : ObservableObject, INavigationAware
                 HomeFilterPanelBuilder.BuildFilterList(EngineFilters, allEngines, category => category.Id,
                     activeCategoryFilters, category => new CategoryFilter(category),
                     _filterService, _localSettingsService, clickCount);
-                EngineFilters.Filter = f => f is HomeViewModelFilter filter &&
-                                            filter.Title.ContainX(EngineFilterSearchKey);
+                ConfigureEngineFilter();
                 _engineFilterCalc = true;
             }
             if (!_categoryFilterCalc)
@@ -485,8 +486,7 @@ public partial class HomeViewModel : ObservableObject, INavigationAware
                 HomeFilterPanelBuilder.BuildFilterList(CategoryFilters, allCategories, category => category.Id,
                     activeCategoryFilters, category => new CategoryFilter(category),
                     _filterService, _localSettingsService, clickCount);
-                CategoryFilters.Filter = f => f is HomeViewModelFilter filter &&
-                                              filter.Title.ContainX(CategoryFilterSearchKey);
+                ConfigureCategoryFilter();
                 _categoryFilterCalc = true;
             }
             if (!_sourceFilterCalc)
@@ -537,19 +537,53 @@ public partial class HomeViewModel : ObservableObject, INavigationAware
     }
 
     [RelayCommand]
-    private void SearchTagFilter() => RefreshFilter(TagFilters);
+    private void SearchTagFilter() =>
+        RefreshFilter(TagFilters, TagFilterSearchKey, q => _compiledTagFilterQuery = q);
 
     [RelayCommand]
-    private void SearchDeveloperFilter() => RefreshFilter(DeveloperFilters);
+    private void SearchDeveloperFilter() =>
+        RefreshFilter(DeveloperFilters, DeveloperFilterSearchKey, q => _compiledDeveloperFilterQuery = q);
 
     [RelayCommand]
-    private void SearchEngineFilter() => RefreshFilter(EngineFilters);
+    private void SearchEngineFilter() =>
+        RefreshFilter(EngineFilters, EngineFilterSearchKey, q => _compiledEngineFilterQuery = q);
 
     [RelayCommand]
-    private void SearchCategoryFilter() => RefreshFilter(CategoryFilters);
+    private void SearchCategoryFilter() =>
+        RefreshFilter(CategoryFilters, CategoryFilterSearchKey, q => _compiledCategoryFilterQuery = q);
 
-    private void RefreshFilter(AdvancedCollectionView filters)
+    internal void ConfigureTagFilter() =>
+        TagFilters.Filter = f => f is HomeViewModelFilter filter &&
+                                 FilterTitleMatches(filter.Title, TagFilterSearchKey, _compiledTagFilterQuery);
+
+    internal void ConfigureDeveloperFilter() =>
+        DeveloperFilters.Filter = f => f is HomeViewModelFilter filter &&
+                                       FilterTitleMatches(filter.Title, DeveloperFilterSearchKey,
+                                           _compiledDeveloperFilterQuery);
+
+    internal void ConfigureEngineFilter() =>
+        EngineFilters.Filter = f => f is HomeViewModelFilter filter &&
+                                    FilterTitleMatches(filter.Title, EngineFilterSearchKey,
+                                        _compiledEngineFilterQuery);
+
+    internal void ConfigureCategoryFilter() =>
+        CategoryFilters.Filter = f => f is HomeViewModelFilter filter &&
+                                      FilterTitleMatches(filter.Title, CategoryFilterSearchKey,
+                                          _compiledCategoryFilterQuery);
+
+    private static bool FilterTitleMatches(string title, string searchKey, SearchTextCache.CompiledQuery? query)
     {
+        if (searchKey.IsNullOrEmpty()) return true;
+        return query is not null ? query.Contains(title) : title.ContainX(searchKey);
+    }
+
+    private void RefreshFilter(AdvancedCollectionView filters, string searchKey,
+        Action<SearchTextCache.CompiledQuery?> assignQuery)
+    {
+        SearchTextCache.CompiledQuery? query = searchKey.IsNullOrEmpty()
+            ? null
+            : SearchTextCache.Instance.CompileQuery(searchKey);
+        assignQuery(query);
         try
         {
             filters.RefreshFilter();
@@ -557,6 +591,11 @@ public partial class HomeViewModel : ObservableObject, INavigationAware
         catch (Exception e)
         {
             _infoService.DeveloperEvent(e: e);
+        }
+        finally
+        {
+            assignQuery(null);
+            query?.Dispose();
         }
     }
 
@@ -566,13 +605,21 @@ public partial class HomeViewModel : ObservableObject, INavigationAware
     [RelayCommand]
     private void ClearAllFilters()
     {
-        SelectedPlayStatus = null;
-        ClearFilterSelection(TagFilters);
-        ClearFilterSelection(DeveloperFilters);
-        ClearFilterSelection(EngineFilters);
-        ClearFilterSelection(SourceFilters);
-        ClearFilterSelection(CategoryFilters);
-        _filterService.ClearFilters();
+        void Clear()
+        {
+            SelectedPlayStatus = null;
+            ClearFilterSelection(TagFilters);
+            ClearFilterSelection(DeveloperFilters);
+            ClearFilterSelection(EngineFilters);
+            ClearFilterSelection(SourceFilters);
+            ClearFilterSelection(CategoryFilters);
+            _filterService.ClearFilters();
+        }
+
+        if (_filterService is FilterService filterService)
+            filterService.RunBatch(Clear);
+        else
+            Clear();
 
         static void ClearFilterSelection(AdvancedCollectionView filters)
         {
@@ -1395,7 +1442,7 @@ public partial class HomeViewModel : ObservableObject, INavigationAware
 
 public class GalgameSearchSuggestionsProvider : ISearchSuggestionsProvider
 {
-    private readonly GalgameCollectionService _galgameCollectionService;
+    private GalgameCollectionService? _galgameCollectionService;
     private readonly bool _searchName, _searchDeveloper, _searchTags, _searchChineseName, _searchOriginalName;
 
     public GalgameSearchSuggestionsProvider(bool searchName = true, bool searchDeveloper = true, bool searchTags = true, bool searchChineseName = true, bool searchOriginalName = true)
@@ -1405,11 +1452,14 @@ public class GalgameSearchSuggestionsProvider : ISearchSuggestionsProvider
         _searchTags = searchTags;
         _searchChineseName = searchChineseName;
         _searchOriginalName = searchOriginalName;
-        _galgameCollectionService = (App.GetService<IGalgameCollectionService>() as GalgameCollectionService)!;
     }
+
+    private GalgameCollectionService GalgameCollectionService =>
+        _galgameCollectionService ??= (App.GetService<IGalgameCollectionService>() as GalgameCollectionService)!;
+
     public async Task<IEnumerable<string>?> GetSearchSuggestionsAsync(string key)
     {
-        return await _galgameCollectionService.GetSearchSuggestions(key, _searchName, _searchDeveloper, _searchTags, _searchChineseName, _searchOriginalName);
+        return await GalgameCollectionService.GetSearchSuggestions(key, _searchName, _searchDeveloper, _searchTags, _searchChineseName, _searchOriginalName);
     }
 }
 
@@ -1428,7 +1478,7 @@ public partial class HomeViewModelFilter : ObservableRecipient
         _baseSortPoint = baseSortPoint;
         _filterService = filterService;
         _settingsService = settingsService;
-        IsChecked = initialState;
+        _isChecked = initialState;
     }
 
     public string Title => Filter.Name;
@@ -1440,11 +1490,7 @@ public partial class HomeViewModelFilter : ObservableRecipient
         {
             Filter.Revert = false;
             _filterService.AddFilter(Filter);
-            Dictionary<string, int> cntMap =
-                _settingsService.ReadSettingAsync<Dictionary<string, int>>(KeyValues.GameFilterClickCnt).Result ?? [];
-            var cnt = cntMap.GetValueOrDefault(Filter.ToString()) + 1;
-            cntMap[Filter.ToString()] = cnt;
-            _settingsService.SaveSettingAsync(KeyValues.GameFilterClickCnt, cntMap);
+            FilterClickCounter.RecordClick(_settingsService, Filter.ToString());
         }
         else if (value is false) _filterService.RemoveFilter(Filter);
         else

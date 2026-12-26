@@ -26,6 +26,7 @@ public partial class CategoryViewModel : ObservableObject, INavigationBackHandle
     private readonly Stack<CategoryGroup> _groupHistory = new();
     private bool _suppressSettingSave;
     private bool _isSuppressingHistory;
+    private SearchTextCache.CompiledQuery? _compiledSearchQuery;
     // ReSharper disable once CollectionNeverQueried.Global
     // 必须用new ObservableCollection<Category>()初始化
     public readonly AdvancedCollectionView Source;
@@ -61,7 +62,7 @@ public partial class CategoryViewModel : ObservableObject, INavigationBackHandle
         List<Category> sorted = CategoryDerivationHelper.SortCategories(
             group.Categories, group.Type, SortKey, IsDescending);
         _sourceItems.SyncCollection(sorted, sort: true);
-        Source.RefreshFilter();
+        RefreshSourceFilter();
 
         bool isVirtual = CategoryDerivationHelper.IsVirtualGroupType(group.Type);
         CanDeleteCategoryGroup = group.Type == CategoryGroupType.Custom;
@@ -134,7 +135,7 @@ public partial class CategoryViewModel : ObservableObject, INavigationBackHandle
     {
         if (_suppressSettingSave) return;
         _ = _localSettingsService.SaveSettingAsync(KeyValues.CategoryHideEmpty, value);
-        Source.RefreshFilter();
+        RefreshSourceFilter();
     }
 
     [RelayCommand]
@@ -208,6 +209,8 @@ public partial class CategoryViewModel : ObservableObject, INavigationBackHandle
             {
                 if (HideEmptyCategories && source.GalgamesX.Count == 0)
                     return false;
+                if (_compiledSearchQuery is { } query)
+                    return source.ApplySearchKey(query);
                 return SearchKey.IsNullOrEmpty() || source.ApplySearchKey(SearchKey);
             }
 
@@ -507,9 +510,26 @@ public partial class CategoryViewModel : ObservableObject, INavigationBackHandle
     private void Search(string searchKey)
     {
         SearchTitle = searchKey == string.Empty ? "Search".GetLocalized() : "Search".GetLocalized() + " ●";
-        Source.RefreshFilter();
+        RefreshSourceFilter();
     }
-    
+
+    private void RefreshSourceFilter()
+    {
+        SearchTextCache.CompiledQuery? query = SearchKey.IsNullOrEmpty()
+            ? null
+            : SearchTextCache.Instance.CompileQuery(SearchKey);
+        _compiledSearchQuery = query;
+        try
+        {
+            Source.RefreshFilter();
+        }
+        finally
+        {
+            _compiledSearchQuery = null;
+            query?.Dispose();
+        }
+    }
+
     #endregion
 
     public async Task<IEnumerable<string>?> GetSearchSuggestionsAsync(string key)

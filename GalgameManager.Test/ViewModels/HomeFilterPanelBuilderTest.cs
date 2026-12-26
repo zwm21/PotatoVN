@@ -67,7 +67,7 @@ public class HomeFilterPanelBuilderTest
     }
 
     [Test]
-    public void HomeViewModelFilter_ClickReadsLatestSettingsInsteadOfRetainedSnapshot()
+    public async Task HomeViewModelFilter_ClickReadsLatestSettingsInsteadOfRetainedSnapshot()
     {
         Mock<IFilterService> filterService = new();
         Mock<ILocalSettingsService> settings = new();
@@ -82,6 +82,7 @@ public class HomeFilterPanelBuilderTest
         filter.IsChecked = true;
         filter.IsChecked = false;
         filter.IsChecked = true;
+        await FilterClickCounter.Pending;
 
         Assert.Multiple(() =>
         {
@@ -89,6 +90,31 @@ public class HomeFilterPanelBuilderTest
             Assert.That(secondSnapshot["tag/Tag"], Is.EqualTo(11));
             settings.Verify(service => service.ReadSettingAsync<Dictionary<string, int>>(
                 KeyValues.GameFilterClickCnt, false, null, false), Times.Exactly(2));
+        });
+    }
+
+    [Test]
+    public void HomeViewModelFilter_ConstructorInitialState_DoesNotTriggerFilterOrClickCount()
+    {
+        Mock<IFilterService> filterService = new();
+        Mock<ILocalSettingsService> settings = new();
+
+        HomeViewModelFilter checkedFilter = new(new TagFilter("checked"), 0, filterService.Object, settings.Object, true);
+        HomeViewModelFilter revertFilter = new(new TagFilter("revert"), 0, filterService.Object, settings.Object, null);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(checkedFilter.IsChecked, Is.True);
+            Assert.That(revertFilter.IsChecked, Is.Null);
+            Assert.That(revertFilter.Filter.Revert, Is.False);
+            filterService.Verify(service => service.AddFilter(It.IsAny<FilterBase>()), Times.Never);
+            filterService.Verify(service => service.RemoveFilter(It.IsAny<FilterBase>()), Times.Never);
+            filterService.Verify(service => service.SetFilter(It.IsAny<FilterBase>()), Times.Never);
+            settings.Verify(service => service.ReadSettingAsync<Dictionary<string, int>>(It.IsAny<string>(),
+                It.IsAny<bool>(), It.IsAny<List<Newtonsoft.Json.JsonConverter>?>(), It.IsAny<bool>()), Times.Never);
+            settings.Verify(service => service.SaveSettingAsync(It.IsAny<string>(),
+                It.IsAny<Dictionary<string, int>>(), It.IsAny<bool>(), It.IsAny<bool>(),
+                It.IsAny<List<Newtonsoft.Json.JsonConverter>?>(), It.IsAny<bool>()), Times.Never);
         });
     }
 

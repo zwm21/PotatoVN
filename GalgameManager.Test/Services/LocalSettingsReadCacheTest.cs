@@ -116,6 +116,29 @@ public class LocalSettingsReadCacheTest
     }
 
     [Test]
+    public async Task SaveSettingAsync_OverwritingExistingKey_UpsertsSingleRowWithLatestValue()
+    {
+        const string key = "cache_overwrite_single_row";
+        await _service.SaveSettingAsync(key, 7);
+        await _service.SaveSettingAsync(key, 8);
+
+        _service.DisposeSettingDatabase();
+        string dbPath = Path.Combine(_testDir, "Settings", LocalSettingsService.SettingDatabaseFileName);
+        using LiteDB.LiteDatabase database = new(dbPath);
+        LiteDB.ILiteCollection<LocalSettingsService.SettingItem> collection =
+            database.GetCollection<LocalSettingsService.SettingItem>("settings");
+        LocalSettingsService.SettingItem[] rows = collection.FindAll()
+            .Where(item => item.Key == key)
+            .ToArray();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(rows, Has.Length.EqualTo(1));
+            Assert.That(rows[0].Value, Is.EqualTo("8"));
+        });
+    }
+
+    [Test]
     public async Task SameKey_DifferentTargetTypes_AreIsolated()
     {
         const string intKey = "cache_cross_int";

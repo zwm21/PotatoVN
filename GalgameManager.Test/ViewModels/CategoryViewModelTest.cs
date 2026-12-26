@@ -210,6 +210,55 @@ public class CategoryViewModelTest
     }
 
     [Test]
+    public async Task Search_CompiledQuery_MatchesLiveApplySearchKey_AndExternalRefreshFallsBackLive()
+    {
+        CategoryGroup group = new("状态", CategoryGroupType.Status);
+        Category chinese = new("中文 分类") { Id = Guid.NewGuid() };
+        Category tagged = new("タグTag") { Id = Guid.NewGuid() };
+        Category english = new("missing name") { Id = Guid.NewGuid() };
+        foreach (Category category in new[] { chinese, tagged, english })
+        {
+            category.GalgamesX.Add(new Galgame(category.Name));
+            group.Categories.Add(category);
+        }
+        _categoryService.SetupGet(x => x.StatusGroup).Returns(group);
+        _categoryService.Setup(x => x.GetCategoryGroupsAsync()).ReturnsAsync([group]);
+        await _viewModel.OnNavigatedToAsync(null!, NavigationMode.New);
+
+        foreach (string key in new[] { string.Empty, "中文", "Tag", "missing", "zhongwen", "NoSuchCategory" })
+        {
+            _viewModel.SearchKey = key;
+            _viewModel.SearchCommand.Execute(key);
+            string[] expected = group.Categories
+                .Where(category => !_viewModel.HideEmptyCategories || category.GalgamesX.Count > 0)
+                .Where(category => category.ApplySearchKey(key))
+                .Select(category => category.Name)
+                .OrderBy(name => name, StringComparer.Ordinal)
+                .ToArray();
+            string[] actual = _viewModel.Source.Cast<Category>()
+                .Select(category => category.Name)
+                .OrderBy(name => name, StringComparer.Ordinal)
+                .ToArray();
+            Assert.That(actual, Is.EqualTo(expected), $"compiled category search mismatch for key '{key}'");
+        }
+
+        // 外部直接 Source.RefreshFilter() 时未持有 CompiledQuery，应回退到实时 ApplySearchKey
+        _viewModel.SearchKey = "Tag";
+        _viewModel.Source.RefreshFilter();
+        string[] liveExpected = group.Categories
+            .Where(category => !_viewModel.HideEmptyCategories || category.GalgamesX.Count > 0)
+            .Where(category => category.ApplySearchKey("Tag"))
+            .Select(category => category.Name)
+            .OrderBy(name => name, StringComparer.Ordinal)
+            .ToArray();
+        string[] liveActual = _viewModel.Source.Cast<Category>()
+            .Select(category => category.Name)
+            .OrderBy(name => name, StringComparer.Ordinal)
+            .ToArray();
+        Assert.That(liveActual, Is.EqualTo(liveExpected));
+    }
+
+    [Test]
     public async Task TryGoBack_SkipsDeletedCategoryGroup()
     {
         CategoryGroup statusGroup = new("状态", CategoryGroupType.Status);

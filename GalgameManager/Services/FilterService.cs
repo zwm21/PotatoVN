@@ -28,6 +28,8 @@ public class FilterService : IFilterService
     private readonly Func<IGalgameCollectionService> _galgameServiceProvider;
     private readonly SemaphoreSlim _persistLock = new(1, 1);
     private bool _isInitializing;
+    private int _batchDepth;
+    private bool _batchDirty;
     private TagSnapshot? _tagSnapshot;
 
     public FilterService(ILocalSettingsService localSettingsService)
@@ -253,6 +255,27 @@ public class FilterService : IFilterService
 
     public void SetFilter(FilterBase filter) => NotifyFiltersChanged();
 
+    /// <summary>
+    /// 批量更新筛选器：期间抑制 OnFilterChanged 与持久化，结束时若发生过变更只通知一次。
+    /// </summary>
+    internal void RunBatch(Action action)
+    {
+        _batchDepth++;
+        try
+        {
+            action();
+        }
+        finally
+        {
+            _batchDepth--;
+            if (_batchDepth == 0 && _batchDirty)
+            {
+                _batchDirty = false;
+                NotifyFiltersChanged();
+            }
+        }
+    }
+
     private async Task OnSettingChangedAsync(string key)
     {
         if (key == KeyValues.DisplayVirtualGame)
@@ -463,6 +486,11 @@ public class FilterService : IFilterService
 
     private void NotifyFiltersChanged()
     {
+        if (_batchDepth > 0)
+        {
+            _batchDirty = true;
+            return;
+        }
         OnFilterChanged?.Invoke();
         if (_isInitializing) return;
         _ = PersistFiltersAsync();

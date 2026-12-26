@@ -614,8 +614,7 @@ public class LocalSettingsService : ILocalSettingsService
             bool cacheable = converters is null && !typeNameHandling && !IsAccountSettingKey(key);
             lock (_settingWriteLock)
             {
-                SettingItem settingItem = _settingCollection?.FindById(key) ?? new SettingItem { Key = key };
-                settingItem.Value = json;
+                SettingItem settingItem = new() { Key = key, Value = json };
                 _settingCollection?.Upsert(settingItem);
                 UpdateReadCacheAfterSave(key, json, value, cacheable);
             }
