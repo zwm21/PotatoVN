@@ -51,9 +51,9 @@ public class CopyPackTask : BgTaskBase, IMoveInTask
             });
             // 与PackGameTask一致：复制完成后立刻写入目标库的sidecar元数据备份，安装配置改为以新压缩包路径为根
             if (_target.SaveMetaBackup)
-                await Task.Run(() => LocalFolderSourceService.FolderBaseSaveMeta(_game,
+                await LocalFolderSourceService.FolderBaseSaveMeta(_game,
                     ZipSourceService.GetMetaPath(_target.Path, ResultPath),
-                    _sourceEntry.LocalConfig?.Relocated(packPath, ResultPath)));
+                    _sourceEntry.LocalConfig?.Relocated(packPath, ResultPath));
         }
         catch
         {

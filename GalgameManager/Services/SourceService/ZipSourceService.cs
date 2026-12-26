@@ -30,14 +30,16 @@ public class ZipSourceService(IInfoService infoService, IGalgameSourceCollection
 
     public async Task SaveMetaAsync(Galgame game, GalgameSourceBase? targetSource = null)
     {
-        await Task.CompletedTask;
+        List<Task> tasks = [];
         foreach (GalgameZipSource source in game.Sources.OfType<GalgameZipSource>().Where(s => s.SaveMetaBackup))
         {
             if (targetSource is not null && source != targetSource) continue; //如果指定了目标源，则只保存到该源
             if (source.GetPath(game) is not { } packPath) continue;
             var metaPath = GetMetaPath(source.Path, packPath);
-            LocalFolderSourceService.FolderBaseSaveMeta(game, metaPath, source.GetEntry(game)?.LocalConfig);
+            tasks.Add(LocalFolderSourceService.FolderBaseSaveMeta(game, metaPath, source.GetEntry(game)?.LocalConfig));
         }
+
+        await Task.WhenAll(tasks);
     }
 
     public async Task<Galgame?> LoadMetaAsync(string path)

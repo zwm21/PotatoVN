@@ -719,6 +719,25 @@ public class GalgameCollectionServiceTest : ServiceTestBase
 
     #region 保存与元数据
 
+    [Test]
+    public async Task SaveGalgameAsync_ConcurrentSameGame_WritesLatestStateInCallOrder()
+    {
+        GalgameCollectionService service = await CreateInitializedServiceAsync();
+        Galgame game = CreateGame("初始");
+        await service.AddVirtualGalgameAsync(game);
+
+        List<Task> tasks = [];
+        for (var i = 1; i <= 10; i++)
+        {
+            game.Name.Value = $"状态{i}";
+            tasks.Add(service.SaveGalgameAsync(game));
+        }
+        await Task.WhenAll(tasks);
+
+        Galgame? loaded = DbSet.FindById(game.Uuid);
+        Assert.That(loaded?.Name.Value, Is.EqualTo("状态10"));
+    }
+
     // 验证保存单个游戏：写入LiteDB且字段可完整往返
     [Test]
     public async Task SaveGalgameAsync_UpsertsGameToDatabase()

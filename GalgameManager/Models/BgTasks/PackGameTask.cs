@@ -99,9 +99,9 @@ public class PackGameTask : BgTaskBase, IMoveInTask
             // 压缩完成后立刻写入压缩库sidecar元数据备份，保证此刻起可离线恢复
             // 安装配置中的路径改为以压缩包路径为根，解压时再迁移到解压位置（见SourceMoveTask）
             if (_targetSource.SaveMetaBackup)
-                await Task.Run(() => LocalFolderSourceService.FolderBaseSaveMeta(_game,
+                await LocalFolderSourceService.FolderBaseSaveMeta(_game,
                     ZipSourceService.GetMetaPath(_targetSource.Path, ZipPath),
-                    _sourceEntry?.LocalConfig?.Relocated(GamePath, ZipPath)));
+                    _sourceEntry?.LocalConfig?.Relocated(GamePath, ZipPath));
             ChangeProgress(1, 1, "PackGameTask_Done".GetLocalized(ZipPath));
         }
         catch (Exception e) when (e is not PvnException)

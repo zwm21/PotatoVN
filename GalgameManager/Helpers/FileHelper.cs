@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using System.Web;
 using Windows.Storage;
 using GalgameManager.Core.Contracts.Services;
@@ -114,9 +115,25 @@ public static class FileHelper
         targetName ??= Path.GetFileName(src);
         targetName = targetName.Contains('%') ? HttpUtility.UrlDecode(targetName) : targetName;
         var target = Path.Combine(metaPath, targetName.RemoveInvalidChars());
-        if (File.Exists(target) && new FileInfo(target).Length == new FileInfo(src).Length) return new FileInfo(target); //文件已存在且大小相同就不复制
+        if (File.Exists(target))
+        {
+            FileInfo targetInfo = new(target);
+            if (targetInfo.Length == new FileInfo(src).Length && FilesHaveSameContent(src, target))
+                return targetInfo;
+        }
         FolderOperations.CopyEx(src, target, overwrite: true, allowDecrypted: true);
         return new FileInfo(target);
+    }
+
+    private static bool FilesHaveSameContent(string left, string right)
+    {
+        if (string.Equals(Path.GetFullPath(left), Path.GetFullPath(right), StringComparison.OrdinalIgnoreCase))
+            return true;
+        using FileStream leftStream = new(left, FileMode.Open, FileAccess.Read, FileShare.Read);
+        using FileStream rightStream = new(right, FileMode.Open, FileAccess.Read, FileShare.Read);
+        byte[] leftHash = SHA256.HashData(leftStream);
+        byte[] rightHash = SHA256.HashData(rightStream);
+        return leftHash.AsSpan().SequenceEqual(rightHash);
     }
 
     /// <summary>

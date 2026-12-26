@@ -34,6 +34,7 @@ public partial class GalgameCollectionService : IGalgameCollectionService
     // from overwriting a newly-added game that happens to reuse the same UUID.
     private readonly ConditionalWeakTable<Galgame, RemovedGameMarker> _removedGameInstances = new();
     private readonly object _gamePersistenceLock = new();
+    private Task _gameWriteTail = Task.CompletedTask;
     private readonly Dictionary<Guid, List<Galgame>> _gamesByUuid = new();
     private static ILocalSettingsService LocalSettingsService { get; set; } = null!;
     private readonly IJumpListService _jumpListService;
@@ -724,7 +725,25 @@ public partial class GalgameCollectionService : IGalgameCollectionService
 
     public Task SaveGalgamesAsync()
     {
-        return Task.Run(() =>
+        lock (_gamePersistenceLock)
+        {
+            Task task = SaveAllGamesDocumentAsync(_gameWriteTail);
+            _gameWriteTail = task;
+            return task;
+        }
+    }
+
+    private async Task SaveAllGamesDocumentAsync(Task previous)
+    {
+        try
+        {
+            await previous.ConfigureAwait(false);
+        }
+        catch (Exception)
+        {
+            // 前序保存失败不应阻断整体保存
+        }
+        await Task.Run(() =>
         {
             lock (_gamePersistenceLock)
             {
@@ -737,18 +756,43 @@ public partial class GalgameCollectionService : IGalgameCollectionService
                 _rawDbSet.Upsert(documents);
                 _lookupIndex.RefreshAll();
             }
-        });
+        }).ConfigureAwait(false);
     }
 
     public async Task SaveGalgameAsync(Galgame galgame)
     {
+        Task writeTask;
         lock (_gamePersistenceLock)
         {
             _lookupIndex.RefreshGame(galgame);
             if (!CanPersistGameLocked(galgame)) return;
-            _rawDbSet.Upsert(ManagedPathHelper.ToStorageDocument(galgame, AppStoragePaths.LocalDataPath));
+            BsonDocument document = ManagedPathHelper.ToStorageDocument(galgame, AppStoragePaths.LocalDataPath);
+            writeTask = PersistGameDocumentAsync(_gameWriteTail, galgame, document);
+            _gameWriteTail = writeTask;
         }
-        await SaveMetaAsync(galgame);
+        // 在调用线程完成元数据来源枚举/快照，再等待后台写盘
+        Task metaTask = SaveMetaAsync(galgame);
+        await Task.WhenAll(writeTask, metaTask);
+    }
+
+    private async Task PersistGameDocumentAsync(Task previous, Galgame galgame, BsonDocument document)
+    {
+        try
+        {
+            await previous.ConfigureAwait(false);
+        }
+        catch (Exception)
+        {
+            // 前序保存失败不应阻断后续同游戏保存
+        }
+        await Task.Run(() =>
+        {
+            lock (_gamePersistenceLock)
+            {
+                if (!CanPersistGameLocked(galgame)) return;
+                _rawDbSet.Upsert(document);
+            }
+        }).ConfigureAwait(false);
     }
 
     private bool IsCurrentGameInstance(Galgame galgame)

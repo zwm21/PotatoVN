@@ -15,25 +15,34 @@ public class LocalFolderSourceService : IGalgameSourceService
     private readonly Dictionary<GalgameFolderSource, FileSystemWatcher> _watchers = new();
     private readonly IInfoService _infoService;
     private readonly IFileService _fileService;
+    private bool _closingSubscribed;
 
     public LocalFolderSourceService(IInfoService infoService, IFileService fileService)
     {
         _infoService = infoService;
         _fileService = fileService;
-        App.OnAppClosing += () =>
+    }
+
+    private void EnsureClosingSubscribed()
+    {
+        if (_closingSubscribed) return;
+        _closingSubscribed = true;
+        App.OnAppClosing += DisposeWatchers;
+    }
+
+    private void DisposeWatchers()
+    {
+        foreach (FileSystemWatcher watcher in _watchers.Values)
         {
-            foreach (FileSystemWatcher watcher in _watchers.Values)
+            try
             {
-                try
-                {
-                    watcher.Dispose();
-                }
-                catch (Exception)
-                {
-                    // ignored
-                }
+                watcher.Dispose();
             }
-        };
+            catch (Exception)
+            {
+                // ignored
+            }
+        }
     }
 
     public BgTaskBase MoveInAsync(GalgameSourceBase target, Galgame game, string? targetPath = null,
@@ -67,32 +76,51 @@ public class LocalFolderSourceService : IGalgameSourceService
     public async Task SaveMetaAsync(Galgame game, GalgameSourceBase? targetSource = null)
     {
         if (!game.CheckExistLocal()) return;
+        List<Task> tasks = [];
         foreach (GalgameFolderSource source in game.Sources.OfType<GalgameFolderSource>().Where(s => s.SaveMetaBackup))
         {
             if (targetSource is not null && source != targetSource) continue; //如果指定了目标源，则只保存到该源
             var folderPath = source.GetPath(game)!;
             var metaPath = Path.Combine(folderPath, ".PotatoVN");
-            FolderBaseSaveMeta(game, metaPath, source.GetEntry(game)?.LocalConfig);
+            tasks.Add(FolderBaseSaveMeta(game, metaPath, source.GetEntry(game)?.LocalConfig, _fileService));
         }
 
-        await Task.CompletedTask;
+        await Task.WhenAll(tasks);
     }
 
     /// <summary>
-    /// 保存游戏的元数据到指定的.PotatoVN文件夹中
+    /// 保存游戏的元数据到指定的.PotatoVN文件夹中（调用线程捕获快照，后台串行写盘）
     /// </summary>
     /// <param name="targetGame">这个targetGame是const的，函数内部不会修改它</param>
     /// <param name="pvnPath">要保存的文件夹的位置</param>
     /// <param name="installationConfig">当前目录对应的安装实例配置</param>
-    public static void FolderBaseSaveMeta(Galgame targetGame, string pvnPath,
-        LocalInstallationConfig? installationConfig = null)
+    /// <param name="fileService">文件服务，为null时从应用服务定位器获取</param>
+    public static Task FolderBaseSaveMeta(Galgame targetGame, string pvnPath,
+        LocalInstallationConfig? installationConfig = null, IFileService? fileService = null)
+    {
+        // 在调用线程完成 JSON 快照，后台只操作克隆对象，避免遍历活着的 ObservableCollection
+        Galgame meta = targetGame.DeepClone();
+        LocalInstallationConfig? configSnapshot = installationConfig?.Clone();
+        string key;
+        try
+        {
+            key = Path.GetFullPath(pvnPath);
+        }
+        catch (Exception)
+        {
+            key = pvnPath;
+        }
+        return SerialTaskQueue.Enqueue(key, () => FolderBaseSaveMetaWrite(meta, pvnPath, configSnapshot,
+            fileService ?? App.GetService<IFileService>()));
+    }
+
+    private static void FolderBaseSaveMetaWrite(Galgame meta, string pvnPath,
+        LocalInstallationConfig? installationConfig, IFileService fileService)
     {
         if (!Directory.Exists(pvnPath)) Directory.CreateDirectory(pvnPath);
-        IFileService fileService = App.GetService<IFileService>();
-        Galgame meta = targetGame.DeepClone();
         // 备份图片
         if (Utils.IsImageValid(meta.ImagePath.Value) &&
-            FileHelper.CopyImg(meta.ImagePath.Value, pvnPath, $"{meta.Name.Value}_cover")?.Name is { } fileName) 
+            FileHelper.CopyImg(meta.ImagePath.Value, pvnPath, $"{meta.Name.Value}_cover")?.Name is { } fileName)
         {
             meta.ImagePath.ForceSet(Path.Combine(".", fileName));
         }
@@ -118,7 +146,7 @@ public class LocalFolderSourceService : IGalgameSourceService
         {
             Version = GameMetaBackup.CurrentVersion,
             Game = meta,
-            Installation = installationConfig?.Clone(),
+            Installation = installationConfig,
         });
     }
 
@@ -207,6 +235,7 @@ public class LocalFolderSourceService : IGalgameSourceService
         if (!Directory.Exists(folderSource.Path))
             return;
 
+        EnsureClosingSubscribed();
         FileSystemWatcher watcher = new(folderSource.Path);
         watcher.NotifyFilter = NotifyFilters.DirectoryName;
         watcher.Filter = "*";

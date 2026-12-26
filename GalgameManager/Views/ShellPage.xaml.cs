@@ -17,6 +17,7 @@ using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Navigation;
 using Microsoft.VisualBasic;
 using Windows.Storage;
+using Windows.Storage.Streams;
 using Windows.System;
 
 namespace GalgameManager.Views;
@@ -233,19 +234,20 @@ public sealed partial class ShellPage : Page
 
     private string? _lastBannerPath;
     private Microsoft.UI.Xaml.Media.Imaging.BitmapImage? _cachedBannerBitmap;
+    private int _bannerLoadVersion;
 
     // 加载最后启动游戏的横幅图（仅横幅，不用封面，封面其实也可以实现，但是太糊了，还是算了吧）
     private async Task LoadBannerAsync()
     {
+        int version = ++_bannerLoadVersion;
         try
         {
             var galgameservice = App.GetService<IGalgameCollectionService>();
             var LastGame = galgameservice.Galgames.Where(g => g.LastPlayTime > DateTime.MinValue).MaxBy(g => g.LastPlayTime);
             var bannerPath = LastGame?.HeaderImagePath.Value;
-            if (string.IsNullOrEmpty(bannerPath) || !System.IO.File.Exists(bannerPath))
+            if (string.IsNullOrEmpty(bannerPath))
             {
-                _lastBannerPath = null;
-                CustomBackgroundBrush.ImageSource = null;
+                ClearBannerIfCurrent(version);
                 return;
             }
 
@@ -255,17 +257,57 @@ public sealed partial class ShellPage : Page
                 return;
             }
 
-            _cachedBannerBitmap = new Microsoft.UI.Xaml.Media.Imaging.BitmapImage();
-            using var stream = System.IO.File.OpenRead(bannerPath);
-            await _cachedBannerBitmap.SetSourceAsync(stream.AsRandomAccessStream());
-            CustomBackgroundBrush.ImageSource = _cachedBannerBitmap;
+            byte[]? bannerBytes = await Task.Run(() =>
+            {
+                try
+                {
+                    return System.IO.File.Exists(bannerPath) ? System.IO.File.ReadAllBytes(bannerPath) : null;
+                }
+                catch (Exception)
+                {
+                    return null;
+                }
+            });
+            if (version != _bannerLoadVersion) return;
+            if (bannerBytes is null)
+            {
+                ClearBannerIfCurrent(version);
+                return;
+            }
+
+            Microsoft.UI.Xaml.Media.Imaging.BitmapImage bitmap = new();
+            using (InMemoryRandomAccessStream stream = new())
+            {
+                using (DataWriter writer = new(stream.GetOutputStreamAt(0)))
+                {
+                    writer.WriteBytes(bannerBytes);
+                    await writer.StoreAsync();
+                    await writer.FlushAsync();
+                    writer.DetachStream();
+                }
+                stream.Seek(0);
+                await bitmap.SetSourceAsync(stream);
+            }
+            if (version != _bannerLoadVersion) return;
+            _cachedBannerBitmap = bitmap;
             _lastBannerPath = bannerPath;
+            CustomBackgroundBrush.ImageSource = bitmap;
         }
         catch
         {
-            _lastBannerPath = null;
-            CustomBackgroundBrush.ImageSource = null;
+            if (version == _bannerLoadVersion)
+            {
+                _lastBannerPath = null;
+                CustomBackgroundBrush.ImageSource = null;
+            }
         }
+    }
+
+    private void ClearBannerIfCurrent(int version)
+    {
+        if (version != _bannerLoadVersion) return;
+        _lastBannerPath = null;
+        CustomBackgroundBrush.ImageSource = null;
     }
 
     //图片选择器

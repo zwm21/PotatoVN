@@ -19,17 +19,16 @@ public class SteamSourceService(IInfoService infoService) : IGalgameSourceServic
     public async Task SaveMetaAsync(Galgame game, GalgameSourceBase? targetSource = null)
     {
         if (!game.CheckExistLocal(GalgameSourceType.Steam)) return;
+        List<Task> tasks = [];
         foreach (SteamSource source in game.Sources.OfType<SteamSource>().Where(s => s.SaveMetaBackup))
         {
             if (targetSource is not null && source != targetSource) continue; //如果指定了目标源，则只保存到该源
-            var basePath = source.MetaPath;
-            if (!Directory.Exists(basePath)) Directory.CreateDirectory(basePath);
             if (source.GetPath(game) is not { } gamePath) continue;
-            var metaPath = Path.Combine(basePath, $"{new DirectoryInfo(gamePath).Name}");
-            LocalFolderSourceService.FolderBaseSaveMeta(game, metaPath, source.GetEntry(game)?.LocalConfig);
+            var metaPath = Path.Combine(source.MetaPath, $"{new DirectoryInfo(gamePath).Name}");
+            tasks.Add(LocalFolderSourceService.FolderBaseSaveMeta(game, metaPath, source.GetEntry(game)?.LocalConfig));
         }
 
-        await Task.CompletedTask;
+        await Task.WhenAll(tasks);
     }
 
     public async Task<Galgame?> LoadMetaAsync(string path)
