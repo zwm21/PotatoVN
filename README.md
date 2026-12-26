@@ -26,9 +26,8 @@
 ## 核心功能
 
 - 自动扫描本地目录并管理游戏库
-- 从 [Bangumi](https://bgm.tv/)、[VNDB](https://vndb.org/) 等站点搜刮游戏信息并同步游玩状态
+- 从 [Bangumi](https://bgm.tv/) 与 [VNDB](https://vndb.org/) 搜刮游戏信息并同步游玩状态
 - 记录与统计游玩时间、生成年度报告
-- 配合外部网盘工具同步游戏存档
 - 支持自动解压游戏压缩包并入库、完整备份与恢复用户数据
 
 ## 相对上游的主要改动
@@ -53,6 +52,8 @@
 
 - MSIX / 微软商店打包与侧载签名流水线
 - 服务端项目 `GalgameManager.Server` 及其测试项目
+- 除 Bangumi / VNDB 外的信息源（`Ymgal`、`Cngal`、`Steam`、`Hikarinagi` 与 `Mixed` 聚合解析器）
+- PotatoVN 账号云同步与存档云同步功能（保留指纹共享计划、公开横幅与本地存档能力）
 - 从未随包发布的 `ExVndb` 死路径
 - Crowdin 翻译流水线（改为使用 `GalgameManager/Strings/resw_tool.py` 本地维护）
 
@@ -66,7 +67,7 @@
 
 ## 本地构建与测试
 
-环境仅需 **.NET 8 SDK**（Windows App SDK 与构建工具通过 NuGet 获取，参考 [WinUI 开发环境文档](https://learn.microsoft.com/zh-cn/windows/apps/windows-app-sdk/set-up-your-development-environment)）。
+构建需要 **Windows、.NET 8 SDK 以及 MSBuild / Windows SDK / WinUI / Windows App SDK 工具链**（参考 [WinUI 开发环境文档](https://learn.microsoft.com/zh-cn/windows/apps/windows-app-sdk/set-up-your-development-environment)）。
 
 ```powershell
 # 还原依赖
@@ -75,16 +76,19 @@ dotnet restore GalgameManager.sln
 # 构建 Windows x64 自包含便携包（输出到 publish/PotatoVN-<版本>-x64-portable）
 pwsh -File GalgameManager/BuildScripts/Publish-Portable.ps1
 
-# 运行离线测试（默认排除需联网的 Phraser 分类）
-dotnet test GalgameManager.Test/GalgameManager.Test.csproj
+# 只读校验便携包布局不变量
+pwsh -File GalgameManager/BuildScripts/Test-PortableLayout.ps1 -Target publish/PotatoVN-<版本>-x64-portable
+
+# 运行离线单元测试（默认 test.runsettings 仅排除 Phraser，离线还需排除 E2E）
+dotnet test GalgameManager.Test/GalgameManager.Test.csproj -p:Platform=x64 --filter "TestCategory!=E2E&TestCategory!=Phraser"
 
 ```
 
-推送至 `dev` 或手动触发 `.github/workflows/build.yml` 时，CI 会自动执行相同的便携构建、打包 7z 并发布至 GitHub Releases。
+推送至 `dev`、提交 PR 或手动触发 `.github/workflows/build.yml` 时，CI 会先执行只读 `verify`（diff 检查、三语 `.resw` 校验、离线全量单测），命中运行代码变更或手动触发时再执行 `build`（便携发布、布局瘦身与 `Test-PortableLayout.ps1` 校验、打包 7z，非 PR 事件发布至 GitHub Releases）。
 
 ## 本地化维护
 
-界面文案位于 `GalgameManager/Strings/<语言>/Resources.resw`，请勿直接手改 XML，请在 `GalgameManager/Strings/` 目录下通过 `resw_tool.py` 操作：
+界面文案位于 `GalgameManager/Strings/<语言>/Resources.resw`，请勿直接手改 XML，请在 `GalgameManager/Strings/` 目录下通过 `resw_tool.py` 操作（在仓库根目录执行时需显式传入 `--dir GalgameManager/Strings`）：
 
 ```bash
 python resw_tool.py search "Settings_*"
