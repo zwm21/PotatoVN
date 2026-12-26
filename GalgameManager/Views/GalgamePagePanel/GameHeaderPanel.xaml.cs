@@ -301,13 +301,27 @@ public partial class GameHeaderPanel
             (Career.Writer, KeyValues.GalgamePageNewLayout_ShowWriter),
             (Career.Musician, KeyValues.GalgamePageNewLayout_ShowMusician)
         ];
+        Dictionary<Career, List<Staff>> staffByCareer = new()
+        {
+            [Career.Painter] = [],
+            [Career.Seiyu] = [],
+            [Career.Writer] = [],
+            [Career.Musician] = [],
+        };
+        foreach (Staff staff in _staffService.GetStaffs(Game))
+        {
+            List<Career>? relations = staff.GetRelation(Game);
+            if (relations is null) continue;
+            foreach ((Career career, string _) in careerSettings)
+                if (relations.Contains(career))
+                    staffByCareer[career].Add(staff);
+        }
+
         _staffListSource.Clear();
-        foreach (var (career, settingKey) in careerSettings)
+        foreach ((Career career, string settingKey) in careerSettings)
         {
             if (!await _localSettingsService.ReadSettingAsync<bool>(settingKey)) continue;
-            
-            List<Staff> tmp = _staffService.GetStaffs(Game).Where(s => (s.GetRelation(Game) ?? []).Contains(career))
-                .ToList();
+            List<Staff> tmp = staffByCareer[career];
             if (tmp.Count == 0) continue;
             _staffListSource.Add(new GameHeaderPanelStaffList(career, tmp));
         }

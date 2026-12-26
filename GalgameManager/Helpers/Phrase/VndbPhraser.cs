@@ -6,7 +6,6 @@ using GalgameManager.Enums;
 using GalgameManager.Helpers.API;
 using GalgameManager.Models;
 using Microsoft.UI.Xaml.Controls;
-using Newtonsoft.Json.Linq;
 using PotatoDBMapper.Models;
 using Staff = GalgameManager.Models.Staff;
 using HtmlAgilityPack;
@@ -18,15 +17,10 @@ public class VndbPhraser : IGalInfoPhraser, IGalStatusSync, IGalCharacterPhraser
 {
     private IVndbApi _vndbApi;
 
-    private readonly Dictionary<int, JToken> _tagDb = new();
+    private readonly Dictionary<int, VndbTagEntry> _tagDb = new();
     private readonly Dictionary<string, string> _releaseToVndbId = [];
     private readonly Dictionary<string, VndbRelease> _releaseCache = []; //因为这个被频繁使用，缓存下来
     private bool _init;
-    private const string TagDbFile = @"Assets\Data\vndb-tags-latest.json.gz";
-    // 标签翻译文件来源: https://greasyfork.org/zh-CN/scripts/445990-vndbtranslatorlib
-    // 作者: rui li 2
-    // 协议: MIT
-    private const string TagTranslationFile = @"Assets\Data\vndb-tags-translation.json.gz";
     /// <summary>
     /// id eg:g530[1..]=530=(int)530
     /// </summary>
@@ -112,43 +106,12 @@ public class VndbPhraser : IGalInfoPhraser, IGalStatusSync, IGalCharacterPhraser
     private void Init()
     {
         _init = true;
-        // 数据文件不在就跳过（与旧的 File.Exists 短路一致）；GzipJsonFile.Parse 负责解压
-        JToken? json = GzipJsonFile.Parse(TagDbFile);
-        if (json is null) return;
+        Dictionary<int, VndbTagEntry>? loaded = VndbTagDbLoader.Load(_isChineseCulture && _translateTags);
+        if (loaded is null) return;
 
         _tagDb.Clear();
-        List<JToken>? tags = json.ToObject<List<JToken>>();
-        tags!.ForEach(tag => _tagDb.Add(int.Parse(tag["id"]!.ToString()), tag));
-
-         // 如果是中文，并且开启了翻译，则应用翻译
-        if (_isChineseCulture && _translateTags)
-        {
-            // 加载翻译文件
-            JToken? translationJson = GzipJsonFile.Parse(TagTranslationFile);
-            if (translationJson is null) return;
-
-            try
-            {
-                // 遍历所有标签，应用翻译
-                foreach (var tag in _tagDb.Values)
-                {
-                    string? originalName = tag["name"]?.ToString();
-                    if (originalName != null && translationJson[originalName] != null)
-                    {
-                        tag["name"] = translationJson[originalName]!.ToString();
-                    }
-                    // 保存原始名称，以便在需要时能够访问
-                    if (originalName != null)
-                    {
-                        tag["original_name"] = originalName;
-                    }
-                }
-            }
-            catch (Exception)
-            {
-                // 翻译过程中出错，但不影响基本功能
-            }
-        }
+        foreach ((int id, VndbTagEntry entry) in loaded)
+            _tagDb.Add(id, entry);
     }
 
     private static async Task TryGetId(Galgame galgame)
@@ -267,13 +230,13 @@ public class VndbPhraser : IGalInfoPhraser, IGalStatusSync, IGalCharacterPhraser
                 foreach (VndbTag tag in tmpTags)
                 {
                     if (!int.TryParse(tag.Id![1..], out var i)) continue;
-                    if (_tagDb.TryGetValue(i, out JToken? tagInfo))
+                    if (_tagDb.TryGetValue(i, out VndbTagEntry tagInfo))
                     {
-                        var category = tagInfo["cat"]?.ToString() ?? string.Empty;
+                        var category = tagInfo.Category;
                         if (category == "tech") continue;
                         if (_censorTags && category == "ero") continue;
                         if (category != "cont" && category != "ero") continue;
-                        result.Tags.Value.Add(tagInfo["name"]!.ToString() ?? "");
+                        result.Tags.Value.Add(tagInfo.Name);
                     }
                 }
             }

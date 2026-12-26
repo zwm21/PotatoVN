@@ -1,6 +1,7 @@
-﻿using System.Text;
+﻿using System.Globalization;
+using System.Text;
+using System.Text.Json;
 using GalgameManager.Helpers;
-using Newtonsoft.Json.Linq;
 
 namespace GalgameManager.Helpers;
 
@@ -17,62 +18,45 @@ public static class ProducerDataHelper
     public static Producer? FindUniqueByName(string? name) =>
         NormalizeName(name) is { } normalized ? Index.Value.ByNormalizedName.GetValueOrDefault(normalized) : null;
 
-    private static ProducerIndex LoadIndex()
+    private static ProducerIndex LoadIndex() => LoadFromPath(ProducerFile);
+
+    internal static ProducerIndex LoadFromPath(string path)
     {
         List<Producer> producers = [];
         Dictionary<string, Producer?> byNormalizedName = new(StringComparer.OrdinalIgnoreCase);
-
-        // 数据文件不在就跳过（与旧的 File.Exists 短路一致）；GzipJsonFile.Parse 负责解压
-        JToken? json = GzipJsonFile.Parse(ProducerFile);
-        if (json is null)
-            return new ProducerIndex(producers, byNormalizedName);
-
-        List<JToken>? producersJson = json.ToObject<List<JToken>>();
-        producersJson!.ForEach(dev =>
-        {
-            if (string.IsNullOrEmpty(dev["name"]!.ToString())) return;
-
-            List<string> aliases = (ReadString(dev, "alias") ?? string.Empty)
-                .Split('\n')
-                .Select(alias => alias.Trim())
-                .Where(alias => alias.Length > 0 && !IsNullLiteral(alias))
-                .ToList();
-            Producer producer = new(
-                dev["id"]!.ToString(),
-                dev["name"]!.ToString(),
-                ReadString(dev, "latin") ?? string.Empty,
-                aliases,
-                ReadString(dev, "website") ?? string.Empty,
-                ReadString(dev, "description") ?? string.Empty
-            );
-            producers.Add(producer);
-
-            foreach (string producerName in producer.Names)
-            {
-                string? normalized = NormalizeName(producerName);
-                if (normalized is null) continue;
-
-                if (byNormalizedName.TryGetValue(normalized, out Producer? existing))
-                {
-                    if (existing is not null && !string.Equals(existing.Id, producer.Id, StringComparison.Ordinal))
-                        byNormalizedName[normalized] = null;
-                }
-                else
-                {
-                    byNormalizedName[normalized] = producer;
-                }
-            }
-        });
-
+        ProducerTokenHandler handler = new(producers, byNormalizedName);
+        GzipJsonFile.ReadTokens(path, handler);
         return new ProducerIndex(producers, byNormalizedName);
     }
 
-    private static string? ReadString(JToken token, string property)
+    private static string? ReadString(string? value)
     {
-        string? value = token[property]?.ToString();
         if (string.IsNullOrWhiteSpace(value)) return null;
         value = value.Trim();
         return IsNullLiteral(value) ? null : value;
+    }
+
+    private static string? ReadPrimitive(ref Utf8JsonReader reader)
+    {
+        switch (reader.TokenType)
+        {
+            case JsonTokenType.String:
+                return reader.GetString();
+            case JsonTokenType.Number:
+                if (reader.TryGetInt64(out long integer))
+                    return integer.ToString(CultureInfo.InvariantCulture);
+                if (reader.TryGetDecimal(out decimal dec))
+                    return dec.ToString(CultureInfo.InvariantCulture);
+                return reader.GetDouble().ToString(CultureInfo.InvariantCulture);
+            case JsonTokenType.True:
+                return bool.TrueString;
+            case JsonTokenType.False:
+                return bool.FalseString;
+            case JsonTokenType.Null:
+                return string.Empty;
+            default:
+                return null;
+        }
     }
 
     private static string? NormalizeName(string? value)
@@ -85,7 +69,117 @@ public static class ProducerDataHelper
     private static bool IsNullLiteral(string value) =>
         string.Equals(value.Trim(), "null", StringComparison.OrdinalIgnoreCase);
 
-    private sealed record ProducerIndex(List<Producer> Producers, Dictionary<string, Producer?> ByNormalizedName);
+    internal sealed record ProducerIndex(List<Producer> Producers, Dictionary<string, Producer?> ByNormalizedName);
+
+    private sealed class ProducerTokenHandler : IGzipJsonTokenHandler
+    {
+        private readonly List<Producer> _producers;
+        private readonly Dictionary<string, Producer?> _byNormalizedName;
+        private int _depth;
+        private string? _property;
+        private string? _id;
+        private string? _name;
+        private string? _latin;
+        private string? _alias;
+        private string? _website;
+        private string? _description;
+
+        public ProducerTokenHandler(List<Producer> producers, Dictionary<string, Producer?> byNormalizedName)
+        {
+            _producers = producers;
+            _byNormalizedName = byNormalizedName;
+        }
+
+        public void OnToken(ref Utf8JsonReader reader)
+        {
+            switch (reader.TokenType)
+            {
+                case JsonTokenType.StartObject:
+                    if (_depth == 2) _property = null;
+                    _depth++;
+                    if (_depth == 2)
+                    {
+                        _id = _name = _latin = _alias = _website = _description = null;
+                        _property = null;
+                    }
+                    break;
+                case JsonTokenType.EndObject:
+                    if (_depth == 2) AddProducer();
+                    _depth--;
+                    break;
+                case JsonTokenType.StartArray:
+                    if (_depth == 2) _property = null;
+                    _depth++;
+                    break;
+                case JsonTokenType.EndArray:
+                    _depth--;
+                    break;
+                case JsonTokenType.PropertyName:
+                    if (_depth == 2) _property = reader.GetString();
+                    break;
+                case JsonTokenType.String:
+                case JsonTokenType.Number:
+                case JsonTokenType.True:
+                case JsonTokenType.False:
+                case JsonTokenType.Null:
+                    if (_depth == 2 && _property is not null)
+                    {
+                        string? value = ReadPrimitive(ref reader);
+                        switch (_property)
+                        {
+                            case "id": _id = value; break;
+                            case "name": _name = value; break;
+                            case "latin": _latin = value; break;
+                            case "alias": _alias = value; break;
+                            case "website": _website = value; break;
+                            case "description": _description = value; break;
+                        }
+                        _property = null;
+                    }
+                    break;
+            }
+        }
+
+        public void OnCompleted()
+        {
+        }
+
+        private void AddProducer()
+        {
+            if (string.IsNullOrEmpty(_name)) return;
+
+            List<string> aliases = (ReadString(_alias) ?? string.Empty)
+                .Split('\n')
+                .Select(alias => alias.Trim())
+                .Where(alias => alias.Length > 0 && !IsNullLiteral(alias))
+                .ToList();
+            Producer producer = new(
+                _id ?? string.Empty,
+                _name,
+                ReadString(_latin) ?? string.Empty,
+                aliases,
+                ReadString(_website) ?? string.Empty,
+                ReadString(_description) ?? string.Empty
+            );
+            _producers.Add(producer);
+
+            foreach (string producerName in producer.Names)
+            {
+                string? normalized = NormalizeName(producerName);
+                if (normalized is null) continue;
+
+                if (_byNormalizedName.TryGetValue(normalized, out Producer? existing))
+                {
+                    if (existing is not null && !string.Equals(existing.Id, producer.Id, StringComparison.Ordinal))
+                        _byNormalizedName[normalized] = null;
+                }
+                else
+                {
+                    _byNormalizedName[normalized] = producer;
+                }
+            }
+        }
+    }
 }
 
 public class Producer

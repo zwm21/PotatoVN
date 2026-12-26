@@ -1,5 +1,7 @@
-﻿using System.IO.Compression;
+﻿using System.Buffers;
+using System.IO.Compression;
 using System.Reflection;
+using System.Text.Json;
 using Newtonsoft.Json.Linq;
 
 namespace GalgameManager.Helpers;
@@ -15,6 +17,8 @@ namespace GalgameManager.Helpers;
 /// </summary>
 public static class GzipJsonFile
 {
+    private const int DefaultStreamBufferSize = 64 * 1024;
+
     /// <summary>
     /// 解析指定的 gzip 压缩 JSON 文件。
     /// </summary>
@@ -35,4 +39,65 @@ public static class GzipJsonFile
         using Newtonsoft.Json.JsonTextReader json = new(reader);
         return JToken.Load(json);
     }
+
+    /// <summary>
+    /// 以流式方式读取 gzip 压缩 JSON 文件并把每个 token 交给 <paramref name="handler"/>，不构建 DOM。
+    /// </summary>
+    /// <returns>文件不存在时返回 <c>false</c>；否则返回 <c>true</c>。</returns>
+    /// <exception cref="InvalidDataException">文件存在但不是合法的 gzip 流。</exception>
+    internal static bool ReadTokens(string path, IGzipJsonTokenHandler handler, int bufferSize = DefaultStreamBufferSize)
+    {
+        if (string.IsNullOrWhiteSpace(path)) return false;
+        string full = Path.IsPathRooted(path) ? path : Path.Combine(AppContext.BaseDirectory, path);
+        if (!File.Exists(full)) return false;
+
+        byte[] buffer = ArrayPool<byte>.Shared.Rent(Math.Max(bufferSize, 1));
+        try
+        {
+            using FileStream fs = File.OpenRead(full);
+            using var gz = new GZipStream(fs, CompressionMode.Decompress);
+            JsonReaderState state = default;
+            int bytesInBuffer = 0;
+            while (true)
+            {
+                if (bytesInBuffer == buffer.Length)
+                {
+                    byte[] bigger = ArrayPool<byte>.Shared.Rent(buffer.Length * 2);
+                    Buffer.BlockCopy(buffer, 0, bigger, 0, bytesInBuffer);
+                    ArrayPool<byte>.Shared.Return(buffer);
+                    buffer = bigger;
+                }
+
+                int read = gz.Read(buffer, bytesInBuffer, buffer.Length - bytesInBuffer);
+                bool isFinalBlock = read == 0;
+                bytesInBuffer += read;
+
+                Utf8JsonReader reader = new(buffer.AsSpan(0, bytesInBuffer), isFinalBlock, state);
+                while (reader.Read())
+                    handler.OnToken(ref reader);
+
+                if (isFinalBlock) break;
+
+                state = reader.CurrentState;
+                int consumed = (int)reader.BytesConsumed;
+                int remaining = bytesInBuffer - consumed;
+                if (remaining > 0)
+                    Buffer.BlockCopy(buffer, consumed, buffer, 0, remaining);
+                bytesInBuffer = remaining;
+            }
+
+            handler.OnCompleted();
+            return true;
+        }
+        finally
+        {
+            ArrayPool<byte>.Shared.Return(buffer);
+        }
+    }
+}
+
+internal interface IGzipJsonTokenHandler
+{
+    void OnToken(ref Utf8JsonReader reader);
+    void OnCompleted();
 }

@@ -1,5 +1,6 @@
 ﻿using System.IO.Compression;
 using System.Text;
+using System.Text.Json;
 using GalgameManager.Helpers;
 using Newtonsoft.Json.Linq;
 
@@ -255,6 +256,85 @@ public class GzipJsonFileTest
     public void Parse_RelativePath_Missing_ReturnsNull()
     {
         Assert.That(GzipJsonFile.Parse(@"Assets\Data\definitely-not-here.json.gz"), Is.Null);
+    }
+
+    #endregion
+
+    #region 流式读取入口
+
+    private sealed class TokenCollector : IGzipJsonTokenHandler
+    {
+        public readonly List<string> StringValues = new();
+        public int CompletedCount;
+
+        public void OnToken(ref Utf8JsonReader reader)
+        {
+            if (reader.TokenType == JsonTokenType.String)
+                StringValues.Add(reader.GetString() ?? string.Empty);
+        }
+
+        public void OnCompleted() => CompletedCount++;
+    }
+
+    [Test]
+    public void ReadTokens_MissingFile_ReturnsFalse()
+    {
+        TokenCollector collector = new();
+
+        bool result = GzipJsonFile.ReadTokens(Path.Combine(_dir, "missing.json.gz"), collector, 16);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result, Is.False);
+            Assert.That(collector.StringValues, Is.Empty);
+            Assert.That(collector.CompletedCount, Is.Zero);
+        });
+    }
+
+    [Test]
+    public void ReadTokens_NotGzip_ThrowsInvalidDataException()
+    {
+        string path = Path.Combine(_dir, "not-gzip.json.gz");
+        File.WriteAllText(path, "this is not gzip");
+        TokenCollector collector = new();
+
+        Assert.Throws<InvalidDataException>(() => GzipJsonFile.ReadTokens(path, collector, 16));
+    }
+
+    [Test]
+    public void ReadTokens_SmallBuffer_HandlesCrossBlockAndLongStrings()
+    {
+        string longString = string.Join("", Enumerable.Repeat("标签abc\"\\\n", 500));
+        string json = JsonSerializer.Serialize(new
+        {
+            items = new object?[]
+            {
+                longString,
+                "short",
+                new { k = 123, b = false, n = (string?)null },
+            },
+        });
+        WriteGz("long-string.json.gz", json);
+        TokenCollector longCollector = new();
+
+        bool longResult = GzipJsonFile.ReadTokens(
+            Path.Combine(_dir, "long-string.json.gz"), longCollector, 16);
+
+        string[] parts = Enumerable.Range(0, 200).Select(i => $"项{i:D3}-abc").ToArray();
+        WriteGz("many-tokens.json.gz", JsonSerializer.Serialize(parts));
+        TokenCollector manyCollector = new();
+        bool manyResult = GzipJsonFile.ReadTokens(
+            Path.Combine(_dir, "many-tokens.json.gz"), manyCollector, 16);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(longResult, Is.True);
+            Assert.That(longCollector.StringValues, Does.Contain(longString));
+            Assert.That(longCollector.CompletedCount, Is.EqualTo(1));
+            Assert.That(manyResult, Is.True);
+            Assert.That(manyCollector.StringValues, Is.EqualTo(parts));
+            Assert.That(manyCollector.CompletedCount, Is.EqualTo(1));
+        });
     }
 
     #endregion
