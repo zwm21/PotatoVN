@@ -42,6 +42,7 @@ public sealed partial class ShellPage : Page
     private readonly bool _isSegoeFluentIconsInstalled = Utils.IsFontInstalled("Segoe Fluent Icons");
     private const double SelectionIndicatorHeight = 16;
     private const double SelectionIndicatorLeftInset = 4;
+    private const int SelectionIndicatorMaxLayoutSyncAttempts = 16;
     private static readonly TimeSpan SelectionIndicatorDuration = TimeSpan.FromMilliseconds(160);
     private readonly UISettings _uiSettings = new();
     private Visual? _indicatorVisual;
@@ -49,6 +50,8 @@ public sealed partial class ShellPage : Page
     private NavigationViewItem? _indicatorTargetItem;
     private Vector3 _indicatorTargetTranslation;
     private bool _indicatorHasPositioned;
+    private bool _indicatorLayoutSyncSubscribed;
+    private int _indicatorLayoutSyncAttempts;
 
     public ShellPage(ShellViewModel viewModel, ILocalSettingsService localSettingsService, ISidebarService sidebarService)
     {
@@ -57,6 +60,7 @@ public sealed partial class ShellPage : Page
         _sidebarService = sidebarService;
         InitializeComponent();
         InitializeSelectionIndicator();
+        RegisterPropertyChangedCallback(VisibilityProperty, OnVisibilityChangedForSelectionIndicator);
         AutomationProperties.SetAutomationId(NavigationViewControl, "AppNavigation");
         AutomationProperties.SetAutomationId(HomeNavItem, "HomeNavItem");
         AutomationProperties.SetAutomationId(LibraryNavItem, "LibraryNavItem");
@@ -156,7 +160,7 @@ public sealed partial class ShellPage : Page
         NavigationViewControl.AddHandler(PointerPressedEvent,
             new PointerEventHandler(NavigationViewControl_OnPointerPressed), false);
 
-        SyncSelectionIndicatorToCurrentSelection(animate: false);
+        RequestSelectionIndicatorSync();
         await RefreshBackgroundAsync();
         //横幅图真，刷新加载横幅图
         WeakReferenceMessenger.Default.Register<GalgamePlayedMessage>
@@ -193,7 +197,10 @@ public sealed partial class ShellPage : Page
     private async void OnNavigated(object sender, NavigationEventArgs e)
     {
         NavigationViewItem? selectedItem = ViewModel.NavigationViewService.GetSelectedItem(e.SourcePageType);
-        MoveSelectionIndicatorTo(selectedItem, animate: _indicatorHasPositioned);
+        if (MoveSelectionIndicatorTo(selectedItem, animate: _indicatorHasPositioned) == IndicatorSyncResult.Retry)
+            RequestSelectionIndicatorSync();
+        else
+            StopSelectionIndicatorLayoutSync();
         var isHome = ViewModel.NavigationService.Frame?.Content is HomeDetailPage;
         if (isHome == _wasHomeDetailPage) return;
         _wasHomeDetailPage = isHome;
@@ -425,12 +432,12 @@ public sealed partial class ShellPage : Page
             Right = AppTitleBar.Margin.Right,
             Bottom = AppTitleBar.Margin.Bottom
         };
-        DispatcherQueue.TryEnqueue(() => SyncSelectionIndicatorToCurrentSelection(animate: false));
+        RequestSelectionIndicatorSync();
     }
 
     private void NavigationViewControl_SizeChanged(object sender, SizeChangedEventArgs e)
     {
-        SyncSelectionIndicatorToCurrentSelection(animate: false);
+        RequestSelectionIndicatorSync();
     }
 
     private void NavigationViewControl_OnItemInvokedBeforeNavigate(NavigationView sender,
@@ -441,7 +448,10 @@ public sealed partial class ShellPage : Page
             : args.InvokedItemContainer as NavigationViewItem;
         if (target is null) return;
         if (!args.IsSettingsInvoked && target.GetValue(NavigationHelper.NavigateToProperty) is not string) return;
-        MoveSelectionIndicatorTo(target, animate: true);
+        if (MoveSelectionIndicatorTo(target, animate: true) == IndicatorSyncResult.Retry)
+            RequestSelectionIndicatorSync();
+        else
+            StopSelectionIndicatorLayoutSync();
     }
 
     private void InitializeSelectionIndicator()
@@ -453,24 +463,97 @@ public sealed partial class ShellPage : Page
             new Vector2(0.1f, 0.9f), new Vector2(0.2f, 1.0f));
     }
 
-    private void SyncSelectionIndicatorToCurrentSelection(bool animate)
+    private enum IndicatorSyncResult
+    {
+        Settled,
+        Retry,
+    }
+
+    private void OnVisibilityChangedForSelectionIndicator(DependencyObject sender, DependencyProperty dp)
+    {
+        if (Visibility != Visibility.Visible)
+        {
+            StopSelectionIndicatorLayoutSync();
+            HideSelectionIndicator();
+            return;
+        }
+        RequestSelectionIndicatorSync();
+    }
+
+    /// <summary>
+    /// 仅在需要校正时订阅 LayoutUpdated，布局稳定拿到结果后立即退订，避免常驻每帧空转。
+    /// </summary>
+    private void RequestSelectionIndicatorSync()
+    {
+        if (Visibility != Visibility.Visible)
+        {
+            StopSelectionIndicatorLayoutSync();
+            HideSelectionIndicator();
+            return;
+        }
+
+        if (_indicatorLayoutSyncSubscribed) return;
+        _indicatorLayoutSyncSubscribed = true;
+        _indicatorLayoutSyncAttempts = 0;
+        LayoutUpdated += ShellPage_LayoutUpdated;
+        // Loaded 时可能已经错过本轮布局，补一次排队校正；若 LayoutUpdated 先完成会自动跳过。
+        DispatcherQueue.TryEnqueue(ConsumeSelectionIndicatorSyncAttempt);
+    }
+
+    private void StopSelectionIndicatorLayoutSync()
+    {
+        if (!_indicatorLayoutSyncSubscribed) return;
+        _indicatorLayoutSyncSubscribed = false;
+        _indicatorLayoutSyncAttempts = 0;
+        LayoutUpdated -= ShellPage_LayoutUpdated;
+    }
+
+    private void ShellPage_LayoutUpdated(object? sender, object e)
+    {
+        ConsumeSelectionIndicatorSyncAttempt();
+    }
+
+    private void ConsumeSelectionIndicatorSyncAttempt()
+    {
+        if (!_indicatorLayoutSyncSubscribed) return;
+        if (TrySyncSelectionIndicatorToCurrentSelection())
+        {
+            StopSelectionIndicatorLayoutSync();
+            return;
+        }
+        if (++_indicatorLayoutSyncAttempts < SelectionIndicatorMaxLayoutSyncAttempts) return;
+        HideSelectionIndicator();
+        StopSelectionIndicatorLayoutSync();
+    }
+
+    private bool TrySyncSelectionIndicatorToCurrentSelection()
     {
         NavigationViewItem? target = NavigationViewControl.SelectedItem as NavigationViewItem;
         if (target is null && NavigationFrame.Content is { } content)
             target = ViewModel.NavigationViewService.GetSelectedItem(content.GetType());
-        MoveSelectionIndicatorTo(target, animate);
+        return MoveSelectionIndicatorTo(target, animate: false) == IndicatorSyncResult.Settled;
     }
 
-    private void MoveSelectionIndicatorTo(NavigationViewItem? target, bool animate)
+    private IndicatorSyncResult MoveSelectionIndicatorTo(NavigationViewItem? target, bool animate)
     {
-        if (_indicatorVisual is null || _indicatorEasing is null) return;
-        bool paneHidden = NavigationViewControl.DisplayMode == NavigationViewDisplayMode.Minimal &&
-                          !NavigationViewControl.IsPaneOpen;
-        if (paneHidden || target is null || !target.IsLoaded || !RootGrid.IsLoaded ||
-            target.Visibility != Visibility.Visible || target.ActualWidth <= 0 || target.ActualHeight <= 0)
+        if (_indicatorVisual is null || _indicatorEasing is null) return IndicatorSyncResult.Settled;
+        if (Visibility != Visibility.Visible)
         {
             HideSelectionIndicator();
-            return;
+            return IndicatorSyncResult.Settled;
+        }
+
+        bool paneHidden = NavigationViewControl.DisplayMode == NavigationViewDisplayMode.Minimal &&
+                          !NavigationViewControl.IsPaneOpen;
+        if (paneHidden || target is null || target.Visibility != Visibility.Visible)
+        {
+            HideSelectionIndicator();
+            return IndicatorSyncResult.Settled;
+        }
+        if (!target.IsLoaded || !RootGrid.IsLoaded || target.ActualWidth <= 0 || target.ActualHeight <= 0)
+        {
+            HideSelectionIndicator();
+            return IndicatorSyncResult.Retry;
         }
 
         Rect bounds;
@@ -482,7 +565,14 @@ public sealed partial class ShellPage : Page
         catch (ArgumentException)
         {
             HideSelectionIndicator();
-            return;
+            return IndicatorSyncResult.Retry;
+        }
+
+        if (!IsSelectionIndicatorBoundsValid(bounds))
+        {
+            // 布局尚未稳定（如 SplitView 仍为默认 320 宽度），保持隐藏，等后续布局重试。
+            HideSelectionIndicator();
+            return IndicatorSyncResult.Retry;
         }
 
         Vector3 translation = new(
@@ -492,9 +582,9 @@ public sealed partial class ShellPage : Page
 
         if (_indicatorHasPositioned && ReferenceEquals(_indicatorTargetItem, target) &&
             Vector3.DistanceSquared(_indicatorTargetTranslation, translation) < 0.25f)
-            return;
+            return IndicatorSyncResult.Settled;
 
-        _indicatorTargetItem = target;
+        SetIndicatorTargetItem(target);
         _indicatorTargetTranslation = translation;
 
         if (!_indicatorHasPositioned || !animate || !_uiSettings.AnimationsEnabled)
@@ -503,7 +593,7 @@ public sealed partial class ShellPage : Page
             _indicatorVisual.Properties.InsertVector3("Translation", translation);
             SelectionIndicatorOverlay.Opacity = 1;
             _indicatorHasPositioned = true;
-            return;
+            return IndicatorSyncResult.Settled;
         }
 
         // 仅设置终点关键帧，Composition 会自动从当前在途值接续，连点不会跳回或瞬切。
@@ -512,13 +602,40 @@ public sealed partial class ShellPage : Page
         animation.InsertKeyFrame(1.0f, translation, _indicatorEasing);
         _indicatorVisual.StartAnimation("Translation", animation);
         SelectionIndicatorOverlay.Opacity = 1;
+        return IndicatorSyncResult.Settled;
+    }
+
+    private bool IsSelectionIndicatorBoundsValid(Rect bounds)
+    {
+        if (NavigationViewControl.PaneDisplayMode != NavigationViewPaneDisplayMode.Left) return true;
+        double paneWidth = NavigationViewControl.DisplayMode == NavigationViewDisplayMode.Compact
+            ? NavigationViewControl.CompactPaneLength
+            : NavigationViewControl.OpenPaneLength;
+        return SelectionIndicatorLayoutHelper.IsBoundsWithinPane(bounds.X, bounds.Right, paneWidth, bounds.Width);
+    }
+
+    private void SetIndicatorTargetItem(NavigationViewItem? target)
+    {
+        if (ReferenceEquals(_indicatorTargetItem, target)) return;
+        if (_indicatorTargetItem is not null)
+            _indicatorTargetItem.EffectiveViewportChanged -= IndicatorTargetItem_EffectiveViewportChanged;
+        _indicatorTargetItem = target;
+        if (_indicatorTargetItem is not null)
+            _indicatorTargetItem.EffectiveViewportChanged += IndicatorTargetItem_EffectiveViewportChanged;
+    }
+
+    private void IndicatorTargetItem_EffectiveViewportChanged(FrameworkElement sender, EffectiveViewportChangedEventArgs args)
+    {
+        if (!ReferenceEquals(sender, _indicatorTargetItem) || _indicatorTargetItem is null) return;
+        if (MoveSelectionIndicatorTo(_indicatorTargetItem, animate: false) == IndicatorSyncResult.Retry)
+            RequestSelectionIndicatorSync();
     }
 
     private void HideSelectionIndicator()
     {
         if (_indicatorVisual is not null)
             _indicatorVisual.StopAnimation("Translation");
-        _indicatorTargetItem = null;
+        SetIndicatorTargetItem(null);
         _indicatorHasPositioned = false;
         SelectionIndicatorOverlay.Opacity = 0;
     }
@@ -595,7 +712,7 @@ public sealed partial class ShellPage : Page
             AddPluginButton(button, NavigationViewControl.FooterMenuItems,
                 NavigationViewControl.FooterMenuItems.IndexOf(SettingsNavItem), _pluginFooterItems);
 
-        DispatcherQueue.TryEnqueue(() => SyncSelectionIndicatorToCurrentSelection(animate: false));
+        RequestSelectionIndicatorSync();
     }
 
     private void ClearPluginItems()
