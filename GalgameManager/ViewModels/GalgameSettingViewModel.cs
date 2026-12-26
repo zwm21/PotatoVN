@@ -169,7 +169,9 @@ public partial class GalgameSettingViewModel : ObservableObject, INavigationAwar
 
         try
         {
-            await _galService.ParseGalInfoAsync(Gal, Gal.RssType);
+            bool parsed = await _galService.TryParseGalInfoAsync(Gal, Gal.RssType);
+            if (!parsed)
+                _infoService.Info(InfoBarSeverity.Warning, "GalgameSettingPage_GetInfoFromRssFailed".GetLocalized());
         }
         catch (Exception e)
         {

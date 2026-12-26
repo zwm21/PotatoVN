@@ -1,12 +1,15 @@
 using System.Collections.ObjectModel;
+using System.Diagnostics;
 using System.Text;
 using System.Web;
 using GalgameManager.Contracts.Phrase;
+using GalgameManager.Contracts.Services;
 using GalgameManager.Core.Helpers;
 using GalgameManager.Enums;
 using GalgameManager.Helpers.API.Bgm;
 using GalgameManager.Models;
 using HtmlAgilityPack;
+using Microsoft.UI.Xaml.Controls;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using Exception = System.Exception;
@@ -22,11 +25,29 @@ public class BgmPhraser : IGalInfoPhraser, IGalStatusSync, IGalCharacterPhraser,
     private string _userName = string.Empty;
     private Task? _checkAuthTask;
     private string _token = string.Empty;
+    private readonly IInfoService? _infoService;
 
-    public BgmPhraser(BgmPhraserData data)
+    public BgmPhraser(BgmPhraserData data, IInfoService? infoService = null)
     {
+        _infoService = infoService;
         _httpClient = new HttpClient();
         GetHttpClient(data);
+    }
+
+    internal BgmPhraser(BgmPhraserData data, IBgmApi bgmApi, IInfoService? infoService = null)
+    {
+        _infoService = infoService;
+        _token = data.Token ?? string.Empty;
+        _httpClient = Utils.GetDefaultHttpClient().WithApplicationJson();
+        _bgmApi = bgmApi;
+    }
+
+    private void LogDiagnostic(string message)
+    {
+        if (_infoService is not null)
+            _infoService.Log(InfoBarSeverity.Warning, message);
+        else
+            Debug.WriteLine(message);
     }
 
     public void UpdateData(IGalInfoPhraserData data)
@@ -103,7 +124,12 @@ public class BgmPhraser : IGalInfoPhraser, IGalStatusSync, IGalCharacterPhraser,
         {
             var url = "https://api.bgm.tv/search/subject/" + HttpUtility.UrlEncode(name) + "?type=4";
             HttpResponseMessage response = await _httpClient.GetAsync(url);
-            if (!response.IsSuccessStatusCode) return null;
+            if (!response.IsSuccessStatusCode)
+            {
+                LogDiagnostic(
+                    $"BgmPhraser search failed for \"{name}\": HTTP {(int)response.StatusCode} {response.StatusCode}");
+                return null;
+            }
             JToken jsonToken = JToken.Parse(await response.Content.ReadAsStringAsync());
             List<JToken>? games = jsonToken["list"]!.ToObject<List<JToken>>();
             if (games==null || games.Count == 0) return null;
@@ -124,8 +150,9 @@ public class BgmPhraser : IGalInfoPhraser, IGalStatusSync, IGalCharacterPhraser,
                 
             return games[target]["id"]!.ToObject<int>();
         }
-        catch (Exception)
+        catch (Exception e)
         {
+            LogDiagnostic($"BgmPhraser search failed for \"{name}\": {PhraserDiagnostics.Describe(e)}");
             return null;
         }
     }
@@ -149,8 +176,9 @@ public class BgmPhraser : IGalInfoPhraser, IGalStatusSync, IGalCharacterPhraser,
         {
             gameDto = await _bgmApi.GetGameAsync(id.Value);
         }
-        catch (Exception)
+        catch (Exception e)
         {
+            LogDiagnostic($"BgmPhraser failed to get subject {id.Value}: {PhraserDiagnostics.Describe(e)}");
             return null;
         }
         
@@ -175,9 +203,10 @@ public class BgmPhraser : IGalInfoPhraser, IGalStatusSync, IGalCharacterPhraser,
         {
             characters = await _bgmApi.GetGameCharactersAsync(id.Value);
         }
-        catch (Exception)
+        catch (Exception e)
         {
-            // ignored
+            LogDiagnostic(
+                $"BgmPhraser failed to get characters for subject {id.Value}: {PhraserDiagnostics.Describe(e)}");
         }
         foreach (RelatedCharacterDto characterDto in characters.Where(c => c.id is not null))
         {

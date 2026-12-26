@@ -104,6 +104,11 @@ internal sealed class GalgameLookupIndex
             {
                 if (_tracked.TryGetValue(game, out TrackedGame? tracked))
                 {
+                    if (!ReferenceEquals(tracked.NameProperty, game.Name))
+                    {
+                        UnbindNameLocked(tracked);
+                        BindNameLocked(tracked);
+                    }
                     UpdateIdsLocked(tracked);
                     UpdateNameLocked(tracked);
                 }
@@ -315,16 +320,6 @@ internal sealed class GalgameLookupIndex
         if (containValue) return true;
         return game.Name.Value == uid.Name;
     }
-
-    private static string? GetUidExternalId(GalgameUid uid, int slot) => slot switch
-    {
-        (int)RssType.Bangumi => uid.BangumiId,
-        (int)RssType.Vndb => uid.VndbId,
-        (int)RssType.Ymgal => uid.YmgalId,
-        (int)RssType.PotatoVn => uid.PvnId,
-        (int)RssType.Steam => uid.SteamAppId,
-        _ => null,
-    };
 
     private Galgame? LinearGetFromId(string id, int slot)
     {

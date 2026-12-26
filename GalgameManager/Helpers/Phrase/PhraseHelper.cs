@@ -17,30 +17,25 @@ public static class PhraseHelper
     /// </summary>
     public const double MinSimilarity = 1d;
 
-    private static VnDbMapper? _vnDbMapper;
-    private static Task? _unloadDbTask;
-    private static bool _isUsing;
+    private static readonly IdleResourceHolder<VnDbMapper> MapperHolder =
+        new(CreateMapper, TimeSpan.FromMinutes(5));
 
-    private static void Init()
+    private static VnDbMapper? CreateMapper()
     {
-        if (_vnDbMapper is not null) return;
         Assembly assembly = Assembly.GetExecutingAssembly();
         var file = Path.Combine(Path.GetDirectoryName(assembly.Location)!, DbFile);
-        if (!File.Exists(file)) return;
-        _vnDbMapper = new VnDbMapper();
-        _vnDbMapper.Init(file);
-        if (_unloadDbTask is not null)
-            _unloadDbTask = Task.Run(async () =>
-            {
-                do
-                {
-                    await Task.Delay(1000 * 60 * 5); // 5 minutes
-                    if (_isUsing) continue;
-                    _vnDbMapper.Dispose();
-                    _vnDbMapper = null;
-                    _unloadDbTask = null;
-                }while (_vnDbMapper is not null);
-            });
+        if (!File.Exists(file)) return null;
+        VnDbMapper mapper = new();
+        try
+        {
+            mapper.Init(file);
+        }
+        catch
+        {
+            mapper.Dispose();
+            throw;
+        }
+        return mapper;
     }
 
     public static async Task<int?> TryGetVndbIdAsync(string name) =>
@@ -53,44 +48,47 @@ public static class PhraseHelper
 
     public static async Task<MapModel?> TryGetMapAsync(Galgame game)
     {
-        _isUsing = true;
+        VnDbMapper? mapper = MapperHolder.Acquire();
+        if (mapper is null) return null;
         try
         {
-            Init();
-            if (_vnDbMapper is null) return null;
             MapModel? result = null;
             if (!string.IsNullOrEmpty(game.Ids[(int)RssType.Vndb]) &&
                 VndbPhraser.GetId(game.Ids[(int)RssType.Vndb]!) is > 0 and var vndbId)
-                result ??= await _vnDbMapper.TryGetMapAsync(vndbId);
+                result ??= await mapper.TryGetMapAsync(vndbId);
             if (!string.IsNullOrEmpty(game.Ids[(int)RssType.Bangumi]) &&
                 int.TryParse(game.Ids[(int)RssType.Bangumi], out var bgmId) && bgmId > 0)
-                result ??= (await _vnDbMapper.TryGetMapsWithBgmId(bgmId))
+                result ??= (await mapper.TryGetMapsWithBgmId(bgmId))
                     .FirstOrDefault(map => map.BgmSimilarity >= MinSimilarity);
             if (!string.IsNullOrEmpty(game.Name.Value))
-                result ??= await TryGetMapAsync(game.Name.Value);
+                result ??= await TryGetMapAsync(mapper, game.Name.Value);
             return result;
         }
         finally
         {
-            _isUsing = false;
+            MapperHolder.Release();
         }
     }
 
     private static async Task<MapModel?> TryGetMapAsync(string name)
     {
-        _isUsing = true;
+        VnDbMapper? mapper = MapperHolder.Acquire();
+        if (mapper is null) return null;
         try
         {
-            Init();
-            if (_vnDbMapper is null) return null;
-            List<(MapModel model, double similarity)> result =
-                await _vnDbMapper.TryGetMapsWithName(name, MinSimilarity);
-            // 结果由库按相似度从高到低排好序，取第一个即可
-            return result.Count > 0 ? result[0].model : null;
+            return await TryGetMapAsync(mapper, name);
         }
         finally
         {
-            _isUsing = false;
+            MapperHolder.Release();
         }
+    }
+
+    private static async Task<MapModel?> TryGetMapAsync(VnDbMapper mapper, string name)
+    {
+        List<(MapModel model, double similarity)> result =
+            await mapper.TryGetMapsWithName(name, MinSimilarity);
+        // 结果由库按相似度从高到低排好序，取第一个即可
+        return result.Count > 0 ? result[0].model : null;
     }
 }

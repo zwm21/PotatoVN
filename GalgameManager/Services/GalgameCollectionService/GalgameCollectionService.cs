@@ -70,8 +70,8 @@ public partial class GalgameCollectionService : IGalgameCollectionService
         _bus = bus;
         _bus.Register<PluginLoadArgs>(this, OnPluginLoaded);
 
-        BgmPhraser bgmPhraser = new(GetBgmData().Result);
-        VndbPhraser vndbPhraser = new(GetVndbData().Result);
+        BgmPhraser bgmPhraser = new(GetBgmData().Result, infoService);
+        VndbPhraser vndbPhraser = new(GetVndbData().Result, infoService);
         PhraserList[(int)RssType.Bangumi] = bgmPhraser;
         PhraserList[(int)RssType.Vndb] = vndbPhraser;
     }
@@ -224,9 +224,20 @@ public partial class GalgameCollectionService : IGalgameCollectionService
         }
     }
 
-    public Task<Galgame> ParseGalInfoAsync(Galgame galgame, RssType rssType = RssType.None,
-        bool requireConfirm = false, GameParseType type = GameParseType.All) =>
-        ParseGalInfoInternalAsync(galgame, rssType, requireConfirm, type, notify: true);
+    public async Task<Galgame> ParseGalInfoAsync(Galgame galgame, RssType rssType = RssType.None,
+        bool requireConfirm = false, GameParseType type = GameParseType.All)
+    {
+        (Galgame result, _) = await ParseGalInfoInternalAsync(galgame, rssType, requireConfirm, type, notify: true);
+        return result;
+    }
+
+    public async Task<bool> TryParseGalInfoAsync(Galgame galgame, RssType rssType = RssType.None,
+        GameParseType type = GameParseType.All)
+    {
+        (_, bool parsed) = await ParseGalInfoInternalAsync(galgame, rssType, requireConfirm: false, type,
+            notify: true);
+        return parsed;
+    }
 
     /// <summary>
     /// Show the parse-result confirmation dialog and return the user's choice.
@@ -238,7 +249,7 @@ public partial class GalgameCollectionService : IGalgameCollectionService
         return await dialog.ShowAsync();
     }
 
-    private async Task<Galgame> ParseGalInfoInternalAsync(Galgame galgame, RssType rssType,
+    private async Task<(Galgame Galgame, bool Parsed)> ParseGalInfoInternalAsync(Galgame galgame, RssType rssType,
         bool requireConfirm, GameParseType type, bool notify)
     {
         if (!IsCurrentGameInstance(galgame))
@@ -248,8 +259,9 @@ public partial class GalgameCollectionService : IGalgameCollectionService
             selectedRss = galgame.RssType == RssType.None ? await LocalSettingsService.ReadSettingAsync<RssType>(KeyValues.RssType) : galgame.RssType;
         selectedRss = ResolvePhraserType(selectedRss);
         Galgame result = galgame;
+        var parsed = true;
         if (type.HasFlag(GameParseType.GameInfo) || type.HasFlag(GameParseType.Character) || type.HasFlag(GameParseType.Image))
-            result = await ParseAsync(galgame, PhraserList[(int)selectedRss], type);
+            parsed = await ParseAsync(galgame, PhraserList[(int)selectedRss], type);
         if (requireConfirm && await ShowConfirmGalInfoDialogAsync(galgame, result) != ContentDialogResult.Primary)
             throw new PvnUserCanceledException("Canceled".GetLocalized());
 
@@ -261,7 +273,7 @@ public partial class GalgameCollectionService : IGalgameCollectionService
             await DownLoadPlayStatusAsync(galgame, RssType.Bangumi);
         }
         await SaveGalgameAsync(galgame);
-        if (type.HasFlag(GameParseType.Character) &&
+        if (parsed && type.HasFlag(GameParseType.Character) && galgame.Characters.Count > 0 &&
             LocalSettingsService.ReadSettingAsync<bool>(KeyValues.DownloadCharacters).Result)
             AddGameToBgTask<GetGalgameCharactersFromRssTask>();
         if (type.HasFlag(GameParseType.HeaderImage))
@@ -269,7 +281,7 @@ public partial class GalgameCollectionService : IGalgameCollectionService
         if (notify && IsCurrentGameInstance(galgame))
             await RaiseGalgameMutatedAsync(new GalgameMutationEventArgs(galgame, GetChangeKind(type),
                 GalgameChangeOrigin.Parser, type));
-        return result;
+        return (result, parsed);
 
         void AddGameToBgTask<
             [DynamicallyAccessedMembers(
@@ -339,10 +351,10 @@ public partial class GalgameCollectionService : IGalgameCollectionService
                 ? LocalSettingsService.ReadSettingAsync<RssType>(KeyValues.RssType).Result
                 : galgame.RssType;
         selectedRss = ResolvePhraserType(selectedRss);
-        Galgame result = await ParseAsync(galgame, PhraserList[(int)selectedRss], GameParseType.All);
-        if (requireConfirm && await ShowConfirmGalInfoDialogAsync(galgame, result) != ContentDialogResult.Primary)
+        await ParseAsync(galgame, PhraserList[(int)selectedRss], GameParseType.All);
+        if (requireConfirm && await ShowConfirmGalInfoDialogAsync(galgame, galgame) != ContentDialogResult.Primary)
             throw new PvnUserCanceledException("Canceled".GetLocalized());
-        return result;
+        return galgame;
     }
 
     /// <inheritdoc />
@@ -454,11 +466,26 @@ public partial class GalgameCollectionService : IGalgameCollectionService
         return galgameCharacter;
     }
 
-    private async Task<Galgame> ParseAsync(Galgame galgame, IGalInfoPhraser phraser, GameParseType type)
+    private async Task<bool> ParseAsync(Galgame galgame, IGalInfoPhraser phraser, GameParseType type)
     {
         _bus.Send(new GalgameParsingEventArgs(galgame, "GalgameCollectionService_ParseAsync_WaitingParser".GetLocalized()));
-        Galgame? tmp = await phraser.GetGalgameInfo(galgame);
-        if (tmp == null) return galgame;
+        Galgame? tmp;
+        try
+        {
+            tmp = await phraser.GetGalgameInfo(galgame);
+        }
+        catch (Exception e)
+        {
+            _infoService.Log(InfoBarSeverity.Warning,
+                $"Failed to parse galgame info for {galgame.Name.Value} from {phraser.GetPhraseType()}: {e}");
+            return false;
+        }
+        if (tmp == null)
+        {
+            _infoService.Log(InfoBarSeverity.Warning,
+                $"No galgame info found for {galgame.Name.Value} from {phraser.GetPhraseType()}");
+            return false;
+        }
 
         await UiThreadInvokeHelper.InvokeAsync(async () =>
         {
@@ -466,7 +493,6 @@ public partial class GalgameCollectionService : IGalgameCollectionService
             galgame.Id = tmp.Id;
             if (type.HasFlag(GameParseType.GameInfo))
             {
-                galgame.Description.Value = tmp.Description.Value;
                 if (tmp.Description != Galgame.DefaultString)
                     galgame.Description.Value = tmp.Description.Value;
                 if (tmp.Developer != Galgame.DefaultString)
@@ -525,7 +551,7 @@ public partial class GalgameCollectionService : IGalgameCollectionService
             }
             galgame.LastFetchInfoTime = DateTime.Now;
         });
-        return galgame;
+        return true;
     }
 
     /// <summary>

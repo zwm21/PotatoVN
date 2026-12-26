@@ -461,8 +461,22 @@ public partial class LibraryViewModel(
     {
         if(galgame == null) return;
         IsPhrasing = true;
-        await galgameService.ParseGalInfoAsync(galgame);
-        IsPhrasing = false;
+        try
+        {
+            bool parsed = await galgameService.TryParseGalInfoAsync(galgame);
+            if (!parsed)
+                infoService.Info(InfoBarSeverity.Warning, "GalgameSettingPage_GetInfoFromRssFailed".GetLocalized());
+        }
+        catch (Exception e)
+        {
+            infoService.Info(InfoBarSeverity.Error, "GalgameSettingPage_GetInfoFromRssFailed".GetLocalized(),
+                e.Message);
+            infoService.Log(InfoBarSeverity.Error, $"{e.Message}\n{e.StackTrace}");
+        }
+        finally
+        {
+            IsPhrasing = false;
+        }
     }
 
     [RelayCommand]

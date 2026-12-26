@@ -31,7 +31,15 @@ public class StaffServiceRandomizedDifferentialTest : ServiceTestBase
 
         Staff? actual = service.GetStaff(identifier);
 
-        Assert.That(actual, Is.SameAs(service.GetStaffs()[0]));
+        List<Staff> staffs = service.GetStaffs();
+        int maxScore = staffs.Max(staff => identifier.Match(staff));
+        Staff expected = staffs.First(staff => identifier.Match(staff) == maxScore);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(actual, Is.SameAs(expected));
+            Assert.That(actual, Is.Not.SameAs(lower));
+        });
     }
 
     [Test]

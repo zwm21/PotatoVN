@@ -1,8 +1,11 @@
 ﻿using System.Collections.ObjectModel;
+using System.Diagnostics;
 using GalgameManager.Contracts.Phrase;
+using GalgameManager.Contracts.Services;
 using GalgameManager.Enums;
 using GalgameManager.Helpers.API;
 using GalgameManager.Models;
+using Microsoft.UI.Xaml.Controls;
 using Newtonsoft.Json.Linq;
 using PotatoDBMapper.Models;
 using Staff = GalgameManager.Models.Staff;
@@ -40,19 +43,29 @@ public class VndbPhraser : IGalInfoPhraser, IGalStatusSync, IGalCharacterPhraser
     private bool _censorTags = true;
     private bool _removeSpoilerTags = true;
     private Task? _checkAuthTask;
+    private readonly IInfoService? _infoService;
 
     public VndbPhraser() : this(new VndbApi())
     {
     }
 
-    public VndbPhraser(VndbPhraserData data) : this(new VndbApi())
+    public VndbPhraser(VndbPhraserData data, IInfoService? infoService = null) : this(new VndbApi(), infoService)
     {
         UpdateData(data);
     }
 
-    internal VndbPhraser(IVndbApi vndbApi)
+    internal VndbPhraser(IVndbApi vndbApi, IInfoService? infoService = null)
     {
         _vndbApi = vndbApi;
+        _infoService = infoService;
+    }
+
+    private void LogDiagnostic(string message)
+    {
+        if (_infoService is not null)
+            _infoService.Log(InfoBarSeverity.Warning, message);
+        else
+            Debug.WriteLine(message);
     }
 
     public void UpdateData(IGalInfoPhraserData data)
@@ -159,7 +172,8 @@ public class VndbPhraser : IGalInfoPhraser, IGalStatusSync, IGalCharacterPhraser
 
     private Task<VndbResponse<VndbVn>?> SearchVnByNameAsync(string name)
     {
-        return CallVndbApiAsync(() => _vndbApi.GetVisualNovelAsync(CreateVnNameSearchQuery(name)));
+        return CallVndbApiAsync(() => _vndbApi.GetVisualNovelAsync(CreateVnNameSearchQuery(name)),
+            "search vn by name");
     }
 
     public async Task<Galgame?> GetGalgameInfo(Galgame galgame)
@@ -192,7 +206,7 @@ public class VndbPhraser : IGalInfoPhraser, IGalStatusSync, IGalCharacterPhraser
                 {
                     Fields = VndbFields,
                     Filters = VndbFilters.Equal("id", idString)
-                }));
+                }), "get vn by id");
                 if (vndbResponse is null) return null;
                 if (vndbResponse.Results is null || vndbResponse.Results.Count == 0)
                 {
@@ -302,13 +316,17 @@ public class VndbPhraser : IGalInfoPhraser, IGalStatusSync, IGalCharacterPhraser
                     }
                 }
             }
-            catch
+            catch (Exception e)
             {
+                LogDiagnostic(
+                    $"VndbPhraser failed to get characters for {id}: {PhraserDiagnostics.Describe(e)}");
                 return result;
             }
         }
-        catch (Exception)
+        catch (Exception e)
         {
+            LogDiagnostic(
+                $"VndbPhraser failed to get info for \"{galgame.Name.Value}\": {PhraserDiagnostics.Describe(e)}");
             return null;
         }
         return result;
@@ -340,7 +358,7 @@ public class VndbPhraser : IGalInfoPhraser, IGalStatusSync, IGalCharacterPhraser
         {
             Fields = "image.url",
             Filters = VndbFilters.Equal("id", idString),
-        }));
+        }), "get vn cover");
 
         if (vndbResponse?.Results?.Count > 0)
         {
@@ -387,7 +405,7 @@ public class VndbPhraser : IGalInfoPhraser, IGalStatusSync, IGalCharacterPhraser
         catch (Exception ex)
         {
             // If web scraping fails, we still have the main cover from API
-            System.Diagnostics.Debug.WriteLine($"Failed to scrape VNDB covers: {ex.Message}");
+            LogDiagnostic($"VndbPhraser failed to scrape covers for {idString}: {PhraserDiagnostics.Describe(ex)}");
         }
 
         return result.Distinct().ToList();
@@ -490,9 +508,13 @@ public class VndbPhraser : IGalInfoPhraser, IGalStatusSync, IGalCharacterPhraser
         }
         catch (Exception e)
         {
-            if (e is not  ThrottledException || retry) return null;
-            await Task.Delay(60 * 1000); // 1 minute
-            return await GetVndbIdFromReleaseId(releaseId, true);
+            if (e is ThrottledException && !retry)
+            {
+                await Task.Delay(60 * 1000); // 1 minute
+                return await GetVndbIdFromReleaseId(releaseId, true);
+            }
+            LogDiagnostic($"VndbPhraser failed to resolve release {releaseId}: {PhraserDiagnostics.Describe(e)}");
+            return null;
         }
         return result;
     }
@@ -516,9 +538,13 @@ public class VndbPhraser : IGalInfoPhraser, IGalStatusSync, IGalCharacterPhraser
         }
         catch (Exception e)
         {
-            if (e is not ThrottledException || retry) return null;
-            await Task.Delay(60 * 1000); // 1 minute
-            return await GetReleaseAsync(releaseId, true);
+            if (e is ThrottledException && !retry)
+            {
+                await Task.Delay(60 * 1000); // 1 minute
+                return await GetReleaseAsync(releaseId, true);
+            }
+            LogDiagnostic($"VndbPhraser failed to get release {releaseId}: {PhraserDiagnostics.Describe(e)}");
+            return null;
         }
     }
 
@@ -551,9 +577,13 @@ public class VndbPhraser : IGalInfoPhraser, IGalStatusSync, IGalCharacterPhraser
         }
         catch (Exception e)
         {
-            if (e is not ThrottledException || retry) return null;
-            await Task.Delay(60 * 1000); // 1 minute
-            return await GetEngineAsync(vnId, true);
+            if (e is ThrottledException && !retry)
+            {
+                await Task.Delay(60 * 1000); // 1 minute
+                return await GetEngineAsync(vnId, true);
+            }
+            LogDiagnostic($"VndbPhraser failed to get engine for {vnId}: {PhraserDiagnostics.Describe(e)}");
+            return null;
         }
     }
 
@@ -695,7 +725,7 @@ public class VndbPhraser : IGalInfoPhraser, IGalStatusSync, IGalCharacterPhraser
         {
             Fields = StaffFields,
             Filters = id is null ? VndbFilters.Equal("search", staff.Name!) : VndbFilters.Equal("id", id),
-        }));
+        }), "get staff");
         if (vndbResponse is null) return null;
         VndbStaff? rssItem = (vndbResponse.Results ?? []).FirstOrDefault(s => s.Id == id || s.Name == staff.Name
             || s.Original == staff.Name);
@@ -737,7 +767,7 @@ public class VndbPhraser : IGalInfoPhraser, IGalStatusSync, IGalCharacterPhraser
         {
             Fields = fieldStr,
             Filters = VndbFilters.Equal("id", id),
-        }));
+        }), "get vn staff");
         if (!(vndbResponse is null || vndbResponse.Results is null || vndbResponse.Results.Count == 0))
         {
             VndbVn rssItem = vndbResponse.Results[0];
@@ -786,7 +816,7 @@ public class VndbPhraser : IGalInfoPhraser, IGalStatusSync, IGalCharacterPhraser
             {
                 Fields = "screenshots.url, screenshots.sexual, screenshots.violence, relations.id",
                 Filters = VndbFilters.Equal("id", vid),
-            }));
+            }), "get vn screenshot");
             if (vndbResponse?.Results?.Count > 0)
             {
                 if (vndbResponse.Results[0].Screenshots?.Count > 0)
@@ -819,7 +849,7 @@ public class VndbPhraser : IGalInfoPhraser, IGalStatusSync, IGalCharacterPhraser
             {
                 Fields = "screenshots.url, screenshots.sexual, screenshots.violence, relations.id",
                 Filters = VndbFilters.Equal("id", vid),
-            }));
+            }), "get vn screenshots");
 
             if (vndbResponse?.Results?.Count > 0)
             {
@@ -865,9 +895,9 @@ public class VndbPhraser : IGalInfoPhraser, IGalStatusSync, IGalCharacterPhraser
     }
 
     /// 一个简单的wrapper，自动处理throttle，返回值为null时表示失败
-    private static async Task<VndbResponse<T>?> CallVndbApiAsync<T>(Func<Task<VndbResponse<T>>> func)
+    private async Task<VndbResponse<T>?> CallVndbApiAsync<T>(Func<Task<VndbResponse<T>>> func, string operation)
     {
-        do
+        while (true)
         {
             try
             {
@@ -877,11 +907,12 @@ public class VndbPhraser : IGalInfoPhraser, IGalStatusSync, IGalCharacterPhraser
             {
                 await Task.Delay(60 * 1000); // 1 minute
             }
-            catch (Exception)
+            catch (Exception e)
             {
+                LogDiagnostic($"VndbPhraser failed to {operation}: {PhraserDiagnostics.Describe(e)}");
                 return null;
             }
-        } while (true);
+        }
     }
 
 

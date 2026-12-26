@@ -94,8 +94,14 @@ public class GalgameCollectionServiceTest : ServiceTestBase
             _confirmResult = confirmResult;
         }
 
+        public int ConfirmCallCount { get; private set; }
+
         protected override Task<ContentDialogResult> ShowConfirmGalInfoDialogAsync(Galgame galgame,
-            Galgame? fetchedMeta) => Task.FromResult(_confirmResult);
+            Galgame? fetchedMeta)
+        {
+            ConfirmCallCount++;
+            return Task.FromResult(_confirmResult);
+        }
     }
 
     [TestCase(true)]
@@ -382,7 +388,7 @@ public class GalgameCollectionServiceTest : ServiceTestBase
     public async Task AddGameAsync_ParseFailure_StillAddsFallbackGame()
     {
         await Settings.SaveSettingAsync(KeyValues.RssType, RssType.Bangumi);
-        GalgameCollectionService service = await CreateInitializedServiceAsync(ContentDialogResult.Secondary);
+        GalgameCollectionService service = await CreateInitializedServiceAsync(ContentDialogResult.Primary);
         Mock<IGalInfoPhraser> phraser = new();
         phraser.SetupSequence(x => x.GetGalgameInfo(It.IsAny<Galgame>()))
             .ThrowsAsync(new InvalidOperationException("parse boom"))
@@ -825,6 +831,10 @@ public class GalgameCollectionServiceTest : ServiceTestBase
         GalgameCollectionService service = await CreateInitializedServiceAsync();
         SetupPhraser(service, RssType.Bangumi, null);
         Galgame game = CreateGame("原名字");
+        game.Description.Value = "原简介";
+        game.Developer.Value = "原开发商";
+        game.Rating.Value = 6.5f;
+        game.Tags.Value = new ObservableCollection<string> { "原标签" };
         string? originalDescription = game.Description.Value;
 
         await service.ParseGalInfoOnlyAsync(game, RssType.Bangumi);
@@ -833,7 +843,163 @@ public class GalgameCollectionServiceTest : ServiceTestBase
         {
             Assert.That(game.Name.Value, Is.EqualTo("原名字"));
             Assert.That(game.Description.Value, Is.EqualTo(originalDescription));
+            Assert.That(game.Developer.Value, Is.EqualTo("原开发商"));
+            Assert.That(game.Rating.Value, Is.EqualTo(6.5f));
+            Assert.That(game.Tags.Value, Is.EquivalentTo(new[] { "原标签" }));
+            Assert.That(game.LastFetchInfoTime, Is.EqualTo(DateTime.MinValue));
         });
+    }
+
+    // 验证搜刮器抛出异常时保留原对象并记录原因，不向调用方抛出
+    [Test]
+    public async Task ParseGalInfoOnlyAsync_PhraserThrows_LogsReasonAndKeepsOriginalGame()
+    {
+        GalgameCollectionService service = await CreateInitializedServiceAsync();
+        Mock<IGalInfoPhraser> phraser = new();
+        phraser.Setup(x => x.GetGalgameInfo(It.IsAny<Galgame>()))
+            .ThrowsAsync(new HttpRequestException("network down"));
+        phraser.Setup(x => x.GetPhraseType()).Returns(RssType.Bangumi);
+        service.PhraserList[(int)RssType.Bangumi] = phraser.Object;
+        Galgame game = CreateGame("原名字");
+        game.Description.Value = "原简介";
+
+        Galgame result = await service.ParseGalInfoOnlyAsync(game, RssType.Bangumi);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result, Is.SameAs(game));
+            Assert.That(game.Name.Value, Is.EqualTo("原名字"));
+            Assert.That(game.Description.Value, Is.EqualTo("原简介"));
+        });
+        InfoService.Verify(x => x.Log(InfoBarSeverity.Warning,
+            It.Is<string>(message => message.Contains("network down"))), Times.AtLeastOnce);
+    }
+
+    // 验证解析返回null且requireConfirm时仍弹出确认框，用户取消则抛出取消异常
+    [Test]
+    public async Task ParseGalInfoOnlyAsync_PhraserReturnsNull_RequireConfirm_StillShowsDialogAndThrowsOnCancel()
+    {
+        StubConfirmService service = new(Settings, _jumpListService.Object, _galSrcService.Object,
+            InfoService.Object, BgTaskService.Object, _bus, ContentDialogResult.Secondary);
+        await service.InitAsync();
+        SetupPhraser(service, RssType.Bangumi, null);
+        Galgame game = CreateGame("找不到的游戏");
+
+        Assert.ThrowsAsync<PvnUserCanceledException>(async () =>
+            await service.ParseGalInfoOnlyAsync(game, RssType.Bangumi, requireConfirm: true));
+        Assert.That(service.ConfirmCallCount, Is.EqualTo(1));
+    }
+
+    // 验证TryParseGalInfoAsync在未找到条目时返回false并记录日志
+    [Test]
+    public async Task TryParseGalInfoAsync_PhraserReturnsNull_ReturnsFalseAndLogs()
+    {
+        GalgameCollectionService service = await CreateInitializedServiceAsync();
+        SetupPhraser(service, RssType.Bangumi, null);
+        Galgame game = CreateGame("找不到的游戏");
+        await service.AddVirtualGalgameAsync(game);
+
+        bool parsed = await service.TryParseGalInfoAsync(game, RssType.Bangumi, GameParseType.GameInfo);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(parsed, Is.False);
+            Assert.That(game.Name.Value, Is.EqualTo("找不到的游戏"));
+        });
+        InfoService.Verify(x => x.Log(InfoBarSeverity.Warning,
+            It.Is<string>(message => message.Contains("No galgame info found"))), Times.Once);
+    }
+
+    // 验证TryParseGalInfoAsync在成功获取元数据时返回true
+    [Test]
+    public async Task TryParseGalInfoAsync_PhraserReturnsMetadata_ReturnsTrue()
+    {
+        GalgameCollectionService service = await CreateInitializedServiceAsync();
+        Galgame parsed = new() { RssType = RssType.Bangumi, Id = "bgm-ok" };
+        parsed.Developer.Value = "新开发商";
+        SetupPhraser(service, RssType.Bangumi, parsed);
+        Galgame game = CreateGame("游戏");
+        await service.AddVirtualGalgameAsync(game);
+
+        bool success = await service.TryParseGalInfoAsync(game, RssType.Bangumi, GameParseType.GameInfo);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(success, Is.True);
+            Assert.That(game.Developer.Value, Is.EqualTo("新开发商"));
+        });
+    }
+
+    // 验证解析返回null时不派发空角色任务
+    [Test]
+    public async Task ParseGalInfoAsync_PhraserReturnsNull_DoesNotDispatchCharacterTask()
+    {
+        await Settings.SaveSettingAsync(KeyValues.DownloadCharacters, true);
+        GalgameCollectionService service = await CreateInitializedServiceAsync();
+        SetupPhraser(service, RssType.Bangumi, null);
+        Galgame game = CreateGame("无角色游戏");
+        await service.AddVirtualGalgameAsync(game);
+
+        await service.ParseGalInfoAsync(game, RssType.Bangumi,
+            type: GameParseType.Character | GameParseType.GameInfo);
+
+        BgTaskService.Verify(x => x.CreateBgTask<GetGalgameCharactersFromRssTask>(It.IsAny<object[]>()),
+            Times.Never);
+    }
+
+    // 验证解析结果角色为空时不派发角色任务
+    [Test]
+    public async Task ParseGalInfoAsync_EmptyCharacters_DoesNotDispatchCharacterTask()
+    {
+        await Settings.SaveSettingAsync(KeyValues.DownloadCharacters, true);
+        GalgameCollectionService service = await CreateInitializedServiceAsync();
+        Galgame parsed = new() { RssType = RssType.Bangumi, Id = "bgm-empty-chars" };
+        SetupPhraser(service, RssType.Bangumi, parsed);
+        Galgame game = CreateGame("空角色游戏");
+        await service.AddVirtualGalgameAsync(game);
+
+        await service.ParseGalInfoAsync(game, RssType.Bangumi, type: GameParseType.Character);
+
+        BgTaskService.Verify(x => x.CreateBgTask<GetGalgameCharactersFromRssTask>(It.IsAny<object[]>()),
+            Times.Never);
+    }
+
+    // 验证解析结果包含角色时派发角色任务
+    [Test]
+    public async Task ParseGalInfoAsync_WithCharacters_DispatchesCharacterTask()
+    {
+        await Settings.SaveSettingAsync(KeyValues.DownloadCharacters, true);
+        GalgameCollectionService service = await CreateInitializedServiceAsync();
+        Galgame parsed = new() { RssType = RssType.Bangumi, Id = "bgm-chars" };
+        parsed.Characters.Add(new GalgameCharacter { Name = "角色" });
+        SetupPhraser(service, RssType.Bangumi, parsed);
+        BgTaskService.Setup(x => x.CreateBgTask<GetGalgameCharactersFromRssTask>(It.IsAny<object[]>()))
+            .Returns(() => new GetGalgameCharactersFromRssTask(service));
+        Galgame game = CreateGame("有角色游戏");
+        await service.AddVirtualGalgameAsync(game);
+
+        await service.ParseGalInfoAsync(game, RssType.Bangumi, type: GameParseType.Character);
+
+        BgTaskService.Verify(x => x.CreateBgTask<GetGalgameCharactersFromRssTask>(It.IsAny<object[]>()),
+            Times.Once);
+        BgTaskService.Verify(x => x.AddBgTask(It.IsAny<BgTaskBase>()), Times.Once);
+    }
+
+    // 验证解析结果简介为默认占位符时保留既有简介
+    [Test]
+    public async Task ParseGalInfoAsync_DefaultDescription_KeepsExistingDescription()
+    {
+        GalgameCollectionService service = await CreateInitializedServiceAsync();
+        Galgame parsed = new() { RssType = RssType.Bangumi, Id = "bgm-default-desc" };
+        parsed.Description.Value = Galgame.DefaultString;
+        SetupPhraser(service, RssType.Bangumi, parsed);
+        Galgame game = CreateGame("游戏");
+        game.Description.Value = "原有简介";
+        await service.AddVirtualGalgameAsync(game);
+
+        await service.ParseGalInfoAsync(game, RssType.Bangumi, type: GameParseType.GameInfo);
+
+        Assert.That(game.Description.Value, Is.EqualTo("原有简介"));
     }
 
     // 验证解析不在列表中的游戏：直接抛PvnException

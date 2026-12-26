@@ -83,7 +83,7 @@ public class StaffService : IStaffService
                         $"Found null game in staff {staff.Name}({staff.Id}), it has been removed.");
                 }
                 if (containNullGame || toRemove.Count > 0) Save(staff, false);
-                _staffIndex.AddOrUpdate(staff);
+                else _staffIndex.AddOrUpdate(staff);
             }
         });
     }

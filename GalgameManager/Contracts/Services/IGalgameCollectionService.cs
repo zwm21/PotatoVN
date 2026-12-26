@@ -131,6 +131,13 @@ public interface IGalgameCollectionService
         bool requireConfirm = false, GameParseType type = GameParseType.All);
 
     /// <summary>
+    /// 从信息源中搜刮游戏信息，返回是否成功获取到元数据。<br/>
+    /// 行为与<see cref="ParseGalInfoAsync"/>一致，但刮削器网络/解析失败时返回false并保留原对象。
+    /// </summary>
+    public Task<bool> TryParseGalInfoAsync(Galgame galgame, RssType rssType = RssType.None,
+        GameParseType type = GameParseType.All);
+
+    /// <summary>
     /// 从信息源中搜刮游戏信息，只解析基本信息，直接修改传入的galgame
     /// </summary>
     /// <param name="galgame">待搜刮游戏</param>

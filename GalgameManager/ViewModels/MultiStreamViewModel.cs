@@ -71,6 +71,7 @@ namespace GalgameManager.ViewModels
                 _dbSet = _settingsService.Database.GetCollection<ListDbDto>("homepage_list");
                 await LiteDbUpgrade();
                 List<ListDbDto> tmp = _dbSet.FindAll().OrderBy(l => l.Order).ToList();
+                ObservableCollection<CategoryGroup>? categoryGroups = null;
                 foreach (ListDbDto list in tmp)
                 {
                     IList? target = null;
@@ -84,8 +85,10 @@ namespace GalgameManager.ViewModels
                     }
                     else if (list is CategoryListDbDto categoryList)
                     {
-                        CategoryGroup? group = LoadObj(list, categoryList.GroupId, () => _categoryService
-                            .GetCategoryGroupsAsync().Result.FirstOrDefault(g => g.Id == categoryList.GroupId));
+                        categoryGroups ??= await _categoryService.GetCategoryGroupsAsync();
+                        ObservableCollection<CategoryGroup> groups = categoryGroups;
+                        CategoryGroup? group = LoadObj(list, categoryList.GroupId,
+                            () => groups.FirstOrDefault(g => g.Id == categoryList.GroupId));
                         if (group is null) continue;
                         target = new CategoryList(group);
                     }

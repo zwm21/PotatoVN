@@ -1493,56 +1493,68 @@ public class CategoryService : ICategoryService
         List<Category> notifyCategories = [];
         lock (_virtualLock)
         {
-            // 先捕获版本号再消费脏队列，刷新期间新增的变更会留在下一轮。
-            long targetVersion = Volatile.Read(ref _virtualDirtyVersion);
-            int knownVirtualIdCount = _knownVirtualCategoryIds.Count;
-            bool staffInitClean = false;
-            if (!_virtualStateInitialized || Volatile.Read(ref _fullVirtualRebuildNeeded))
+            try
             {
-                _dirtyGames.Clear();
-                _dirtyStaffIds.Clear();
-                _fullVirtualRebuildNeeded = false;
-                _pureReorderPending = false;
-                List<Galgame> games = SnapshotCollection(_galgameService.Galgames);
-                List<Staff> staffs = _staffService?.GetStaffs() ?? [];
-                RebuildVirtualState(games, staffs, out staffInitClean, notifyCategories);
-                _virtualStateInitialized = true;
-            }
-            else
-            {
-                List<Galgame> dirtyGames = _dirtyGames.ToList();
-                List<Guid> dirtyStaffIds = _dirtyStaffIds.ToList();
-                _dirtyGames.Clear();
-                _dirtyStaffIds.Clear();
-                HashSet<Guid> staffsToRefresh = new(dirtyStaffIds);
-                foreach (Galgame game in dirtyGames)
+                // 先捕获版本号再消费脏队列，刷新期间新增的变更会留在下一轮。
+                long targetVersion = Volatile.Read(ref _virtualDirtyVersion);
+                int knownVirtualIdCount = _knownVirtualCategoryIds.Count;
+                bool staffInitClean = false;
+                if (!_virtualStateInitialized || Volatile.Read(ref _fullVirtualRebuildNeeded))
                 {
-                    bool staffAggregateChanged = !_indexedGames.Contains(game) ||
-                        (_gameVirtualStates.TryGetValue(game, out GameVirtualState? state) &&
-                         state.LastPlayTime != game.LastPlayTime);
-                    RefreshDirtyGame(game, notifyCategories);
-                    if (staffAggregateChanged && _staffIdsByGame.TryGetValue(game, out HashSet<Guid>? staffIds))
-                        staffsToRefresh.UnionWith(staffIds);
-                }
-                foreach (Guid staffId in staffsToRefresh)
-                    RefreshDirtyStaff(staffId, notifyCategories);
-                if (_pureReorderPending)
-                {
+                    _dirtyGames.Clear();
+                    _dirtyStaffIds.Clear();
+                    _fullVirtualRebuildNeeded = false;
                     _pureReorderPending = false;
-                    HandlePureGameReorder(notifyCategories);
+                    List<Galgame> games = SnapshotCollection(_galgameService.Galgames);
+                    List<Staff> staffs = _staffService?.GetStaffs() ?? [];
+                    RebuildVirtualState(games, staffs, out staffInitClean, notifyCategories);
+                    _virtualStateInitialized = true;
                 }
+                else
+                {
+                    List<Galgame> dirtyGames = _dirtyGames.ToList();
+                    List<Guid> dirtyStaffIds = _dirtyStaffIds.ToList();
+                    _dirtyGames.Clear();
+                    _dirtyStaffIds.Clear();
+                    HashSet<Guid> staffsToRefresh = new(dirtyStaffIds);
+                    foreach (Galgame game in dirtyGames)
+                    {
+                        bool staffAggregateChanged = !_indexedGames.Contains(game) ||
+                            (_gameVirtualStates.TryGetValue(game, out GameVirtualState? state) &&
+                             state.LastPlayTime != game.LastPlayTime);
+                        RefreshDirtyGame(game, notifyCategories);
+                        if (staffAggregateChanged && _staffIdsByGame.TryGetValue(game, out HashSet<Guid>? staffIds))
+                            staffsToRefresh.UnionWith(staffIds);
+                    }
+                    foreach (Guid staffId in staffsToRefresh)
+                        RefreshDirtyStaff(staffId, notifyCategories);
+                    if (_pureReorderPending)
+                    {
+                        _pureReorderPending = false;
+                        HandlePureGameReorder(notifyCategories);
+                    }
+                }
+
+                FlushPendingGroupCategories();
+                bool hasNewVirtualIds = _knownVirtualCategoryIds.Count != knownVirtualIdCount;
+                // 在释放 _virtualLock 且置位已同步/已预热前迁移历史冲突副本，
+                // 避免并发线程在已注册新虚拟 ID 后、迁移尚未完成前将其误判并从持久化组剥离。
+                if (_isInit && (hasNewVirtualIds || staffInitClean))
+                    MigrateCollidingPersistedCategories(cleanOrphans: staffInitClean);
+
+                if (staffInitClean)
+                    _staffRegistryPrimed = true;
+                Volatile.Write(ref _virtualSyncedVersion, targetVersion);
             }
-
-            FlushPendingGroupCategories();
-            bool hasNewVirtualIds = _knownVirtualCategoryIds.Count != knownVirtualIdCount;
-            // 在释放 _virtualLock 且置位已同步/已预热前迁移历史冲突副本，
-            // 避免并发线程在已注册新虚拟 ID 后、迁移尚未完成前将其误判并从持久化组剥离。
-            if (_isInit && (hasNewVirtualIds || staffInitClean))
-                MigrateCollidingPersistedCategories(cleanOrphans: staffInitClean);
-
-            if (staffInitClean)
-                _staffRegistryPrimed = true;
-            Volatile.Write(ref _virtualSyncedVersion, targetVersion);
+            catch
+            {
+                Volatile.Write(ref _fullVirtualRebuildNeeded, true);
+                throw;
+            }
+            finally
+            {
+                _pendingGroupCategories.Clear();
+            }
         }
 
         foreach (Category category in notifyCategories)
@@ -2012,12 +2024,18 @@ public class CategoryService : ICategoryService
 
     private void FlushPendingGroupCategories()
     {
-        foreach ((CategoryGroup group, List<Category> categories) in _pendingGroupCategories)
+        try
         {
-            group.Categories = categories;
-            _categoryIndexDirty = true;
+            foreach ((CategoryGroup group, List<Category> categories) in _pendingGroupCategories)
+            {
+                group.Categories = categories;
+                _categoryIndexDirty = true;
+            }
         }
-        _pendingGroupCategories.Clear();
+        finally
+        {
+            _pendingGroupCategories.Clear();
+        }
     }
 
     private Category? SyncVirtualCategory(CategoryGroup group, Guid id, string name, string imagePath,

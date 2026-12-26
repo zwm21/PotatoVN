@@ -1258,7 +1258,15 @@ public partial class HomeViewModel : ObservableObject, INavigationAware
         IsPhrasing = true;
         try
         {
-            await _galgameService.ParseGalInfoAsync(galgame);
+            bool parsed = await _galgameService.TryParseGalInfoAsync(galgame);
+            if (!parsed)
+                _infoService.Info(InfoBarSeverity.Warning, "GalgameSettingPage_GetInfoFromRssFailed".GetLocalized());
+        }
+        catch (Exception e)
+        {
+            _infoService.Info(InfoBarSeverity.Error, "GalgameSettingPage_GetInfoFromRssFailed".GetLocalized(),
+                e.Message);
+            _infoService.Log(InfoBarSeverity.Error, $"{e.Message}\n{e.StackTrace}");
         }
         finally
         {

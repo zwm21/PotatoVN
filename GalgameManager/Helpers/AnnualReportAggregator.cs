@@ -129,6 +129,9 @@ public static class AnnualReportAggregator
         }
 
         List<ReportMonthStat> months = [];
+        Dictionary<Guid, YearGame> gamesById = new(games.Count);
+        foreach (YearGame game in games)
+            gamesById.TryAdd(game.Game.Id, game);
         for (var monthIndex = 0; monthIndex < 12; monthIndex++)
         {
             YearGame? topGame = null;
@@ -136,10 +139,10 @@ public static class AnnualReportAggregator
             {
                 Guid topGameId = gameMinutes
                     .OrderByDescending(pair => pair.Value)
-                    .ThenBy(pair => games.First(game => game.Game.Id == pair.Key).Game.Name, StringComparer.OrdinalIgnoreCase)
+                    .ThenBy(pair => gamesById[pair.Key].Game.Name, StringComparer.OrdinalIgnoreCase)
                     .ThenBy(pair => pair.Key)
                     .First().Key;
-                topGame = games.First(game => game.Game.Id == topGameId);
+                topGame = gamesById[topGameId];
             }
 
             months.Add(new ReportMonthStat(
