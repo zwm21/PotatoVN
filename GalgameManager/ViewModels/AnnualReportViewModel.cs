@@ -61,9 +61,11 @@ public partial class AnnualReportViewModel(
     public void OnNavigatedTo(object parameter, NavigationMode navigationMode)
     {
         _isNavigated = true;
-        if (navigationMode == NavigationMode.Back && _snapshot is not null && _currentPageIndex >= 0)
+        if (_snapshot is not null && _currentPageIndex >= 0)
         {
-            _ = RefreshOnBackAsync();
+            if (navigationMode != NavigationMode.Back)
+                _backStack.Clear();
+            _ = RefreshCurrentPageAsync();
             CanGoBackChanged?.Invoke(this, EventArgs.Empty);
             return;
         }
@@ -122,7 +124,7 @@ public partial class AnnualReportViewModel(
         }
     }
 
-    private async Task RefreshOnBackAsync()
+    private async Task RefreshCurrentPageAsync()
     {
         try
         {
@@ -349,10 +351,15 @@ public partial class AnnualReportViewModel(
                 Selection,
                 this);
 
-        SlideNavigationTransitionEffect effect = transitionEffect ?? (normalizedIndex - _previousPageIndex > 0
-            ? SlideNavigationTransitionEffect.FromRight
-            : SlideNavigationTransitionEffect.FromLeft);
-        ContentFrame.Navigate(pageType, parameter, new SlideNavigationTransitionInfo { Effect = effect });
+        NavigationTransitionInfo transition = transitionEffect is null && normalizedIndex == _previousPageIndex
+            ? new SuppressNavigationTransitionInfo()
+            : new SlideNavigationTransitionInfo
+            {
+                Effect = transitionEffect ?? (normalizedIndex - _previousPageIndex > 0
+                    ? SlideNavigationTransitionEffect.FromRight
+                    : SlideNavigationTransitionEffect.FromLeft)
+            };
+        ContentFrame.Navigate(pageType, parameter, transition);
     }
 
     private void SetSelectedTabIndex(int index)

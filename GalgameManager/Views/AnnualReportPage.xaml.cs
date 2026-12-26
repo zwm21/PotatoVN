@@ -19,6 +19,7 @@ public sealed partial class AnnualReportPage : Page
         InitializeComponent();
         ViewModel.ContentFrame = ContentFrame;
         ViewModel.PropertyChanged += OnViewModelPropertyChanged;
+        Loaded += (_, _) => SyncSelectorBarSelection(ViewModel.SelectedTabIndex);
     }
 
     private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)

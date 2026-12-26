@@ -89,7 +89,7 @@ public class AnnualReportViewModelTest
     }
 
     [Test]
-    public void OnNavigatedTo_BackModePreservesStateWhileNewModeResets()
+    public void OnNavigatedTo_PreservesCurrentTabAcrossBackAndNewWhileNewClearsBackStack()
     {
         _viewModel.OnNavigatedTo(null!, NavigationMode.New);
         _viewModel.SelectTab((int)AnnualReportPage.Rhythm);
@@ -111,8 +111,8 @@ public class AnnualReportViewModelTest
 
         Assert.Multiple(() =>
         {
-            Assert.That(_viewModel.SelectedTabIndex, Is.EqualTo(0));
-            Assert.That(_viewModel.Selection, Is.EqualTo(new AnnualReportSelection()));
+            Assert.That(_viewModel.SelectedTabIndex, Is.EqualTo((int)AnnualReportPage.Works));
+            Assert.That(_viewModel.Selection, Is.EqualTo(monthSelection));
             Assert.That(_viewModel.CanGoBack, Is.False);
         });
     }
