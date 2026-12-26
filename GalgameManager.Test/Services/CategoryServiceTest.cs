@@ -1785,4 +1785,35 @@ public class CategoryServiceTest : ServiceTestBase
             Assert.That(galgamesReadCount, Is.EqualTo(readsAfterInit));
         });
     }
+
+    [Test]
+    public async Task Init_ColdStartPersistedSnapshot_RemovesOrphanCollidingIdAndKeepsRelations()
+    {
+        Galgame game = new("Game1");
+        GalgameCollectionService.SetupGet(x => x.Galgames).Returns([game]);
+        GalgameCollectionService.Setup(x => x.GetGalgameFromUuid(game.Uuid)).Returns(game);
+
+        Category normal = new("正常分类") { Id = Guid.NewGuid() };
+        normal.GalgamesX.Add(game);
+        Category orphan = new("孤立冲突分类") { Id = CategoryDerivationHelper.UnknownYearCategoryId };
+        CategoryGroup customGroup = new("自定义", CategoryGroupType.Custom);
+        customGroup.Categories.Add(normal);
+        Database.GetCollection<Category>("category").Upsert(normal);
+        Database.GetCollection<Category>("category").Upsert(orphan);
+        Database.GetCollection<CategoryGroup>("category_group").Upsert(customGroup);
+
+        CategoryService service = CreateService();
+        await service.Init();
+
+        CategoryGroup restoredGroup = service.GetGroup(customGroup.Id)!;
+        Category restoredNormal = restoredGroup.Categories.Single();
+        Assert.Multiple(() =>
+        {
+            Assert.That(Database.GetCollection<Category>("category").FindById(orphan.Id), Is.Null);
+            Assert.That(Database.GetCollection<Category>("category").FindById(normal.Id), Is.Not.Null);
+            Assert.That(restoredNormal.Name, Is.EqualTo("正常分类"));
+            Assert.That(restoredNormal.GalgamesX, Is.EquivalentTo(new[] { game }));
+            Assert.That(game.Categories, Does.Contain(restoredNormal));
+        });
+    }
 }

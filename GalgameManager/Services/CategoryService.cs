@@ -101,6 +101,7 @@ public class CategoryService : ICategoryService
         _groupDbSet = _localSettings.Database.GetCollection<CategoryGroup>("category_group");
         _categoryDbSet = _localSettings.Database.GetCollection<Category>("category");
         _rawCategoryDbSet = _localSettings.Database.GetCollection<BsonDocument>("category");
+        HashSet<Guid>? persistedCategoryIds = null;
         await LiteDbUpgrade();
         await LoadDataAsync();
         await Upgrade();
@@ -123,17 +124,28 @@ public class CategoryService : ICategoryService
         }
 
         // 给Galgame注入Category
+        Dictionary<Galgame, HashSet<Category>> injectedCategories = new(ReferenceEqualityComparer.Instance);
         foreach (Category category in _categoryGroups.SelectMany(group => group.Categories))
-            category.GalgamesX.ForEach(g =>
+        {
+            foreach (Galgame g in category.GalgamesX)
             {
-                if (g.Categories.Contains(category)) return;
-                g.Categories.Add(category);
-            });
+                if (!injectedCategories.TryGetValue(g, out HashSet<Category>? categories))
+                {
+                    categories = new HashSet<Category>(ReferenceEqualityComparer.Instance);
+                    foreach (Category existing in g.Categories)
+                        categories.Add(existing);
+                    injectedCategories.Add(g, categories);
+                }
+
+                if (categories.Add(category))
+                    g.Categories.Add(category);
+            }
+        }
 
         InitVirtualGroups();
         RefreshVirtualGroups();
         lock (_virtualLock)
-            MigrateCollidingPersistedCategories(cleanOrphans: true);
+            MigrateCollidingPersistedCategories(cleanOrphans: true, persistedCategoryIds);
 
         _isInit = true;
         // 迁移须在初始化完成后执行，避免 Save 触发的虚拟分类刷新清空尚未建立的游戏关系。
@@ -152,6 +164,7 @@ public class CategoryService : ICategoryService
             await Task.Run(() =>
             {
                 List<Category> categories = _categoryDbSet.FindAll().ToList();
+                persistedCategoryIds = categories.Select(category => category.Id).ToHashSet();
                 Dictionary<Guid, Category> categoryById = new();
                 foreach (Category category in categories)
                 {
@@ -929,11 +942,13 @@ public class CategoryService : ICategoryService
             MarkCategoryIndexDirty();
     }
 
-    private void MigrateCollidingPersistedCategories(bool cleanOrphans)
+    private void MigrateCollidingPersistedCategories(bool cleanOrphans,
+        IReadOnlyCollection<Guid>? persistedCategoryIds = null)
     {
         List<CategoryGroup> persistedGroups = _categoryGroups.Where(group => !IsVirtualGroup(group)).ToList();
         HashSet<Category> migratedCategories = [];
         HashSet<CategoryGroup> dirtyGroups = [];
+        HashSet<Guid> migratedOldIds = [];
 
         foreach (CategoryGroup group in persistedGroups)
         {
@@ -950,7 +965,10 @@ public class CategoryService : ICategoryService
         if (_localSettings.IsDatabaseUsable)
         {
             foreach (Category category in migratedCategories)
+            {
+                migratedOldIds.Add(category.Id);
                 _categoryDbSet.Delete(category.Id);
+            }
         }
 
         foreach (Category category in migratedCategories)
@@ -972,10 +990,14 @@ public class CategoryService : ICategoryService
 
         if (!cleanOrphans && migratedCategories.Count == 0) return;
 
-        List<Guid> orphanCollidingIds = _categoryDbSet.FindAll()
-            .Where(c => IsKnownVirtualCategoryId(c.Id))
-            .Select(c => c.Id)
-            .ToList();
+        List<Guid> orphanCollidingIds = persistedCategoryIds is not null
+            ? persistedCategoryIds
+                .Where(id => IsKnownVirtualCategoryId(id) && !migratedOldIds.Contains(id))
+                .ToList()
+            : _categoryDbSet.FindAll()
+                .Where(c => IsKnownVirtualCategoryId(c.Id))
+                .Select(c => c.Id)
+                .ToList();
         foreach (Guid orphanId in orphanCollidingIds)
             _categoryDbSet.Delete(orphanId);
         _categoryIndexDirty = true;

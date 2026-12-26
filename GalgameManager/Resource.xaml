@@ -9,6 +9,9 @@
     <converter:PlayTypeToSolidColorBrushConverter x:Key="GalgameCardPlayTypeConverter" />
     <converter:GameToOpacityConverter x:Key="GalgameCardGameToOpacityConverter" />
     <converter:SourcesToStringConverter x:Key="GalgameCardSourcesToStringConverter" />
+    <converter:ImagePathConverter x:Key="CategoryCardImagePathConverter" DecodePixelWidth="300" />
+    <converter:SourceToGlyphConverter x:Key="SourceCardTypeGlyphConverter" />
+    <converter:SourceToDescriptionStrConverter x:Key="SourceCardDescriptionConverter" />
 
     <XamlUICommand x:Key="SetWindowNormalCommand" />
 
