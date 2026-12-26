@@ -209,11 +209,13 @@ public class ActivationService : IActivationService
     {
         var isUpgradeUiTest = AppStoragePaths.IsUpgradeUiTest;
         await _galgameCollectionService.StartAsync();
-        await _galgameFolderCollectionService.StartAsync();
-        var activateWindow = !IsRestart();
-        if (activationArgs is AppActivationArguments { Kind: ExtendedActivationKind.StartupTask })
-            activateWindow = !await _localSettingsService.ReadSettingAsync<bool>(KeyValues.MinToTrayWhenAutoStart);
-        if (activateWindow) App.SetWindowMode(WindowMode.Normal);
+        bool isStartupTask = activationArgs is AppActivationArguments { Kind: ExtendedActivationKind.StartupTask };
+        bool minToTrayWhenAutoStart = isStartupTask &&
+            await _localSettingsService.ReadSettingAsync<bool>(KeyValues.MinToTrayWhenAutoStart);
+        bool activateWindow = ShouldActivateWindow(IsRestart(), isStartupTask, minToTrayWhenAutoStart);
+        await ShowWindowBeforeSourceStartAsync(activateWindow,
+            () => App.SetWindowMode(WindowMode.Normal),
+            () => _galgameFolderCollectionService.StartAsync());
         await _pluginService.InitAsync();
         if (IsRestart() == false && !isUpgradeUiTest &&
             await _localSettingsService.ReadSettingAsync<bool>(KeyValues.FingerprintPlanEnabled) &&
@@ -226,6 +228,20 @@ public class ActivationService : IActivationService
             if (IsRestart() == false) await _bgmOAuthService.Init();
             await CheckFont();
         }
+    }
+
+    internal static bool ShouldActivateWindow(bool isRestart, bool isStartupTask, bool minToTrayWhenAutoStart)
+    {
+        bool activateWindow = !isRestart;
+        if (isStartupTask) activateWindow = !minToTrayWhenAutoStart;
+        return activateWindow;
+    }
+
+    internal static async Task ShowWindowBeforeSourceStartAsync(bool activateWindow, Action showWindow,
+        Func<Task> startSourceCollectionAsync)
+    {
+        if (activateWindow) showWindow();
+        await startSourceCollectionAsync();
     }
 
     /// <summary>
