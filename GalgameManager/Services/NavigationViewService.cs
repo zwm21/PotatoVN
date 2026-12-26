@@ -6,6 +6,7 @@ using GalgameManager.Helpers;
 using GalgameManager.ViewModels;
 
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media.Animation;
 using Microsoft.UI.Xaml.Navigation;
 
 namespace GalgameManager.Services;
@@ -139,7 +140,7 @@ public class NavigationViewService : INavigationViewService
     {
         if (args.IsSettingsInvoked)
         {
-            _navigationService.NavigateTo(typeof(SettingsViewModel).FullName!);
+            NavigateTopLevel(typeof(SettingsViewModel).FullName!);
         }
         else
         {
@@ -147,9 +148,17 @@ public class NavigationViewService : INavigationViewService
 
             if (selectedItem?.GetValue(NavigationHelper.NavigateToProperty) is string pageKey)
             {
-                _navigationService.NavigateTo(pageKey);
+                NavigateTopLevel(pageKey);
             }
         }
+    }
+
+    private void NavigateTopLevel(string pageKey)
+    {
+        if (_navigationService is NavigationService navigationService)
+            navigationService.NavigateTo(pageKey, null, false, string.Empty, new SuppressNavigationTransitionInfo());
+        else
+            _navigationService.NavigateTo(pageKey);
     }
 
     private NavigationViewItem? GetSelectedItem(IEnumerable<object> menuItems, Type pageType)

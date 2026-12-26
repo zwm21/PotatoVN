@@ -590,7 +590,7 @@
                             <control:Panel>
                                 <control:Setting x:Uid="SettingsPage_Start_AuthenticationType">
                                     <ComboBox MinWidth="{StaticResource ToggleSwitchWidth}"
-                                              ItemsSource="{x:Bind ViewModel.AuthenticationTypes}"
+                                              ItemsSource="{x:Bind ViewModel.AuthenticationTypes, Mode=OneWay}"
                                               SelectedItem="{x:Bind ViewModel.AuthenticationType, Mode=TwoWay}">
                                         <ComboBox.ItemTemplate>
                                             <DataTemplate x:DataType="enums:AuthenticationType">

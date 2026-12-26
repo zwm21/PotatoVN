@@ -1,5 +1,7 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using System.Collections.ObjectModel;
+using System.Diagnostics;
 using GalgameManager.Contracts.Services;
 using GalgameManager.Contracts.ViewModels;
 using GalgameManager.Core.Helpers;
@@ -45,13 +47,37 @@ public partial class SettingsViewModel : ObservableObject, INavigationAware
 
     #region UI_STRINGS //历史遗留，不要继续使用这种方式获取字符串
 
-    private static readonly ResourceLoader ResourceLoader = new();
-    public readonly string UiThemeTitle = ResourceLoader.GetString("SettingsPage_ThemeTitle");
-    public readonly string UiThemeDescription = ResourceLoader.GetString("SettingsPage_ThemeDescription");
-    public readonly string UiRssTitle = ResourceLoader.GetString("SettingsPage_RssTitle");
-    public readonly string UiRssDescription = ResourceLoader.GetString("SettingsPage_RssDescription");
-    public readonly string UiDownloadTitle = ResourceLoader.GetString("SettingsPage_DownloadTitle");
-    public readonly string UiDownloadDescription = ResourceLoader.GetString("SettingsPage_DownloadDescription");
+    private static readonly Lazy<ResourceLoader?> UiResourceLoader = new(CreateUiResourceLoader);
+    public readonly string UiThemeTitle = GetUiString("SettingsPage_ThemeTitle");
+    public readonly string UiThemeDescription = GetUiString("SettingsPage_ThemeDescription");
+    public readonly string UiRssTitle = GetUiString("SettingsPage_RssTitle");
+    public readonly string UiRssDescription = GetUiString("SettingsPage_RssDescription");
+    public readonly string UiDownloadTitle = GetUiString("SettingsPage_DownloadTitle");
+    public readonly string UiDownloadDescription = GetUiString("SettingsPage_DownloadDescription");
+
+    private static ResourceLoader? CreateUiResourceLoader()
+    {
+        try
+        {
+            return new ResourceLoader();
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+    }
+
+    private static string GetUiString(string key)
+    {
+        try
+        {
+            return UiResourceLoader.Value?.GetString(key) ?? key;
+        }
+        catch (Exception)
+        {
+            return key;
+        }
+    }
     public readonly string UiLibraryTitle = "SettingsPage_LibraryTitle".GetLocalized();
     public readonly string UiLibraryDescription = "SettingsPage_LibraryDescription".GetLocalized();
     public readonly string UiLibraryMetaBackup = "SettingsPage_Library_MetaBackup".GetLocalized();
@@ -105,13 +131,14 @@ public partial class SettingsViewModel : ObservableObject, INavigationAware
         _sidebarService = sidebarService;
         _pluginService = pluginService;
         _navigationService = navigationService;
+        RssTypes = RssHelperX.GetAvailableTypes(galgameService);
 
         //THEME
         _elementTheme = themeSelectorService.Theme;
         _language = _localSettingsService.ReadSettingAsync<LanguageEnum>(KeyValues.Language).Result;
         _backgroundMaterial = _localSettingsService.ReadSettingAsync<BackgroundMaterialEnum>(KeyValues.BackgroundMaterial).Result;
         _fixHorizontalPicture = _localSettingsService.ReadSettingAsync<bool>(KeyValues.FixHorizontalPicture).Result;
-        TimeAsHour = _localSettingsService.ReadSettingAsync<bool>(KeyValues.TimeAsHour).Result;
+        _timeAsHour = _localSettingsService.ReadSettingAsync<bool>(KeyValues.TimeAsHour).Result;
         _transparentNavigationView = _localSettingsService.ReadSettingAsync<bool>(KeyValues.TransparentNavigationView).Result;
         _showGameNameInControl = _localSettingsService.ReadSettingAsync<bool>(KeyValues.ShowGameNameInControl).Result;
         _defaultGameName = _localSettingsService.ReadSettingAsync<DisplayName>(KeyValues.DefaultGameName).Result;
@@ -125,19 +152,19 @@ public partial class SettingsViewModel : ObservableObject, INavigationAware
         _recordOnlyForeground = _localSettingsService.ReadSettingAsync<bool>(KeyValues.RecordOnlyWhenForeground).Result;
         _playingWindowMode = _localSettingsService.ReadSettingAsync<WindowMode>(KeyValues.PlayingWindowMode).Result;
         _minPlayTimeRecordThreshold = _localSettingsService.ReadSettingAsync<int>(KeyValues.MinPlayTimeRecordThreshold).Result;
-        LocalEmulatorPath = _localSettingsService.ReadSettingAsync<string>(KeyValues.LocaleEmulatorPath).Result;
+        _localEmulatorPath = _localSettingsService.ReadSettingAsync<string>(KeyValues.LocaleEmulatorPath).Result;
         _magpieTotalSwitch = _localSettingsService.ReadSettingAsync<bool>(KeyValues.MagpieTotalSwitch).Result;
-        MagpiePath = _localSettingsService.ReadSettingAsync<string>(KeyValues.MagpiePath).Result; // Initialize MagpiePath
+        _magpiePath = _localSettingsService.ReadSettingAsync<string>(KeyValues.MagpiePath).Result;
         _alwaysEnableMagpie = _localSettingsService.ReadSettingAsync<bool>(KeyValues.AlwaysEnableMagpie).Result;
         _alwaysMuteInBackground = _localSettingsService.ReadSettingAsync<bool>(KeyValues.AlwaysMuteInBackground).Result;
         _gameReMapEnabled = _localSettingsService.ReadSettingAsync<bool>(KeyValues.GameReMapEnabled).Result;
         _magpieHotkeys = _localSettingsService.ReadSettingAsync<List<int>>(KeyValues.MagpieHotkeys).Result ?? [];
-        UpdateMagpieHotkeysString();
-        MagpieHotkeyKeys = new List<int>(_magpieHotkeys);
+        _magpieHotkeysString = BuildMagpieHotkeysString(_magpieHotkeys);
+        _magpieHotkeyKeys = new List<int>(_magpieHotkeys);
         PlayingWindowModes = new[] { WindowMode.Minimize, WindowMode.SystemTray, WindowMode.None };
         //RSS
         RssType savedRssType = _localSettingsService.ReadSettingAsync<RssType>(KeyValues.RssType).Result;
-        RssType = RssTypes.Contains(savedRssType) ? savedRssType : RssType.Bangumi;
+        _rssType = RssTypes.Contains(savedRssType) ? savedRssType : RssType.Bangumi;
         _vndbTranslateTags = _localSettingsService.ReadSettingAsync<bool>(KeyValues.VndbTranslateTags).Result;
         _vndbCensorTags = _localSettingsService.ReadSettingAsync<bool>(KeyValues.VndbCensorTags).Result;
         _vndbRemoveSpoilerTags = _localSettingsService.ReadSettingAsync<bool>(KeyValues.VndbRemoveSpoilerTags).Result;
@@ -159,22 +186,23 @@ public partial class SettingsViewModel : ObservableObject, INavigationAware
         _gameFolderShouldContain = _localSettingsService.ReadSettingAsync<string>(KeyValues.GameFolderShouldContain).Result ?? "";
         //QUICK_START
         _startPage = _localSettingsService.ReadSettingAsync<PageEnum>(KeyValues.StartPage).Result;
-        QuitStart = _localSettingsService.ReadSettingAsync<bool>(KeyValues.QuitStart).Result;
+        _quitStart = _localSettingsService.ReadSettingAsync<bool>(KeyValues.QuitStart).Result;
         _authenticationType = _localSettingsService.ReadSettingAsync<AuthenticationType>(KeyValues.AuthenticationType).Result;
         _autoStartWhenLogin = _localSettingsService.ReadSettingAsync<bool>(KeyValues.AutoStartWhenLogin).Result;
         _minToTrayWhenAutoStart = _localSettingsService.ReadSettingAsync<bool>(KeyValues.MinToTrayWhenAutoStart).Result;
         //Notification
-        NotifyWhenGetGalgameInFolder = _localSettingsService.ReadSettingAsync<bool>(KeyValues.NotifyWhenGetGalgameInFolder).Result;
-        EventWhenGetGalgameInFolderEmpty = _localSettingsService.ReadSettingAsync<bool>(KeyValues.EventGetGalgameInFolderEmpty).Result;
-        NotifyWhenUnpackGame = _localSettingsService.ReadSettingAsync<bool>(KeyValues.NotifyWhenUnpackGame).Result;
-        NotifyPlayTimeSummary = _localSettingsService.ReadSettingAsync<bool>(KeyValues.NotifyPlayTimeSummary).Result;
-        BreakReminderInterval = _localSettingsService.ReadSettingAsync<int>(KeyValues.BreakReminderInterval).Result;
+        _notifyWhenGetGalgameInFolder = _localSettingsService.ReadSettingAsync<bool>(KeyValues.NotifyWhenGetGalgameInFolder).Result;
+        _eventWhenGetGalgameInFolderEmpty = _localSettingsService.ReadSettingAsync<bool>(KeyValues.EventGetGalgameInFolderEmpty).Result;
+        _notifyWhenUnpackGame = _localSettingsService.ReadSettingAsync<bool>(KeyValues.NotifyWhenUnpackGame).Result;
+        _notifyPlayTimeSummary = _localSettingsService.ReadSettingAsync<bool>(KeyValues.NotifyPlayTimeSummary).Result;
+        _breakReminderInterval = Math.Clamp(
+            _localSettingsService.ReadSettingAsync<int>(KeyValues.BreakReminderInterval).Result, 0, 1440);
         //Other
-        MemoryImprove = _localSettingsService.ReadSettingAsync<bool>(KeyValues.MemoryImprove).Result;
+        _memoryImprove = _localSettingsService.ReadSettingAsync<bool>(KeyValues.MemoryImprove).Result;
         _fingerprintPlanEnabled = _localSettingsService.ReadSettingAsync<bool>(KeyValues.FingerprintPlanEnabled).Result;
         WindowModes = new[] { WindowMode.Normal, WindowMode.Close, WindowMode.SystemTray };
-        CloseMode = _localSettingsService.ReadSettingAsync<WindowMode>(KeyValues.CloseMode).Result;
-        DevelopmentMode = _localSettingsService.ReadSettingAsync<bool>(KeyValues.DevelopmentMode).Result;
+        _closeMode = _localSettingsService.ReadSettingAsync<WindowMode>(KeyValues.CloseMode).Result;
+        _developmentMode = _localSettingsService.ReadSettingAsync<bool>(KeyValues.DevelopmentMode).Result;
         // 插件页签的「始终显示」不是独立设置项，而是 KeyValues.SidebarButtonVisibility 里
         // builtin:plugin 的覆盖位；这里只回显它是否被强制显示
         _pluginTabAlwaysVisible = _sidebarService.IsForceShown(SidebarButtonIds.Plugin);
@@ -183,11 +211,27 @@ public partial class SettingsViewModel : ObservableObject, INavigationAware
         List<string> extensionsList = _localSettingsService.ReadSettingAsync<List<string>>(KeyValues.CustomTextFileExtensions).Result ?? [];
         _customTextFileExtensionsString = Join(", ", extensionsList);
 
-        //Check the availability of Windows Hello
-        UserConsentVerifierAvailability verifierAvailability = UserConsentVerifier.CheckAvailabilityAsync().AsTask().Result;
-        AuthenticationTypes = verifierAvailability != UserConsentVerifierAvailability.Available
-            ? new[] { AuthenticationType.NoAuthentication, AuthenticationType.CustomPassword }
-            : new[] { AuthenticationType.NoAuthentication, AuthenticationType.WindowsHello, AuthenticationType.CustomPassword };
+        _ = UpdateAuthenticationTypesAsync();
+    }
+
+    private async Task UpdateAuthenticationTypesAsync()
+    {
+        try
+        {
+            UserConsentVerifierAvailability verifierAvailability = await UserConsentVerifier.CheckAvailabilityAsync();
+            if (verifierAvailability != UserConsentVerifierAvailability.Available) return;
+            await UiThreadInvokeHelper.RunOnUiThreadAsync(() =>
+            {
+                if (!AuthenticationTypes.Contains(AuthenticationType.WindowsHello))
+                    AuthenticationTypes.Insert(1, AuthenticationType.WindowsHello);
+                if (AuthenticationType == AuthenticationType.WindowsHello)
+                    OnPropertyChanged(nameof(AuthenticationType));
+            });
+        }
+        catch (Exception e)
+        {
+            Debug.WriteLine($"SettingsViewModel: Windows Hello availability check failed: {e}");
+        }
     }
 
     #region INFOBAR_CONTROL
@@ -535,10 +579,10 @@ public partial class SettingsViewModel : ObservableObject, INavigationAware
         }
     }
 
-    private void UpdateMagpieHotkeysString()
-    {
-        MagpieHotkeysString = Join(" + ", _magpieHotkeys.Select(vk => ((VirtualKey)vk).ToString()));
-    }
+    private static string BuildMagpieHotkeysString(List<int> hotkeys) =>
+        Join(" + ", hotkeys.Select(vk => ((VirtualKey)vk).ToString()));
+
+    private void UpdateMagpieHotkeysString() => MagpieHotkeysString = BuildMagpieHotkeysString(_magpieHotkeys);
 
     [RelayCommand]
     private async Task ManageSidebarButtons()
@@ -658,7 +702,7 @@ public partial class SettingsViewModel : ObservableObject, INavigationAware
 
     [ObservableProperty] private RssType _rssType;
     // ReSharper disable once CollectionNeverQueried.Global
-    public readonly List<RssType> RssTypes = RssHelperX.GetAvailableTypes(App.GetService<IGalgameCollectionService>());
+    public readonly List<RssType> RssTypes;
     [ObservableProperty] private bool _vndbTranslateTags;
     [ObservableProperty] private bool _vndbCensorTags;
     [ObservableProperty] private bool _vndbRemoveSpoilerTags;
@@ -830,7 +874,8 @@ public partial class SettingsViewModel : ObservableObject, INavigationAware
     [ObservableProperty] private bool _quitStart;
     public readonly PageEnum[] StartPages = { PageEnum.Home, PageEnum.Category, PageEnum.MultiStream };
     [ObservableProperty] private PageEnum _startPage;
-    public readonly AuthenticationType[] AuthenticationTypes;
+    public ObservableCollection<AuthenticationType> AuthenticationTypes { get; } =
+        [AuthenticationType.NoAuthentication, AuthenticationType.CustomPassword];
     [ObservableProperty] private AuthenticationType _authenticationType;
     [ObservableProperty] private bool _autoStartWhenLogin;
     [ObservableProperty] private bool _minToTrayWhenAutoStart;

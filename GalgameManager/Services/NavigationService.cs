@@ -8,6 +8,7 @@ using GalgameManager.Enums;
 using GalgameManager.Helpers;
 
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media.Animation;
 using Microsoft.UI.Xaml.Navigation;
 
 namespace GalgameManager.Services;
@@ -134,13 +135,21 @@ public class NavigationService : INavigationService
         return NavigateTo(pageKey, null, parameter, clearNavigation);
     }
 
+    internal bool NavigateTo(string pageKey, object? parameter, bool clearNavigation, string title,
+        NavigationTransitionInfo? transitionInfo)
+    {
+        Title = string.IsNullOrEmpty(title) ? null : title;
+        return NavigateTo(pageKey, null, parameter, clearNavigation, transitionInfo);
+    }
+
     public bool NavigateTo(Type pageType,  string title = "", object? parameter = null, bool clearNavigation = false)
     {
         Title = title;
         return NavigateTo(null, pageType, parameter, clearNavigation);
     }
 
-    private bool NavigateTo(string? pageKey = null, Type? pageType = null, object? parameter = null, bool clearNavigation = false)
+    private bool NavigateTo(string? pageKey = null, Type? pageType = null, object? parameter = null,
+        bool clearNavigation = false, NavigationTransitionInfo? transitionInfo = null)
     {
         if (pageKey is null && pageType is null) throw new ArgumentException("Either pageKey or pageType must be provided."); //不应该发生
         pageType ??= _pageService.GetPageType(pageKey!);
@@ -150,7 +159,9 @@ public class NavigationService : INavigationService
             var vmBeforeNavigation = _frame.GetPageViewModel();
             Page? pageBeforeNavigation = _frame.Content as Page;
             using IDisposable scope = EnterPageXamlScope(pageType);
-            var navigated = _frame.Navigate(pageType, parameter);
+            var navigated = transitionInfo is not null
+                ? _frame.Navigate(pageType, parameter, transitionInfo)
+                : _frame.Navigate(pageType, parameter);
             if (navigated)
             {
                 _historyTitles.Push(Title);
