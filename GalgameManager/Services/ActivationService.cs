@@ -5,6 +5,7 @@ using GalgameManager.Activation;
 using GalgameManager.Contracts.Services;
 using GalgameManager.Enums;
 using GalgameManager.Helpers;
+using GalgameManager.Models;
 using GalgameManager.Models.BgTasks;
 using GalgameManager.Views;
 using H.NotifyIcon;
@@ -81,7 +82,17 @@ public class ActivationService : IActivationService
                 // 托管资源路径迁移：必须在任何 Service 把数据读进内存之前执行。
                 // 便携包移动/重命名/跨版本升级、或从其他机器恢复备份后，DB 里持久化的
                 // 旧绝对路径会全部失联；此处统一规范化为相对于 UserData 的路径。
-                ImagePathRelocator.Relocate(_localSettingsService.Database, AppStoragePaths.LocalDataPath);
+                string dataRoot = AppStoragePaths.LocalDataPath;
+                ImagePathRelocationState? relocationState = await _localSettingsService
+                    .ReadSettingAsync<ImagePathRelocationState>(KeyValues.ImagePathRelocationState);
+                bool restoreMarkerPending = FullBackupService.HasPendingImagePathRelocationMarker();
+                bool relocated = await ImagePathRelocator.RelocateIfNeededAsync(
+                    dataRoot, relocationState, restoreMarkerPending,
+                    () => Task.FromResult(ImagePathRelocator.Relocate(_localSettingsService.Database, dataRoot)),
+                    completedState => _localSettingsService.SaveSettingAsync(
+                        KeyValues.ImagePathRelocationState, completedState));
+                if (relocated && restoreMarkerPending)
+                    FullBackupService.ClearPendingImagePathRelocationMarker();
                 await _galgameCollectionService.InitAsync();
                 await _galgameFolderCollectionService.InitAsync();
                 await _categoryService.Init();

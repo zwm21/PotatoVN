@@ -111,6 +111,7 @@ public class FullBackupServiceTest
                 "备份中不存在的文件应被清除");
             Assert.That(File.Exists(Path.Combine(_userData.FullName, "Temp", "junk.bin")), Is.False);
             Assert.That(File.Exists(_marker), Is.False);
+            Assert.That(File.Exists(FullBackupService.GetImagePathRelocationMarkerPath(_marker)), Is.True);
             Assert.That(HasTransactionArtifacts(), Is.False);
             Assert.That(Directory.Exists(Path.Combine(_temp.FullName, "ImportBackup")), Is.False);
         });

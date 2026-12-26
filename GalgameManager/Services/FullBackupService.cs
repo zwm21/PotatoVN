@@ -63,6 +63,7 @@ public sealed class FullBackupService
     private const string TempEntry = "Temp";
     private const string HotReloadEntry = "_PluginXamlHotReload";
     private const string MarkerFileName = "PotatoVN_FullBackup.json";
+    private const string ImagePathRelocationMarkerSuffix = ".imagepath-relocation";
     private const int DefaultMaxRestoreEntryCount = 200_000;
     private const long DefaultMaxRestoreTotalBytes = 32L * 1024 * 1024 * 1024;
 
@@ -107,6 +108,30 @@ public sealed class FullBackupService
     }
 
     public static bool HasDefaultPendingRequest() => File.Exists(DefaultMarkerPath);
+
+    public static string GetImagePathRelocationMarkerPath(string requestMarkerPath) =>
+        requestMarkerPath + ImagePathRelocationMarkerSuffix;
+
+    public static string DefaultImagePathRelocationMarkerPath =>
+        GetImagePathRelocationMarkerPath(DefaultMarkerPath);
+
+    public static bool HasPendingImagePathRelocationMarker() =>
+        File.Exists(DefaultImagePathRelocationMarkerPath);
+
+    public static void ClearPendingImagePathRelocationMarker()
+    {
+        try
+        {
+            if (File.Exists(DefaultImagePathRelocationMarkerPath))
+                File.Delete(DefaultImagePathRelocationMarkerPath);
+        }
+        catch (Exception e)
+        {
+            Serilog.Log.Warning(e, "FullBackupService: 清理托管路径迁移标记失败");
+        }
+    }
+
+    internal string ImagePathRelocationMarkerPath => GetImagePathRelocationMarkerPath(_markerPath);
 
     /// <summary>进度上报：(本地化 key, 参数)</summary>
     public Task<FullBackupResult?> RunPendingAsync(Action<string, string?>? report = null)
@@ -314,6 +339,8 @@ public sealed class FullBackupService
                 foreach (RestoreSlot slot in slots)
                     TryDeleteDirectory(slot.OldPath);
 
+                // 恢复后的设置库可能自带旧的迁移哨兵，写入外部标记强制下次启动重新规范化路径。
+                MarkImagePathRelocationRequired();
                 return FullBackupResult.Ok("SettingsPage_Other_FullRestore_Success", zipPath);
             }
             catch (Exception e)
@@ -336,6 +363,18 @@ public sealed class FullBackupService
                 foreach (RestoreSlot slot in slots)
                     TryDeleteDirectory(slot.StagePath);
             }
+        }
+    }
+
+    private void MarkImagePathRelocationRequired()
+    {
+        try
+        {
+            File.WriteAllText(ImagePathRelocationMarkerPath, "1");
+        }
+        catch (Exception e)
+        {
+            Serilog.Log.Warning(e, "FullBackupService: 写入托管路径迁移标记失败");
         }
     }
 

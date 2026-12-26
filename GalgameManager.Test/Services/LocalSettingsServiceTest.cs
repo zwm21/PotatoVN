@@ -154,4 +154,11 @@ public class LocalSettingsServiceTest
             Is.EqualTo(default(SortKeys)));
     }
 
+    [Test]
+    public void TryGetDefaultValue_ImagePathRelocationState_ReturnsNull()
+    {
+        Assert.That(LocalSettingsService.TryGetDefaultValue<GalgameManager.Models.ImagePathRelocationState>(
+            KeyValues.ImagePathRelocationState), Is.Null);
+    }
+
 }

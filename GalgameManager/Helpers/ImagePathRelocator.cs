@@ -10,31 +10,85 @@ namespace GalgameManager.Helpers;
 /// </summary>
 public static class ImagePathRelocator
 {
+    public const int CurrentSchemaVersion = 1;
+
     public static string? RelocatePath(string? path, string currentDataRoot) =>
         ManagedPathHelper.NormalizeForPersistence(path, currentDataRoot);
 
-    /// <summary>
-    /// 遍历数据库中的托管路径并规范化；仅对实际发生变更的文档写回（幂等）。
-    /// 单个集合失败只跳过该集合，不能阻塞启动或触发数据库重建。
-    /// </summary>
-    public static void Relocate(LiteDatabase db, string currentDataRoot)
+    public static bool ShouldRelocate(string? currentDataRoot, ImagePathRelocationState? lastState,
+        bool restoreMarkerPending)
     {
-        RelocateCollection(db, "galgame", coll => RelocateGalgames(coll, currentDataRoot));
-        RelocateCollection(db, "staff", coll => RelocatePlainStringField(coll, "ImagePath", currentDataRoot));
-        RelocateCollection(db, "category", coll => RelocatePlainStringField(coll, "ImagePath", currentDataRoot));
-        RelocateCollection(db, "plugin", coll => RelocatePlugins(coll, currentDataRoot));
+        if (restoreMarkerPending) return true;
+        if (lastState is null || lastState.Version != CurrentSchemaVersion) return true;
+        if (string.IsNullOrWhiteSpace(currentDataRoot) || string.IsNullOrWhiteSpace(lastState.LastDataRoot))
+            return true;
+        return !string.Equals(NormalizeDataRoot(lastState.LastDataRoot), NormalizeDataRoot(currentDataRoot),
+            StringComparison.OrdinalIgnoreCase);
     }
 
-    private static void RelocateCollection(LiteDatabase db, string name, Action<ILiteCollection<BsonDocument>> action)
+    public static ImagePathRelocationState CreateCompletedState(string currentDataRoot) => new()
     {
-        if (!db.GetCollectionNames().Contains(name)) return;
+        LastDataRoot = currentDataRoot,
+        Version = CurrentSchemaVersion,
+    };
+
+    internal static async Task<bool> RelocateIfNeededAsync(string currentDataRoot,
+        ImagePathRelocationState? lastState, bool restoreMarkerPending, Func<Task<bool>> relocate,
+        Func<ImagePathRelocationState, Task> onCompleted)
+    {
+        if (!ShouldRelocate(currentDataRoot, lastState, restoreMarkerPending)) return false;
+        if (!await relocate()) return false;
+        await onCompleted(CreateCompletedState(currentDataRoot));
+        return true;
+    }
+
+    /// <summary>
+    /// 遍历数据库中的托管路径并规范化；仅对实际发生变更的文档写回（幂等）。
+    /// 单个集合失败只跳过该集合并返回 false，不能阻塞启动或触发数据库重建。
+    /// </summary>
+    public static bool Relocate(LiteDatabase db, string currentDataRoot)
+    {
+        try
+        {
+            bool galgameOk = RelocateCollection(db, "galgame", coll => RelocateGalgames(coll, currentDataRoot));
+            bool staffOk = RelocateCollection(db, "staff",
+                coll => RelocatePlainStringField(coll, "ImagePath", currentDataRoot));
+            bool categoryOk = RelocateCollection(db, "category",
+                coll => RelocatePlainStringField(coll, "ImagePath", currentDataRoot));
+            bool pluginOk = RelocateCollection(db, "plugin", coll => RelocatePlugins(coll, currentDataRoot));
+            return galgameOk && staffOk && categoryOk && pluginOk;
+        }
+        catch (Exception e)
+        {
+            Serilog.Log.Warning("ImagePathRelocator: 托管路径迁移失败：{Error}", e.Message);
+            return false;
+        }
+    }
+
+    private static string NormalizeDataRoot(string dataRoot)
+    {
+        try
+        {
+            return Path.TrimEndingDirectorySeparator(Path.GetFullPath(dataRoot));
+        }
+        catch (Exception)
+        {
+            return dataRoot.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        }
+    }
+
+    private static bool RelocateCollection(LiteDatabase db, string name, Action<ILiteCollection<BsonDocument>> action)
+    {
+        if (!db.GetCollectionNames().Contains(name)) return true;
         try
         {
             action(db.GetCollection<BsonDocument>(name));
+            return true;
         }
         catch (Exception e)
         {
             Serilog.Log.Warning("ImagePathRelocator: 跳过集合 {Collection} 的托管路径迁移：{Error}", name, e.Message);
+            return false;
         }
     }
 

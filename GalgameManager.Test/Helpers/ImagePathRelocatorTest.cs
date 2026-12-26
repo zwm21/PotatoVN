@@ -263,4 +263,239 @@ public class ImagePathRelocatorTest
             Assert.DoesNotThrow(() => ImagePathRelocator.Relocate(db, _dataRoot));
         }
     }
+
+    [Test]
+    public void Relocate_EmptyDatabase_ReturnsTrue()
+    {
+        using LiteDatabase db = OpenDb("empty.db");
+        Assert.That(ImagePathRelocator.Relocate(db, _dataRoot), Is.True);
+    }
+
+    [Test]
+    public void Relocate_DisposedDatabase_ReturnsFalseWithoutThrowing()
+    {
+        LiteDatabase db = OpenDb("disposed.db");
+        db.Dispose();
+
+        Assert.That(ImagePathRelocator.Relocate(db, _dataRoot), Is.False);
+    }
+
+    [Test]
+    public void ShouldRelocate_FirstRunOrMissingState_ReturnsTrue()
+    {
+        Assert.Multiple(() =>
+        {
+            Assert.That(ImagePathRelocator.ShouldRelocate(_dataRoot, null, false), Is.True);
+            Assert.That(ImagePathRelocator.ShouldRelocate(_dataRoot, new ImagePathRelocationState
+            {
+                LastDataRoot = string.Empty,
+                Version = ImagePathRelocator.CurrentSchemaVersion,
+            }, false), Is.True);
+        });
+    }
+
+    [Test]
+    public void ShouldRelocate_SameRootIgnoringCaseAndTrailingSeparator_ReturnsFalse()
+    {
+        ImagePathRelocationState state = new()
+        {
+            LastDataRoot = _dataRoot.ToUpperInvariant() + Path.DirectorySeparatorChar,
+            Version = ImagePathRelocator.CurrentSchemaVersion,
+        };
+
+        Assert.That(ImagePathRelocator.ShouldRelocate(_dataRoot, state, false), Is.False);
+    }
+
+    [Test]
+    public void ShouldRelocate_RootOrVersionOrRestoreMarkerChanged_ReturnsTrue()
+    {
+        ImagePathRelocationState state = ImagePathRelocator.CreateCompletedState(_dataRoot);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(ImagePathRelocator.ShouldRelocate(Path.Combine(_dataRoot, "Moved"), state, false), Is.True);
+            Assert.That(ImagePathRelocator.ShouldRelocate(_dataRoot, new ImagePathRelocationState
+            {
+                LastDataRoot = _dataRoot,
+                Version = ImagePathRelocator.CurrentSchemaVersion + 1,
+            }, false), Is.True);
+            Assert.That(ImagePathRelocator.ShouldRelocate(_dataRoot, state, true), Is.True);
+        });
+    }
+
+    [Test]
+    public async Task RelocateIfNeeded_FirstRun_RelocatesAndPersistsState()
+    {
+        int relocateCalls = 0;
+        ImagePathRelocationState? saved = null;
+
+        bool result = await ImagePathRelocator.RelocateIfNeededAsync(_dataRoot, null, false,
+            () =>
+            {
+                relocateCalls++;
+                return Task.FromResult(true);
+            },
+            state =>
+            {
+                saved = state;
+                return Task.CompletedTask;
+            });
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result, Is.True);
+            Assert.That(relocateCalls, Is.EqualTo(1));
+            Assert.That(saved, Is.Not.Null);
+            Assert.That(saved!.LastDataRoot, Is.EqualTo(_dataRoot));
+            Assert.That(saved.Version, Is.EqualTo(ImagePathRelocator.CurrentSchemaVersion));
+        });
+    }
+
+    [Test]
+    public async Task RelocateIfNeeded_SameRootAndVersion_SkipsWithZeroScans()
+    {
+        ImagePathRelocationState state = ImagePathRelocator.CreateCompletedState(_dataRoot);
+        int relocateCalls = 0;
+        int saveCalls = 0;
+
+        bool result = await ImagePathRelocator.RelocateIfNeededAsync(_dataRoot, state, false,
+            () =>
+            {
+                relocateCalls++;
+                return Task.FromResult(true);
+            },
+            _ =>
+            {
+                saveCalls++;
+                return Task.CompletedTask;
+            });
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result, Is.False);
+            Assert.That(relocateCalls, Is.Zero);
+            Assert.That(saveCalls, Is.Zero);
+        });
+    }
+
+    [Test]
+    public async Task RelocateIfNeeded_RootChanged_RerunsAndUpdatesState()
+    {
+        string movedRoot = Path.Combine(_dataRoot, "moved");
+        Directory.CreateDirectory(movedRoot);
+        ImagePathRelocationState state = ImagePathRelocator.CreateCompletedState(_dataRoot);
+        ImagePathRelocationState? saved = null;
+        int relocateCalls = 0;
+
+        bool result = await ImagePathRelocator.RelocateIfNeededAsync(movedRoot, state, false,
+            () =>
+            {
+                relocateCalls++;
+                return Task.FromResult(true);
+            },
+            completed =>
+            {
+                saved = completed;
+                return Task.CompletedTask;
+            });
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result, Is.True);
+            Assert.That(relocateCalls, Is.EqualTo(1));
+            Assert.That(saved?.LastDataRoot, Is.EqualTo(movedRoot));
+        });
+    }
+
+    [Test]
+    public async Task RelocateIfNeeded_VersionOrRestoreMarker_RerunsAndUpdatesState()
+    {
+        ImagePathRelocationState staleVersion = new()
+        {
+            LastDataRoot = _dataRoot,
+            Version = ImagePathRelocator.CurrentSchemaVersion + 1,
+        };
+        int calls = 0;
+        ImagePathRelocationState? saved = null;
+
+        await ImagePathRelocator.RelocateIfNeededAsync(_dataRoot, staleVersion, false,
+            () =>
+            {
+                calls++;
+                return Task.FromResult(true);
+            },
+            completed =>
+            {
+                saved = completed;
+                return Task.CompletedTask;
+            });
+        Assert.Multiple(() =>
+        {
+            Assert.That(calls, Is.EqualTo(1));
+            Assert.That(saved?.Version, Is.EqualTo(ImagePathRelocator.CurrentSchemaVersion));
+        });
+
+        calls = 0;
+        saved = null;
+        await ImagePathRelocator.RelocateIfNeededAsync(_dataRoot,
+            ImagePathRelocator.CreateCompletedState(_dataRoot), true,
+            () =>
+            {
+                calls++;
+                return Task.FromResult(true);
+            },
+            completed =>
+            {
+                saved = completed;
+                return Task.CompletedTask;
+            });
+        Assert.Multiple(() =>
+        {
+            Assert.That(calls, Is.EqualTo(1));
+            Assert.That(saved, Is.Not.Null);
+        });
+    }
+
+    [Test]
+    public async Task RelocateIfNeeded_FailedRelocate_DoesNotAdvanceStateAndRetries()
+    {
+        ImagePathRelocationState? saved = null;
+        int relocateCalls = 0;
+
+        bool first = await ImagePathRelocator.RelocateIfNeededAsync(_dataRoot, null, false,
+            () =>
+            {
+                relocateCalls++;
+                return Task.FromResult(false);
+            },
+            state =>
+            {
+                saved = state;
+                return Task.CompletedTask;
+            });
+        Assert.Multiple(() =>
+        {
+            Assert.That(first, Is.False);
+            Assert.That(relocateCalls, Is.EqualTo(1));
+            Assert.That(saved, Is.Null);
+        });
+
+        bool second = await ImagePathRelocator.RelocateIfNeededAsync(_dataRoot, saved, false,
+            () =>
+            {
+                relocateCalls++;
+                return Task.FromResult(true);
+            },
+            state =>
+            {
+                saved = state;
+                return Task.CompletedTask;
+            });
+        Assert.Multiple(() =>
+        {
+            Assert.That(second, Is.True);
+            Assert.That(relocateCalls, Is.EqualTo(2));
+            Assert.That(saved, Is.Not.Null);
+        });
+    }
 }

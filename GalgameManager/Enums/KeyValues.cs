@@ -157,6 +157,7 @@ public static class KeyValues
     public const string OAuthUpgraded = "OAuthUpgraded"; //BgmOAuth升级1
     public const string OAuthUpgraded2 = "OAuthUpgraded2"; //BgmOAuth升级2
     public const string ManagedSettingsPathsUpgraded = "managedSettingsPathsUpgraded"; //账号头像等托管路径相对化
+    public const string ImagePathRelocationState = "imagePathRelocationState"; //ImagePathRelocationState, 上次托管资源路径迁移的根目录与版本
     public const string SavePathUpgraded = "savePathUpgraded"; //存档路径升级
     public const string ToUpgradePluginFormatUpgraded = "toUpgradePluginFormatUpgraded"; //待升级插件列表格式升级
 
