@@ -10,7 +10,7 @@
 - 不触碰 `publish/` 或真实用户数据，除非用户明确要求；发布脚本的删除行为尤其要先核对目标路径。
 
 ## 仓库地图
-- `GalgameManager/`：WinUI 3 客户端，目标 `net8.0-windows10.0.22621.0`，MVVM。
+- `GalgameManager/`：WinUI 3 客户端，目标 `net10.0-windows10.0.22621.0`，MVVM。
 - `GalgameManager.Core/`：共享核心库；项目未显式启用 nullable，跨边界时格外注意 null 契约。
 - `GalgameManager.WinApp.Base/`：插件 SDK 与二进制兼容面，属于解决方案项目。
 - `GalgameManager.Test/`：NUnit 测试项目。
@@ -20,7 +20,8 @@
 ## 构建、测试与分发
 - 还原：`dotnet restore GalgameManager.sln`；构建解决方案：`dotnet build GalgameManager.sln`；仅客户端：`dotnet build GalgameManager/GalgameManager.csproj`。
 - `Directory.Build.props` 将 `GalgameManager` 与 `GalgameManager.Test` 的空/`AnyCPU` 默认平台映射为 `x64`；`GalgameManager.WinApp.Base` 保持 `AnyCPU`，解决方案构建无需 `-m:1`。
-- 构建需要 Windows、.NET 8 SDK 以及 MSBuild/Windows SDK/WinUI/Windows App SDK 工具链；CI 显式安装 MSBuild，不要声称只装 .NET SDK 就足够。
+- 构建需要 Windows、.NET 10 SDK 以及 MSBuild/Windows SDK/WinUI/Windows App SDK 工具链；CI 显式安装 MSBuild，不要声称只装 .NET SDK 就足够。
+- 主程序与测试已迁至 `net10.0`；`GalgameManager.Core` 与 `GalgameManager.WinApp.Base` 暂保持 `net8.0`（保护插件兼容面），便携裁剪 `_BclTrim` 对应 `10.0.*/net10.0`。
 - 分发仅有自包含 portable 包，不再产 MSIX/Store 包，也没有 `UpdateService`；`Package.appxmanifest` 仍提供基础版本，`win10-<platform>.pubxml` 仍提供 SelfContained/RuntimeIdentifier 等发布设置，不得删除。
 - 工程里的 MSIX 工具属性是便携构建的遗留配置，当前不参与分发；不要据其恢复 MSIX 发布流程。
 - 本地发布：`pwsh -File GalgameManager/BuildScripts/Publish-Portable.ps1 [-Platform x64|x86|arm64]`；CI 等价流程在 `.github/workflows/build.yml`。

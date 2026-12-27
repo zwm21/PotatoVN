@@ -25,7 +25,7 @@
       运行期一个都不加载，直接删。
     * 调试器支撑文件（Microsoft.DiaSymReader.Native.*.dll / mscordaccore*.dll / mscordbi.dll /
       createdump.exe）：只供**外部调试器附加**与崩溃转储使用，不在 Exception.ToString() 的
-      调用路径上。.NET 8 的 portable PDB 由运行时内置的托管读取器解析，实测把这 5 类全删后
+      调用路径上。.NET 10 的 portable PDB 由运行时内置的托管读取器解析，实测把这 5 类全删后
       栈跟踪仍带源文件名与行号（5 种删法逐一验证）。*.pdb 本身仍按上面的理由保留。
     * Widgets 运行时（Microsoft.Windows.Widgets.dll / .Projection.dll）：WinAppSDK 伴随组件，
       源码零引用，已实机冒烟通过，默认删除（-RemoveWidgetsRuntime 可单独关掉）。
@@ -54,7 +54,7 @@
 .PARAMETER RemoveDebuggerSupportFiles
     删除调试器支撑文件：Microsoft.DiaSymReader.Native.*.dll、mscordaccore.dll、
     mscordaccore_amd64_*.dll（平台专用 DAC）、mscordbi.dll、createdump.exe。
-    这些只服务于外部调试器附加与崩溃转储，不在栈跟踪的符号解析路径上——.NET 8 读 portable PDB
+    这些只服务于外部调试器附加与崩溃转储，不在栈跟踪的符号解析路径上——.NET 10 读 portable PDB
     走运行时内置的托管读取器，实测删光后 Exception.ToString() 与 new StackTrace(true) 仍带
     源文件名与行号（对 5 种删法逐一验证过）。*.pdb 不在删除范围内，仍然保留。
 

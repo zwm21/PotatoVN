@@ -191,7 +191,7 @@ public sealed class UnpackagedAppFirstLaunchTest
             ? "Release"
             : "Debug";
         return Path.Combine(UpgradeTestData.WorkspaceRoot, "GalgameManager", "bin", "x64", configuration,
-            "net8.0-windows10.0.22621.0", "win-x64", "GalgameManager.exe");
+            "net10.0-windows10.0.22621.0", "win-x64", "GalgameManager.exe");
     }
 
     private static async Task<IntPtr> WaitForMainWindowAsync(Process process)
