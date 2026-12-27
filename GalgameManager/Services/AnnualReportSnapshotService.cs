@@ -14,6 +14,9 @@ public sealed class AnnualReportSnapshotService(
     {
         DateTime now = timeProvider.GetLocalNow().DateTime;
         HashSet<Category> developerCategories = [.. categoryService.DeveloperGroup?.Categories ?? []];
+        HashSet<Category>? engineCategories = categoryService.EngineGroup is { } engineGroup
+            ? [.. engineGroup.Categories]
+            : null;
         List<ReportGameSnapshot> games = [];
         var invalidDateRecords = 0;
         var nonPositiveRecords = 0;
@@ -75,7 +78,10 @@ public sealed class AnnualReportSnapshotService(
             if (developerNames.Count == 0)
                 gamesWithoutDevelopers++;
 
-            string? engine = NormalizeName(categoryService.GetEngineCategory(game)?.Name)
+            Category? engineCategory = engineCategories is not null
+                ? FindFirstCategoryInSet(game.Categories, engineCategories)
+                : categoryService.GetEngineCategory(game);
+            string? engine = NormalizeName(engineCategory?.Name)
                 ?? NormalizeName(game.Engine.Value);
             if (engine is null)
                 gamesWithoutEngine++;
@@ -132,6 +138,14 @@ public sealed class AnnualReportSnapshotService(
                 gamesWithoutDevelopers,
                 gamesWithoutEngine,
                 gamesWithoutSources));
+    }
+
+    private static Category? FindFirstCategoryInSet(IEnumerable<Category> categories, HashSet<Category> set)
+    {
+        foreach (Category category in categories)
+            if (set.Contains(category))
+                return category;
+        return null;
     }
 
     private static List<string> NormalizeNames(IEnumerable<string> names)

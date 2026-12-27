@@ -174,21 +174,21 @@ public static partial class Utils
         return Path.GetFullPath(parentPath) == Path.GetFullPath(tmp);
     }
 
+    private static readonly CultureInfo[] DateGuessCultures =
+    [
+        CultureInfo.InvariantCulture,
+        CultureInfo.GetCultureInfo("en-US"), // MM/dd/yyyy
+        CultureInfo.GetCultureInfo("en-GB"), // dd/MM/yyyy
+        CultureInfo.GetCultureInfo("ja-JP"), // yyyy/MM/dd
+        CultureInfo.GetCultureInfo("zh-CN"), // yyyy/M/d
+    ];
+
     /// <summary>
     /// 尝试解析日期，若失败则返回DateTime.MinValue
     /// </summary>
     public static DateTime TryParseDateGuessCulture(string dateString)
     {
-        CultureInfo[] cultures =
-        {
-            CultureInfo.InvariantCulture,
-            new("en-US"), // MM/dd/yyyy
-            new("en-GB"), // dd/MM/yyyy
-            new("ja-JP"), // yyyy/MM/dd
-            new("zh-CN"), // yyyy/M/d
-            // 添加其他可能的文化设置
-        };
-        foreach (CultureInfo culture in cultures)
+        foreach (CultureInfo culture in DateGuessCultures)
             if (DateTime.TryParse(dateString, culture, DateTimeStyles.None, out DateTime parsedDate))
                 return parsedDate;
         return DateTime.MinValue;

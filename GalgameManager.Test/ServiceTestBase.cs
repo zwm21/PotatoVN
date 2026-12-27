@@ -153,8 +153,12 @@ public class FakeLocalSettingsService : ILocalSettingsService
     public Task<T?> ReadSettingAsync<T>(string key, bool isLarge = false, List<JsonConverter>? converters = null,
         bool typeNameHandling = false)
     {
-        lock (_trackingLock) _readKeys.Add(key);
-        if (!_settings.TryGetValue(key, out var json)) return Task.FromResult<T?>(default);
+        string? json;
+        lock (_trackingLock)
+        {
+            _readKeys.Add(key);
+            if (!_settings.TryGetValue(key, out json)) return Task.FromResult<T?>(default);
+        }
         return Task.FromResult(JsonConvert.DeserializeObject<T>(json, CreateSerializerSettings(converters,
             typeNameHandling)));
     }
@@ -165,15 +169,22 @@ public class FakeLocalSettingsService : ILocalSettingsService
     public Task SaveSettingAsync<T>(string key, T value, bool isLarge = false, bool triggerEventWhenNull = false,
         List<JsonConverter>? converters = null, bool typeNameHandling = false)
     {
-        lock (_trackingLock) _savedKeys.Add(key);
-        _settings[key] = JsonConvert.SerializeObject(value, CreateSerializerSettings(converters, typeNameHandling));
+        string json = JsonConvert.SerializeObject(value, CreateSerializerSettings(converters, typeNameHandling));
+        lock (_trackingLock)
+        {
+            _savedKeys.Add(key);
+            _settings[key] = json;
+        }
         return Task.CompletedTask;
     }
 
     public Task RemoveSettingAsync(string key, bool isLarge = false)
     {
-        lock (_trackingLock) _savedKeys.Add(key);
-        _settings.Remove(key);
+        lock (_trackingLock)
+        {
+            _savedKeys.Add(key);
+            _settings.Remove(key);
+        }
         return Task.CompletedTask;
     }
 
