@@ -5361,4 +5361,7 @@
   <data name="StaffPage_ReloadCoverFailed" xml:space="preserve">
     <value>封面加载失败，请稍后重试</value>
   </data>
+  <data name="StaffPage_ShowAllWorks.Content" xml:space="preserve">
+    <value>显示全部</value>
+  </data>
 </root>

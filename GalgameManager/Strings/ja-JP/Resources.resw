@@ -4709,4 +4709,7 @@
   <data name="StaffPage_ReloadCoverFailed" xml:space="preserve">
     <value>カバーの再読み込みに失敗しました。後ほど再試行してください</value>
   </data>
+  <data name="StaffPage_ShowAllWorks.Content" xml:space="preserve">
+    <value>すべて表示</value>
+  </data>
 </root>

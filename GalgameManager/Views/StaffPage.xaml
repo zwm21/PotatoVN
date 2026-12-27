@@ -459,11 +459,16 @@
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
-                            <Button Content="{x:Bind ViewModel.ShowMoreWorksLabel, Mode=OneWay}"
-                                    Command="{x:Bind ViewModel.ShowMoreWorksCommand}"
-                                    HorizontalAlignment="Left"
-                                    Margin="4,4,0,0"
-                                    Visibility="{x:Bind ViewModel.HasMoreOtherWorks, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
+                            <StackPanel Orientation="Horizontal"
+                                        Spacing="8"
+                                        Margin="4,4,0,0"
+                                        Visibility="{x:Bind ViewModel.HasMoreOtherWorks, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
+                                <Button Content="{x:Bind ViewModel.ShowMoreWorksLabel, Mode=OneWay}"
+                                        Command="{x:Bind ViewModel.ShowMoreWorksCommand}" />
+                                <Button x:Uid="StaffPage_ShowAllWorks"
+                                        Command="{x:Bind ViewModel.ShowAllWorksCommand}"
+                                        Visibility="{x:Bind ViewModel.CanShowAllOtherWorks, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
+                            </StackPanel>
                         </StackPanel>
                     </StackPanel>
                 </StackPanel>

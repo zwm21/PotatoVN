@@ -88,6 +88,7 @@ public partial class StaffViewModel(
     public bool HasLocalWorks => LocalWorkItems.Count > 0;
     public bool HasOtherWorks => VisibleOtherWorks.Count > 0;
     public bool HasMoreOtherWorks => _allOtherWorks.Count > VisibleOtherWorks.Count;
+    public bool CanShowAllOtherWorks => _allOtherWorks.Count - VisibleOtherWorks.Count > OtherWorkPageSize;
     public string ShowMoreWorksLabel =>
         string.Format("StaffPage_ShowMoreWorks".GetLocalized(), _allOtherWorks.Count - VisibleOtherWorks.Count);
 
@@ -226,6 +227,13 @@ public partial class StaffViewModel(
     private void ShowMoreWorks()
     {
         _shownOtherWorkCount += OtherWorkPageSize;
+        ApplyVisibleOtherWorks();
+    }
+
+    [RelayCommand]
+    private void ShowAllWorks()
+    {
+        _shownOtherWorkCount = _allOtherWorks.Count;
         ApplyVisibleOtherWorks();
     }
 
@@ -450,6 +458,7 @@ public partial class StaffViewModel(
     {
         OnPropertyChanged(nameof(HasOtherWorks));
         OnPropertyChanged(nameof(HasMoreOtherWorks));
+        OnPropertyChanged(nameof(CanShowAllOtherWorks));
         OnPropertyChanged(nameof(ShowMoreWorksLabel));
     }
 
