@@ -10,6 +10,7 @@ using GalgameManager.Contracts.ViewModels;
 using GalgameManager.Enums;
 using GalgameManager.Helpers;
 using GalgameManager.Helpers.API.Bgm;
+using GalgameManager.Helpers.Converter;
 using GalgameManager.Helpers.Phrase;
 using GalgameManager.Models;
 using GalgameManager.Models.Filters;
@@ -33,6 +34,7 @@ public partial class StaffViewModel(
     private static readonly ConcurrentDictionary<int, (List<PersonCharacterDto> Characters, List<PersonSubjectDto> Subjects)>
         PersonWorksCache = new();
     private static readonly ConcurrentDictionary<int, string> SubjectCoverCache = new();
+    private static readonly ConcurrentDictionary<int, byte> ActiveCoverDownloads = new();
     private static readonly SemaphoreSlim CoverFetchLimiter = new(4, 4);
 
     [ObservableProperty]
@@ -260,8 +262,18 @@ public partial class StaffViewModel(
     private void ApplyVisibleOtherWorks()
     {
         VisibleOtherWorks.Clear();
+        string cacheFolder = ExternalCoverCache.GetDefaultCacheFolder();
         foreach (StaffExternalGameWork work in _allOtherWorks.Take(_shownOtherWorkCount))
+        {
+            if (!work.IsInLibrary &&
+                string.IsNullOrWhiteSpace(work.ResolvedImageUrl) &&
+                ExternalWebsiteHelper.TryParseBangumiId(work.BangumiId) is { } subjectId &&
+                ExternalCoverCache.TryGetCachedPath(cacheFolder, subjectId) is { } cachedPath)
+            {
+                work.ResolvedImageUrl = cachedPath;
+            }
             VisibleOtherWorks.Add(work);
+        }
         NotifyOtherWorkProperties();
         _ = ResolveVisibleOtherWorkCoversAsync(Staff);
     }
@@ -289,53 +301,130 @@ public partial class StaffViewModel(
         if (!galgameService.PhraserList.TryGetValue((int)RssType.Bangumi, out IGalInfoPhraser? raw) ||
             raw is not BgmPhraser bgmPhraser) return;
 
+        string cacheFolder = ExternalCoverCache.GetDefaultCacheFolder();
         List<(StaffExternalGameWork Work, int SubjectId)> pending = [];
         foreach (StaffExternalGameWork work in VisibleOtherWorks.ToList())
         {
-            if (work.IsInLibrary ||
-                !string.IsNullOrWhiteSpace(work.ImageUrl) ||
-                !string.IsNullOrWhiteSpace(work.ResolvedImageUrl))
-                continue;
-            if (ExternalWebsiteHelper.TryParseBangumiId(work.BangumiId) is not { } subjectId)
-                continue;
-            if (SubjectCoverCache.TryGetValue(subjectId, out string? cachedUrl))
-                work.ResolvedImageUrl = cachedUrl;
+            if (work.IsInLibrary) continue;
+            if (ExternalWebsiteHelper.TryParseBangumiId(work.BangumiId) is not { } subjectId) continue;
+            if (!string.IsNullOrWhiteSpace(work.ResolvedImageUrl) && File.Exists(work.ResolvedImageUrl)) continue;
+            if (ExternalCoverCache.TryGetCachedPath(cacheFolder, subjectId) is { } cachedPath)
+                work.ResolvedImageUrl = cachedPath;
             else
                 pending.Add((work, subjectId));
         }
 
         if (pending.Count == 0) return;
 
-        await Task.WhenAll(pending.Select(async item =>
-        {
-            await CoverFetchLimiter.WaitAsync();
-            try
-            {
-                if (!ReferenceEquals(Staff, targetStaff)) return;
-                if (SubjectCoverCache.TryGetValue(item.SubjectId, out string? cachedUrl))
-                {
-                    UiThreadInvokeHelper.Invoke(() =>
-                    {
-                        if (ReferenceEquals(Staff, targetStaff))
-                            item.Work.ResolvedImageUrl = cachedUrl;
-                    });
-                    return;
-                }
+        await Task.WhenAll(pending.Select(item =>
+            DownloadAndApplyOtherWorkCoverAsync(targetStaff, bgmPhraser, item.Work, item.SubjectId, cacheFolder,
+                forceRefresh: false)));
+    }
 
-                string? coverUrl = await bgmPhraser.GetSubjectCoverUrlAsync(item.SubjectId);
-                if (string.IsNullOrWhiteSpace(coverUrl)) return;
-                SubjectCoverCache[item.SubjectId] = coverUrl;
+    private async Task<bool> DownloadAndApplyOtherWorkCoverAsync(
+        Staff targetStaff,
+        BgmPhraser bgmPhraser,
+        StaffExternalGameWork work,
+        int subjectId,
+        string cacheFolder,
+        bool forceRefresh)
+    {
+        bool acquiredInFlight = false;
+        if (!forceRefresh)
+        {
+            if (!ActiveCoverDownloads.TryAdd(subjectId, 0)) return false;
+            acquiredInFlight = true;
+        }
+
+        await CoverFetchLimiter.WaitAsync();
+        try
+        {
+            if (!ReferenceEquals(Staff, targetStaff)) return false;
+            if (!forceRefresh && ExternalCoverCache.TryGetCachedPath(cacheFolder, subjectId) is { } existingPath)
+            {
                 UiThreadInvokeHelper.Invoke(() =>
                 {
                     if (ReferenceEquals(Staff, targetStaff))
-                        item.Work.ResolvedImageUrl = coverUrl;
+                        work.ResolvedImageUrl = existingPath;
                 });
+                return true;
             }
-            finally
+
+            List<string> candidates = [];
+            void AddCandidates(string? url)
             {
-                CoverFetchLimiter.Release();
+                foreach (string candidate in ExternalCoverCache.BuildCoverUrlCandidates(url))
+                {
+                    if (!candidates.Contains(candidate, StringComparer.OrdinalIgnoreCase))
+                        candidates.Add(candidate);
+                }
             }
-        }));
+
+            if (!forceRefresh && !string.IsNullOrWhiteSpace(work.ImageUrl))
+            {
+                AddCandidates(work.ImageUrl);
+            }
+            else if (!forceRefresh && SubjectCoverCache.TryGetValue(subjectId, out string? cachedUrl))
+            {
+                AddCandidates(cachedUrl);
+            }
+            else
+            {
+                string? remoteUrl = await bgmPhraser.GetSubjectCoverUrlAsync(subjectId);
+                if (!string.IsNullOrWhiteSpace(remoteUrl))
+                {
+                    SubjectCoverCache[subjectId] = remoteUrl;
+                    AddCandidates(remoteUrl);
+                }
+                AddCandidates(work.ImageUrl);
+            }
+
+            if (candidates.Count == 0) return false;
+
+            string? localPath = await ExternalCoverCache.DownloadAndCacheAsync(
+                subjectId,
+                candidates,
+                bgmPhraser.HttpClient,
+                cacheFolder,
+                forceOverwrite: forceRefresh);
+            if (string.IsNullOrWhiteSpace(localPath)) return false;
+
+            ImagePathBitmapCache.Instance.InvalidatePath(localPath);
+            UiThreadInvokeHelper.Invoke(() =>
+            {
+                if (ReferenceEquals(Staff, targetStaff))
+                    work.ResolvedImageUrl = localPath;
+            });
+            return true;
+        }
+        finally
+        {
+            CoverFetchLimiter.Release();
+            if (acquiredInFlight)
+                ActiveCoverDownloads.TryRemove(subjectId, out _);
+        }
+    }
+
+    [RelayCommand]
+    private async Task ReloadOtherWorkCoverAsync(StaffExternalGameWork? work)
+    {
+        if (Staff is null || galgameService is null || work is null || work.IsInLibrary) return;
+        if (ExternalWebsiteHelper.TryParseBangumiId(work.BangumiId) is not { } subjectId) return;
+        if (!galgameService.PhraserList.TryGetValue((int)RssType.Bangumi, out IGalInfoPhraser? raw) ||
+            raw is not BgmPhraser bgmPhraser) return;
+
+        Staff targetStaff = Staff;
+        string? previousPath = work.ResolvedImageUrl;
+        work.ResolvedImageUrl = null;
+        string cacheFolder = ExternalCoverCache.GetDefaultCacheFolder();
+
+        bool succeeded = await DownloadAndApplyOtherWorkCoverAsync(
+            targetStaff, bgmPhraser, work, subjectId, cacheFolder, forceRefresh: true);
+        if (!succeeded && ReferenceEquals(Staff, targetStaff))
+        {
+            work.ResolvedImageUrl = previousPath;
+            infoService?.Info(InfoBarSeverity.Warning, msg: "StaffPage_ReloadCoverFailed".GetLocalized());
+        }
     }
 
     private void NotifyOtherWorkProperties()

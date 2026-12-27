@@ -4768,4 +4768,10 @@ Open the log folder now?</value>
   <data name="StaffPage_MoreRolesFormat" xml:space="preserve">
     <value> ({0} total)</value>
   </data>
+  <data name="StaffPage_ReloadCover.Text" xml:space="preserve">
+    <value>Reload cover</value>
+  </data>
+  <data name="StaffPage_ReloadCoverFailed" xml:space="preserve">
+    <value>Failed to reload cover, please try again later</value>
+  </data>
 </root>

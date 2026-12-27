@@ -39,7 +39,7 @@ public sealed partial class StaffExternalGameWork : ObservableObject
     }
 
     public string DisplayName => LocalGame?.Name.Value ?? (!string.IsNullOrWhiteSpace(NameCn) ? NameCn : Name);
-    public string? CoverSource => LocalGame?.ImagePath.Value ?? ResolvedImageUrl ?? ImageUrl;
+    public string? CoverSource => LocalGame?.ImagePath.Value ?? ResolvedImageUrl;
     public bool IsInLibrary => LocalGame is not null;
     public double CardOpacity => IsInLibrary ? 1.0 : 0.58;
     public Uri? ExternalUri => ExternalWebsiteHelper.TryCreateBangumiSubjectUri(BangumiId);

@@ -4703,4 +4703,10 @@
   <data name="StaffPage_MoreRolesFormat" xml:space="preserve">
     <value> 他(全{0}件)</value>
   </data>
+  <data name="StaffPage_ReloadCover.Text" xml:space="preserve">
+    <value>カバーを再読み込み</value>
+  </data>
+  <data name="StaffPage_ReloadCoverFailed" xml:space="preserve">
+    <value>カバーの再読み込みに失敗しました。後ほど再試行してください</value>
+  </data>
 </root>

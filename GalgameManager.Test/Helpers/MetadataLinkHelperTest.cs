@@ -100,14 +100,15 @@ public class MetadataLinkHelperTest
             Assert.That(works[0].ImageUrl, Is.Null);
             Assert.That(works[1].IsInLibrary, Is.False);
             Assert.That(works[1].DisplayName, Is.EqualTo("偶像大师 L4U"));
-            Assert.That(works[1].CoverSource, Is.EqualTo("https://lain.bgm.tv/pic/cover/l/484.jpg"));
+            Assert.That(works[1].ImageUrl, Is.EqualTo("https://lain.bgm.tv/pic/cover/l/484.jpg"));
+            Assert.That(works[1].CoverSource, Is.Null);
             Assert.That(works[1].DetailText, Is.EqualTo("三浦あずさ · 配角、主题歌演出"));
             Assert.That(works[1].TooltipText, Is.EqualTo("偶像大师 L4U\n三浦あずさ · 配角、主题歌演出"));
             Assert.That(works[1].CardOpacity, Is.LessThan(1.0));
         });
 
-        works[1].ResolvedImageUrl = "https://lain.bgm.tv/r/400/pic/cover/l/484.jpg";
-        Assert.That(works[1].CoverSource, Is.EqualTo("https://lain.bgm.tv/r/400/pic/cover/l/484.jpg"));
+        works[1].ResolvedImageUrl = @"C:\cache\bgm_484.jpg";
+        Assert.That(works[1].CoverSource, Is.EqualTo(@"C:\cache\bgm_484.jpg"));
     }
 
     [Test]

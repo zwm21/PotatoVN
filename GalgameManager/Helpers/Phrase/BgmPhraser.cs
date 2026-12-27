@@ -27,6 +27,8 @@ public class BgmPhraser : IGalInfoPhraser, IGalStatusSync, IGalCharacterPhraser,
     private string _token = string.Empty;
     private readonly IInfoService? _infoService;
 
+    internal HttpClient HttpClient => _httpClient;
+
     public BgmPhraser(BgmPhraserData data, IInfoService? infoService = null)
     {
         _infoService = infoService;

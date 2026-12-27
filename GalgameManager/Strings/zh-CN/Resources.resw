@@ -5355,4 +5355,10 @@
   <data name="StaffPage_MoreRolesFormat" xml:space="preserve">
     <value> 等{0}项</value>
   </data>
+  <data name="StaffPage_ReloadCover.Text" xml:space="preserve">
+    <value>重新加载封面</value>
+  </data>
+  <data name="StaffPage_ReloadCoverFailed" xml:space="preserve">
+    <value>封面加载失败，请稍后重试</value>
+  </data>
 </root>

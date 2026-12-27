@@ -27,6 +27,10 @@
             <MenuFlyoutItem Icon="Delete" x:Uid="StaffPage_DeleteGame"
                            Click="DeleteGameFlyout_OnClick" />
         </MenuFlyout>
+        <MenuFlyout x:Name="ReloadOtherWorkCoverFlyout">
+            <MenuFlyoutItem Icon="Refresh" x:Uid="StaffPage_ReloadCover"
+                           Click="ReloadOtherWorkCoverFlyout_OnClick" />
+        </MenuFlyout>
     </Page.Resources>
 
     <Grid>
@@ -391,10 +395,12 @@
                                                 Opacity="{x:Bind CardOpacity, Mode=OneTime}"
                                                 Command="{Binding ElementName=Page, Path=ViewModel.OpenOtherWorkCommand}"
                                                 CommandParameter="{x:Bind}"
+                                                RightTapped="OtherWorkButton_OnRightTapped"
                                                 ToolTipService.ToolTip="{x:Bind TooltipText, Mode=OneTime}">
                                             <StackPanel Spacing="4" HorizontalAlignment="Center">
                                                 <Grid Width="96" Height="132" CornerRadius="8">
-                                                    <Border CornerRadius="8"
+                                                    <Border Tag="Placeholder"
+                                                            CornerRadius="8"
                                                             Background="{ThemeResource ControlFillColorSecondaryBrush}"
                                                             BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
                                                             BorderThickness="1">
@@ -405,12 +411,12 @@
                                                                   HorizontalAlignment="Center"
                                                                   VerticalAlignment="Center" />
                                                     </Border>
-                                                    <Rectangle RadiusX="8" RadiusY="8">
-                                                        <Rectangle.Fill>
-                                                            <ImageBrush ImageSource="{x:Bind CoverSource, Mode=OneWay, Converter={StaticResource CoverImageConverter}, ConverterParameter=null_ignoreDefaultPotato}"
-                                                                        Stretch="UniformToFill" />
-                                                        </Rectangle.Fill>
-                                                    </Rectangle>
+                                                    <Image Source="{x:Bind CoverSource, Mode=OneWay, Converter={StaticResource CoverImageConverter}, ConverterParameter=null_ignoreDefaultPotato}"
+                                                           Stretch="UniformToFill"
+                                                           HorizontalAlignment="Stretch"
+                                                           VerticalAlignment="Stretch"
+                                                           ImageOpened="CoverImage_ImageOpened"
+                                                           ImageFailed="CoverImage_ImageFailed" />
                                                     <Border HorizontalAlignment="Right" VerticalAlignment="Bottom"
                                                             Margin="4" Padding="6,2" CornerRadius="4"
                                                             Background="#CC141416"

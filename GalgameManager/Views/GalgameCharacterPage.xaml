@@ -366,7 +366,8 @@
                                             CommandParameter="{x:Bind}">
                                         <StackPanel Spacing="5" HorizontalAlignment="Center">
                                             <Grid Width="96" Height="132" CornerRadius="8">
-                                                <Border CornerRadius="8"
+                                                <Border Tag="Placeholder"
+                                                        CornerRadius="8"
                                                         Background="{ThemeResource ControlFillColorSecondaryBrush}"
                                                         BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
                                                         BorderThickness="1">
@@ -377,12 +378,12 @@
                                                               HorizontalAlignment="Center"
                                                               VerticalAlignment="Center" />
                                                 </Border>
-                                                <Rectangle RadiusX="8" RadiusY="8">
-                                                    <Rectangle.Fill>
-                                                        <ImageBrush ImageSource="{x:Bind CoverSource, Mode=OneTime, Converter={StaticResource CoverImageConverter}}"
-                                                                    Stretch="UniformToFill" />
-                                                    </Rectangle.Fill>
-                                                </Rectangle>
+                                                <Image Source="{x:Bind CoverSource, Mode=OneTime, Converter={StaticResource CoverImageConverter}}"
+                                                       Stretch="UniformToFill"
+                                                       HorizontalAlignment="Stretch"
+                                                       VerticalAlignment="Stretch"
+                                                       ImageOpened="CoverImage_ImageOpened"
+                                                       ImageFailed="CoverImage_ImageFailed" />
                                                 <Border HorizontalAlignment="Left" VerticalAlignment="Top"
                                                         Margin="4" Padding="5,1" CornerRadius="4"
                                                         Background="#CC000000"
