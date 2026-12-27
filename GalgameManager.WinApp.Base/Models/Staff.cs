@@ -17,6 +17,7 @@ public partial class Staff : ObservableObject
     [ObservableProperty] [NotifyPropertyChangedFor(nameof(Name))] private string? _japaneseName;
     [ObservableProperty] [NotifyPropertyChangedFor(nameof(Name))] private string? _englishName;
     [ObservableProperty] [NotifyPropertyChangedFor(nameof(Name))] private string? _chineseName;
+    public List<string> Aliases { get; set; } = [];
     [ObservableProperty] private Gender _gender;
     public ObservableCollection<Career> Career { get; set; } = [];
     [ObservableProperty] private string? _imagePath;

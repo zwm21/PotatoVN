@@ -217,7 +217,7 @@ public static class ExternalWebsiteHelper
         return id is null ? null : TryCreateHttpUri($"https://bgm.tv/person/{id}");
     }
 
-    private static Uri? TryCreateBangumiSubjectUri(string? rawId)
+    internal static Uri? TryCreateBangumiSubjectUri(string? rawId)
     {
         var id = TryParseBangumiId(rawId);
         return id is null ? null : TryCreateHttpUri($"https://bgm.tv/subject/{id}");

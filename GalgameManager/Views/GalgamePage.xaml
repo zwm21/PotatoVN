@@ -446,6 +446,9 @@
                                 AddCharacterCommand="{x:Bind ViewModel.AddCharacterCommand}"
                                 DeleteCharacterCommand="{x:Bind ViewModel.DeleteCharacterCommand}"
                                 Visibility="{x:Bind ViewModel.ShowCharacterPanel, Mode=OneWay}"/>
+                            <galgamePagePanel:GameRelationPanel
+                                Game="{x:Bind ViewModel.Item, Mode=OneWay}"
+                                Visibility="{x:Bind ViewModel.ShowRelationPanel, Mode=OneWay}"/>
                             <interactivity:Interaction.Behaviors>
                                 <behaviors:ResponsivePaddingBehavior OrinWidth="1000" OrinPadding="100 0 100 0"/>
                             </interactivity:Interaction.Behaviors>

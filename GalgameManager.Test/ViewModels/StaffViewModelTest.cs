@@ -424,4 +424,32 @@ public class StaffViewModelTest
             Assert.That(_viewModel.Careers.Single(c => c.Career == Career.Seiyu).IsChecked, Is.False);
         });
     }
+
+    [Test]
+    public void OnNavigatedTo_BuildsSubtitleCollapsibleAliasesAndLocalRoleLabels()
+    {
+        Staff staff = new()
+        {
+            JapaneseName = "たかはし智秋",
+            ChineseName = "高桥智秋",
+            EnglishName = "Takahashi Chiaki",
+            Aliases = ["A1", "A2", "A3", "A4", "A5", "A6", "A7"],
+        };
+        Galgame game = new("春色桜瀬");
+        staff.AddGame(game, [Career.Seiyu, Career.Musician, Career.Unknown]);
+
+        _viewModel.OnNavigatedTo(new StaffPageNavParameter { Staff = staff });
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(_viewModel.NameSubtitle, Is.EqualTo("高桥智秋 / Takahashi Chiaki"));
+            Assert.That(_viewModel.VisibleAliases, Has.Count.EqualTo(6));
+            Assert.That(_viewModel.HasMoreAliases, Is.True);
+            Assert.That(_viewModel.LocalWorkItems, Has.Count.EqualTo(1));
+            Assert.That(_viewModel.LocalWorkItems[0].RoleLabels, Has.Count.EqualTo(2));
+        });
+
+        _viewModel.ToggleAliasesCommand.Execute(null);
+        Assert.That(_viewModel.VisibleAliases, Has.Count.EqualTo(7));
+    }
 }

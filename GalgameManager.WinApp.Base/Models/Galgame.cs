@@ -72,6 +72,7 @@ public partial class Galgame : ObservableObject, IDisplayableGameObject
     [ObservableProperty] private DateTime _lastFetchInfoTime = DateTime.MinValue; //上次搜刮信息时间(i.e.当前信息是什么时候搜刮产生的)
     [ObservableProperty] private DateTime _addTime = DateTime.MinValue; //游戏添加时间
     [ObservableProperty] private ObservableCollection<GalgameCharacter> _characters = new();
+    public List<RelatedGameRef> RelatedGames { get; set; } = [];
     [JsonIgnore][BsonIgnore][ObservableProperty] private string _savePosition = string.Empty;
     [ObservableProperty] private int _playCount; //游玩次数
     [ObservableProperty] private LockableProperty<ObservableCollection<string>> _tags;
@@ -759,4 +760,14 @@ public enum DisplayName
     OriginalName,
     Name,
     None
+}
+
+public class RelatedGameRef
+{
+    public string Name { get; set; } = string.Empty;
+    public string? NameCn { get; set; }
+    public string? Relation { get; set; }
+    public string? BangumiId { get; set; }
+    public string? VndbId { get; set; }
+    public string? ImageUrl { get; set; }
 }

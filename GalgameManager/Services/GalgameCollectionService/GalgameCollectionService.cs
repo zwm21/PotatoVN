@@ -454,6 +454,10 @@ public partial class GalgameCollectionService : IGalgameCollectionService
         galgameCharacter.Height = tmp.Height;
         galgameCharacter.Weight = tmp.Weight;
         galgameCharacter.BWH = tmp.BWH;
+        if (tmp.Actors.Count > 0)
+            galgameCharacter.Actors = tmp.Actors;
+        if (tmp.Appearances.Count > 0)
+            galgameCharacter.Appearances = tmp.Appearances;
 
         HttpClient? client = (phraser as IHttpClientProvider)?.HttpClient;
         galgameCharacter.ImagePath = await DownloadHelper.DownloadAndSaveImageWithDiffThread(tmp.ImageUrl,
@@ -463,6 +467,26 @@ public partial class GalgameCollectionService : IGalgameCollectionService
             fileNameWithoutExtension: DownloadHelper.GetCharacterImageFileName(gameUuid, galgameCharacter.Name, preview: true)) ??
             Galgame.DefaultCharacterImagePath;
         return galgameCharacter;
+    }
+
+    private static void MergeCharacterLinks(IEnumerable<GalgameCharacter> oldCharacters, IEnumerable<GalgameCharacter> newCharacters)
+    {
+        List<GalgameCharacter> oldList = oldCharacters.ToList();
+        foreach (GalgameCharacter next in newCharacters)
+        {
+            string? bgmId = ExternalWebsiteHelper.GetIdSafely(next.Ids, RssType.Bangumi);
+            string? vndbId = ExternalWebsiteHelper.GetIdSafely(next.Ids, RssType.Vndb);
+            GalgameCharacter? prev = oldList.FirstOrDefault(old =>
+                (!string.IsNullOrEmpty(bgmId) &&
+                 string.Equals(ExternalWebsiteHelper.GetIdSafely(old.Ids, RssType.Bangumi), bgmId, StringComparison.Ordinal)) ||
+                (!string.IsNullOrEmpty(vndbId) &&
+                 string.Equals(ExternalWebsiteHelper.GetIdSafely(old.Ids, RssType.Vndb), vndbId, StringComparison.Ordinal)));
+            if (prev is null) continue;
+            if (next.Actors.Count == 0 && prev.Actors.Count > 0)
+                next.Actors = prev.Actors;
+            if (next.Appearances.Count == 0 && prev.Appearances.Count > 0)
+                next.Appearances = prev.Appearances;
+        }
     }
 
     private async Task<bool> ParseAsync(Galgame galgame, IGalInfoPhraser phraser, GameParseType type)
@@ -527,9 +551,14 @@ public partial class GalgameCollectionService : IGalgameCollectionService
                     }
                 }
                 galgame.ReleaseDate.Value = tmp.ReleaseDate.Value;
+                if (tmp.RelatedGames.Count > 0)
+                    galgame.RelatedGames = tmp.RelatedGames;
             }
             if (type.HasFlag(GameParseType.Character))
+            {
+                MergeCharacterLinks(galgame.Characters, tmp.Characters);
                 galgame.Characters = tmp.Characters;
+            }
             if (type.HasFlag(GameParseType.Image))
             {
                 // ReSharper disable once SuspiciousTypeConversion.Global

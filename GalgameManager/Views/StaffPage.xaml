@@ -5,10 +5,10 @@
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:converter="using:GalgameManager.Helpers.Converter"
+    xmlns:cmtk="using:CommunityToolkit.WinUI.Controls"
     xmlns:cmtkConverters="using:CommunityToolkit.WinUI.Converters"
     xmlns:models="using:GalgameManager.Models"
-    xmlns:prefab="using:GalgameManager.Views.Prefab"
-    xmlns:enums="using:GalgameManager.Enums"
+    xmlns:helpers="using:GalgameManager.Helpers"
     xmlns:local="using:GalgameManager.ViewModels"
     mc:Ignorable="d"
     x:Name="Page"
@@ -17,15 +17,15 @@
     <Page.Resources>
         <converter:EnumToStringConverter x:Key="EnumToStringConverter" />
         <converter:ImagePathConverter x:Key="ImagePathConverter" DecodePixelWidth="460" />
+        <converter:ImagePathConverter x:Key="CoverImageConverter" DecodePixelWidth="240" />
+        <converter:ImagePathConverter x:Key="AvatarImageConverter" DecodePixelWidth="64" />
         <converter:DateTimeToStringConverter x:Key="DateTimeToStringConverter" />
         <cmtkConverters:StringVisibilityConverter x:Key="StringVisibilityConverter" />
-        <cmtkConverters:CollectionVisibilityConverter x:Key="CollectionVisibilityConverter" />
         <converter:BoolToVisibilityConverter x:Key="BoolToVisibilityConverter" />
         <converter:DateTimeToDateTimeOffsetConverter x:Key="DateTimeToDateTimeOffsetConverter" />
         <MenuFlyout Placement="Right" x:Key="GameFlyout">
             <MenuFlyoutItem Icon="Delete" x:Uid="StaffPage_DeleteGame"
-                           Command="{x:Bind ViewModel.DeleteGameCommand}"
-                           CommandParameter="{Binding}" />
+                           Click="DeleteGameFlyout_OnClick" />
         </MenuFlyout>
     </Page.Resources>
 
@@ -128,12 +128,18 @@
                         </Grid>
                         
                         <StackPanel Grid.Column="1" Spacing="10">
-                            <!-- 姓名 -->
-                            <StackPanel>
-                                <TextBlock Style="{StaticResource SubtitleTextBlockStyle}" Margin="0 0 0 5"
+                            <!-- 姓名与别名 -->
+                            <StackPanel Spacing="2">
+                                <TextBlock Style="{ThemeResource TitleTextBlockStyle}"
                                            Text="{x:Bind ViewModel.Staff.Name, Mode=OneWay, FallbackValue={}}"
                                            IsTextSelectionEnabled="True"
                                            Visibility="{x:Bind ViewModel.IsEditing, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}, ConverterParameter=true}" />
+                                <TextBlock Style="{ThemeResource SubtitleTextBlockStyle}"
+                                           Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                           Text="{x:Bind ViewModel.NameSubtitle, Mode=OneWay}"
+                                           TextWrapping="Wrap"
+                                           IsTextSelectionEnabled="True"
+                                           Visibility="{x:Bind ViewModel.HasNameSubtitle, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
                                 <TextBox Text="{x:Bind ViewModel.EditableName, Mode=TwoWay, FallbackValue={}}"
                                          Visibility="{x:Bind ViewModel.IsEditing, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
                             </StackPanel>
@@ -185,6 +191,37 @@
                                 <CalendarDatePicker Date="{x:Bind ViewModel.Staff.BirthDate, Mode=TwoWay, Converter={StaticResource DateTimeToDateTimeOffsetConverter}}"
                                                    Visibility="{x:Bind ViewModel.IsEditing, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
                             </StackPanel>
+                            <!-- 别名 -->
+                            <StackPanel Spacing="6"
+                                        Visibility="{x:Bind ViewModel.HasAliases, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
+                                <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                    <TextBlock x:Uid="StaffPage_Aliases"
+                                               Style="{ThemeResource BodyStrongTextBlockStyle}"
+                                               VerticalAlignment="Center" />
+                                    <HyperlinkButton Content="{x:Bind ViewModel.AliasToggleLabel, Mode=OneWay}"
+                                                     Command="{x:Bind ViewModel.ToggleAliasesCommand}"
+                                                     Padding="4,0" FontSize="12"
+                                                     Visibility="{x:Bind ViewModel.HasMoreAliases, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
+                                </StackPanel>
+                                <ItemsControl ItemsSource="{x:Bind ViewModel.VisibleAliases, Mode=OneWay}">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <cmtk:WrapPanel Orientation="Horizontal" HorizontalSpacing="6" VerticalSpacing="4" />
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="x:String">
+                                            <Border Padding="8,2" CornerRadius="4"
+                                                    Background="{ThemeResource ControlFillColorSecondaryBrush}">
+                                                <TextBlock Text="{x:Bind}"
+                                                           FontSize="12"
+                                                           IsTextSelectionEnabled="True"
+                                                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
                         </StackPanel>
                     </Grid>
 
@@ -229,31 +266,178 @@
                     </StackPanel>
                     
                     <!-- 参与作品 -->
-                    <StackPanel Visibility="{x:Bind ViewModel.Staff.Games, Mode=OneWay, FallbackValue={},
-                        Converter={StaticResource CollectionVisibilityConverter}}">
-                        <HyperlinkButton x:Uid="StaffPage_Games" 
+                    <StackPanel Spacing="8"
+                                Visibility="{x:Bind ViewModel.HasLocalWorks, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
+                        <HyperlinkButton x:Uid="StaffPage_Games"
                                          Margin="{StaticResource SmallTopBottomMargin}"
                                          Padding="0" FontSize="19" FontWeight="SemiBold"
                                          Command="{x:Bind ViewModel.NaviToHomeCommand}"/>
-                        <ItemsRepeater ItemsSource="{x:Bind ViewModel.Staff.Games, Mode=OneWay, FallbackValue={}}">
-                            <ItemsRepeater.ItemTemplate>
-                                <DataTemplate x:DataType="models:StaffGame">
-                                    <Button Style="{ThemeResource TransparentButtonWithHover}"
-                                            DataContext="{x:Bind}"
-                                            Command="{Binding ElementName=Page, Path=ViewModel.NaviToGameCommand}"
-                                            CommandParameter="{x:Bind}"
-                                            ContextFlyout="{StaticResource GameFlyout}">
-                                        <prefab:GalgamePrefab
-                                            Galgame="{x:Bind Game}"
-                                            ImageStretch="UniformToFill"
-                                            PlayTypeVisibility="Collapsed" />
-                                    </Button>
+                        <ItemsControl ItemsSource="{x:Bind ViewModel.LocalWorkItems, Mode=OneWay}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <cmtk:WrapPanel Orientation="Horizontal" HorizontalSpacing="10" VerticalSpacing="12" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="local:StaffLocalWorkItem">
+                                    <StackPanel Width="168" Spacing="4">
+                                        <Button Style="{ThemeResource TransparentButtonWithHover}"
+                                                Padding="6"
+                                                CornerRadius="10"
+                                                HorizontalAlignment="Stretch"
+                                                Command="{Binding ElementName=Page, Path=ViewModel.NaviToGameCommand}"
+                                                CommandParameter="{x:Bind StaffGame}"
+                                                RightTapped="GameButton_OnRightTapped"
+                                                ContextFlyout="{StaticResource GameFlyout}">
+                                            <StackPanel HorizontalAlignment="Center" Spacing="5">
+                                                <Rectangle Height="209" Width="150" RadiusX="10" RadiusY="10">
+                                                    <Rectangle.Fill>
+                                                        <ImageBrush ImageSource="{x:Bind Game.ImagePath.Value, Mode=OneWay, Converter={StaticResource CoverImageConverter}}"
+                                                                    Stretch="UniformToFill" />
+                                                    </Rectangle.Fill>
+                                                </Rectangle>
+                                                <TextBlock Text="{x:Bind Game.Name.Value, Mode=OneWay}"
+                                                           MaxWidth="150"
+                                                           MaxHeight="40"
+                                                           TextWrapping="Wrap"
+                                                           TextTrimming="CharacterEllipsis"
+                                                           TextAlignment="Center"
+                                                           HorizontalAlignment="Center"
+                                                           ToolTipService.ToolTip="{x:Bind Game.Name.Value, Mode=OneWay}"
+                                                           Style="{ThemeResource BodyTextStyle}" />
+                                            </StackPanel>
+                                        </Button>
+                                        <!-- 职责标签 -->
+                                        <ItemsControl ItemsSource="{x:Bind RoleLabels, Mode=OneTime}"
+                                                      HorizontalAlignment="Center"
+                                                      Visibility="{x:Bind HasRoleLabels, Mode=OneTime, Converter={StaticResource BoolToVisibilityConverter}}">
+                                            <ItemsControl.ItemsPanel>
+                                                <ItemsPanelTemplate>
+                                                    <cmtk:WrapPanel Orientation="Horizontal" HorizontalSpacing="4" VerticalSpacing="4" />
+                                                </ItemsPanelTemplate>
+                                            </ItemsControl.ItemsPanel>
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate x:DataType="x:String">
+                                                    <Border Padding="6,1" CornerRadius="4"
+                                                            Background="{ThemeResource AccentFillColorTertiaryBrush}">
+                                                        <TextBlock Text="{x:Bind}" FontSize="11"
+                                                                   Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+                                                    </Border>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                        <!-- 配音角色 -->
+                                        <ItemsControl ItemsSource="{x:Bind VoicedCharacters, Mode=OneTime}"
+                                                      HorizontalAlignment="Center"
+                                                      Visibility="{x:Bind HasVoicedCharacters, Mode=OneTime, Converter={StaticResource BoolToVisibilityConverter}}">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate x:DataType="models:GalgameCharacter">
+                                                    <HyperlinkButton Padding="4,1"
+                                                                     HorizontalAlignment="Center"
+                                                                     Command="{Binding ElementName=Page, Path=ViewModel.NaviToCharacterCommand}"
+                                                                     CommandParameter="{x:Bind}"
+                                                                     ToolTipService.ToolTip="{x:Bind Name, Mode=OneWay}">
+                                                        <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+                                                            <Rectangle Width="20" Height="20" RadiusX="10" RadiusY="10">
+                                                                <Rectangle.Fill>
+                                                                    <ImageBrush ImageSource="{x:Bind PreviewImagePath, Mode=OneWay, Converter={StaticResource AvatarImageConverter}}"
+                                                                                Stretch="UniformToFill"
+                                                                                AlignmentY="Top" />
+                                                                </Rectangle.Fill>
+                                                            </Rectangle>
+                                                            <TextBlock Text="{x:Bind Name, Mode=OneWay}"
+                                                                       FontSize="11"
+                                                                       MaxWidth="124"
+                                                                       TextTrimming="CharacterEllipsis" />
+                                                        </StackPanel>
+                                                    </HyperlinkButton>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </StackPanel>
                                 </DataTemplate>
-                            </ItemsRepeater.ItemTemplate>
-                            <ItemsRepeater.Layout>
-                                <UniformGridLayout ItemsStretch="Fill" MinItemWidth="175" MinRowSpacing="1" />
-                            </ItemsRepeater.Layout>
-                        </ItemsRepeater>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+
+                    <!-- 其他参与作品（跨库/未入库） -->
+                    <StackPanel Spacing="8" Margin="0,0,0,24">
+                        <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center"
+                                    Visibility="{x:Bind ViewModel.IsLoadingOtherWorks, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
+                            <ProgressRing IsActive="True" Width="16" Height="16" />
+                            <TextBlock x:Uid="StaffPage_LoadingWorks"
+                                       Style="{ThemeResource CaptionTextBlockStyle}"
+                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        </StackPanel>
+                        <StackPanel Spacing="8"
+                                    Visibility="{x:Bind ViewModel.HasOtherWorks, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
+                            <TextBlock x:Uid="StaffPage_OtherWorks"
+                                       Margin="{StaticResource SmallTopBottomMargin}"
+                                       Style="{ThemeResource SubtitleTextBlockStyle}" />
+                            <ItemsControl ItemsSource="{x:Bind ViewModel.VisibleOtherWorks, Mode=OneWay}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <cmtk:WrapPanel Orientation="Horizontal" HorizontalSpacing="8" VerticalSpacing="8" />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="helpers:StaffExternalGameWork">
+                                        <Button Style="{ThemeResource TransparentButtonWithHover}"
+                                                Width="122"
+                                                Padding="6"
+                                                CornerRadius="8"
+                                                Opacity="{x:Bind CardOpacity, Mode=OneTime}"
+                                                Command="{Binding ElementName=Page, Path=ViewModel.OpenOtherWorkCommand}"
+                                                CommandParameter="{x:Bind}"
+                                                ToolTipService.ToolTip="{x:Bind DisplayName, Mode=OneTime}">
+                                            <StackPanel Spacing="4" HorizontalAlignment="Center">
+                                                <Grid Width="96" Height="132" CornerRadius="8">
+                                                    <Rectangle RadiusX="8" RadiusY="8">
+                                                        <Rectangle.Fill>
+                                                            <ImageBrush ImageSource="{x:Bind CoverSource, Mode=OneTime, Converter={StaticResource CoverImageConverter}}"
+                                                                        Stretch="UniformToFill" />
+                                                        </Rectangle.Fill>
+                                                    </Rectangle>
+                                                    <Border HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                                                            Margin="4" Padding="5,1" CornerRadius="4"
+                                                            Background="{ThemeResource AccentFillColorDefaultBrush}"
+                                                            Visibility="{x:Bind IsInLibrary, Mode=OneTime, Converter={StaticResource BoolToVisibilityConverter}}">
+                                                        <TextBlock x:Uid="GalgamePage_RelationInLibrary" FontSize="10"
+                                                                   Foreground="{ThemeResource TextOnAccentFillColorPrimaryBrush}" />
+                                                    </Border>
+                                                    <Border HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                                                            Margin="4" Padding="4,2" CornerRadius="4"
+                                                            Background="#B3000000"
+                                                            Visibility="{x:Bind IsInLibrary, Mode=OneTime, Converter={StaticResource BoolToVisibilityConverter}, ConverterParameter=true}">
+                                                        <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE8A7;" FontSize="10" Foreground="White" />
+                                                    </Border>
+                                                </Grid>
+                                                <TextBlock Text="{x:Bind DisplayName, Mode=OneTime}"
+                                                           MaxWidth="104"
+                                                           MaxHeight="36"
+                                                           TextWrapping="Wrap"
+                                                           TextTrimming="CharacterEllipsis"
+                                                           TextAlignment="Center"
+                                                           HorizontalAlignment="Center"
+                                                           Style="{ThemeResource CaptionTextBlockStyle}" />
+                                                <TextBlock Text="{x:Bind DetailText, Mode=OneTime}"
+                                                           MaxWidth="104"
+                                                           FontSize="10"
+                                                           TextTrimming="CharacterEllipsis"
+                                                           TextAlignment="Center"
+                                                           HorizontalAlignment="Center"
+                                                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                            </StackPanel>
+                                        </Button>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <Button Content="{x:Bind ViewModel.ShowMoreWorksLabel, Mode=OneWay}"
+                                    Command="{x:Bind ViewModel.ShowMoreWorksCommand}"
+                                    HorizontalAlignment="Left"
+                                    Margin="4,4,0,0"
+                                    Visibility="{x:Bind ViewModel.HasMoreOtherWorks, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
+                        </StackPanel>
                     </StackPanel>
                 </StackPanel>
             </ScrollViewer>

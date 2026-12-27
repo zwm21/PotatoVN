@@ -258,6 +258,21 @@
                                       IsOn="{x:Bind GalgamePageNewLayout_ShowCharacters, Mode=TwoWay}"
                                       HorizontalAlignment="Right"/>
                     </Grid>
+
+                    <!-- 单独选项：显示关联条目 -->
+                    <Grid ColumnSpacing="12" HorizontalAlignment="Stretch">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Grid.Column="0"
+                                   x:Uid="ManageGalgamePageLayoutDialog_ShowRelations"
+                                   VerticalAlignment="Center"
+                                   HorizontalAlignment="Left"/>
+                        <ToggleSwitch Grid.Column="1"
+                                      IsOn="{x:Bind GalgamePageNewLayout_ShowRelations, Mode=TwoWay}"
+                                      HorizontalAlignment="Right"/>
+                    </Grid>
                 </StackPanel>
             </ListView.Items>
         </ListView>

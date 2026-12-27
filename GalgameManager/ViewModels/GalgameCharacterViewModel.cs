@@ -1,10 +1,16 @@
+using System.Collections.Concurrent;
+using System.Collections.ObjectModel;
 using System.ComponentModel.DataAnnotations;
+using Windows.System;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using GalgameManager.Contracts.Phrase;
 using GalgameManager.Contracts.Services;
 using GalgameManager.Contracts.ViewModels;
 using GalgameManager.Enums;
 using GalgameManager.Helpers;
+using GalgameManager.Helpers.API.Bgm;
+using GalgameManager.Helpers.Phrase;
 using GalgameManager.Models;
 using GalgameManager.WinApp.Base.Contracts.NavigationApi.NavigateParameters;
 using Microsoft.UI.Xaml;
@@ -15,18 +21,32 @@ namespace GalgameManager.ViewModels;
 public partial class GalgameCharacterViewModel (
     INavigationService navigationService,
     IGalgameCollectionService galgameService,
-    IInfoService? infoService = null
+    IInfoService? infoService = null,
+    IStaffService? staffService = null
 ): ObservableObject, INavigationAware
 {
+    private static readonly ConcurrentDictionary<string, byte> AutoBackfillTriedKeys = new(StringComparer.Ordinal);
+
     [ObservableProperty] private GalgameCharacter? _character;
     [ObservableProperty] private Visibility _isSummaryVisible = Visibility.Collapsed;
-    [ObservableProperty] private bool _isEditing;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanRefreshCharacter))]
+    [NotifyPropertyChangedFor(nameof(CanExecuteRefreshCharacter))]
+    private bool _isEditing;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanExecuteRefreshCharacter))]
+    private bool _isRefreshing;
     [ObservableProperty] private DateTimeOffset? _selectedDate;
     [ObservableProperty] private string _editableBangumiId = string.Empty;
     [ObservableProperty] private string _editableVndbId = string.Empty;
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasExternalIdError))]
     private string _externalIdError = string.Empty;
+
+    public ObservableCollection<CharacterVoiceActorItem> VoiceActors { get; } = [];
+    public ObservableCollection<CharacterAppearanceItem> Appearances { get; } = [];
+    public bool HasVoiceActors => VoiceActors.Count > 0;
+    public bool HasAppearances => Appearances.Count > 0;
 
     public ExternalWebsiteState ExternalWebsites { get; } = new();
     public Uri? BgmUri
@@ -50,6 +70,10 @@ public partial class GalgameCharacterViewModel (
     public string BangumiId => ExternalWebsiteHelper.GetIdSafely(Character?.Ids, RssType.Bangumi) ?? "-";
     public string VndbId => ExternalWebsiteHelper.GetIdSafely(Character?.Ids, RssType.Vndb) ?? "-";
     public bool HasExternalIdError => !string.IsNullOrEmpty(ExternalIdError);
+    public bool CanRefreshCharacter => !IsEditing && Character is not null &&
+                                       (ExternalWebsiteHelper.TryGetCharacterBangumiUri(Character) is not null ||
+                                        ExternalWebsiteHelper.TryGetCharacterVndbUri(Character) is not null);
+    public bool CanExecuteRefreshCharacter => CanRefreshCharacter && !IsRefreshing;
     public IAsyncRelayCommand OpenInBgmCommand => ExternalWebsites.OpenInBgmCommand;
     public IAsyncRelayCommand OpenInVndbCommand => ExternalWebsites.OpenInVndbCommand;
 
@@ -79,14 +103,20 @@ public partial class GalgameCharacterViewModel (
         {
             SelectedDate = new DateTimeOffset(Character.BirthYear.Value, Character.BirthMon.Value, Character.BirthDay.Value, 0, 0, 0, TimeSpan.Zero);
         }
-        
+        else
+        {
+            SelectedDate = null;
+        }
+
         UpdateVisibility();
+        RebuildLinks();
+        _ = TryAutoBackfillLinksAsync(character);
     }
 
     public void OnNavigatedFrom()
     {
     }
-    
+
     partial void OnCharacterChanged(GalgameCharacter? value) => UpdateExternalWebsiteUris(value);
 
     private void UpdateExternalWebsiteUris(GalgameCharacter? character)
@@ -96,11 +126,227 @@ public partial class GalgameCharacterViewModel (
             ExternalWebsiteHelper.TryGetCharacterVndbUri(character));
         OnPropertyChanged(nameof(BangumiId));
         OnPropertyChanged(nameof(VndbId));
+        OnPropertyChanged(nameof(CanRefreshCharacter));
+        OnPropertyChanged(nameof(CanExecuteRefreshCharacter));
     }
 
     private void UpdateVisibility()
     {
         IsSummaryVisible = !string.IsNullOrWhiteSpace(Character?.Summary) ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private Galgame? FindOwningGame(GalgameCharacter? character) =>
+        character is null ? null : galgameService.Galgames.FirstOrDefault(g => g.Characters.Contains(character));
+
+    private void RebuildLinks()
+    {
+        VoiceActors.Clear();
+        Appearances.Clear();
+        if (Character is null)
+        {
+            OnPropertyChanged(nameof(HasVoiceActors));
+            OnPropertyChanged(nameof(HasAppearances));
+            return;
+        }
+
+        foreach (CharacterActorRef actor in Character.Actors)
+        {
+            Staff? localStaff = staffService is null
+                ? null
+                : MetadataLinkHelper.FindLocalStaff(staffService, actor.BangumiId, actor.VndbId);
+            VoiceActors.Add(new CharacterVoiceActorItem(actor, localStaff));
+        }
+
+        HashSet<Guid> addedLocalIds = [];
+        foreach (Galgame game in galgameService.Galgames.Where(g => g.Characters.Contains(Character)))
+        {
+            addedLocalIds.Add(game.Uuid);
+            Appearances.Add(new CharacterAppearanceItem(
+                game.Name.Value ?? string.Empty,
+                Character.Relation,
+                game.ImagePath.Value ?? Galgame.DefaultImagePath,
+                game,
+                null));
+        }
+
+        foreach (CharacterAppearanceRef appearance in Character.Appearances)
+        {
+            Galgame? localGame = MetadataLinkHelper.FindLocalGame(
+                galgameService.Galgames, appearance.BangumiId, appearance.VndbId);
+            if (localGame is not null && !addedLocalIds.Add(localGame.Uuid))
+                continue;
+
+            string displayName = localGame?.Name.Value
+                                 ?? (!string.IsNullOrWhiteSpace(appearance.NameCn) ? appearance.NameCn : appearance.Name);
+            string cover = localGame?.ImagePath.Value
+                           ?? appearance.ImageUrl
+                           ?? Galgame.DefaultImagePath;
+            Uri? externalUri = ExternalWebsiteHelper.TryCreateBangumiSubjectUri(appearance.BangumiId)
+                               ?? ExternalWebsiteHelper.TryCreateVndbEntityUri(appearance.VndbId, 'v');
+            Appearances.Add(new CharacterAppearanceItem(
+                displayName,
+                appearance.Staff,
+                cover,
+                localGame,
+                externalUri));
+        }
+
+        OnPropertyChanged(nameof(HasVoiceActors));
+        OnPropertyChanged(nameof(HasAppearances));
+    }
+
+    private async Task TryAutoBackfillLinksAsync(GalgameCharacter character)
+    {
+        if (character.Actors.Count > 0 && character.Appearances.Count > 0) return;
+        int? bgmCharId = ExternalWebsiteHelper.TryParseBangumiId(
+            ExternalWebsiteHelper.GetIdSafely(character.Ids, RssType.Bangumi));
+        if (bgmCharId is null) return;
+        if (!galgameService.PhraserList.TryGetValue((int)RssType.Bangumi, out IGalInfoPhraser? raw) ||
+            raw is not BgmPhraser bgmPhraser) return;
+        if (!AutoBackfillTriedKeys.TryAdd($"bgm:{bgmCharId.Value}", 0)) return;
+
+        bool changed = false;
+        Galgame? owningGame = FindOwningGame(character);
+
+        if (character.Appearances.Count == 0)
+        {
+            List<CharacterAppearanceRef> appearances = await bgmPhraser.GetCharacterAppearancesAsync(bgmCharId.Value);
+            if (appearances.Count > 0)
+            {
+                character.Appearances = appearances;
+                changed = true;
+            }
+        }
+
+        if (character.Actors.Count == 0 && owningGame is not null)
+        {
+            int? gameBgmId = ExternalWebsiteHelper.TryParseBangumiId(
+                ExternalWebsiteHelper.GetIdSafely(owningGame.Ids, RssType.Bangumi));
+            if (gameBgmId is not null)
+            {
+                List<RelatedCharacterDto> remoteChars = await bgmPhraser.GetGameCharactersRawAsync(gameBgmId.Value);
+                RelatedCharacterDto? matched = remoteChars.FirstOrDefault(c => c.id == bgmCharId.Value);
+                if (matched is not null)
+                {
+                    List<CharacterActorRef> actors = BgmPhraser.ExtractCharacterActors(matched);
+                    if (actors.Count > 0)
+                    {
+                        character.Actors = actors;
+                        changed = true;
+                    }
+                    if (string.IsNullOrWhiteSpace(character.Relation) && !string.IsNullOrWhiteSpace(matched.relation))
+                    {
+                        character.Relation = matched.relation;
+                        changed = true;
+                    }
+                }
+            }
+        }
+
+        if (changed)
+        {
+            if (owningGame is not null)
+                await galgameService.SaveGalgameAsync(owningGame);
+            if (ReferenceEquals(Character, character))
+                UiThreadInvokeHelper.Invoke(RebuildLinks);
+        }
+    }
+
+    [RelayCommand]
+    private async Task RefreshCharacterAsync()
+    {
+        if (IsRefreshing || Character is null) return;
+        GalgameCharacter target = Character;
+        RssType rss;
+        if (ExternalWebsiteHelper.TryGetCharacterBangumiUri(target) is not null)
+            rss = RssType.Bangumi;
+        else if (ExternalWebsiteHelper.TryGetCharacterVndbUri(target) is not null)
+            rss = RssType.Vndb;
+        else
+            return;
+
+        IsRefreshing = true;
+        try
+        {
+            Galgame? owningGame = FindOwningGame(target);
+            Guid imageNamespace = owningGame?.Uuid ?? Guid.Empty;
+            await galgameService.PhraseGalCharacterAsync(target, rss, imageNamespace);
+
+            if (rss == RssType.Bangumi &&
+                galgameService.PhraserList.TryGetValue((int)RssType.Bangumi, out IGalInfoPhraser? raw) &&
+                raw is BgmPhraser bgmPhraser &&
+                ExternalWebsiteHelper.TryParseBangumiId(
+                    ExternalWebsiteHelper.GetIdSafely(target.Ids, RssType.Bangumi)) is { } bgmCharId)
+            {
+                List<CharacterAppearanceRef> appearances = await bgmPhraser.GetCharacterAppearancesAsync(bgmCharId);
+                if (appearances.Count > 0)
+                    target.Appearances = appearances;
+
+                if (owningGame is not null &&
+                    ExternalWebsiteHelper.TryParseBangumiId(
+                        ExternalWebsiteHelper.GetIdSafely(owningGame.Ids, RssType.Bangumi)) is { } gameBgmId)
+                {
+                    List<RelatedCharacterDto> remoteChars = await bgmPhraser.GetGameCharactersRawAsync(gameBgmId);
+                    RelatedCharacterDto? matched = remoteChars.FirstOrDefault(c => c.id == bgmCharId);
+                    if (matched is not null)
+                    {
+                        List<CharacterActorRef> actors = BgmPhraser.ExtractCharacterActors(matched);
+                        if (actors.Count > 0)
+                            target.Actors = actors;
+                        if (!string.IsNullOrWhiteSpace(matched.relation))
+                            target.Relation = matched.relation;
+                    }
+                }
+            }
+
+            if (owningGame is not null)
+                await galgameService.SaveGalgameAsync(owningGame);
+
+            if (ReferenceEquals(Character, target))
+            {
+                UpdateExternalWebsiteUris(target);
+                UpdateVisibility();
+                RebuildLinks();
+            }
+            infoService?.Info(InfoBarSeverity.Success, msg: "GalgameCharacterPage_RefreshSuccess".GetLocalized());
+        }
+        catch (Exception e)
+        {
+            infoService?.Info(InfoBarSeverity.Warning, msg: "GalgameCharacterPage_RefreshFailed".GetLocalized());
+            infoService?.DeveloperEvent(msg: "Failed to refresh character details", e: e);
+        }
+        finally
+        {
+            IsRefreshing = false;
+        }
+    }
+
+    [RelayCommand]
+    private async Task OpenVoiceActorAsync(CharacterVoiceActorItem? item)
+    {
+        if (item is null) return;
+        if (item.LocalStaff is not null)
+        {
+            NavigationHelper.NavigateToStaffPage(navigationService,
+                new StaffPageNavParameter { Staff = item.LocalStaff });
+            return;
+        }
+        if (item.ExternalUri is not null)
+            await Launcher.LaunchUriAsync(item.ExternalUri);
+    }
+
+    [RelayCommand]
+    private async Task OpenAppearanceAsync(CharacterAppearanceItem? item)
+    {
+        if (item is null) return;
+        if (item.LocalGame is not null)
+        {
+            NavigationHelper.NavigateToGalgamePage(navigationService,
+                new GalgamePageParameter { Galgame = item.LocalGame });
+            return;
+        }
+        if (item.ExternalUri is not null)
+            await Launcher.LaunchUriAsync(item.ExternalUri);
     }
 
     [RelayCommand]
@@ -183,4 +429,40 @@ public partial class GalgameCharacterViewModel (
 public class GalgameCharacterParameter
 {
     [Required] public GalgameCharacter GalgameCharacter = null!;
+}
+
+public sealed class CharacterVoiceActorItem(CharacterActorRef actor, Staff? localStaff)
+{
+    public CharacterActorRef Actor { get; } = actor;
+    public Staff? LocalStaff { get; } = localStaff;
+    public bool IsInLibrary => LocalStaff is not null;
+    public double CardOpacity => IsInLibrary ? 1.0 : 0.62;
+    public string DisplayName => LocalStaff?.Name ?? Actor.Name;
+    public string ImageSource =>
+        !string.IsNullOrWhiteSpace(LocalStaff?.ImagePath)
+            ? LocalStaff.ImagePath
+            : !string.IsNullOrWhiteSpace(Actor.ImageUrl)
+                ? Actor.ImageUrl
+                : "ms-appx:///Assets/Pictures/Akkarin.webp";
+    public Uri? ExternalUri =>
+        ExternalWebsiteHelper.TryCreateBangumiPersonUri(Actor.BangumiId)
+        ?? ExternalWebsiteHelper.TryCreateVndbEntityUri(Actor.VndbId, 's');
+}
+
+public sealed class CharacterAppearanceItem(
+    string displayName,
+    string? relation,
+    string coverSource,
+    Galgame? localGame,
+    Uri? externalUri)
+{
+    public string DisplayName { get; } = displayName;
+    public string RelationLabel { get; } = relation ?? string.Empty;
+    public bool HasRelation => !string.IsNullOrWhiteSpace(RelationLabel);
+    public string CoverSource { get; } = coverSource;
+    public Galgame? LocalGame { get; } = localGame;
+    public Uri? ExternalUri { get; } = externalUri;
+    public bool IsInLibrary => LocalGame is not null;
+    public double CardOpacity => IsInLibrary ? 1.0 : 0.58;
+    public string TooltipText => HasRelation ? $"{DisplayName} · {RelationLabel}" : DisplayName;
 }

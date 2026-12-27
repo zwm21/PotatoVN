@@ -155,6 +155,7 @@ public class StaffService : IStaffService
                 staff.JapaneseName = result.JapaneseName;
                 staff.EnglishName = result.EnglishName;
                 staff.ChineseName = result.ChineseName;
+                staff.Aliases = result.Aliases;
                 staff.Gender = result.Gender;
                 staff.Career.SyncCollection(result.Career);
                 staff.ImagePath = imagePath ?? staff.ImagePath;

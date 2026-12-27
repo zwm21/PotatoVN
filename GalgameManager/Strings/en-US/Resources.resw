@@ -4717,4 +4717,52 @@ Open the log folder now?</value>
   <data name="CategoryService_Seiyu" xml:space="preserve">
     <value>Voice Actors</value>
   </data>
+  <data name="ManageGalgamePageLayoutDialog_ShowRelations.Text" xml:space="preserve">
+    <value>Related games</value>
+  </data>
+  <data name="GalgamePage_Relations.Text" xml:space="preserve">
+    <value>Related Games</value>
+  </data>
+  <data name="GalgamePage_RelationInLibrary.Text" xml:space="preserve">
+    <value>In Library</value>
+  </data>
+  <data name="GalgameCharacterPage_Refresh.Label" xml:space="preserve">
+    <value>Refresh</value>
+  </data>
+  <data name="GalgameCharacterPage_Refresh.ToolTipService.ToolTip" xml:space="preserve">
+    <value>Refresh character details, voice actors, and appearances</value>
+  </data>
+  <data name="GalgameCharacterPage_RefreshSuccess" xml:space="preserve">
+    <value>Character details refreshed</value>
+  </data>
+  <data name="GalgameCharacterPage_RefreshFailed" xml:space="preserve">
+    <value>Failed to refresh character details</value>
+  </data>
+  <data name="GalgameCharacterPage_VoiceActors.Text" xml:space="preserve">
+    <value>Voice Actors</value>
+  </data>
+  <data name="GalgameCharacterPage_Appearances.Text" xml:space="preserve">
+    <value>Appearances</value>
+  </data>
+  <data name="StaffPage_Aliases.Text" xml:space="preserve">
+    <value>Aliases</value>
+  </data>
+  <data name="StaffPage_ExpandAliases" xml:space="preserve">
+    <value>Show all ({0})</value>
+  </data>
+  <data name="StaffPage_CollapseAliases" xml:space="preserve">
+    <value>Collapse</value>
+  </data>
+  <data name="StaffPage_OtherWorks.Text" xml:space="preserve">
+    <value>Other Works</value>
+  </data>
+  <data name="StaffPage_ShowMoreWorks" xml:space="preserve">
+    <value>Show more ({0} remaining)</value>
+  </data>
+  <data name="StaffPage_LoadingWorks.Text" xml:space="preserve">
+    <value>Loading other works…</value>
+  </data>
+  <data name="StaffPage_VoicedLabel" xml:space="preserve">
+    <value>CV</value>
+  </data>
 </root>

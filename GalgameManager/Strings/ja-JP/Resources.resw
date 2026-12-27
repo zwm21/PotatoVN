@@ -4652,4 +4652,52 @@
   <data name="CategoryService_Seiyu" xml:space="preserve">
     <value>声優</value>
   </data>
+  <data name="ManageGalgamePageLayoutDialog_ShowRelations.Text" xml:space="preserve">
+    <value>関連作品</value>
+  </data>
+  <data name="GalgamePage_Relations.Text" xml:space="preserve">
+    <value>関連作品</value>
+  </data>
+  <data name="GalgamePage_RelationInLibrary.Text" xml:space="preserve">
+    <value>所持</value>
+  </data>
+  <data name="GalgameCharacterPage_Refresh.Label" xml:space="preserve">
+    <value>情報を更新</value>
+  </data>
+  <data name="GalgameCharacterPage_Refresh.ToolTipService.ToolTip" xml:space="preserve">
+    <value>外部ソースからキャラクター情報・声優・出演作品を再取得</value>
+  </data>
+  <data name="GalgameCharacterPage_RefreshSuccess" xml:space="preserve">
+    <value>キャラクター情報を更新しました</value>
+  </data>
+  <data name="GalgameCharacterPage_RefreshFailed" xml:space="preserve">
+    <value>キャラクター情報の更新に失敗しました</value>
+  </data>
+  <data name="GalgameCharacterPage_VoiceActors.Text" xml:space="preserve">
+    <value>声優</value>
+  </data>
+  <data name="GalgameCharacterPage_Appearances.Text" xml:space="preserve">
+    <value>出演作品</value>
+  </data>
+  <data name="StaffPage_Aliases.Text" xml:space="preserve">
+    <value>別名</value>
+  </data>
+  <data name="StaffPage_ExpandAliases" xml:space="preserve">
+    <value>すべて表示 ({0})</value>
+  </data>
+  <data name="StaffPage_CollapseAliases" xml:space="preserve">
+    <value>折りたたむ</value>
+  </data>
+  <data name="StaffPage_OtherWorks.Text" xml:space="preserve">
+    <value>その他の参加作品</value>
+  </data>
+  <data name="StaffPage_ShowMoreWorks" xml:space="preserve">
+    <value>もっと見る（残り {0} 件）</value>
+  </data>
+  <data name="StaffPage_LoadingWorks.Text" xml:space="preserve">
+    <value>その他の参加作品を取得中…</value>
+  </data>
+  <data name="StaffPage_VoicedLabel" xml:space="preserve">
+    <value>CV</value>
+  </data>
 </root>

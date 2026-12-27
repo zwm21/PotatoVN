@@ -111,6 +111,7 @@ public class LocalSettingsServiceTest
                      KeyValues.GalgamePageNewLayout_ShowRating,
                      KeyValues.GalgamePageNewLayout_ShowTags,
                      KeyValues.GalgamePageNewLayout_ShowCharacters,
+                     KeyValues.GalgamePageNewLayout_ShowRelations,
                      KeyValues.VndbTranslateTags,
                      KeyValues.VndbCensorTags,
                      KeyValues.VndbRemoveSpoilerTags,

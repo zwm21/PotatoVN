@@ -76,6 +76,7 @@ public partial class GalgameViewModel : ObservableObject, INavigationAware
     [ObservableProperty] private Visibility _showBackgroundImage = Visibility.Collapsed;
     [ObservableProperty] private Visibility _showTagPanel = Visibility.Collapsed;
     [ObservableProperty] private Visibility _showCharacterPanel = Visibility.Collapsed;
+    [ObservableProperty] private Visibility _showRelationPanel = Visibility.Collapsed;
     [ObservableProperty] private Visibility _showDescriptionPanel = Visibility.Visible;
     private bool IsNotLocalGame => !IsLocalGame;
     [ObservableProperty][NotifyPropertyChangedFor(nameof(SettingAvailable))] private IGalgamePage? _plugin; //第三方游戏详情页插件
@@ -151,6 +152,10 @@ public partial class GalgameViewModel : ObservableObject, INavigationAware
                 : Visibility.Collapsed;
             ShowCharacterPanel =
                 await _localSettingsService.ReadSettingAsync<bool>(KeyValues.GalgamePageNewLayout_ShowCharacters)
+                    ? Visibility.Visible
+                    : Visibility.Collapsed;
+            ShowRelationPanel =
+                await _localSettingsService.ReadSettingAsync<bool>(KeyValues.GalgamePageNewLayout_ShowRelations)
                     ? Visibility.Visible
                     : Visibility.Collapsed;
 

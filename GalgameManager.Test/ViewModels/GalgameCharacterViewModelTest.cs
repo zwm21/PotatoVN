@@ -279,6 +279,45 @@ public class GalgameCharacterViewModelTest
         Assert.That(_viewModel.IsSummaryVisible, Is.EqualTo(expected));
     }
 
+    [Test]
+    public void OnNavigatedTo_PopulatesVoiceActorsAndOwningAndExternalAppearances()
+    {
+        Galgame owningGame = new("春色桜瀬");
+        owningGame.Ids[(int)RssType.Bangumi] = "105948";
+        GalgameCharacter character = NewCharacter("44654", null);
+        character.Relation = "主角";
+        character.Actors.Add(new CharacterActorRef { Name = "たかはし智秋", BangumiId = "4604" });
+        character.Appearances.Add(new CharacterAppearanceRef
+        {
+            Name = "春色桜瀬",
+            BangumiId = "105948",
+            Staff = "主角",
+        });
+        character.Appearances.Add(new CharacterAppearanceRef
+        {
+            Name = "Other Game",
+            BangumiId = "99999",
+            Staff = "配角",
+        });
+        owningGame.Characters.Add(character);
+        _galgameService.Object.Galgames.Add(owningGame);
+
+        _viewModel.OnNavigatedTo(new GalgameCharacterPageNavParameter { GalgameCharacter = character });
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(_viewModel.CanRefreshCharacter, Is.True);
+            Assert.That(_viewModel.VoiceActors, Has.Count.EqualTo(1));
+            Assert.That(_viewModel.VoiceActors[0].IsInLibrary, Is.False);
+            Assert.That(_viewModel.VoiceActors[0].ExternalUri?.AbsoluteUri, Is.EqualTo("https://bgm.tv/person/4604"));
+            Assert.That(_viewModel.Appearances, Has.Count.EqualTo(2));
+            Assert.That(_viewModel.Appearances[0].IsInLibrary, Is.True);
+            Assert.That(_viewModel.Appearances[0].LocalGame, Is.SameAs(owningGame));
+            Assert.That(_viewModel.Appearances[1].IsInLibrary, Is.False);
+            Assert.That(_viewModel.Appearances[1].ExternalUri?.AbsoluteUri, Is.EqualTo("https://bgm.tv/subject/99999"));
+        });
+    }
+
     private static GalgameCharacter NewCharacter(string? bangumiId, string? vndbId)
     {
         GalgameCharacter character = new();

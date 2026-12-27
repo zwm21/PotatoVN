@@ -567,6 +567,7 @@ public class LocalSettingsService : ILocalSettingsService
             case KeyValues.GalgamePageNewLayout_ShowRating:
             case KeyValues.GalgamePageNewLayout_ShowTags:
             case KeyValues.GalgamePageNewLayout_ShowCharacters:
+            case KeyValues.GalgamePageNewLayout_ShowRelations:
                 return (T?)(object)true;
             case KeyValues.DefaultGameName:
                 return (T?)(object)DisplayName.Name;

@@ -214,6 +214,7 @@ public class BgmPhraser : IGalInfoPhraser, IGalStatusSync, IGalCharacterPhraser,
             {
                 Name = characterDto.name,
                 Relation = characterDto.relation,
+                Actors = ExtractCharacterActors(characterDto),
                 Ids =
                 {
                     [(int)GetPhraseType()] = characterDto.id.ToString(),
@@ -221,8 +222,120 @@ public class BgmPhraser : IGalInfoPhraser, IGalStatusSync, IGalCharacterPhraser,
             };
             result.Characters.Add(c);
         }
+        // related games
+        result.RelatedGames = await GetRelatedGamesAsync(id.Value);
         return result;
     }
+
+    internal async Task<List<RelatedCharacterDto>> GetGameCharactersRawAsync(int subjectId)
+    {
+        try
+        {
+            return await _bgmApi.GetGameCharactersAsync(subjectId);
+        }
+        catch (Exception e)
+        {
+            LogDiagnostic(
+                $"BgmPhraser failed to get characters for subject {subjectId}: {PhraserDiagnostics.Describe(e)}");
+            return [];
+        }
+    }
+
+    internal async Task<List<RelatedGameRef>> GetRelatedGamesAsync(int subjectId)
+    {
+        try
+        {
+            List<RelatedSubjectDto> related = await _bgmApi.GetGameRelatedSubjectsAsync(subjectId);
+            return FilterRelatedGameSubjects(related);
+        }
+        catch (Exception e)
+        {
+            LogDiagnostic(
+                $"BgmPhraser failed to get related subjects for subject {subjectId}: {PhraserDiagnostics.Describe(e)}");
+            return [];
+        }
+    }
+
+    internal async Task<List<CharacterAppearanceRef>> GetCharacterAppearancesAsync(int characterId)
+    {
+        try
+        {
+            List<CharacterSubjectDto> subjects = await _bgmApi.GetCharacterSubjectsAsync(characterId);
+            return FilterCharacterGameSubjects(subjects);
+        }
+        catch (Exception e)
+        {
+            LogDiagnostic(
+                $"BgmPhraser failed to get subjects for character {characterId}: {PhraserDiagnostics.Describe(e)}");
+            return [];
+        }
+    }
+
+    internal async Task<(List<PersonCharacterDto> Characters, List<PersonSubjectDto> Subjects)> GetPersonGameWorksAsync(int personId)
+    {
+        List<PersonCharacterDto> characters = [];
+        List<PersonSubjectDto> subjects = [];
+        try
+        {
+            characters = (await _bgmApi.GetPersonCharactersAsync(personId))
+                .Where(item => item.subject_type == 4)
+                .ToList();
+        }
+        catch (Exception e)
+        {
+            LogDiagnostic(
+                $"BgmPhraser failed to get voiced characters for person {personId}: {PhraserDiagnostics.Describe(e)}");
+        }
+        try
+        {
+            subjects = (await _bgmApi.GetPersonSubjectsAsync(personId))
+                .Where(item => item.type == 4)
+                .ToList();
+        }
+        catch (Exception e)
+        {
+            LogDiagnostic(
+                $"BgmPhraser failed to get subjects for person {personId}: {PhraserDiagnostics.Describe(e)}");
+        }
+        return (characters, subjects);
+    }
+
+    internal static List<CharacterActorRef> ExtractCharacterActors(RelatedCharacterDto dto) =>
+        (dto.actors ?? [])
+        .Where(actor => actor.id > 0 && !string.IsNullOrWhiteSpace(actor.name))
+        .Select(actor => new CharacterActorRef
+        {
+            Name = actor.name,
+            BangumiId = actor.id.ToString(),
+            ImageUrl = actor.images?.grid ?? actor.images?.small ?? actor.images?.medium ?? actor.images?.large,
+        })
+        .ToList();
+
+    internal static List<RelatedGameRef> FilterRelatedGameSubjects(IEnumerable<RelatedSubjectDto> items) =>
+        items
+            .Where(item => item.type == 4 && item.id > 0)
+            .Select(item => new RelatedGameRef
+            {
+                Name = item.name,
+                NameCn = string.IsNullOrWhiteSpace(item.name_cn) ? null : item.name_cn,
+                Relation = string.IsNullOrWhiteSpace(item.relation) ? null : item.relation,
+                BangumiId = item.id.ToString(),
+                ImageUrl = item.images?.common ?? item.images?.medium ?? item.images?.small ?? item.images?.large,
+            })
+            .ToList();
+
+    internal static List<CharacterAppearanceRef> FilterCharacterGameSubjects(IEnumerable<CharacterSubjectDto> items) =>
+        items
+            .Where(item => item.type == 4 && item.id > 0)
+            .Select(item => new CharacterAppearanceRef
+            {
+                Name = item.name,
+                NameCn = string.IsNullOrWhiteSpace(item.name_cn) ? null : item.name_cn,
+                Staff = string.IsNullOrWhiteSpace(item.staff) ? null : item.staff,
+                BangumiId = item.id.ToString(),
+                ImageUrl = string.IsNullOrWhiteSpace(item.image) ? null : item.image,
+            })
+            .ToList();
 
     internal static string ParseDeveloperInfo(JToken? developerInfoBox)
     {
@@ -715,6 +828,7 @@ public class BgmPhraser : IGalInfoPhraser, IGalStatusSync, IGalCharacterPhraser,
                 }
             }
         }
+        result.Aliases = ParseStaffAliases(tmp.infobox, result.ChineseName, result.JapaneseName, result.EnglishName);
         result.Gender = tmp.gender switch
         {
             "female" => Gender.Female,
@@ -726,6 +840,94 @@ public class BgmPhraser : IGalInfoPhraser, IGalStatusSync, IGalCharacterPhraser,
         result.Description = tmp.summary;
         result.BirthDate = TryCreateBirthDate(tmp.birth_year, tmp.birth_mon, tmp.birth_day);
         return result;
+    }
+
+    internal static List<string> ParseStaffAliases(
+        IEnumerable<InfoBoxItemDto> infobox,
+        params string?[] excludedNames)
+    {
+        HashSet<string> seen = new(StringComparer.OrdinalIgnoreCase);
+        foreach (string? name in excludedNames)
+        {
+            if (!string.IsNullOrWhiteSpace(name))
+                seen.Add(name.Trim());
+        }
+
+        List<string> aliases = [];
+        foreach (InfoBoxItemDto item in infobox)
+        {
+            if (item.key != "别名") continue;
+            if (item.value.Type == JTokenType.Array)
+            {
+                foreach (JToken entry in item.value)
+                {
+                    string? rawValue = entry.Type switch
+                    {
+                        JTokenType.Object => entry["v"]?.Type == JTokenType.String ? entry["v"]!.Value<string>() : null,
+                        JTokenType.String => entry.Value<string>(),
+                        _ => null,
+                    };
+                    string? key = entry.Type == JTokenType.Object && entry["k"]?.Type == JTokenType.String
+                        ? entry["k"]!.Value<string>()
+                        : null;
+                    if (key is "日文名" or "罗马字" or "纯假名") continue;
+                    AddSplitAliases(rawValue, aliases, seen);
+                }
+            }
+            else if (item.value.Type == JTokenType.String)
+            {
+                AddSplitAliases(item.value.Value<string>(), aliases, seen);
+            }
+        }
+        return aliases;
+    }
+
+    private static void AddSplitAliases(string? rawValue, List<string> aliases, HashSet<string> seen)
+    {
+        if (string.IsNullOrWhiteSpace(rawValue)) return;
+        foreach (string part in rawValue.Split(['＝', '='], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            if (string.IsNullOrWhiteSpace(part) || !seen.Add(part)) continue;
+            aliases.Add(part);
+        }
+    }
+
+    internal static List<Career> MapStaffRelation(string? relation)
+    {
+        if (string.IsNullOrWhiteSpace(relation)) return [Career.Unknown];
+        string r = relation.Trim();
+        List<Career> result = [];
+        if (r.Contains("原画", StringComparison.Ordinal) ||
+            r.Contains("人物设定", StringComparison.Ordinal) ||
+            r.Contains("人设", StringComparison.Ordinal) ||
+            r.Equals("CG", StringComparison.OrdinalIgnoreCase) ||
+            r.Contains("美术", StringComparison.Ordinal))
+            result.Add(Career.Painter);
+        if (r.Contains("剧本", StringComparison.Ordinal) ||
+            r.Contains("脚本", StringComparison.Ordinal) ||
+            r.Contains("系列构成", StringComparison.Ordinal) ||
+            r.Equals("原作", StringComparison.Ordinal))
+            result.Add(Career.Writer);
+        if (r.Contains("音乐", StringComparison.Ordinal) ||
+            r.Contains("主题歌", StringComparison.Ordinal) ||
+            r.Contains("作曲", StringComparison.Ordinal) ||
+            r.Contains("编曲", StringComparison.Ordinal) ||
+            r.Contains("作词", StringComparison.Ordinal) ||
+            r.Contains("插曲", StringComparison.Ordinal) ||
+            r.Contains("音效", StringComparison.Ordinal) ||
+            r.Contains("BGM", StringComparison.OrdinalIgnoreCase))
+            result.Add(Career.Musician);
+        if (r.Contains("导演", StringComparison.Ordinal) ||
+            r.Contains("监督", StringComparison.Ordinal) ||
+            r.Contains("制作人", StringComparison.Ordinal) ||
+            r.Contains("企画", StringComparison.Ordinal) ||
+            r.Contains("策划", StringComparison.Ordinal) ||
+            r.Contains("监制", StringComparison.Ordinal))
+            result.Add(Career.Producer);
+        if (r.Contains("程序", StringComparison.Ordinal) ||
+            r.Contains("编程", StringComparison.Ordinal))
+            result.Add(Career.Programmer);
+        return result.Count > 0 ? result : [Career.Unknown];
     }
 
     public async Task<List<StaffRelation>> GetStaffsAsync(Galgame game)
@@ -750,13 +952,7 @@ public class BgmPhraser : IGalInfoPhraser, IGalStatusSync, IGalCharacterPhraser,
             ChineseName = person.name,
             ImageUrl = person.images?.large,
             Ids = { [(int)GetPhraseType()] = person.id.ToString() },
-            Relation = person.relation switch
-            {
-                "音乐" => [Career.Musician],
-                "剧本" => [Career.Writer],
-                "原画" => [Career.Painter],
-                _ => [Career.Unknown],
-            },
+            Relation = MapStaffRelation(person.relation),
             Career = new(person.career.Distinct().Select(dto => dto.ToCareer())),
         }));
         // bgm上声优是单独在character里的，需要额外获取

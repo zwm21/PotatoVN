@@ -71,4 +71,73 @@ public class BgmPhraserMappingTest
             Assert.That(character.Summary, Is.Empty);
         });
     }
+
+    [TestCase("原画", Career.Painter)]
+    [TestCase("人物设定", Career.Painter)]
+    [TestCase("剧本", Career.Writer)]
+    [TestCase("脚本", Career.Writer)]
+    [TestCase("系列构成", Career.Writer)]
+    [TestCase("音乐", Career.Musician)]
+    [TestCase("主题歌演出", Career.Musician)]
+    [TestCase("主题歌作词", Career.Musician)]
+    [TestCase("导演", Career.Producer)]
+    [TestCase("企画", Career.Producer)]
+    [TestCase("程序", Career.Programmer)]
+    [TestCase("协力", Career.Unknown)]
+    public void MapStaffRelation_CoversCommonBangumiRoles(string relation, Career expected)
+    {
+        Assert.That(BgmPhraser.MapStaffRelation(relation), Does.Contain(expected));
+    }
+
+    [Test]
+    public void ParseStaffAliases_SplitsEqualsAndSkipsPrimaryNames()
+    {
+        List<InfoBoxItemDto> infobox =
+        [
+            new()
+            {
+                key = "别名",
+                value = new JArray
+                {
+                    new JObject { ["v"] = "高橋 千晶" },
+                    new JObject { ["v"] = "朱野灯華＝AYAKO＝高橋 千晶" },
+                    new JObject { ["k"] = "日文名", ["v"] = "たかはし 智秋" },
+                    new JObject { ["k"] = "纯假名", ["v"] = "たかはし ちあき" },
+                    new JObject { ["k"] = "昵称", ["v"] = "チアキんぐ" },
+                },
+            },
+        ];
+
+        List<string> aliases = BgmPhraser.ParseStaffAliases(infobox, "高桥智秋", "たかはし智秋", "Takahashi Chiaki");
+
+        Assert.That(aliases, Is.EqualTo(new[] { "高橋 千晶", "朱野灯華", "AYAKO", "チアキんぐ" }));
+    }
+
+    [Test]
+    public void FilterRelatedGameSubjects_AndCharacterSubjects_KeepGamesOnly()
+    {
+        List<RelatedSubjectDto> related =
+        [
+            new() { id = 1, type = 2, name = "Anime", relation = "动画" },
+            new() { id = 2, type = 4, name = "FD", name_cn = "资料片", relation = "资料片、外传" },
+        ];
+        List<CharacterSubjectDto> appearances =
+        [
+            new() { id = 10, type = 3, name = "OST", staff = "主角" },
+            new() { id = 20, type = 4, name = "春色桜瀬", name_cn = "", staff = "主角" },
+        ];
+
+        Assert.Multiple(() =>
+        {
+            List<RelatedGameRef> games = BgmPhraser.FilterRelatedGameSubjects(related);
+            Assert.That(games, Has.Count.EqualTo(1));
+            Assert.That(games[0].BangumiId, Is.EqualTo("2"));
+            Assert.That(games[0].NameCn, Is.EqualTo("资料片"));
+
+            List<CharacterAppearanceRef> charGames = BgmPhraser.FilterCharacterGameSubjects(appearances);
+            Assert.That(charGames, Has.Count.EqualTo(1));
+            Assert.That(charGames[0].BangumiId, Is.EqualTo("20"));
+            Assert.That(charGames[0].Staff, Is.EqualTo("主角"));
+        });
+    }
 }

@@ -1,31 +1,40 @@
-﻿using System.Diagnostics;
+﻿using System.Collections.Concurrent;
+using System.Collections.ObjectModel;
+using System.Diagnostics;
+using Windows.System;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using GalgameManager.Contracts.Phrase;
 using GalgameManager.Contracts.Services;
 using GalgameManager.Contracts.ViewModels;
+using GalgameManager.Enums;
 using GalgameManager.Helpers;
+using GalgameManager.Helpers.API.Bgm;
+using GalgameManager.Helpers.Phrase;
 using GalgameManager.Models;
 using GalgameManager.Models.Filters;
-using GalgameManager.Enums;
 using GalgameManager.Services;
-using System.Collections.ObjectModel;
-using System.Linq;
-using System.Collections.Generic;
 using GalgameManager.Views.Dialog;
 using GalgameManager.WinApp.Base.Contracts.NavigationApi.NavigateParameters;
-using Windows.Storage;
-using Windows.Storage.Pickers;
 using Microsoft.UI.Xaml.Controls;
 
 namespace GalgameManager.ViewModels;
 
 public partial class StaffViewModel(
     INavigationService navigationService, IFilterService filterService,
-    IStaffService staffService, IInfoService? infoService = null
+    IStaffService staffService, IInfoService? infoService = null,
+    IGalgameCollectionService? galgameService = null
 ) : ObservableRecipient, INavigationAware
 {
+    private const int InitialAliasCount = 6;
+    private const int InitialOtherWorkCount = 12;
+    private const int OtherWorkPageSize = 24;
+
+    private static readonly ConcurrentDictionary<int, (List<PersonCharacterDto> Characters, List<PersonSubjectDto> Subjects)>
+        PersonWorksCache = new();
+
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(CareerString))] 
+    [NotifyPropertyChangedFor(nameof(CareerString))]
     private Staff? _staff;
 
     [ObservableProperty]
@@ -38,6 +47,9 @@ public partial class StaffViewModel(
     private bool _isRefreshing;
 
     [ObservableProperty]
+    private bool _isLoadingOtherWorks;
+
+    [ObservableProperty]
     private string _editableName = string.Empty;
 
     [ObservableProperty] private string _editableBangumiId = string.Empty;
@@ -45,6 +57,33 @@ public partial class StaffViewModel(
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasExternalIdError))]
     private string _externalIdError = string.Empty;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasNameSubtitle))]
+    private string? _nameSubtitle;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(AliasToggleLabel))]
+    private bool _areAliasesExpanded;
+
+    private List<string> _allAliases = [];
+    private List<StaffExternalGameWork> _allOtherWorks = [];
+    private int _shownOtherWorkCount = InitialOtherWorkCount;
+
+    public ObservableCollection<string> VisibleAliases { get; } = [];
+    public ObservableCollection<StaffLocalWorkItem> LocalWorkItems { get; } = [];
+    public ObservableCollection<StaffExternalGameWork> VisibleOtherWorks { get; } = [];
+    public bool HasNameSubtitle => !string.IsNullOrWhiteSpace(NameSubtitle);
+    public bool HasAliases => _allAliases.Count > 0;
+    public bool HasMoreAliases => _allAliases.Count > InitialAliasCount;
+    public string AliasToggleLabel => AreAliasesExpanded
+        ? "StaffPage_CollapseAliases".GetLocalized()
+        : string.Format("StaffPage_ExpandAliases".GetLocalized(), _allAliases.Count);
+    public bool HasLocalWorks => LocalWorkItems.Count > 0;
+    public bool HasOtherWorks => VisibleOtherWorks.Count > 0;
+    public bool HasMoreOtherWorks => _allOtherWorks.Count > VisibleOtherWorks.Count;
+    public string ShowMoreWorksLabel =>
+        string.Format("StaffPage_ShowMoreWorks".GetLocalized(), _allOtherWorks.Count - VisibleOtherWorks.Count);
 
     public ExternalWebsiteState ExternalWebsites { get; } = new();
 
@@ -105,6 +144,14 @@ public partial class StaffViewModel(
             Careers.Add(new(career, Staff.Career.Contains(career)));
         }
         EditableName = Staff?.Name ?? string.Empty;
+        AreAliasesExpanded = false;
+        _shownOtherWorkCount = InitialOtherWorkCount;
+        RebuildAliasDisplay();
+        RebuildLocalWorkItems();
+        _allOtherWorks = [];
+        VisibleOtherWorks.Clear();
+        NotifyOtherWorkProperties();
+        _ = LoadOtherWorksAsync(Staff, forceRefresh: false);
     }
 
     public void OnNavigatedFrom()
@@ -129,6 +176,124 @@ public partial class StaffViewModel(
     {
         if (game is null) return;
         NavigationHelper.NavigateToGalgamePage(navigationService, new GalgamePageParameter{Galgame = game.Game});
+    }
+
+    [RelayCommand]
+    private void NaviToCharacter(GalgameCharacter? character)
+    {
+        if (character is null) return;
+        navigationService.NavigateTo(typeof(GalgameCharacterViewModel).FullName!,
+            new GalgameCharacterPageNavParameter { GalgameCharacter = character });
+    }
+
+    [RelayCommand]
+    private async Task OpenOtherWorkAsync(StaffExternalGameWork? work)
+    {
+        if (work is null) return;
+        if (work.LocalGame is not null)
+        {
+            NavigationHelper.NavigateToGalgamePage(navigationService,
+                new GalgamePageParameter { Galgame = work.LocalGame });
+            return;
+        }
+        if (work.ExternalUri is not null)
+            await Launcher.LaunchUriAsync(work.ExternalUri);
+    }
+
+    [RelayCommand]
+    private void ToggleAliases()
+    {
+        AreAliasesExpanded = !AreAliasesExpanded;
+        ApplyVisibleAliases();
+    }
+
+    [RelayCommand]
+    private void ShowMoreWorks()
+    {
+        _shownOtherWorkCount += OtherWorkPageSize;
+        ApplyVisibleOtherWorks();
+    }
+
+    private void RebuildAliasDisplay()
+    {
+        (string? subtitle, List<string> aliases) = MetadataLinkHelper.BuildStaffDisplayAliases(Staff);
+        NameSubtitle = subtitle;
+        _allAliases = aliases;
+        ApplyVisibleAliases();
+        OnPropertyChanged(nameof(HasAliases));
+        OnPropertyChanged(nameof(HasMoreAliases));
+        OnPropertyChanged(nameof(AliasToggleLabel));
+    }
+
+    private void ApplyVisibleAliases()
+    {
+        VisibleAliases.Clear();
+        IEnumerable<string> items = AreAliasesExpanded ? _allAliases : _allAliases.Take(InitialAliasCount);
+        foreach (string alias in items)
+            VisibleAliases.Add(alias);
+    }
+
+    private void RebuildLocalWorkItems()
+    {
+        LocalWorkItems.Clear();
+        if (Staff is not null)
+        {
+            foreach (StaffGame sg in Staff.Games)
+                LocalWorkItems.Add(new StaffLocalWorkItem(sg, Staff));
+        }
+        OnPropertyChanged(nameof(HasLocalWorks));
+    }
+
+    private void ApplyVisibleOtherWorks()
+    {
+        VisibleOtherWorks.Clear();
+        foreach (StaffExternalGameWork work in _allOtherWorks.Take(_shownOtherWorkCount))
+            VisibleOtherWorks.Add(work);
+        NotifyOtherWorkProperties();
+    }
+
+    private void NotifyOtherWorkProperties()
+    {
+        OnPropertyChanged(nameof(HasOtherWorks));
+        OnPropertyChanged(nameof(HasMoreOtherWorks));
+        OnPropertyChanged(nameof(ShowMoreWorksLabel));
+    }
+
+    private async Task LoadOtherWorksAsync(Staff? targetStaff, bool forceRefresh)
+    {
+        if (targetStaff is null || galgameService is null) return;
+        int? bgmPersonId = ExternalWebsiteHelper.TryParseBangumiId(
+            ExternalWebsiteHelper.GetIdSafely(targetStaff.Ids, RssType.Bangumi));
+        if (bgmPersonId is null) return;
+        if (!galgameService.PhraserList.TryGetValue((int)RssType.Bangumi, out IGalInfoPhraser? raw) ||
+            raw is not BgmPhraser bgmPhraser) return;
+
+        IsLoadingOtherWorks = true;
+        try
+        {
+            if (forceRefresh || !PersonWorksCache.TryGetValue(bgmPersonId.Value, out var rawWorks))
+            {
+                rawWorks = await bgmPhraser.GetPersonGameWorksAsync(bgmPersonId.Value);
+                if (rawWorks.Characters.Count > 0 || rawWorks.Subjects.Count > 0)
+                    PersonWorksCache[bgmPersonId.Value] = rawWorks;
+            }
+            if (!ReferenceEquals(Staff, targetStaff)) return;
+
+            HashSet<Guid> linkedIds = targetStaff.Games.Select(g => g.GameId).ToHashSet();
+            _allOtherWorks = MetadataLinkHelper.BuildExternalGameWorks(
+                rawWorks.Characters, rawWorks.Subjects, galgameService.Galgames, linkedIds);
+            ApplyVisibleOtherWorks();
+        }
+        catch (Exception e)
+        {
+            infoService?.Log(InfoBarSeverity.Warning,
+                $"Failed to load external works for staff {targetStaff.Name}: {PhraserDiagnostics.Describe(e)}");
+        }
+        finally
+        {
+            if (ReferenceEquals(Staff, targetStaff))
+                IsLoadingOtherWorks = false;
+        }
     }
 
     [RelayCommand]
@@ -208,6 +373,7 @@ public partial class StaffViewModel(
 
         // 刷新CareerString
         OnPropertyChanged(nameof(CareerString));
+        RebuildAliasDisplay();
     }
 
     private void ShowExternalIdError(string resourceKey)
@@ -222,19 +388,21 @@ public partial class StaffViewModel(
         if (game is null || Staff is null) return;
         Staff.RemoveGame(game.Game);
         staffService.Save(Staff);
+        RebuildLocalWorkItems();
     }
 
     [RelayCommand]
     private async Task AddGame()
     {
         if (Staff is null) return;
-        
+
         var dialog = new SelectGameDialog();
         var (selectedGame, selectedCareers) = await dialog.ShowAndGetResultAsync();
         if (selectedGame != null && selectedCareers.Count > 0)
         {
             Staff.AddGame(selectedGame, selectedCareers);
             staffService.Save(Staff);
+            RebuildLocalWorkItems();
         }
     }
 
@@ -278,7 +446,11 @@ public partial class StaffViewModel(
             }
 
             if (ReferenceEquals(Staff, targetStaff))
+            {
                 RefreshStaffDisplay();
+                if (status == StaffParseStatus.Success)
+                    _ = LoadOtherWorksAsync(targetStaff, forceRefresh: true);
+            }
 
             if (status == StaffParseStatus.Success)
                 infoService?.Info(InfoBarSeverity.Success, msg: "StaffPage_RefreshSuccess".GetLocalized());
@@ -303,6 +475,29 @@ public partial class StaffViewModel(
         OnPropertyChanged(nameof(CareerString));
         foreach (StaffViewModelCareerCheckBox career in Careers)
             career.IsChecked = Staff.Career.Contains(career.Career);
+        RebuildAliasDisplay();
+        RebuildLocalWorkItems();
+    }
+}
+
+public sealed class StaffLocalWorkItem
+{
+    public StaffGame StaffGame { get; }
+    public Galgame Game => StaffGame.Game;
+    public List<string> RoleLabels { get; }
+    public List<GalgameCharacter> VoicedCharacters { get; }
+    public bool HasRoleLabels => RoleLabels.Count > 0;
+    public bool HasVoicedCharacters => VoicedCharacters.Count > 0;
+
+    public StaffLocalWorkItem(StaffGame staffGame, Staff staff)
+    {
+        StaffGame = staffGame;
+        RoleLabels = staffGame.Relation
+            .Where(c => c != Career.Unknown)
+            .Distinct()
+            .Select(c => $"Career_Relation_{c}".GetLocalized())
+            .ToList();
+        VoicedCharacters = MetadataLinkHelper.GetVoicedCharactersInGame(staffGame.Game, staff);
     }
 }
 
