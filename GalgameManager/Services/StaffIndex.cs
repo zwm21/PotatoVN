@@ -11,10 +11,11 @@ internal sealed class StaffIndex
     private readonly ConcurrentDictionary<Guid, Staff> _staffs;
     private readonly object _lock = new();
     private readonly Dictionary<Guid, TrackedStaff> _knownStaffs = new();
-    private readonly Dictionary<string, HashSet<Staff>> _japaneseNameIndex = new(StringComparer.Ordinal);
-    private readonly Dictionary<string, HashSet<Staff>> _englishNameIndex = new(StringComparer.Ordinal);
-    private readonly Dictionary<string, HashSet<Staff>> _chineseNameIndex = new(StringComparer.Ordinal);
-    private readonly Dictionary<string, HashSet<Staff>>[] _idIndexes;
+    // 绝大多数姓名/ID 唯一：单值直接存 Staff，仅碰撞时升级为 HashSet，减少冷启动集合分配。
+    private readonly Dictionary<string, object> _japaneseNameIndex = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, object> _englishNameIndex = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, object> _chineseNameIndex = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, object>[] _idIndexes;
     private readonly Dictionary<Guid, HashSet<Staff>> _staffsByGame = new();
     private List<Staff> _staffOrder = [];
     private Dictionary<Staff, int> _staffOrderIndex = new(ReferenceEqualityComparer.Instance);
@@ -24,9 +25,9 @@ internal sealed class StaffIndex
     public StaffIndex(ConcurrentDictionary<Guid, Staff> staffs)
     {
         _staffs = staffs;
-        _idIndexes = new Dictionary<string, HashSet<Staff>>[Galgame.PhraserNumber];
+        _idIndexes = new Dictionary<string, object>[Galgame.PhraserNumber];
         for (var i = 0; i < _idIndexes.Length; i++)
-            _idIndexes[i] = new Dictionary<string, HashSet<Staff>>(StringComparer.Ordinal);
+            _idIndexes[i] = new Dictionary<string, object>(StringComparer.Ordinal);
     }
 
     public void AddOrUpdate(Staff staff)
@@ -38,8 +39,8 @@ internal sealed class StaffIndex
             {
                 if (ReferenceEquals(tracked.Staff, staff))
                 {
-                    UpdateIdentifiers(tracked);
-                    UpdateGames(tracked);
+                    UpdateIdentifiers(tracked, isInitial: false);
+                    UpdateGames(tracked, isInitial: false);
                     return;
                 }
                 RemoveTracked(tracked);
@@ -48,8 +49,8 @@ internal sealed class StaffIndex
             tracked = new TrackedStaff(staff);
             _knownStaffs[staff.Id] = tracked;
             tracked.Staff.PropertyChanged += OnStaffPropertyChanged;
-            UpdateIdentifiers(tracked);
-            UpdateGames(tracked);
+            UpdateIdentifiers(tracked, isInitial: true);
+            UpdateGames(tracked, isInitial: true);
             _staffOrderDirty = true;
         }
     }
@@ -82,6 +83,7 @@ internal sealed class StaffIndex
                 return FullScan(identifier);
 
             EnsureStaffOrder();
+            Staff? singleCandidate = null;
             HashSet<Staff>? candidates = null;
             bool merged = false;
             AddCandidates(_japaneseNameIndex, identifier.JapaneseName);
@@ -90,7 +92,11 @@ internal sealed class StaffIndex
             for (var i = 0; i < Galgame.PhraserNumber; i++)
                 AddCandidates(_idIndexes[i], identifier.Ids[i]);
 
-            if (candidates is null) return null;
+            if (candidates is null)
+            {
+                if (singleCandidate is null) return null;
+                return identifier.Match(singleCandidate) > 0 ? singleCandidate : null;
+            }
             Staff? result = null;
             var maxScore = 0;
             var bestOrder = int.MaxValue;
@@ -108,12 +114,42 @@ internal sealed class StaffIndex
             }
             return result;
 
-            void AddCandidates(Dictionary<string, HashSet<Staff>> index, string? value)
+            void AddCandidates(Dictionary<string, object> index, string? value)
             {
-                if (value is null || !index.TryGetValue(value, out HashSet<Staff>? bucket)) return;
+                if (value is null || !index.TryGetValue(value, out object? entry)) return;
+                if (entry is Staff staff)
+                {
+                    if (candidates is null)
+                    {
+                        if (singleCandidate is null || ReferenceEquals(singleCandidate, staff))
+                        {
+                            singleCandidate = staff;
+                            return;
+                        }
+                        candidates = new HashSet<Staff>(ReferenceEqualityComparer.Instance) { singleCandidate, staff };
+                        singleCandidate = null;
+                        merged = true;
+                        return;
+                    }
+                    if (!merged)
+                    {
+                        candidates = new HashSet<Staff>(candidates, ReferenceEqualityComparer.Instance);
+                        merged = true;
+                    }
+                    candidates.Add(staff);
+                    return;
+                }
+                if (entry is not HashSet<Staff> bucket) return;
                 if (candidates is null)
                 {
-                    candidates = bucket;
+                    if (singleCandidate is null)
+                    {
+                        candidates = bucket;
+                        return;
+                    }
+                    candidates = new HashSet<Staff>(bucket, ReferenceEqualityComparer.Instance) { singleCandidate };
+                    singleCandidate = null;
+                    merged = true;
                     return;
                 }
                 if (!merged)
@@ -176,7 +212,7 @@ internal sealed class StaffIndex
         {
             if (_knownStaffs.TryGetValue(staff.Id, out TrackedStaff? tracked) &&
                 ReferenceEquals(tracked.Staff, staff))
-                UpdateIdentifiers(tracked);
+                UpdateIdentifiers(tracked, isInitial: false);
         }
     }
 
@@ -186,19 +222,22 @@ internal sealed class StaffIndex
         {
             if (_knownStaffs.TryGetValue(tracked.Staff.Id, out TrackedStaff? current) &&
                 ReferenceEquals(current, tracked))
-                UpdateGames(tracked);
+                UpdateGames(tracked, isInitial: false);
         }
     }
 
-    private void UpdateIdentifiers(TrackedStaff tracked)
+    private void UpdateIdentifiers(TrackedStaff tracked, bool isInitial)
     {
         Staff staff = tracked.Staff;
-        // Ids 是裸数组，元素原地修改只能在 Save 边界重新索引；名字由 PropertyChanged 即时维护。
-        RemoveFromIndex(_japaneseNameIndex, tracked.JapaneseName, staff);
-        RemoveFromIndex(_englishNameIndex, tracked.EnglishName, staff);
-        RemoveFromIndex(_chineseNameIndex, tracked.ChineseName, staff);
-        for (var i = 0; i < Math.Min(tracked.Ids.Length, _idIndexes.Length); i++)
-            RemoveFromIndex(_idIndexes[i], tracked.Ids[i], staff);
+        if (!isInitial)
+        {
+            // Ids 是裸数组，元素原地修改只能在 Save 边界重新索引；名字由 PropertyChanged 即时维护。
+            RemoveFromIndex(_japaneseNameIndex, tracked.JapaneseName, staff);
+            RemoveFromIndex(_englishNameIndex, tracked.EnglishName, staff);
+            RemoveFromIndex(_chineseNameIndex, tracked.ChineseName, staff);
+            for (var i = 0; i < Math.Min(tracked.Ids.Length, _idIndexes.Length); i++)
+                RemoveFromIndex(_idIndexes[i], tracked.Ids[i], staff);
+        }
 
         tracked.JapaneseName = staff.JapaneseName;
         tracked.EnglishName = staff.EnglishName;
@@ -214,12 +253,15 @@ internal sealed class StaffIndex
             AddToIndex(_idIndexes[i], tracked.Ids[i], staff);
     }
 
-    private void UpdateGames(TrackedStaff tracked)
+    private void UpdateGames(TrackedStaff tracked, bool isInitial)
     {
         Staff staff = tracked.Staff;
-        foreach (Guid gameUuid in tracked.GameIds)
-            RemoveFromGameIndex(gameUuid, staff);
-        tracked.GameIds.Clear();
+        if (!isInitial)
+        {
+            foreach (Guid gameUuid in tracked.GameIds)
+                RemoveFromGameIndex(gameUuid, staff);
+            tracked.GameIds.Clear();
+        }
 
         if (!ReferenceEquals(tracked.Games, staff.Games))
         {
@@ -230,6 +272,9 @@ internal sealed class StaffIndex
             tracked.Games.CollectionChanged += tracked.GamesChangedHandler;
         }
 
+        if (staff.Games.Count == 0) return;
+        if (tracked.GameIds.Capacity < staff.Games.Count)
+            tracked.GameIds.Capacity = staff.Games.Count;
         foreach (StaffGame staffGame in staff.Games)
         {
             if (staffGame?.Game is null) continue;
@@ -275,19 +320,35 @@ internal sealed class StaffIndex
             _staffsByGame.Remove(gameUuid);
     }
 
-    private static void AddToIndex(Dictionary<string, HashSet<Staff>> index, string? key, Staff staff)
+    private static void AddToIndex(Dictionary<string, object> index, string? key, Staff staff)
     {
         if (key is null) return;
-        if (!index.TryGetValue(key, out HashSet<Staff>? staffs))
-            index[key] = staffs = new HashSet<Staff>(ReferenceEqualityComparer.Instance);
-        staffs.Add(staff);
+        if (!index.TryGetValue(key, out object? existing))
+        {
+            index[key] = staff;
+            return;
+        }
+        if (existing is HashSet<Staff> bucket)
+        {
+            bucket.Add(staff);
+            return;
+        }
+        if (ReferenceEquals(existing, staff)) return;
+        index[key] = new HashSet<Staff>(ReferenceEqualityComparer.Instance) { (Staff)existing, staff };
     }
 
-    private static void RemoveFromIndex(Dictionary<string, HashSet<Staff>> index, string? key, Staff staff)
+    private static void RemoveFromIndex(Dictionary<string, object> index, string? key, Staff staff)
     {
-        if (key is null || !index.TryGetValue(key, out HashSet<Staff>? staffs)) return;
-        staffs.Remove(staff);
-        if (staffs.Count == 0)
+        if (key is null || !index.TryGetValue(key, out object? existing)) return;
+        if (existing is Staff single)
+        {
+            if (ReferenceEquals(single, staff))
+                index.Remove(key);
+            return;
+        }
+        if (existing is not HashSet<Staff> bucket) return;
+        bucket.Remove(staff);
+        if (bucket.Count == 0)
             index.Remove(key);
     }
 
@@ -303,7 +364,7 @@ internal sealed class StaffIndex
         public string? EnglishName { get; set; }
         public string? ChineseName { get; set; }
         public string?[] Ids { get; set; } = [];
-        public HashSet<Guid> GameIds { get; } = [];
+        public List<Guid> GameIds { get; } = [];
         public ObservableCollection<StaffGame>? Games { get; set; }
         public NotifyCollectionChangedEventHandler? GamesChangedHandler { get; set; }
     }

@@ -59,7 +59,7 @@ public class StaffService : IStaffService
             foreach (Staff staff in _dbSet.FindAll())
             {
                 ManagedPathHelper.HydrateStaff(staff, AppStoragePaths.LocalDataPath);
-                List<StaffGame> toRemove = [];
+                List<StaffGame>? toRemove = null;
                 var containNullGame = false;
                 foreach (StaffGame game in staff.Games)
                 {
@@ -71,9 +71,10 @@ public class StaffService : IStaffService
                     }
                     Galgame? tmp = _galgameService.GetGalgameFromUuid(game.LoadedGameId);
                     if (tmp is not null) game.Game = tmp;
-                    else toRemove.Add(game);
+                    else (toRemove ??= []).Add(game);
                 }
-                foreach (StaffGame game in toRemove) staff.Games.Remove(game);
+                if (toRemove is not null)
+                    foreach (StaffGame game in toRemove) staff.Games.Remove(game);
                 if (containNullGame)
                 {
                     for(var i = staff.Games.Count - 1; i >= 0; i--)
@@ -83,7 +84,7 @@ public class StaffService : IStaffService
                     _infoService.Log(InfoBarSeverity.Warning,
                         $"Found null game in staff {staff.Name}({staff.Id}), it has been removed.");
                 }
-                if (containNullGame || toRemove.Count > 0) Save(staff, false);
+                if (containNullGame || toRemove is not null) Save(staff, false);
                 else _staffIndex.AddOrUpdate(staff);
             }
         });
