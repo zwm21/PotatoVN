@@ -23,9 +23,13 @@ namespace GalgameManager.Views.Control
         private const int SearchDelay = 500;
 
         public readonly ObservableCollection<string> SearchSuggestions = new();
-        private DateTime _lastSearchTime = DateTime.Now;
+        private CancellationTokenSource? _searchCts;
         private async void AutoSuggestBox_OnTextChanged(AutoSuggestBox sender, AutoSuggestBoxTextChangedEventArgs args)
         {
+            _searchCts?.Cancel();
+            _searchCts?.Dispose();
+            _searchCts = null;
+
             if (string.IsNullOrEmpty(SearchKey))
             {
                 SearchCommand?.Execute(SearchKey);
@@ -33,19 +37,10 @@ namespace GalgameManager.Views.Control
                 return;
             }
 
-            _ = Task.Run((async Task() =>
-            {
-                _lastSearchTime = DateTime.Now;
-                DateTime tmp = _lastSearchTime;
-                await Task.Delay(SearchDelay);
-                if (tmp == _lastSearchTime) //如果在延迟时间内没有再次输入，则开始搜索
-                {
-                    await UiThreadInvokeHelper.InvokeAsync(() =>
-                    {
-                        SearchCommand?.Execute(SearchKey);
-                    });
-                }
-            })!);
+            _searchCts = new CancellationTokenSource();
+            CancellationToken token = _searchCts.Token;
+            _ = DebounceSearchCommand(token);
+
             //更新建议
             if(args.Reason != AutoSuggestionBoxTextChangeReason.UserInput) return;
             SearchSuggestions.Clear();
@@ -53,15 +48,31 @@ namespace GalgameManager.Views.Control
             if (SearchKey == string.Empty)return;
 
             if (SearchSuggestionsProvider != null &&
-                await SearchSuggestionsProvider.GetSearchSuggestionsAsync(SearchKey) is {} result)
+                await SearchSuggestionsProvider.GetSearchSuggestionsAsync(SearchKey) is {} result &&
+                !token.IsCancellationRequested)
             {
                 foreach (var suggestion in result)
                     SearchSuggestions.Add(suggestion);
             }
         }
 
+        private async Task DebounceSearchCommand(CancellationToken token)
+        {
+            try
+            {
+                await Task.Delay(SearchDelay, token);
+                if (!token.IsCancellationRequested)
+                    SearchCommand?.Execute(SearchKey);
+            }
+            catch (TaskCanceledException) { }
+        }
+
         private void AutoSuggestBox_OnQuerySubmitted(AutoSuggestBox sender, AutoSuggestBoxQuerySubmittedEventArgs args)
         {
+            _searchCts?.Cancel();
+            _searchCts?.Dispose();
+            _searchCts = null;
+
             // 更新 SearchKey 为用户提交的查询或选择的建议
             if (args.ChosenSuggestion != null)
             {

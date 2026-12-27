@@ -5,6 +5,7 @@ using GalgameManager.Contracts.Services;
 using GalgameManager.Enums;
 using GalgameManager.Helpers;
 using GalgameManager.Models;
+using GalgameManager.Services;
 using GalgameManager.ViewModels;
 using GalgameManager.Views.Dialog;
 using GalgameManager.WinApp.Base.Models.Msgs;
@@ -20,6 +21,7 @@ using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Navigation;
 using Microsoft.VisualBasic;
 using Windows.Foundation;
+using Windows.Graphics.Imaging;
 using Windows.Storage;
 using Windows.Storage.Streams;
 using Windows.System;
@@ -43,6 +45,8 @@ public sealed partial class ShellPage : Page
     private const double SelectionIndicatorHeight = 16;
     private const double SelectionIndicatorLeftInset = 4;
     private const int SelectionIndicatorMaxLayoutSyncAttempts = 16;
+    private const int MaxBackgroundDecodeWidth = 2560;
+    private const int MaxBackgroundDecodeHeight = 1440;
     private static readonly TimeSpan SelectionIndicatorDuration = TimeSpan.FromMilliseconds(160);
     private readonly UISettings _uiSettings = new();
     private Visual? _indicatorVisual;
@@ -249,10 +253,10 @@ public sealed partial class ShellPage : Page
             var galgameservice = App.GetService<IGalgameCollectionService>();
             if (galgameservice.Galgames.Count == 0)
             {
-                await Task.Delay(300);
-                await RefreshBackgroundAsync();
+                WaitForGamesLoadedForBackground(galgameservice);
                 return;
             }
+            UnsubscribeGamesLoadedForBackground();
             await LoadBannerAsync();
             ApplyStretchMode(_backgroundStretchMode);
         }
@@ -262,6 +266,33 @@ public sealed partial class ShellPage : Page
     private string? _lastBannerPath;
     private Microsoft.UI.Xaml.Media.Imaging.BitmapImage? _cachedBannerBitmap;
     private int _bannerLoadVersion;
+    private GalgameCollectionService? _gamesLoadedSubscriptionTarget;
+
+    private void WaitForGamesLoadedForBackground(IGalgameCollectionService service)
+    {
+        if (_gamesLoadedSubscriptionTarget is not null || service is not GalgameCollectionService concreteService)
+            return;
+        _gamesLoadedSubscriptionTarget = concreteService;
+        concreteService.GalgameLoadedEvent += OnGalgameLoadedForBackground;
+    }
+
+    private void UnsubscribeGamesLoadedForBackground()
+    {
+        if (_gamesLoadedSubscriptionTarget is not { } target) return;
+        target.GalgameLoadedEvent -= OnGalgameLoadedForBackground;
+        _gamesLoadedSubscriptionTarget = null;
+    }
+
+    private void OnGalgameLoadedForBackground()
+    {
+        DispatcherQueue.TryEnqueue(async () =>
+        {
+            UnsubscribeGamesLoadedForBackground();
+            var galgameservice = App.GetService<IGalgameCollectionService>();
+            if (galgameservice.Galgames.Count > 0)
+                await RefreshBackgroundAsync();
+        });
+    }
 
     // 加载最后启动游戏的横幅图（仅横幅，不用封面，封面其实也可以实现，但是太糊了，还是算了吧）
     private async Task LoadBannerAsync()
@@ -284,37 +315,31 @@ public sealed partial class ShellPage : Page
                 return;
             }
 
-            byte[]? bannerBytes = await Task.Run(() =>
+            FileStream? bannerStream = await Task.Run(() =>
             {
                 try
                 {
-                    return System.IO.File.Exists(bannerPath) ? System.IO.File.ReadAllBytes(bannerPath) : null;
+                    return File.Exists(bannerPath) ? File.OpenRead(bannerPath) : null;
                 }
                 catch (Exception)
                 {
                     return null;
                 }
             });
-            if (version != _bannerLoadVersion) return;
-            if (bannerBytes is null)
+            if (version != _bannerLoadVersion)
+            {
+                bannerStream?.Dispose();
+                return;
+            }
+            if (bannerStream is null)
             {
                 ClearBannerIfCurrent(version);
                 return;
             }
 
-            Microsoft.UI.Xaml.Media.Imaging.BitmapImage bitmap = new();
-            using (InMemoryRandomAccessStream stream = new())
-            {
-                using (DataWriter writer = new(stream.GetOutputStreamAt(0)))
-                {
-                    writer.WriteBytes(bannerBytes);
-                    await writer.StoreAsync();
-                    await writer.FlushAsync();
-                    writer.DetachStream();
-                }
-                stream.Seek(0);
-                await bitmap.SetSourceAsync(stream);
-            }
+            using FileStream fs = bannerStream;
+            using IRandomAccessStream stream = fs.AsRandomAccessStream();
+            Microsoft.UI.Xaml.Media.Imaging.BitmapImage bitmap = await DecodeBackgroundBitmapAsync(stream);
             if (version != _bannerLoadVersion) return;
             _cachedBannerBitmap = bitmap;
             _lastBannerPath = bannerPath;
@@ -328,6 +353,32 @@ public sealed partial class ShellPage : Page
                 CustomBackgroundBrush.ImageSource = null;
             }
         }
+    }
+
+    private static async Task<Microsoft.UI.Xaml.Media.Imaging.BitmapImage> DecodeBackgroundBitmapAsync(
+        IRandomAccessStream stream)
+    {
+        int? decodeWidth = null;
+        try
+        {
+            BitmapDecoder decoder = await BitmapDecoder.CreateAsync(stream);
+            decodeWidth = ImageDecodeHelper.ComputeBoundedDecodeWidth(
+                decoder.PixelWidth, decoder.PixelHeight, MaxBackgroundDecodeWidth, MaxBackgroundDecodeHeight);
+        }
+        catch
+        {
+            // 部分格式元数据读取失败时直接回退原尺寸解码。
+        }
+
+        stream.Seek(0);
+        Microsoft.UI.Xaml.Media.Imaging.BitmapImage bitmap = new();
+        if (decodeWidth is > 0)
+        {
+            bitmap.DecodePixelType = Microsoft.UI.Xaml.Media.Imaging.DecodePixelType.Physical;
+            bitmap.DecodePixelWidth = decodeWidth.Value;
+        }
+        await bitmap.SetSourceAsync(stream);
+        return bitmap;
     }
 
     private void ClearBannerIfCurrent(int version)
@@ -350,9 +401,8 @@ public sealed partial class ShellPage : Page
             var srcFile = await StorageFile.GetFileFromPathAsync(imagePath);
             await srcFile.CopyAndReplaceAsync(destFile);
 
-            var bitmap = new Microsoft.UI.Xaml.Media.Imaging.BitmapImage();
             using var stream = await destFile.OpenReadAsync();
-            await bitmap.SetSourceAsync(stream);
+            var bitmap = await DecodeBackgroundBitmapAsync(stream);
             shell.CustomBackgroundBrush.ImageSource = bitmap;
 
             await shell._localSettingsService.SaveSettingAsync(KeyValues.CustomBackgroundEnabled, true);
@@ -369,9 +419,8 @@ public sealed partial class ShellPage : Page
             var file = await folder.GetFileAsync(FileHelper.CustomBackgroundFileName);
             if (file != null)
             {
-                var bitmap = new Microsoft.UI.Xaml.Media.Imaging.BitmapImage();
                 using var stream = await file.OpenReadAsync();
-                await bitmap.SetSourceAsync(stream);
+                var bitmap = await DecodeBackgroundBitmapAsync(stream);
                 CustomBackgroundBrush.ImageSource = bitmap;
             }
         }

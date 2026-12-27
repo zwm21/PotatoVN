@@ -215,7 +215,7 @@ public class BgmOAuthService : IBgmOAuthService
                     "BgmOAuthService_FetchTokenInfoFailed".GetLocalized(), msg: content);
                 return false;
             }
-            JObject json = JObject.Parse(responseMessage.Content.ReadAsStringAsync().Result);
+            JObject json = JObject.Parse(await responseMessage.Content.ReadAsStringAsync());
             if (!int.TryParse(json["expires"]!.ToString(), out var expires))
                 throw new Exception("No expires in response."); //不应该发生，没有expires字段
             account.UserId = json["user_id"]?.ToString() ?? "-1";
