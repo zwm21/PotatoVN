@@ -53,13 +53,18 @@ public class MetadataLinkHelperTest
         List<PersonCharacterDto> chars =
         [
             new() { id = 1, subject_id = 105948, subject_type = 4, name = "愛沢撫子", staff = "主角", subject_name = "春色桜瀬" },
-            new() { id = 2, subject_id = 235, subject_type = 4, name = "三浦あずさ", staff = "主角", subject_name = "アイドルマスター" },
+            new()
+            {
+                id = 2, subject_id = 235, subject_type = 4, name = "三浦あずさ", staff = "主角",
+                subject_name = "アイドルマスター",
+                images = new ImgDto { grid = "https://lain.bgm.tv/pic/crt/g/character-avatar.jpg" },
+            },
             new() { id = 3, subject_id = 999, subject_type = 2, name = "AnimeChar", staff = "配角", subject_name = "Anime" },
             new() { id = 4, subject_id = 484, subject_type = 4, name = "三浦あずさ", staff = "配角", subject_name = "L4U", subject_name_cn = "偶像大师 L4U" },
         ];
         List<PersonSubjectDto> subjects =
         [
-            new() { id = 484, type = 4, name = "L4U", name_cn = "偶像大师 L4U", staff = "主题歌演出" },
+            new() { id = 484, type = 4, name = "L4U", name_cn = "偶像大师 L4U", staff = "主题歌演出", image = "https://lain.bgm.tv/pic/cover/l/484.jpg" },
             new() { id = 6184, type = 3, name = "Album", staff = "艺术家" },
         ];
 
@@ -72,9 +77,12 @@ public class MetadataLinkHelperTest
             Assert.That(works[0].IsInLibrary, Is.True);
             Assert.That(works[0].LocalGame, Is.SameAs(ownedUnlinked));
             Assert.That(works[0].CardOpacity, Is.EqualTo(1.0));
+            Assert.That(works[0].ImageUrl, Is.EqualTo("https://api.bgm.tv/v0/subjects/235/image?type=common"));
             Assert.That(works[1].IsInLibrary, Is.False);
             Assert.That(works[1].DisplayName, Is.EqualTo("偶像大师 L4U"));
+            Assert.That(works[1].CoverSource, Is.EqualTo("https://lain.bgm.tv/pic/cover/l/484.jpg"));
             Assert.That(works[1].DetailText, Is.EqualTo("三浦あずさ · 配角、主题歌演出"));
+            Assert.That(works[1].TooltipText, Is.EqualTo("偶像大师 L4U\n三浦あずさ · 配角、主题歌演出"));
             Assert.That(works[1].CardOpacity, Is.LessThan(1.0));
         });
     }

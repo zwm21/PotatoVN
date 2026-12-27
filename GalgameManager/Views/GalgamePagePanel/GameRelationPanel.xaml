@@ -55,12 +55,17 @@
                                                TextTrimming="CharacterEllipsis" />
                                 </Border>
                                 <Border HorizontalAlignment="Right" VerticalAlignment="Bottom"
-                                        Margin="4" Padding="5,1" CornerRadius="4"
-                                        Background="{ThemeResource AccentFillColorDefaultBrush}"
+                                        Margin="4" Padding="6,2" CornerRadius="4"
+                                        Background="#CC141416"
+                                        BorderBrush="#33FFFFFF"
+                                        BorderThickness="1"
                                         Visibility="{x:Bind IsInLibrary, Mode=OneTime, Converter={StaticResource BoolToVisibilityConverter}}">
-                                    <TextBlock x:Uid="GalgamePage_RelationInLibrary"
-                                               FontSize="10"
-                                               Foreground="{ThemeResource TextOnAccentFillColorPrimaryBrush}" />
+                                    <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                                        <Ellipse Width="5" Height="5" Fill="#4ADE80" VerticalAlignment="Center" />
+                                        <TextBlock x:Uid="GalgamePage_RelationInLibrary"
+                                                   FontSize="10"
+                                                   Foreground="White" />
+                                    </StackPanel>
                                 </Border>
                                 <Border HorizontalAlignment="Right" VerticalAlignment="Bottom"
                                         Margin="4" Padding="4,2" CornerRadius="4"
@@ -71,7 +76,7 @@
                             </Grid>
                             <TextBlock Text="{x:Bind DisplayName, Mode=OneTime}"
                                        MaxWidth="104"
-                                       MaxHeight="38"
+                                       MaxLines="2"
                                        TextWrapping="Wrap"
                                        TextTrimming="CharacterEllipsis"
                                        TextAlignment="Center"

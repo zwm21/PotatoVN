@@ -38,6 +38,10 @@ public partial class GameCharacterPanel
     public GameCharacterPanel()
     {
         InitializeComponent();
+        ActualThemeChanged += (_, _) =>
+        {
+            if (IsLoaded) RebuildCharacterItems();
+        };
         Unloaded += (_, _) => UnsubscribeGame();
     }
 
@@ -73,26 +77,32 @@ public partial class GameCharacterPanel
             return;
         }
 
-        Brush? accentBg = Application.Current.Resources.TryGetValue("AccentFillColorTertiaryBrush", out object? ab)
-            ? ab as Brush
-            : null;
-        Brush? accentFg = Application.Current.Resources.TryGetValue("AccentTextFillColorPrimaryBrush", out object? af)
-            ? af as Brush
-            : null;
+        bool isLight = ActualTheme == ElementTheme.Light;
+        Brush primaryBg = new SolidColorBrush(isLight
+            ? Windows.UI.Color.FromArgb(0x14, 0x00, 0x00, 0x00)
+            : Windows.UI.Color.FromArgb(0x26, 0xFF, 0xFF, 0xFF));
+        Brush primaryBorder = new SolidColorBrush(isLight
+            ? Windows.UI.Color.FromArgb(0x33, 0x00, 0x00, 0x00)
+            : Windows.UI.Color.FromArgb(0x4D, 0xFF, 0xFF, 0xFF));
+        Brush primaryFg = new SolidColorBrush(isLight
+            ? Windows.UI.Color.FromArgb(0xFF, 0x1A, 0x1A, 0x1A)
+            : Windows.UI.Color.FromArgb(0xFF, 0xF5, 0xF5, 0xF5));
         Brush? secondaryBg = Application.Current.Resources.TryGetValue("ControlFillColorSecondaryBrush", out object? sb)
             ? sb as Brush
             : null;
         Brush? secondaryFg = Application.Current.Resources.TryGetValue("TextFillColorSecondaryBrush", out object? sf)
             ? sf as Brush
             : null;
+        Brush transparent = new SolidColorBrush(Microsoft.UI.Colors.Transparent);
 
         foreach (GalgameCharacter character in MetadataLinkHelper.SortCharacters(Game.Characters))
         {
             bool isPrimary = MetadataLinkHelper.IsPrimaryCharacterRelation(character.Relation);
             CharacterItems.Add(new GameCharacterCardItem(
                 character,
-                isPrimary ? accentBg : secondaryBg,
-                isPrimary ? accentFg : secondaryFg));
+                isPrimary ? primaryBg : secondaryBg,
+                isPrimary ? primaryBorder : transparent,
+                isPrimary ? primaryFg : secondaryFg));
         }
 
         Panel.Visibility = Visibility.Visible;
@@ -194,10 +204,12 @@ public partial class GameCharacterPanel
 public sealed class GameCharacterCardItem(
     GalgameCharacter character,
     Brush? relationBackground,
+    Brush? relationBorder,
     Brush? relationForeground)
 {
     public GalgameCharacter Character { get; } = character;
     public Brush? RelationBackground { get; } = relationBackground;
+    public Brush? RelationBorder { get; } = relationBorder;
     public Brush? RelationForeground { get; } = relationForeground;
     public bool HasRelation => !string.IsNullOrWhiteSpace(Character.Relation);
     public CharacterActorRef? PrimaryActor => Character.Actors.Count > 0 ? Character.Actors[0] : null;

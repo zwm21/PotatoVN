@@ -11,13 +11,22 @@ public sealed record StaffExternalGameWork(
     string? NameCn,
     string? ImageUrl,
     string? DetailText,
-    Galgame? LocalGame)
+    Galgame? LocalGame,
+    string? FullDetailText = null)
 {
     public string DisplayName => LocalGame?.Name.Value ?? (!string.IsNullOrWhiteSpace(NameCn) ? NameCn : Name);
     public string CoverSource => LocalGame?.ImagePath.Value ?? ImageUrl ?? Galgame.DefaultImagePath;
     public bool IsInLibrary => LocalGame is not null;
     public double CardOpacity => IsInLibrary ? 1.0 : 0.58;
     public Uri? ExternalUri => ExternalWebsiteHelper.TryCreateBangumiSubjectUri(BangumiId);
+    public string TooltipText
+    {
+        get
+        {
+            string? detail = !string.IsNullOrWhiteSpace(FullDetailText) ? FullDetailText : DetailText;
+            return string.IsNullOrWhiteSpace(detail) ? DisplayName : $"{DisplayName}\n{detail}";
+        }
+    }
 }
 
 public static class MetadataLinkHelper
@@ -158,7 +167,9 @@ public static class MetadataLinkHelper
             if (ch.subject_type != 4 || ch.subject_id <= 0) continue;
             if (!merged.TryGetValue(ch.subject_id, out var entry))
             {
-                entry = (ch.subject_name, ch.subject_name_cn, ch.images?.grid ?? ch.images?.small ?? ch.images?.medium, []);
+                // /v0/persons/{id}/characters 的 images 是角色头像而非游戏封面，改用条目封面接口。
+                entry = (ch.subject_name, ch.subject_name_cn,
+                    $"https://api.bgm.tv/v0/subjects/{ch.subject_id}/image?type=common", []);
                 order.Add(ch.subject_id);
             }
             string detail = string.IsNullOrWhiteSpace(ch.staff) ? ch.name : $"{ch.name} · {ch.staff}";
@@ -172,10 +183,13 @@ public static class MetadataLinkHelper
             if (sub.type != 4 || sub.id <= 0) continue;
             if (!merged.TryGetValue(sub.id, out var entry))
             {
-                entry = (sub.name, sub.name_cn, sub.image, []);
+                string? cover = !string.IsNullOrWhiteSpace(sub.image)
+                    ? sub.image
+                    : $"https://api.bgm.tv/v0/subjects/{sub.id}/image?type=common";
+                entry = (sub.name, sub.name_cn, cover, []);
                 order.Add(sub.id);
             }
-            else if (string.IsNullOrWhiteSpace(entry.ImageUrl) && !string.IsNullOrWhiteSpace(sub.image))
+            else if (!string.IsNullOrWhiteSpace(sub.image))
             {
                 entry.ImageUrl = sub.image;
             }
@@ -192,6 +206,7 @@ public static class MetadataLinkHelper
             Galgame? localGame = FindLocalGame(localGameList, bgmId, null);
             if (localGame is not null && alreadyLinkedGameIds.Contains(localGame.Uuid))
                 continue;
+            string? fullDetail = entry.Details.Count > 0 ? string.Join("、", entry.Details) : null;
             string? detail = entry.Details.Count > 0 ? string.Join("、", entry.Details.Take(2)) : null;
             if (entry.Details.Count > 2)
                 detail += $" 等{entry.Details.Count}项";
@@ -201,7 +216,8 @@ public static class MetadataLinkHelper
                 string.IsNullOrWhiteSpace(entry.NameCn) ? null : entry.NameCn,
                 entry.ImageUrl,
                 detail,
-                localGame));
+                localGame,
+                fullDetail));
         }
 
         return result;

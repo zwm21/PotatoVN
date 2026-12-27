@@ -62,8 +62,8 @@
                                     </Rectangle>
                                 </Border>
                                 <TextBlock
-                                    MaxHeight="38"
-                                    MaxWidth="98"
+                                    MaxLines="2"
+                                    MaxWidth="102"
                                     HorizontalAlignment="Center"
                                     TextAlignment="Center"
                                     TextWrapping="Wrap"
@@ -72,9 +72,11 @@
                                     Style="{ThemeResource BodyTextStyle}"
                                     Text="{x:Bind Character.Name, Mode=OneWay}" />
                                 <Border HorizontalAlignment="Center"
-                                        Padding="6,1"
+                                        Padding="7,1"
                                         CornerRadius="4"
                                         Background="{x:Bind RelationBackground, Mode=OneTime}"
+                                        BorderBrush="{x:Bind RelationBorder, Mode=OneTime}"
+                                        BorderThickness="1"
                                         Visibility="{x:Bind HasRelation, Mode=OneTime, Converter={StaticResource BoolToVisibilityConverter}}">
                                     <TextBlock Text="{x:Bind Character.Relation, Mode=OneWay}"
                                                FontSize="11"
