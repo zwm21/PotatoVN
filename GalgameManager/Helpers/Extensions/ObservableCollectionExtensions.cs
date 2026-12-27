@@ -25,12 +25,39 @@ public static class ObservableCollectionExtensions
         // for (var i = 0; i < other.Count; i++) 
         //     collection[i] = other[i];
 
-        HashSet<T> toRemove = new(collection.Where(obj => !other.Contains(obj)));
-        HashSet<T> toAdd = new(other.Where(obj => !collection.Contains(obj)));
-        foreach (T obj in toRemove)
-            collection.Remove(obj);
-        foreach (T obj in toAdd)
-            collection.Add(obj);
+        if (collection.Count == 0)
+        {
+            HashSet<T> seen = new(other.Count);
+            foreach (T obj in other)
+            {
+                if (seen.Add(obj))
+                    collection.Add(obj);
+            }
+        }
+        else
+        {
+            HashSet<T> otherSet = new(other);
+            HashSet<T>? toRemove = null;
+            foreach (T obj in collection)
+            {
+                if (!otherSet.Contains(obj))
+                    (toRemove ??= []).Add(obj);
+            }
+            if (toRemove is not null)
+            {
+                foreach (T obj in toRemove)
+                    collection.Remove(obj);
+            }
+            if (other.Count > 0)
+            {
+                HashSet<T> currentSet = new(collection);
+                foreach (T obj in other)
+                {
+                    if (currentSet.Add(obj))
+                        collection.Add(obj);
+                }
+            }
+        }
 
         if (!sort) return;
         Dictionary<T, int> index = new();

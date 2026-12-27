@@ -83,8 +83,8 @@ public partial class GalgameCollectionService : IGalgameCollectionService
         _rawDbSet = LocalSettingsService.Database.GetCollection<BsonDocument>("galgame");
         await LoadGalgames();
         await _jumpListService.CheckJumpListAsync(_galgames);
-        await Upgrade();
-        _lookupIndex.RefreshAll();
+        if (await Upgrade())
+            _lookupIndex.RefreshAll();
     }
 
     public async Task StartAsync()
@@ -134,36 +134,33 @@ public partial class GalgameCollectionService : IGalgameCollectionService
             foreach (Galgame galgame in galgames)
                 ManagedPathHelper.HydrateGalgame(galgame, AppStoragePaths.LocalDataPath);
         }); //用Task.Run运行，防止阻塞UI线程
-        lock (_gamePersistenceLock)
-        {
-            _galgames.SyncCollection(galgames);
-            RebuildUuidIndex();
-        }
-
-        foreach (Galgame g in _galgames)
+        foreach (Galgame g in galgames)
         {
             g.ErrorOccurred += e =>
                 _infoService.Event(EventType.GalgameEvent, InfoBarSeverity.Warning, "GalgameEvent", e);
-            // 数目增加
+            // 在加入集合触发索引构建前补齐 Ids 槽位，避免索引短暂退化为线性扫描。
             if (g.Ids.Length < Galgame.PhraserNumber)
-            {
                 g.Ids = g.Ids.ResizeArray(Galgame.PhraserNumber);
-            }
         }
-        _lookupIndex.RefreshAll();
+        lock (_gamePersistenceLock)
+        {
+            _galgames.SyncCollection(galgames);
+        }
         GalgameLoadedEvent?.Invoke();
     }
 
     /// <summary>
     /// 可能不同版本行为不同，需要对已存储的galgame进行升级
     /// </summary>
-    private async Task Upgrade()
+    private async Task<bool> Upgrade()
     {
+        bool idUpgraded = false;
         if (!await LocalSettingsService.ReadSettingAsync<bool>(KeyValues.IdFromMixedUpgraded))
         {
             foreach (Galgame galgame in _galgames)
                 galgame.UpdateIdFromMixed();
             await LocalSettingsService.SaveSettingAsync(KeyValues.IdFromMixedUpgraded, true);
+            idUpgraded = true;
         }
 
         if (!await LocalSettingsService.ReadSettingAsync<bool>(KeyValues.SavePathUpgraded))
@@ -174,6 +171,7 @@ public partial class GalgameCollectionService : IGalgameCollectionService
 
         // 游戏列表数据库化
         await UpgradeToLiteDb();
+        return idUpgraded;
     }
 
     public async Task RemoveGalgame(Galgame galgame, bool removeFromDisk = false)
