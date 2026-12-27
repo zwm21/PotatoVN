@@ -1089,76 +1089,27 @@ public partial class HomeViewModel : ObservableObject, INavigationAware
         }
 
         List<SortDescription> sortDescriptions = [];
-        // 应用主排序键
         SortDirection primaryDirection = IsPrimaryDescending ? SortDirection.Descending : SortDirection.Ascending;
-        switch (PrimaryKey)
-        {
-            case SortKeys.Name:
-                sortDescriptions.Add(new SortDescription(nameof(Galgame.Name),
-                    primaryDirection, StringComparer.CurrentCultureIgnoreCase));
-                break;
-            case SortKeys.Developer:
-                sortDescriptions.Add(new SortDescription(nameof(Galgame.Developer),
-                    primaryDirection, StringComparer.Ordinal));
-                break;
-            case SortKeys.Rating:
-                sortDescriptions.Add(new SortDescription(nameof(Galgame.Rating),
-                    primaryDirection));
-                break;
-            case SortKeys.LastPlay:
-                sortDescriptions.Add(new SortDescription(nameof(Galgame.LastPlayTime),
-                    primaryDirection));
-                break;
-            case SortKeys.ReleaseDate:
-                sortDescriptions.Add(new SortDescription(nameof(Galgame.ReleaseDate),
-                    primaryDirection));
-                break;
-            case SortKeys.LastFetchInfoTime:
-                sortDescriptions.Add(new SortDescription(nameof(Galgame.LastFetchInfoTime),
-                    primaryDirection));
-                break;
-            case SortKeys.AddTime:
-                sortDescriptions.Add(new SortDescription(nameof(Galgame.AddTime),
-                    primaryDirection));
-                break;
-        }
-
-        // 应用次要排序键
         SortDirection secondaryDirection = IsSecondaryDescending ? SortDirection.Descending : SortDirection.Ascending;
-        switch (SecondaryKey)
-        {
-            case SortKeys.Name:
-                sortDescriptions.Add(new SortDescription(nameof(Galgame.Name),
-                    secondaryDirection, StringComparer.CurrentCultureIgnoreCase));
-                break;
-            case SortKeys.Developer:
-                sortDescriptions.Add(new SortDescription(nameof(Galgame.Developer),
-                    secondaryDirection, StringComparer.Ordinal));
-                break;
-            case SortKeys.Rating:
-                sortDescriptions.Add(new SortDescription(nameof(Galgame.Rating),
-                    secondaryDirection));
-                break;
-            case SortKeys.LastPlay:
-                sortDescriptions.Add(new SortDescription(nameof(Galgame.LastPlayTime),
-                    secondaryDirection));
-                break;
-            case SortKeys.ReleaseDate:
-                sortDescriptions.Add(new SortDescription(nameof(Galgame.ReleaseDate),
-                    secondaryDirection));
-                break;
-            case SortKeys.LastFetchInfoTime:
-                sortDescriptions.Add(new SortDescription(nameof(Galgame.LastFetchInfoTime),
-                    secondaryDirection));
-                break;
-            case SortKeys.AddTime:
-                sortDescriptions.Add(new SortDescription(nameof(Galgame.AddTime),
-                    secondaryDirection));
-                break;
-        }
+        if (CreateSortDescription(PrimaryKey, primaryDirection) is { } primary)
+            sortDescriptions.Add(primary);
+        if (CreateSortDescription(SecondaryKey, secondaryDirection) is { } secondary)
+            sortDescriptions.Add(secondary);
 
         ApplySortDescriptions(Source, sortDescriptions.ToArray());
     }
+
+    private static SortDescription? CreateSortDescription(SortKeys key, SortDirection direction) => key switch
+    {
+        SortKeys.Name => new SortDescription(nameof(Galgame.Name), direction, StringComparer.CurrentCultureIgnoreCase),
+        SortKeys.Developer => new SortDescription(nameof(Galgame.Developer), direction, StringComparer.Ordinal),
+        SortKeys.Rating => new SortDescription(nameof(Galgame.Rating), direction),
+        SortKeys.LastPlay => new SortDescription(nameof(Galgame.LastPlayTime), direction),
+        SortKeys.ReleaseDate => new SortDescription(nameof(Galgame.ReleaseDate), direction),
+        SortKeys.LastFetchInfoTime => new SortDescription(nameof(Galgame.LastFetchInfoTime), direction),
+        SortKeys.AddTime => new SortDescription(nameof(Galgame.AddTime), direction),
+        _ => null,
+    };
 
     internal static void ApplySortDescriptions(AdvancedCollectionView source, params SortDescription[] descriptions)
     {
@@ -1431,22 +1382,7 @@ public partial class HomeViewModel : ObservableObject, INavigationAware
         {
             Galgame? game = flyout.Target.DataContext as Galgame;
             SetCurrentContextGame(game);
-            MenuFlyoutSubItem? folders = flyout.Items.OfType<MenuFlyoutSubItem>()
-                .FirstOrDefault(item => item.Tag as string == "InstallationFolders");
-            if (folders is not null)
-            {
-                folders.Items.Clear();
-                foreach (GalgameAndPath installation in game?.LocalInstallations ?? [])
-                {
-                    folders.Items.Add(new MenuFlyoutItem
-                    {
-                        Text = installation.DisplayName,
-                        Command = OpenInstallationInExplorerCommand,
-                        CommandParameter = installation,
-                    });
-                }
-                folders.IsEnabled = folders.Items.Count > 0;
-            }
+            NavigationHelper.PopulateInstallationFoldersMenu(flyout, game, OpenInstallationInExplorerCommand);
         }
     }
 
@@ -1457,12 +1393,8 @@ public partial class HomeViewModel : ObservableObject, INavigationAware
     }
 
     [RelayCommand]
-    private static async Task OpenInstallationInExplorer(GalgameAndPath? installation)
-    {
-        if (installation is null || !Directory.Exists(installation.Path)) return;
-        StorageFolder? folder = await StorageFolder.GetFolderFromPathAsync(installation.Path);
-        await Launcher.LaunchFolderAsync(folder);
-    }
+    private static Task OpenInstallationInExplorer(GalgameAndPath? installation) =>
+        NavigationHelper.OpenInstallationInExplorerAsync(installation);
 
     #endregion
 

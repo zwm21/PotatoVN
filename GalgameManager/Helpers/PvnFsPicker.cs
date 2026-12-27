@@ -260,6 +260,16 @@ public sealed class PvnFilePicker : PvnBasePicker, IDisposable
         }
     }
 
+    internal static string? PickPluginZip(IntPtr owner)
+    {
+        PvnFilePicker filePicker = new()
+        {
+            AllowMultiSelect = false,
+            Filters = [new Filter { Name = "Zip", Pattern = "*.zip" }],
+        };
+        return filePicker.ShowDialog(owner) == PickerResult.OK ? filePicker.SelectedPath : null;
+    }
+
     public sealed class Filter
     {
         public string Name { get; set; } = "All Files";

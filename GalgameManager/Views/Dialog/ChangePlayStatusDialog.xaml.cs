@@ -12,11 +12,10 @@ public sealed partial class ChangePlayStatusDialog
     /// </summary>
     public bool Canceled;
 
-    private readonly int[] _rateList = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10 };
     private readonly Galgame _galgame;
     public bool UploadToBgm;
     public bool UploadToVndb;
-    private readonly List<string> _playStatusList = new();
+    private readonly List<string> _playStatusList = PlayTypeHelper.CreateLocalizedPlayStatusList();
 
     /// <summary>
     /// 修改游玩状态的对话框
@@ -46,13 +45,8 @@ public sealed partial class ChangePlayStatusDialog
         SecondaryButtonClick += (_, _) => Canceled = true;
         Loaded += Init;
 
-        _playStatusList.Add(PlayType.WantToPlay.GetLocalized());
-        _playStatusList.Add(PlayType.Played.GetLocalized());
-        _playStatusList.Add(PlayType.Playing.GetLocalized());
-        _playStatusList.Add(PlayType.Shelved.GetLocalized());
-        _playStatusList.Add(PlayType.Abandoned.GetLocalized());
         PlayStatusBox.ItemsSource = _playStatusList;
-        RateBox.ItemsSource = _rateList;
+        RateBox.ItemsSource = PlayTypeHelper.DefaultRates;
     }
 
     private void Init(object sender, RoutedEventArgs routedEventArgs)

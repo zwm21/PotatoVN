@@ -1,8 +1,12 @@
 ﻿using System.Diagnostics;
+using System.Windows.Input;
+using Windows.Storage;
+using Windows.System;
 using GalgameManager.Contracts.Services;
 using GalgameManager.Enums;
 using GalgameManager.Models;
 using GalgameManager.Models.Filters;
+using GalgameManager.Models.Sources;
 using GalgameManager.ViewModels;
 using GalgameManager.WinApp.Base.Contracts.NavigationApi.NavigateParameters;
 using GalgameManager.WinApp.Base.Models.Filters;
@@ -168,5 +172,31 @@ public class NavigationHelper
         }
 
         return false;
+    }
+
+    internal static void PopulateInstallationFoldersMenu(MenuFlyout flyout, Galgame? game, ICommand openCommand)
+    {
+        MenuFlyoutSubItem? folders = flyout.Items.OfType<MenuFlyoutSubItem>()
+            .FirstOrDefault(item => item.Tag as string == "InstallationFolders");
+        if (folders is null) return;
+
+        folders.Items.Clear();
+        foreach (GalgameAndPath installation in game?.LocalInstallations ?? [])
+        {
+            folders.Items.Add(new MenuFlyoutItem
+            {
+                Text = installation.DisplayName,
+                Command = openCommand,
+                CommandParameter = installation,
+            });
+        }
+        folders.IsEnabled = folders.Items.Count > 0;
+    }
+
+    internal static async Task OpenInstallationInExplorerAsync(GalgameAndPath? installation)
+    {
+        if (installation is null || !Directory.Exists(installation.Path)) return;
+        StorageFolder? folder = await StorageFolder.GetFolderFromPathAsync(installation.Path);
+        await Launcher.LaunchFolderAsync(folder);
     }
 }

@@ -18,8 +18,7 @@ public sealed partial class BatchChangePlayStatusDialog : ContentDialog
     public int SelectedRate { get; private set; }
     public IList<Galgame> SelectedGalgames { get; } = new List<Galgame>();
 
-    private readonly int[] _rateList = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10 };
-    private readonly List<string> _playStatusList = new();
+    private readonly List<string> _playStatusList = PlayTypeHelper.CreateLocalizedPlayStatusList();
     private readonly PlayType _defaultPlayType;
 
     public BatchChangePlayStatusDialog(IEnumerable<Galgame> galgames, string title, PlayType defaultPlayType)
@@ -48,13 +47,8 @@ public sealed partial class BatchChangePlayStatusDialog : ContentDialog
         SecondaryButtonClick += (_, _) => Canceled = true;
         Loaded += Init;
 
-        _playStatusList.Add(PlayType.WantToPlay.GetLocalized());
-        _playStatusList.Add(PlayType.Played.GetLocalized());
-        _playStatusList.Add(PlayType.Playing.GetLocalized());
-        _playStatusList.Add(PlayType.Shelved.GetLocalized());
-        _playStatusList.Add(PlayType.Abandoned.GetLocalized());
         PlayStatusBox.ItemsSource = _playStatusList;
-        RateBox.ItemsSource = _rateList;
+        RateBox.ItemsSource = PlayTypeHelper.DefaultRates;
     }
 
     private void Init(object sender, RoutedEventArgs routedEventArgs)

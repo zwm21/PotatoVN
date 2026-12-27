@@ -1,4 +1,5 @@
 using GalgameManager.Models;
+using GalgameManager.Models.BgTasks;
 using Windows.System;
 
 namespace GalgameManager.Helpers;
@@ -257,6 +258,17 @@ public static class KeyMappingMergeHelper
         VirtualKey.Shift or VirtualKey.LeftShift or VirtualKey.RightShift => 4,
         _ => 5
     };
+
+    internal static string GetGlobalSaveMessageKey(IEnumerable<KeyMappingTask> runningTasks, bool globalEnabled)
+    {
+        KeyMappingTask[] tasks = runningTasks as KeyMappingTask[] ?? runningTasks.ToArray();
+        bool hasActiveRunningGames = tasks.Any(task => globalEnabled || task.Galgame?.KeyReMap == true);
+        return hasActiveRunningGames
+            ? "KeyMapping_Info_GlobalKeyMappingAppliedNow"
+            : tasks.Length == 0 && globalEnabled
+                ? "KeyMapping_Info_GlobalKeyMappingSavedForNextLaunch"
+                : "KeyMapping_Info_GlobalKeyMappingSaved";
+    }
 
     private static bool IsMouseButtonCode(int key) => key is >= 1 and <= 7;
 

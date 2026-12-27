@@ -617,16 +617,10 @@ public partial class SettingsViewModel : ObservableObject, INavigationAware
         if (result == ContentDialogResult.Primary || result == ContentDialogResult.Secondary)
         {
             await _localSettingsService.SaveSettingAsync(KeyValues.GlobalKeyMappings, keyMappingDialog.ResultMappings);
-            KeyMappingTask[] runningTasks = _bgTaskService.GetBgTasks().OfType<KeyMappingTask>().ToArray();
+            IEnumerable<KeyMappingTask> runningTasks = _bgTaskService.GetBgTasks().OfType<KeyMappingTask>();
             bool globalEnabled =
                 await _localSettingsService.ReadSettingAsync<bool>(KeyValues.GameReMapEnabled);
-            bool hasActiveRunningGames = runningTasks.Any(task =>
-                globalEnabled || task.Galgame?.KeyReMap == true);
-            string messageKey = hasActiveRunningGames
-                ? "KeyMapping_Info_GlobalKeyMappingAppliedNow"
-                : runningTasks.Length == 0 && globalEnabled
-                    ? "KeyMapping_Info_GlobalKeyMappingSavedForNextLaunch"
-                    : "KeyMapping_Info_GlobalKeyMappingSaved";
+            string messageKey = KeyMappingMergeHelper.GetGlobalSaveMessageKey(runningTasks, globalEnabled);
             _infoService.Info(InfoBarSeverity.Success,
                 msg: messageKey.GetLocalized(),
                 displayTimeMs: 3000);
@@ -1122,22 +1116,8 @@ public partial class SettingsViewModel : ObservableObject, INavigationAware
     [RelayCommand]
     private async Task AddPluginFromLocalZip()
     {
-        PvnFilePicker filePicker = new()
-        {
-            AllowMultiSelect = false,
-            Filters =
-            [
-                new PvnFilePicker.Filter
-                {
-                    Name = "Zip",
-                    Pattern = "*.zip",
-                },
-            ],
-        };
-        PickerResult result = filePicker.ShowDialog(App.MainWindow!.GetWindowHandle());
-        if (result != PickerResult.OK || filePicker.SelectedPath is null) return;
-
-        await _pluginService.InstallPluginFromZipAsync(filePicker.SelectedPath);
+        if (PvnFilePicker.PickPluginZip(App.MainWindow!.GetWindowHandle()) is not { } zipPath) return;
+        await _pluginService.InstallPluginFromZipAsync(zipPath);
     }
 
     /// <summary>

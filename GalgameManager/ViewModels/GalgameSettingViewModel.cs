@@ -759,18 +759,11 @@ public partial class GalgameSettingViewModel : ObservableObject, INavigationAwar
             return false;
 
         await _settingsService.SaveSettingAsync(KeyValues.GlobalKeyMappings, dialog.ResultMappings);
-        KeyMappingTask[] runningTasks = App.GetService<IBgTaskService>()
+        IEnumerable<KeyMappingTask> runningTasks = App.GetService<IBgTaskService>()
             .GetBgTasks()
-            .OfType<KeyMappingTask>()
-            .ToArray();
+            .OfType<KeyMappingTask>();
         bool globalEnabled = await IsGlobalKeyMappingEnabledAsync();
-        bool hasActiveRunningGames = runningTasks.Any(task =>
-            globalEnabled || task.Galgame?.KeyReMap == true);
-        string messageKey = hasActiveRunningGames
-            ? "KeyMapping_Info_GlobalKeyMappingAppliedNow"
-            : runningTasks.Length == 0 && globalEnabled
-                ? "KeyMapping_Info_GlobalKeyMappingSavedForNextLaunch"
-                : "KeyMapping_Info_GlobalKeyMappingSaved";
+        string messageKey = KeyMappingMergeHelper.GetGlobalSaveMessageKey(runningTasks, globalEnabled);
         _infoService.Info(InfoBarSeverity.Success,
             msg: messageKey.GetLocalized(),
             displayTimeMs: 3000);

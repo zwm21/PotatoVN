@@ -84,25 +84,12 @@ public partial class PluginViewModel(IPluginService pluginService, IInfoService 
     [RelayCommand]
     private async Task AddPluginFromLocalZip()
     {
-        PvnFilePicker filePicker = new()
-        {
-            AllowMultiSelect = false,
-            Filters =
-            [
-                new PvnFilePicker.Filter
-                {
-                    Name = "Zip",
-                    Pattern = "*.zip",
-                },
-            ],
-        };
-        PickerResult result = filePicker.ShowDialog(App.MainWindow!.GetWindowHandle());
-        if (result != PickerResult.OK || filePicker.SelectedPath is null) return;
+        if (PvnFilePicker.PickPluginZip(App.MainWindow!.GetWindowHandle()) is not { } zipPath) return;
 
         // 解压、目录去重、失败回滚与错误提示全部在服务层（PluginService.InstallPluginFromZipAsync），
         // 设置页的「本地导入 (.zip)」入口复用同一条链路，这里不再重复实现。
         // 该方法内部已弹错误提示且不向调用方抛异常，故此处无需 try/catch。
-        await pluginService.InstallPluginFromZipAsync(filePicker.SelectedPath);
+        await pluginService.InstallPluginFromZipAsync(zipPath);
     }
 
     [RelayCommand]

@@ -565,12 +565,8 @@ public partial class LibraryViewModel(
     }
 
     [RelayCommand]
-    private static async Task OpenInstallationInExplorer(GalgameAndPath? installation)
-    {
-        if (installation is null || !Directory.Exists(installation.Path)) return;
-        StorageFolder? folder = await StorageFolder.GetFolderFromPathAsync(installation.Path);
-        await Launcher.LaunchFolderAsync(folder);
-    }
+    private static Task OpenInstallationInExplorer(GalgameAndPath? installation) =>
+        NavigationHelper.OpenInstallationInExplorerAsync(installation);
 
     [RelayCommand]
     private void SetCurrentContextGame(Galgame? game)
@@ -616,22 +612,7 @@ public partial class LibraryViewModel(
         {
             Galgame? game = flyout.Target.DataContext as Galgame;
             SetCurrentContextGame(game);
-            MenuFlyoutSubItem? folders = flyout.Items.OfType<MenuFlyoutSubItem>()
-                .FirstOrDefault(item => item.Tag as string == "InstallationFolders");
-            if (folders is not null)
-            {
-                folders.Items.Clear();
-                foreach (GalgameAndPath installation in game?.LocalInstallations ?? [])
-                {
-                    folders.Items.Add(new MenuFlyoutItem
-                    {
-                        Text = installation.DisplayName,
-                        Command = OpenInstallationInExplorerCommand,
-                        CommandParameter = installation,
-                    });
-                }
-                folders.IsEnabled = folders.Items.Count > 0;
-            }
+            NavigationHelper.PopulateInstallationFoldersMenu(flyout, game, OpenInstallationInExplorerCommand);
         }
     }
 
