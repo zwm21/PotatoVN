@@ -54,6 +54,7 @@
                                        Stretch="UniformToFill"
                                        HorizontalAlignment="Stretch"
                                        VerticalAlignment="Stretch"
+                                       Loaded="CoverImage_Loaded"
                                        ImageOpened="CoverImage_ImageOpened"
                                        ImageFailed="CoverImage_ImageFailed" />
                                 <Border HorizontalAlignment="Left" VerticalAlignment="Top"

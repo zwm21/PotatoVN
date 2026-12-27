@@ -10,6 +10,7 @@ using GalgameManager.Models;
 using GalgameManager.ViewModels;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media.Imaging;
 
 namespace GalgameManager.Views.GalgamePagePanel;
 
@@ -100,6 +101,12 @@ public partial class GameRelationPanel
         }
         if (item.ExternalUri is not null)
             await Launcher.LaunchUriAsync(item.ExternalUri);
+    }
+
+    private void CoverImage_Loaded(object sender, RoutedEventArgs e)
+    {
+        if (sender is Image { Source: BitmapImage { PixelWidth: > 0 } })
+            SetPlaceholderVisibility(sender, Visibility.Collapsed);
     }
 
     private void CoverImage_ImageOpened(object sender, RoutedEventArgs e) =>

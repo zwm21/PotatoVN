@@ -261,10 +261,29 @@ public partial class StaffViewModel(
 
     private void ApplyVisibleOtherWorks()
     {
-        VisibleOtherWorks.Clear();
-        string cacheFolder = ExternalCoverCache.GetDefaultCacheFolder();
-        foreach (StaffExternalGameWork work in _allOtherWorks.Take(_shownOtherWorkCount))
+        int targetCount = Math.Min(_shownOtherWorkCount, _allOtherWorks.Count);
+        // Append incrementally when expanding ("显示更多") so existing card containers and
+        // already-opened cover Images are preserved instead of resetting placeholders.
+        bool isPrefix = VisibleOtherWorks.Count <= targetCount;
+        if (isPrefix)
         {
+            for (int i = 0; i < VisibleOtherWorks.Count; i++)
+            {
+                if (!ReferenceEquals(VisibleOtherWorks[i], _allOtherWorks[i]))
+                {
+                    isPrefix = false;
+                    break;
+                }
+            }
+        }
+
+        if (!isPrefix)
+            VisibleOtherWorks.Clear();
+
+        string cacheFolder = ExternalCoverCache.GetDefaultCacheFolder();
+        for (int i = VisibleOtherWorks.Count; i < targetCount; i++)
+        {
+            StaffExternalGameWork work = _allOtherWorks[i];
             if (!work.IsInLibrary &&
                 string.IsNullOrWhiteSpace(work.ResolvedImageUrl) &&
                 ExternalWebsiteHelper.TryParseBangumiId(work.BangumiId) is { } subjectId &&

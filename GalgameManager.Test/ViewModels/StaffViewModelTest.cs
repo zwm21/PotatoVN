@@ -1,7 +1,11 @@
+using System.Collections.ObjectModel;
+using System.Collections.Specialized;
 using GalgameManager.Contracts.Phrase;
 using GalgameManager.Contracts.Services;
 using GalgameManager.Enums;
 using GalgameManager.Helpers;
+using GalgameManager.Helpers.API.Bgm;
+using GalgameManager.Helpers.Phrase;
 using GalgameManager.Models;
 using GalgameManager.Services;
 using GalgameManager.ViewModels;
@@ -471,5 +475,72 @@ public class StaffViewModelTest
         _viewModel.OnNavigatedTo(new StaffPageNavParameter { Staff = onlyUnknown });
 
         Assert.That(_viewModel.CareerString, Is.EqualTo("-"));
+    }
+
+    [Test]
+    public async Task ShowMoreWorks_AppendsIncrementallyWithoutClearingExistingItems()
+    {
+        List<PersonCharacterDto> chars = Enumerable.Range(1, 15)
+            .Select(i => new PersonCharacterDto
+            {
+                id = i,
+                type = 1,
+                name = $"Char{i}",
+                staff = "主角",
+                subject_id = 700000 + i,
+                subject_type = 4,
+                subject_name = $"Game{i}",
+            })
+            .ToList();
+        Mock<IBgmApi> bgmApi = new();
+        bgmApi.Setup(x => x.GetPersonCharactersAsync(987654)).ReturnsAsync(chars);
+        bgmApi.Setup(x => x.GetPersonSubjectsAsync(987654)).ReturnsAsync([]);
+        bgmApi.Setup(x => x.GetGameAsync(It.IsAny<int>())).ThrowsAsync(new HttpRequestException("offline test"));
+        BgmPhraser phraser = new(new BgmPhraserData(null), bgmApi.Object);
+
+        Mock<IGalgameCollectionService> gameService = new();
+        gameService.SetupGet(x => x.Galgames).Returns(new ObservableCollection<Galgame>());
+        gameService.SetupGet(x => x.PhraserList).Returns(new Dictionary<int, IGalInfoPhraser>
+        {
+            [(int)RssType.Bangumi] = phraser,
+        });
+
+        string prevLocalData = Environment.GetEnvironmentVariable("POTATOVN_LOCALDATA_PATH") ?? string.Empty;
+        string tempRoot = Path.Combine(Path.GetTempPath(), $"pvn-staff-vm-test-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(tempRoot);
+        Environment.SetEnvironmentVariable("POTATOVN_LOCALDATA_PATH", tempRoot);
+        try
+        {
+            StaffViewModel vm = new(new Mock<INavigationService>().Object, new Mock<IFilterService>().Object,
+                _staffService.Object, _infoService.Object, gameService.Object);
+            Staff staff = new();
+            staff.Ids[(int)RssType.Bangumi] = "987654";
+
+            vm.OnNavigatedTo(new StaffPageNavParameter { Staff = staff });
+            for (int i = 0; i < 40 && vm.IsLoadingOtherWorks; i++)
+                await Task.Delay(25);
+
+            Assert.That(vm.VisibleOtherWorks, Has.Count.EqualTo(12));
+            StaffExternalGameWork[] initialSnapshot = vm.VisibleOtherWorks.ToArray();
+            List<NotifyCollectionChangedAction> actions = [];
+            vm.VisibleOtherWorks.CollectionChanged += (_, e) => actions.Add(e.Action);
+
+            vm.ShowMoreWorksCommand.Execute(null);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(vm.VisibleOtherWorks, Has.Count.EqualTo(15));
+                Assert.That(actions, Does.Not.Contain(NotifyCollectionChangedAction.Reset));
+                for (int i = 0; i < initialSnapshot.Length; i++)
+                    Assert.That(vm.VisibleOtherWorks[i], Is.SameAs(initialSnapshot[i]));
+            });
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("POTATOVN_LOCALDATA_PATH",
+                string.IsNullOrEmpty(prevLocalData) ? null : prevLocalData);
+            if (Directory.Exists(tempRoot))
+                Directory.Delete(tempRoot, recursive: true);
+        }
     }
 }

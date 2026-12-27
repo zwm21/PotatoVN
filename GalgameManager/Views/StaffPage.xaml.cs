@@ -4,6 +4,7 @@ using GalgameManager.ViewModels;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media.Imaging;
 
 namespace GalgameManager.Views;
 
@@ -56,6 +57,12 @@ public sealed partial class StaffPage : Page
         _currentContextOtherWork = null;
         _currentContextPlaceholder = null;
         ViewModel.ReloadOtherWorkCoverCommand.Execute(target);
+    }
+
+    private void CoverImage_Loaded(object sender, RoutedEventArgs e)
+    {
+        if (sender is Image { Source: BitmapImage { PixelWidth: > 0 } })
+            SetPlaceholderVisibility(sender, Visibility.Collapsed);
     }
 
     private void CoverImage_ImageOpened(object sender, RoutedEventArgs e) =>

@@ -2,6 +2,7 @@
 using GalgameManager.ViewModels;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media.Imaging;
 using Microsoft.UI.Xaml.Navigation;
 using CommunityToolkit.WinUI.Animations;
 
@@ -37,6 +38,12 @@ public sealed partial class GalgameCharacterPage : Page
                 navigationService.SetListDataItemForNextConnectedAnimation(ViewModel.Character);
             }
         }
+    }
+
+    private void CoverImage_Loaded(object sender, RoutedEventArgs e)
+    {
+        if (sender is Image { Source: BitmapImage { PixelWidth: > 0 } })
+            SetPlaceholderVisibility(sender, Visibility.Collapsed);
     }
 
     private void CoverImage_ImageOpened(object sender, RoutedEventArgs e) =>
