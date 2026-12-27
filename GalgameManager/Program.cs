@@ -14,7 +14,9 @@ public static class BootstrapProgram
     [STAThread]
     public static void Main(string[] args)
     {
+        StartupProfiler.Mark("Main.enter");
         WinRT.ComWrappersSupport.InitializeComWrappers();
+        StartupProfiler.Mark("Main.afterComWrappers");
 #if !MICROSOFT_WINDOWSAPPSDK_SELFCONTAINED
         // 仅框架依赖模式需要调用 Bootstrapper API；自包含模式跳过，直接使用应用目录里的 WinAppSDK 运行时
         if (!RuntimeHelper.IsMSIX)
@@ -70,8 +72,10 @@ public static class BootstrapProgram
         }
 #endif
 
+        StartupProfiler.Mark("Main.beforeApplicationStart");
         Application.Start((p) =>
         {
+            StartupProfiler.Mark("Main.inApplicationStart");
             DispatcherQueueSynchronizationContext context = new(DispatcherQueue.GetForCurrentThread());
             SynchronizationContext.SetSynchronizationContext(context);
             _ = new App();

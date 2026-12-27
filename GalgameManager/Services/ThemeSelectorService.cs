@@ -47,7 +47,8 @@ public class ThemeSelectorService : IThemeSelectorService
 
         // 托盘右键菜单在 SecondWindow 模式下由独立 Window 承载，不继承主窗口的 RequestedTheme，
         // 需要显式把主题应用过去（TrayMenuService 内部会把 Theme 写进 MenuFlyoutPresenterStyle）。
-        App.GetService<TrayMenuService>().ApplyTheme(Theme);
+        if (App.SystemTray is not null)
+            App.GetService<TrayMenuService>().ApplyTheme(Theme);
 
         await Task.CompletedTask;
     }
@@ -133,19 +134,17 @@ public class ThemeSelectorService : IThemeSelectorService
             // 不使用透明背景即为显示导航栏边框边框
             if (!useTransparentNav)
             {
-                
                 navView.Resources["NavigationViewContentBackground"] = transparentBrush;
                 navView.Resources["NavigationViewContentGridBorderBrush"] = transparentBrush;
-                
-                navView.UpdateLayout();
             }
             else
             {
                 navView.Resources.Remove("NavigationViewContentBackground");
                 navView.Resources.Remove("NavigationViewContentGridBorderBrush");
-                
-                navView.UpdateLayout();
             }
+
+            if (navView.IsLoaded)
+                navView.UpdateLayout();
         }
 
         await Task.CompletedTask;

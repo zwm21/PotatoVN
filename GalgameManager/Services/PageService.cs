@@ -61,13 +61,18 @@ public class PageService : IPageService
     public async Task InitAsync()
     {
         App.MainWindow ??= new MainWindow();
+        StartupProfiler.Mark("PageService.afterMainWindow");
         if (App.MainWindow.Content == null)
         {
             UIElement shell = App.GetService<ShellPage>();
+            StartupProfiler.Mark("PageService.afterShellPage");
             App.MainWindow.Content = shell;
             await App.GetService<IThemeSelectorService>().SetRequestedThemeAsync();
+            StartupProfiler.Mark("PageService.afterRequestedTheme");
             await App.GetService<IThemeSelectorService>().SetBackgroundMaterialAsync();
+            StartupProfiler.Mark("PageService.afterBackgroundMaterial");
             await App.GetService<IThemeSelectorService>().SetNavigationViewTransparencyAsync();
+            StartupProfiler.Mark("PageService.afterNavTransparency");
             OnInit?.Invoke();
         }
     }

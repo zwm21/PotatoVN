@@ -15,8 +15,8 @@ using GalgameManager.Views;
 using H.NotifyIcon;
 using H.NotifyIcon.EfficiencyMode;
 using LaunchActivatedEventArgs = Microsoft.UI.Xaml.LaunchActivatedEventArgs;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Hosting;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
@@ -37,14 +37,14 @@ public partial class App : Application
     // https://docs.microsoft.com/dotnet/core/extensions/dependency-injection
     // https://docs.microsoft.com/dotnet/core/extensions/configuration
     // https://docs.microsoft.com/dotnet/core/extensions/logging
-    public IHost Host
+    public IServiceProvider Services
     {
         get;
     }
 
     public static T GetService<T>() where T : class
     {
-           if ((Current as App)!.Host.Services.GetService(typeof(T)) is not T service)
+        if ((Current as App)!.Services.GetService(typeof(T)) is not T service)
             throw new ArgumentException($"{typeof(T)} needs to be registered in ConfigureServices within App.xaml.cs.");
         return service;
     }
@@ -84,124 +84,130 @@ public partial class App : Application
 
     public App()
     {
+        StartupProfiler.Mark("App.ctor.enter");
         InitializeComponent();
+        StartupProfiler.Mark("App.ctor.afterInitializeComponent");
         PluginXamlHost.Initialize(this);
+        StartupProfiler.Mark("App.ctor.afterPluginXamlHost");
 
-        Host = Microsoft.Extensions.Hosting.Host.
-        CreateDefaultBuilder().
-        UseContentRoot(AppContext.BaseDirectory).
-        ConfigureServices((context, services) =>
-        {
-            // 启动跳转处理
-            // 从前往后依次处理，直到找到能处理的处理器
-            // Launch Activation Handlers
-            services.AddTransient<IActivationHandler, JumpListActivationHandler>();     // JumpList
-            // Protocol Activation Handlers
-            services.AddTransient<IActivationHandler, BgmOAuthActivationHandler>();     // BgmOAuth
-            // Default Handler
-            services.AddTransient<IActivationHandler, DefaultActivationHandler>();      // 启动页
+        ServiceCollection services = new();
+        // 启动跳转处理
+        // 从前往后依次处理，直到找到能处理的处理器
+        // Launch Activation Handlers
+        services.AddTransient<IActivationHandler, JumpListActivationHandler>();     // JumpList
+        // Protocol Activation Handlers
+        services.AddTransient<IActivationHandler, BgmOAuthActivationHandler>();     // BgmOAuth
+        // Default Handler
+        services.AddTransient<IActivationHandler, DefaultActivationHandler>();      // 启动页
 
-            // Services
-            services.AddTransient<INavigationViewService, NavigationViewService>();
-            services.AddSingleton<IThemeSelectorService, ThemeSelectorService>();
-            services.AddSingleton<ILocalSettingsService, LocalSettingsService>();
-            services.AddSingleton(TimeProvider.System);
-            services.AddTransient<IJumpListService, JumpListService>();
-            services.AddSingleton<IActivationService, ActivationService>();
-            services.AddSingleton<IPageService, PageService>();
-            services.AddSingleton<INavigationService, NavigationService>();
+        // Services
+        services.AddTransient<INavigationViewService, NavigationViewService>();
+        services.AddSingleton<IThemeSelectorService, ThemeSelectorService>();
+        services.AddSingleton<ILocalSettingsService, LocalSettingsService>();
+        services.AddSingleton(TimeProvider.System);
+        services.AddTransient<IJumpListService, JumpListService>();
+        services.AddSingleton<IActivationService, ActivationService>();
+        services.AddSingleton<IPageService, PageService>();
+        services.AddSingleton<INavigationService, NavigationService>();
         services.AddSingleton<IGalgameCollectionService, GalgameCollectionService>();
         services.AddSingleton<IGalgameSourceCollectionService, GalgameSourceCollectionService>();
         services.AddSingleton<IGameLaunchService, GameLaunchService>();
         services.AddSingleton<TrayMenuService>();
-            // Source Services
-            services.AddSingleton<LocalFolderSourceService>();
-            services.AddSingleton<VirtualSourceService>();
-            services.AddSingleton<SteamSourceService>();
-            services.AddSingleton<ZipSourceService>();
-            //
-            services.AddSingleton<IFilterService, FilterService>();
-            services.AddSingleton<ICategoryService, CategoryService>();
-            services.AddSingleton<AnnualReportSnapshotService>();
-            services.AddSingleton<IStaffService, StaffService>();
-            services.AddSingleton<IAuthenticationService, AuthenticationService>();
-            services.AddSingleton<IBgmOAuthService, BgmOAuthService>();
-            services.AddSingleton<IInfoService, InfoService>();
-            // 控制台页的实时日志流。必须是 Singleton：InfoService 构造 Serilog 时要挂同一个实例，
-            // 控制台页才能拿到从冷启动那一刻起的全部日志。
-            services.AddSingleton<InMemoryLogSink>();
-            services.AddSingleton<ISidebarService, SidebarService>();
-            services.AddSingleton<IBgTaskService, BgTaskService>();
-            services.AddSingleton<IVndbAuthService, VndbAuthService>();
-            services.AddSingleton<ISteamService, SteamService>();
-            services.AddSingleton<ISourceScanResultService, SourceScanResultService>();
-            services.AddSingleton<IPluginService, PluginService>();
-            // Main Bus
-            services.AddSingleton<IMessenger>(WeakReferenceMessenger.Default);
+        // Source Services
+        services.AddSingleton<LocalFolderSourceService>();
+        services.AddSingleton<VirtualSourceService>();
+        services.AddSingleton<SteamSourceService>();
+        services.AddSingleton<ZipSourceService>();
+        //
+        services.AddSingleton<IFilterService, FilterService>();
+        services.AddSingleton<ICategoryService, CategoryService>();
+        services.AddSingleton<AnnualReportSnapshotService>();
+        services.AddSingleton<IStaffService, StaffService>();
+        services.AddSingleton<IAuthenticationService, AuthenticationService>();
+        services.AddSingleton<IBgmOAuthService, BgmOAuthService>();
+        services.AddSingleton<IInfoService, InfoService>();
+        // 控制台页的实时日志流。必须是 Singleton：InfoService 构造 Serilog 时要挂同一个实例，
+        // 控制台页才能拿到从冷启动那一刻起的全部日志。
+        services.AddSingleton<InMemoryLogSink>();
+        services.AddSingleton<ISidebarService, SidebarService>();
+        services.AddSingleton<IBgTaskService, BgTaskService>();
+        services.AddSingleton<IVndbAuthService, VndbAuthService>();
+        services.AddSingleton<ISteamService, SteamService>();
+        services.AddSingleton<ISourceScanResultService, SourceScanResultService>();
+        services.AddSingleton<IPluginService, PluginService>();
+        // Main Bus
+        services.AddSingleton<IMessenger>(WeakReferenceMessenger.Default);
 
-            // Core Services
-            services.AddSingleton<IFileService, FileService>();
+        // Core Services
+        services.AddSingleton<IFileService, FileService>();
 
-            // Views and ViewModels
-            services.AddTransient<AnnualReportViewModel>();
-            services.AddTransient<AnnualReportPage>();
-            services.AddTransient<MultiStreamViewModel>();
-            services.AddTransient<Views.MultiStreamPage>();
-            services.AddTransient<InfoViewModel>();
-            services.AddTransient<InfoPage>();
-            services.AddTransient<AccountViewModel>();
-            services.AddTransient<AccountPage>();
-            services.AddTransient<CategoryViewModel>();
-            services.AddTransient<CategoryPage>();
-            services.AddTransient<CategorySettingViewModel>();
-            services.AddTransient<CategorySettingPage>();
-            services.AddTransient<GalgameSettingViewModel>();
-            services.AddTransient<GalgameSettingPage>();
-            services.AddTransient<PlayedTimePage>();
-            services.AddTransient<PlayedTimeViewModel>();
-            services.AddTransient<PluginStoreViewModel>();
-            services.AddTransient<PluginStorePage>();
-            services.AddTransient<LibraryViewModel>();
-            services.AddTransient<LibraryPage>();
-            services.AddTransient<GalgameSourceViewModel>();
-            services.AddTransient<GalgameSourcePage>();
-            services.AddTransient<SettingsViewModel>();
-            services.AddTransient<SettingsPage>();
-            services.AddTransient<GalgameViewModel>();
-            services.AddTransient<HomeDetailPage>();
-            services.AddTransient<HomeViewModel>();
-            services.AddTransient<HomePage>();
-            services.AddTransient<ShellPage>();
-            services.AddTransient<ShellViewModel>();
-            services.AddTransient<GalgameCharacterPage>();
-            services.AddTransient<GalgameCharacterViewModel>();
-            services.AddTransient<StaffViewModel>();
-            services.AddTransient<StaffPage>();
-            services.AddTransient<ProducerViewModel>();
-            services.AddTransient<ProducerPage>();
-            services.AddTransient<ScanResultViewModel>();
-            services.AddTransient<ScanResultPage>();
-            services.AddTransient<PluginViewModel>();
-            services.AddTransient<PluginPage>();
-            services.AddTransient<PluginHostPage>();
-            services.AddTransient<PluginHostPageViewModel>();
-            services.AddTransient<ConsoleViewModel>();
-            services.AddTransient<ConsolePage>();
+        // Views and ViewModels
+        services.AddTransient<AnnualReportViewModel>();
+        services.AddTransient<AnnualReportPage>();
+        services.AddTransient<MultiStreamViewModel>();
+        services.AddTransient<Views.MultiStreamPage>();
+        services.AddTransient<InfoViewModel>();
+        services.AddTransient<InfoPage>();
+        services.AddTransient<AccountViewModel>();
+        services.AddTransient<AccountPage>();
+        services.AddTransient<CategoryViewModel>();
+        services.AddTransient<CategoryPage>();
+        services.AddTransient<CategorySettingViewModel>();
+        services.AddTransient<CategorySettingPage>();
+        services.AddTransient<GalgameSettingViewModel>();
+        services.AddTransient<GalgameSettingPage>();
+        services.AddTransient<PlayedTimePage>();
+        services.AddTransient<PlayedTimeViewModel>();
+        services.AddTransient<PluginStoreViewModel>();
+        services.AddTransient<PluginStorePage>();
+        services.AddTransient<LibraryViewModel>();
+        services.AddTransient<LibraryPage>();
+        services.AddTransient<GalgameSourceViewModel>();
+        services.AddTransient<GalgameSourcePage>();
+        services.AddTransient<SettingsViewModel>();
+        services.AddTransient<SettingsPage>();
+        services.AddTransient<GalgameViewModel>();
+        services.AddTransient<HomeDetailPage>();
+        services.AddTransient<HomeViewModel>();
+        services.AddTransient<HomePage>();
+        services.AddTransient<ShellPage>();
+        services.AddTransient<ShellViewModel>();
+        services.AddTransient<GalgameCharacterPage>();
+        services.AddTransient<GalgameCharacterViewModel>();
+        services.AddTransient<StaffViewModel>();
+        services.AddTransient<StaffPage>();
+        services.AddTransient<ProducerViewModel>();
+        services.AddTransient<ProducerPage>();
+        services.AddTransient<ScanResultViewModel>();
+        services.AddTransient<ScanResultPage>();
+        services.AddTransient<PluginViewModel>();
+        services.AddTransient<PluginPage>();
+        services.AddTransient<PluginHostPage>();
+        services.AddTransient<PluginHostPageViewModel>();
+        services.AddTransient<ConsoleViewModel>();
+        services.AddTransient<ConsolePage>();
 
-            // Configuration
-            services.AddOptions<LocalSettingsOptions>()
-                .Configure(options =>
-                {
-                    var section = context.Configuration.GetSection(nameof(LocalSettingsOptions));
-                    options.ApplicationDataFolder =
-                        section[nameof(LocalSettingsOptions.ApplicationDataFolder)];
-                    options.LocalSettingsFile =
-                        section[nameof(LocalSettingsOptions.LocalSettingsFile)];
-                    options.BackUpSettingsFile =
-                        section[nameof(LocalSettingsOptions.BackUpSettingsFile)];
-                });
-        }).
-        Build();
+        // 仅加载 appsettings.json（关闭热重载），避开 Host.CreateDefaultBuilder 的日志/环境变量/监控开销。
+        IConfigurationRoot configuration = new ConfigurationBuilder()
+            .SetBasePath(AppContext.BaseDirectory)
+            .AddJsonFile("appsettings.json", optional: true, reloadOnChange: false)
+            .Build();
+        services.AddSingleton<IConfiguration>(configuration);
+
+        // Configuration
+        services.AddOptions<LocalSettingsOptions>()
+            .Configure(options =>
+            {
+                IConfigurationSection section = configuration.GetSection(nameof(LocalSettingsOptions));
+                options.ApplicationDataFolder =
+                    section[nameof(LocalSettingsOptions.ApplicationDataFolder)];
+                options.LocalSettingsFile =
+                    section[nameof(LocalSettingsOptions.LocalSettingsFile)];
+                options.BackUpSettingsFile =
+                    section[nameof(LocalSettingsOptions.BackUpSettingsFile)];
+            });
+        Services = services.BuildServiceProvider();
+        StartupProfiler.Mark("App.ctor.afterHostBuild");
 
         UnhandledException += App_UnhandledException;
         AppInstance.GetCurrent().Activated += OnActivated;
@@ -281,12 +287,14 @@ public partial class App : Application
     /// </summary>
     protected async override void OnLaunched(LaunchActivatedEventArgs args)
     {
+        StartupProfiler.Mark("App.OnLaunched.enter");
         base.OnLaunched(args);
         if (await RedirectToMainInstanceAsync())
         {
             Exit();
             return;
         }
+        StartupProfiler.Mark("App.OnLaunched.afterSingleInstance");
 
         // 完整备份/恢复：必须在解析任何服务之前执行。
         // 运行中的实例独占 pvn_data.db 与 pvn_settings.db，替换这两个文件夹只能在"没有实例在跑"时进行；
@@ -350,9 +358,11 @@ public partial class App : Application
         try
         {
             ILocalSettingsService settings = GetService<ILocalSettingsService>();
+            StartupProfiler.Mark("App.OnLaunched.afterSettingsService");
             LanguageEnum language = await settings.ReadSettingAsync<LanguageEnum>(KeyValues.Language);
             Microsoft.Windows.Globalization.ApplicationLanguages.PrimaryLanguageOverride =
                 SettingsViewModel.GetLanguageTag(language);
+            StartupProfiler.Mark("App.OnLaunched.afterLanguageOverride");
         }
         catch (Exception e)
         {
@@ -374,7 +384,14 @@ public partial class App : Application
         Status = WindowMode.Booting;
         try
         {
-            await GetService<IActivationService>().LaunchedAsync(AppInstance.GetCurrent().GetActivatedEventArgs());
+            // IActivationService 的所有依赖构造均无 UI 线程亲和性，与 MainWindow 创建并行可隐藏约 100ms 串行等待。
+            Task<IActivationService> activationTask = Task.Run(GetService<IActivationService>);
+            if (ActivationService.IsRestart() == false)
+                MainWindow ??= new MainWindow();
+            StartupProfiler.Mark("App.OnLaunched.afterMainWindowParallel");
+            IActivationService activationService = await activationTask;
+            StartupProfiler.Mark("App.OnLaunched.afterGetActivationService");
+            await activationService.LaunchedAsync(AppInstance.GetCurrent().GetActivatedEventArgs());
         }
         finally
         {

@@ -61,10 +61,44 @@ public class ActivationService : IActivationService
 
     public async Task LaunchedAsync(object activationArgs)
     {
-        // Execute tasks before activation.
-        await InitializeAsync();
+        await _themeSelectorService.InitializeAsync().ConfigureAwait(false);
+        StartupProfiler.Mark("Init.afterThemeInit");
+        UiDefaultValues.Init();
 
+        // 无身份验证且非重启时，让 pvn_data.db 加载与 MainWindow/ShellPage 构建并行，
+        // 避免磁盘/反序列化与 XAML 解析串行叠加在首帧之前。
+        Task? dataLoadTask = null;
+        bool authPassedEarly = false;
         if (IsRestart() == false)
+        {
+            AuthenticationType authnType = await _localSettingsService
+                .ReadSettingAsync<AuthenticationType>(KeyValues.AuthenticationType);
+            if (authnType == AuthenticationType.NoAuthentication)
+            {
+                authPassedEarly = true;
+                dataLoadTask = StartDataLoadAsync();
+            }
+        }
+
+        // 初始化窗口
+        if (IsRestart() == false)
+        {
+            await _pageService.InitAsync();
+            //防止有人手快按到页面内容
+            App.MainWindow!.Content.Visibility = Visibility.Collapsed;
+        }
+        StartupProfiler.Mark("Init.afterPageServiceInit");
+
+        if (!AppStoragePaths.IsUpgradeUiTest)
+        {
+            bool isStartupTask = activationArgs is AppActivationArguments { Kind: ExtendedActivationKind.StartupTask };
+            bool minToTrayWhenAutoStart = isStartupTask &&
+                await _localSettingsService.ReadSettingAsync<bool>(KeyValues.MinToTrayWhenAutoStart);
+            if (!ShouldActivateWindow(IsRestart(), isStartupTask, minToTrayWhenAutoStart))
+                EnsureSystemTrayInitialized(rebuild: false);
+        }
+
+        if (IsRestart() == false && !authPassedEarly)
         {
             var result = await _authenticationService.StartAuthentication();
             if (!result)
@@ -76,43 +110,12 @@ public class ActivationService : IActivationService
 
         try
         {
-            await Task.Run(async () =>
-            {
-                _localSettingsService.InitDatabase();
-                // 托管资源路径迁移：必须在任何 Service 把数据读进内存之前执行。
-                // 便携包移动/重命名/跨版本升级、或从其他机器恢复备份后，DB 里持久化的
-                // 旧绝对路径会全部失联；此处统一规范化为相对于 UserData 的路径。
-                string dataRoot = AppStoragePaths.LocalDataPath;
-                ImagePathRelocationState? relocationState = await _localSettingsService
-                    .ReadSettingAsync<ImagePathRelocationState>(KeyValues.ImagePathRelocationState);
-                bool restoreMarkerPending = FullBackupService.HasPendingImagePathRelocationMarker();
-                bool relocated = await ImagePathRelocator.RelocateIfNeededAsync(
-                    dataRoot, relocationState, restoreMarkerPending,
-                    () => Task.FromResult(ImagePathRelocator.Relocate(_localSettingsService.Database, dataRoot)),
-                    completedState => _localSettingsService.SaveSettingAsync(
-                        KeyValues.ImagePathRelocationState, completedState));
-                if (relocated && restoreMarkerPending)
-                    FullBackupService.ClearPendingImagePathRelocationMarker();
-                await _galgameCollectionService.InitAsync();
-                await _galgameFolderCollectionService.InitAsync();
-                await _categoryService.Init();
-                await _staffService.InitAsync();
-                await _filterService.InitAsync();
-                await _localSettingsService.ImportPageSettingsAsync();
-            });
+            await (dataLoadTask ?? StartDataLoadAsync());
 
-            // GalgameLoadedEvent 在 Task.Run 内部就触发了，但那时 Galgame.SourceEntries 还是空的
-            // （SourceEntries 标了 [JsonIgnore][BsonIgnore]，只由
-            // GalgameSourceCollectionService.InitAsync 的 LoadData 填充），托盘菜单首轮必然
-            // 全被过滤成空。而初始加载不会发 OnSourceChanged，之后也没有任何事件会补触发，
-            // 所以必须在 SourceEntries 与 LocalConfig.ExePath 均就绪后显式重建一次。
-            //
-            // 必须放在 Task.Run 之后、try 之内：TrayMenuService 的字段初始化会 new
-            // MenuFlyoutSubItem / MenuFlyoutSeparator，这两个 XAML 控件有线程亲和性，
-            // 在 Task.Run 的线程池线程（MTA）上构造会抛
-            // COMException 0x8001010E(RPC_E_CHANGED_MODE)，进而触发无限重启循环。
-            // await Task.Run 之后已回到 UI 线程（OnLaunched 捕获的同步上下文）。
-            App.GetService<TrayMenuService>().Rebuild();
+            // TrayMenuService 含 XAML 控件线程亲和性，必须在 UI 线程调用；
+            // 若托盘尚未创建，会在主窗口显现后再统一创建并重建菜单。
+            if (App.SystemTray is not null)
+                App.GetService<TrayMenuService>().Rebuild();
         }
         catch (IOException) //数据库正在被占用
         {
@@ -140,7 +143,9 @@ public class ActivationService : IActivationService
         }
 
         // Handle activation via ActivationHandlers.
+        StartupProfiler.Mark("Activation.beforeHandleActivation");
         await HandleActivationAsync(activationArgs);
+        StartupProfiler.Mark("Activation.afterHandleActivation");
 
         if (IsRestart())
         {
@@ -151,8 +156,42 @@ public class ActivationService : IActivationService
 
         // Execute tasks after activation.
         await StartupAsync(activationArgs);
+        StartupProfiler.Mark("Activation.afterStartupAsync");
+        StartupProfiler.Flush("StartupComplete");
 
     }
+
+    private Task StartDataLoadAsync() => Task.Run(async () =>
+    {
+        StartupProfiler.Mark("Data.begin");
+        _localSettingsService.InitDatabase();
+        // 托管资源路径迁移：必须在任何 Service 把数据读进内存之前执行。
+        // 便携包移动/重命名/跨版本升级、或从其他机器恢复备份后，DB 里持久化的
+        // 旧绝对路径会全部失联；此处统一规范化为相对于 UserData 的路径。
+        string dataRoot = AppStoragePaths.LocalDataPath;
+        ImagePathRelocationState? relocationState = await _localSettingsService
+            .ReadSettingAsync<ImagePathRelocationState>(KeyValues.ImagePathRelocationState);
+        bool restoreMarkerPending = FullBackupService.HasPendingImagePathRelocationMarker();
+        bool relocated = await ImagePathRelocator.RelocateIfNeededAsync(
+            dataRoot, relocationState, restoreMarkerPending,
+            () => Task.FromResult(ImagePathRelocator.Relocate(_localSettingsService.Database, dataRoot)),
+            completedState => _localSettingsService.SaveSettingAsync(
+                KeyValues.ImagePathRelocationState, completedState));
+        if (relocated && restoreMarkerPending)
+            FullBackupService.ClearPendingImagePathRelocationMarker();
+        await _galgameCollectionService.InitAsync();
+        StartupProfiler.Mark("Data.afterGalgameCollectionInit");
+        await _galgameFolderCollectionService.InitAsync();
+        StartupProfiler.Mark("Data.afterSourceCollectionInit");
+        await _categoryService.Init();
+        StartupProfiler.Mark("Data.afterCategoryInit");
+        await _staffService.InitAsync();
+        StartupProfiler.Mark("Data.afterStaffInit");
+        await _filterService.InitAsync();
+        StartupProfiler.Mark("Data.afterFilterInit");
+        await _localSettingsService.ImportPageSettingsAsync();
+        StartupProfiler.Mark("Data.afterImportPageSettings");
+    });
 
     public async Task HandleActivationAsync(object activationArgs)
     {
@@ -168,55 +207,30 @@ public class ActivationService : IActivationService
         }
     }
 
-    private async Task InitializeAsync()
-    {
-        await _themeSelectorService.InitializeAsync().ConfigureAwait(false);
-        UiDefaultValues.Init();
-
-        // 初始化窗口
-        if (IsRestart() == false)
-        {
-            await _pageService.InitAsync();
-            //防止有人手快按到页面内容
-            App.MainWindow!.Content.Visibility = Visibility.Collapsed;
-        }
-
-        if (AppStoragePaths.IsUpgradeUiTest) return;
-
-        //系统托盘
-        App.GetResource<XamlUICommand>("SetWindowNormalCommand").ExecuteRequested += (_, _) =>
-        {
-            App.SetWindowMode(WindowMode.Normal);
-        };
-        App.GetResource<XamlUICommand>("ToggleWindowCommand").ExecuteRequested += (_, _) =>
-        {
-            App.ToggleMainWindowFromTray();
-        };
-        App.GetResource<XamlUICommand>("CloseAppCommand").ExecuteRequested += (_, _) =>
-        {
-            App.SetWindowMode(WindowMode.Close);
-        };
-        App.InitTrayWindowTracking();
-        App.SystemTray = App.GetResource<TaskbarIcon>("TrayIcon");
-        App.SystemTray.ForceCreate(false);
-        // 「最近游玩」区：菜单项由 TrayMenuService 自己动态维护（每次 Rebuild 先摘旧项再插新项），
-        // 这里只需触发首次重建。此时游戏数据尚未就绪，首轮必然为空、不插入任何项，
-        // 等 LaunchedAsync 中 SourceEntries 填充完后再重建一次。
-        App.GetService<TrayMenuService>().Rebuild();
-    }
-
     private async Task StartupAsync(object activationArgs)
     {
         var isUpgradeUiTest = AppStoragePaths.IsUpgradeUiTest;
         await _galgameCollectionService.StartAsync();
+        StartupProfiler.Mark("Startup.afterGalgameCollectionStart");
         bool isStartupTask = activationArgs is AppActivationArguments { Kind: ExtendedActivationKind.StartupTask };
         bool minToTrayWhenAutoStart = isStartupTask &&
             await _localSettingsService.ReadSettingAsync<bool>(KeyValues.MinToTrayWhenAutoStart);
         bool activateWindow = ShouldActivateWindow(IsRestart(), isStartupTask, minToTrayWhenAutoStart);
         await ShowWindowBeforeSourceStartAsync(activateWindow,
-            () => App.SetWindowMode(WindowMode.Normal),
-            () => _galgameFolderCollectionService.StartAsync());
+            () =>
+            {
+                App.SetWindowMode(WindowMode.Normal);
+                StartupProfiler.Mark("Startup.afterShowWindow");
+            },
+            async () =>
+            {
+                EnsureSystemTrayInitialized(rebuild: true);
+                StartupProfiler.Mark("Startup.afterDeferredTrayInit");
+                await _galgameFolderCollectionService.StartAsync();
+            });
+        StartupProfiler.Mark("Startup.afterSourceStart");
         await _pluginService.InitAsync();
+        StartupProfiler.Mark("Startup.afterPluginInit");
         if (IsRestart() == false && !isUpgradeUiTest &&
             await _localSettingsService.ReadSettingAsync<bool>(KeyValues.FingerprintPlanEnabled) &&
             _bgTaskService.GetBgTask<FingerprintUploadTask>(string.Empty) is null)
@@ -228,6 +242,35 @@ public class ActivationService : IActivationService
             if (IsRestart() == false) await _bgmOAuthService.Init();
             await CheckFont();
         }
+    }
+
+    private bool _trayInitialized;
+
+    private void EnsureSystemTrayInitialized(bool rebuild)
+    {
+        if (AppStoragePaths.IsUpgradeUiTest) return;
+        if (!_trayInitialized)
+        {
+            _trayInitialized = true;
+            App.GetResource<XamlUICommand>("SetWindowNormalCommand").ExecuteRequested += (_, _) =>
+            {
+                App.SetWindowMode(WindowMode.Normal);
+            };
+            App.GetResource<XamlUICommand>("ToggleWindowCommand").ExecuteRequested += (_, _) =>
+            {
+                App.ToggleMainWindowFromTray();
+            };
+            App.GetResource<XamlUICommand>("CloseAppCommand").ExecuteRequested += (_, _) =>
+            {
+                App.SetWindowMode(WindowMode.Close);
+            };
+            App.InitTrayWindowTracking();
+            App.SystemTray = App.GetResource<TaskbarIcon>("TrayIcon");
+            App.SystemTray.ForceCreate(false);
+            App.GetService<TrayMenuService>().ApplyTheme(_themeSelectorService.Theme);
+        }
+        if (rebuild)
+            App.GetService<TrayMenuService>().Rebuild();
     }
 
     internal static bool ShouldActivateWindow(bool isRestart, bool isStartupTask, bool minToTrayWhenAutoStart)

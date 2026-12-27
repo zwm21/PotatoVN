@@ -281,8 +281,10 @@ public partial class PluginService(
             await settingService.RemoveSettingAsync(KeyValues.ToUpgradePlugin);
         }
 
-        // 确保启动阶段所有已启用的插件（如网络代理/拦截插件）完成加载与初始化，避免后续服务在未就绪状态下发起请求
-        await bgTaskService.AddBgTask(new LoadPluginTask());
+        // 确保启动阶段所有已启用的插件（如网络代理/拦截插件）完成加载与初始化，避免后续服务在未就绪状态下发起请求；
+        // 无任何已安装插件记录时跳过 LoadPluginTask，避免白等 BgTaskService 的 500ms 任务移除延迟。
+        if (_pluginsDb.Count() > 0)
+            await bgTaskService.AddBgTask(new LoadPluginTask());
     }
 
     /// <summary>
