@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Collections.Concurrent;
 using System.ComponentModel.DataAnnotations;
 using System.Diagnostics;
 using Windows.Storage;
@@ -26,6 +27,8 @@ namespace GalgameManager.ViewModels;
 
 public partial class GalgameViewModel : ObservableObject, INavigationAware
 {
+    private static readonly ConcurrentDictionary<Guid, byte> HeaderImageAutoTriedGames = new();
+    private static readonly ConcurrentDictionary<Guid, byte> StaffAutoTriedGames = new();
     private readonly GalgameCollectionService _galgameService;
     private readonly GalgameSourceCollectionService _sourceService;
     private readonly IStaffService _staffService;
@@ -188,10 +191,14 @@ public partial class GalgameViewModel : ObservableObject, INavigationAware
             {
                 if (Item is null) return;
                 if (Item.HeaderImagePath.Value is null && !Item.AutoFetchStatus.HeaderImage)
-                    _ = _galgameService.ParseGalInfoAsync(Item, type: GameParseType.HeaderImage);
+                {
+                    if (HeaderImageAutoTriedGames.TryAdd(Item.Uuid, 0))
+                        _ = _galgameService.ParseGalInfoAsync(Item, type: GameParseType.HeaderImage);
+                }
                 else
                     _ = TryUsePvnBannerAsync(Item);
-                if (_staffService.GetStaffs(Item).Count == 0 && !Item.AutoFetchStatus.Staff)
+                if (_staffService.GetStaffs(Item).Count == 0 && !Item.AutoFetchStatus.Staff &&
+                    StaffAutoTriedGames.TryAdd(Item.Uuid, 0))
                     _ = _staffService.ParseStaffAsync(Item);
             }
         }

@@ -84,8 +84,6 @@ public class GetHeaderFromRssTask : QueueTaskBase<Galgame>, IGameProcessQueue
             sources.Add(GetPvnBannerUrlAsync);
         else
         {
-            item.AutoFetchStatus.HeaderImage = true;
-            await _gameService.SaveGalgameAsync(item);
             // 优先级：PotatoVN banner -> vndb截图，下载失败（如PotatoVN没有该游戏的banner，404）则顺延
             if (await _settingsService.ReadSettingAsync<bool>(KeyValues.UsePvnBanner))
                 sources.Add(GetPvnBannerUrlAsync);
@@ -114,6 +112,7 @@ public class GetHeaderFromRssTask : QueueTaskBase<Galgame>, IGameProcessQueue
             item.RaisePropertyChanged(nameof(item.HeaderImagePath));
         });
         if (Utils.IsImageValid(oldImg)) File.Delete(oldImg!);
+        item.AutoFetchStatus.HeaderImage = true;
         await _gameService.SaveGalgameAsync(item);
         if (File.Exists(rawImage)) File.Delete(rawImage);
         if (url.StartsWith(PvnBannerUrlPrefix)) await MarkPvnBannerReplacedAsync(item.Uuid);

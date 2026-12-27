@@ -711,9 +711,14 @@ public class VndbPhraser : IGalInfoPhraser, IGalStatusSync, IGalCharacterPhraser
 
     public async Task<List<StaffRelation>> GetStaffsAsync(Galgame game)
     {
+        return (await GetStaffsWithStatusAsync(game)).Staffs;
+    }
+
+    internal async Task<(List<StaffRelation> Staffs, bool Succeeded)> GetStaffsWithStatusAsync(Galgame game)
+    {
         if (!_init) Init();
         if (string.IsNullOrEmpty(game.Ids[(int)RssType.Vndb])) await TryGetId(game);
-        if (string.IsNullOrEmpty(game.Ids[(int)RssType.Vndb])) return new List<StaffRelation>();
+        if (string.IsNullOrEmpty(game.Ids[(int)RssType.Vndb])) return ([], false);
 
         var id = game.Ids[(int)RssType.Vndb]!.StartsWith('v')
             ? game.Ids[(int)RssType.Vndb]!
@@ -731,7 +736,8 @@ public class VndbPhraser : IGalInfoPhraser, IGalStatusSync, IGalCharacterPhraser
             Fields = fieldStr,
             Filters = VndbFilters.Equal("id", id),
         }), "get vn staff");
-        if (!(vndbResponse is null || vndbResponse.Results is null || vndbResponse.Results.Count == 0))
+        if (vndbResponse is null) return ([], false);
+        if (vndbResponse.Results is not null && vndbResponse.Results.Count > 0)
         {
             VndbVn rssItem = vndbResponse.Results[0];
             result.AddRange((rssItem.Staff ?? []).Select(staff => GetStaffRelation(staff,
@@ -745,7 +751,7 @@ public class VndbPhraser : IGalInfoPhraser, IGalStatusSync, IGalCharacterPhraser
             result.AddRange((rssItem.Va ?? []).Where(v => v.Staff is not null)
                 .Select(va => GetStaffRelation(va.Staff, Career.Seiyu)));
         }
-        return result;
+        return (result, true);
 
         StaffRelation GetStaffRelation(VndbStaff? staff, Career relation)
         {

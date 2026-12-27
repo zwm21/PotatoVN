@@ -4,6 +4,8 @@ using System.Text;
 using GalgameManager.Contracts.Phrase;
 using GalgameManager.Enums;
 using GalgameManager.Helpers;
+using GalgameManager.Helpers.API;
+using GalgameManager.Helpers.Phrase;
 using GalgameManager.Models;
 using GalgameManager.Models.BgTasks;
 using GalgameManager.Services;
@@ -432,6 +434,86 @@ public class StaffServiceTest : ServiceTestBase
         });
         InfoService.Verify(x => x.Log(InfoBarSeverity.Warning, It.Is<string>(message =>
             message.Contains(server.Url) && message.Contains("Failed to download staff image"))), Times.Once);
+    }
+
+    [Test]
+    public async Task ParseStaffAsync_WhenFetchSucceeds_MarksAutoFetchStatusAndSaves()
+    {
+        Mock<IGalInfoPhraser> phraser = new();
+        Mock<IGalStaffParser> staffParser = phraser.As<IGalStaffParser>();
+        staffParser.Setup(x => x.GetStaffsAsync(It.IsAny<Galgame>()))
+            .ReturnsAsync([new StaffRelation { JapaneseName = "テストスタッフ" }]);
+        GalgameCollectionService.SetupGet(x => x.PhraserList).Returns(new Dictionary<int, IGalInfoPhraser>
+        {
+            [(int)RssType.Bangumi] = phraser.Object,
+        });
+        await Settings.SaveSettingAsync(KeyValues.DownloadStaffs, false);
+        StaffService service = new(GalgameCollectionService.Object, BgTaskService.Object, Settings, InfoService.Object);
+        await service.InitAsync();
+        Galgame game = new("测试游戏");
+
+        await service.ParseStaffAsync(game);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(game.AutoFetchStatus.Staff, Is.True);
+            Assert.That(service.GetStaffs(game), Has.Count.EqualTo(1));
+        });
+        GalgameCollectionService.Verify(x => x.SaveGalgameAsync(game), Times.Once);
+    }
+
+    [Test]
+    public async Task ParseStaffAsync_WhenFetchThrowsHttpRequestException_DoesNotMarkFetchedAndLogsWarning()
+    {
+        Mock<IGalInfoPhraser> phraser = new();
+        Mock<IGalStaffParser> staffParser = phraser.As<IGalStaffParser>();
+        staffParser.Setup(x => x.GetStaffsAsync(It.IsAny<Galgame>()))
+            .ThrowsAsync(new HttpRequestException("boom"));
+        GalgameCollectionService.SetupGet(x => x.PhraserList).Returns(new Dictionary<int, IGalInfoPhraser>
+        {
+            [(int)RssType.Bangumi] = phraser.Object,
+        });
+        StaffService service = new(GalgameCollectionService.Object, BgTaskService.Object, Settings, InfoService.Object);
+        await service.InitAsync();
+        Galgame game = new("测试游戏");
+
+        await service.ParseStaffAsync(game);
+
+        Assert.That(game.AutoFetchStatus.Staff, Is.False);
+        GalgameCollectionService.Verify(x => x.SaveGalgameAsync(It.IsAny<Galgame>()), Times.Never);
+        InfoService.Verify(x => x.Log(InfoBarSeverity.Warning, It.Is<string>(message =>
+            message.Contains("Failed to refresh staffs") && message.Contains(game.Uuid.ToString()))), Times.Once);
+    }
+
+    [Test]
+    public async Task ParseStaffAsync_WhenVndbFetchFails_KeepsExistingStaffAndDoesNotMarkFetched()
+    {
+        Mock<IVndbApi> vndbApi = new();
+        vndbApi.Setup(x => x.GetVisualNovelAsync(It.IsAny<VndbQuery>()))
+            .ThrowsAsync(new HttpRequestException("boom"));
+        VndbPhraser vndbPhraser = new(vndbApi.Object);
+        GalgameCollectionService.SetupGet(x => x.PhraserList).Returns(new Dictionary<int, IGalInfoPhraser>
+        {
+            [(int)RssType.Vndb] = vndbPhraser,
+        });
+        StaffService service = new(GalgameCollectionService.Object, BgTaskService.Object, Settings, InfoService.Object);
+        await service.InitAsync();
+        Galgame game = new("测试游戏") { RssType = RssType.Vndb };
+        game.Ids[(int)RssType.Vndb] = "v123";
+        Staff existing = new() { JapaneseName = "既存スタッフ" };
+        existing.AddGame(game, [Career.Writer]);
+        service.Save(existing, false);
+
+        await service.ParseStaffAsync(game);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(game.AutoFetchStatus.Staff, Is.False);
+            Assert.That(service.GetStaffs(game), Has.Count.EqualTo(1));
+        });
+        GalgameCollectionService.Verify(x => x.SaveGalgameAsync(It.IsAny<Galgame>()), Times.Never);
+        InfoService.Verify(x => x.Log(InfoBarSeverity.Warning, It.Is<string>(message =>
+            message.Contains("Failed to refresh staffs") && message.Contains(game.Uuid.ToString()))), Times.Once);
     }
 
     private sealed class LoopbackImageServer : IDisposable

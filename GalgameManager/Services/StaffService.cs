@@ -3,6 +3,7 @@ using GalgameManager.Contracts.Phrase;
 using GalgameManager.Contracts.Services;
 using GalgameManager.Enums;
 using GalgameManager.Helpers;
+using GalgameManager.Helpers.Phrase;
 using GalgameManager.Models;
 using GalgameManager.Models.BgTasks;
 using LiteDB;
@@ -209,7 +210,7 @@ public class StaffService : IStaffService
 
     public async Task ParseStaffAsync(Galgame game)
     {
-        await RefreshGameStaffAsync(game);
+        if (!await RefreshGameStaffAsync(game)) return;
         game.AutoFetchStatus.Staff = true;
         await _galgameService.SaveGalgameAsync(game);
     }
@@ -237,12 +238,12 @@ public class StaffService : IStaffService
         _ = RefreshGameStaffAsync(args.Game);
     }
 
-    private async Task RefreshGameStaffAsync(Galgame galgame)
+    private async Task<bool> RefreshGameStaffAsync(Galgame galgame)
     {
+        RssType resolvedRss = galgame.RssType;
         try
         {
             IGalStaffParser? phraser = null;
-            RssType resolvedRss = galgame.RssType;
             if (_galgameService.PhraserList.TryGetValue((int)galgame.RssType, out IGalInfoPhraser? tmpPhraser)
                 && tmpPhraser is IGalStaffParser tmpStaffPhraser)
             {
@@ -275,8 +276,25 @@ public class StaffService : IStaffService
                     }
                 }
             }
-            if (phraser is null) return;
-            List<StaffRelation> tmpStaffs = await phraser.GetStaffsAsync(galgame);
+            if (phraser is null) return false;
+
+            List<StaffRelation> tmpStaffs;
+            if (phraser is VndbPhraser vndbPhraser)
+            {
+                (List<StaffRelation> staffs, bool succeeded) = await vndbPhraser.GetStaffsWithStatusAsync(galgame);
+                if (!succeeded)
+                {
+                    _infoService.Log(InfoBarSeverity.Warning,
+                        $"Failed to refresh staffs for {galgame.Name.Value}({galgame.Uuid}) from {resolvedRss}: VNDB request failed");
+                    return false;
+                }
+                tmpStaffs = staffs;
+            }
+            else
+            {
+                tmpStaffs = await phraser.GetStaffsAsync(galgame);
+            }
+
             MergeStaffRelations(tmpStaffs);
             List<Staff> toFetch = [];
             foreach (StaffRelation staff in tmpStaffs)
@@ -312,7 +330,7 @@ public class StaffService : IStaffService
                 OnGameStaffChanged?.Invoke(galgame);
             });
 
-            if (!await _settingsService.ReadSettingAsync<bool>(KeyValues.DownloadStaffs)) return;
+            if (!await _settingsService.ReadSettingAsync<bool>(KeyValues.DownloadStaffs)) return true;
             GetStaffFromRssTask? task = _bgTaskService.GetBgTask<GetStaffFromRssTask>(string.Empty);
             foreach (Staff staff in toFetch)
             {
@@ -327,11 +345,18 @@ public class StaffService : IStaffService
                     }
                 }
             }
+            return true;
         }
         catch (Exception e)
         {
-            if (e is HttpRequestException or ApiException) return; // ignore
+            if (e is HttpRequestException or ApiException)
+            {
+                _infoService.Log(InfoBarSeverity.Warning,
+                    $"Failed to refresh staffs for {galgame.Name.Value}({galgame.Uuid}) from {resolvedRss}: {PhraserDiagnostics.Describe(e)}");
+                return false;
+            }
             _infoService.DeveloperEvent(msg: "failed on listening galgame phrased event", e: e);
+            return false;
         }
     }
 

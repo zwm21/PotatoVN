@@ -161,6 +161,47 @@ class ResourceManager:
             results[lang] = self.validate_resw_file(file_path)
         return results
 
+    @staticmethod
+    def _extract_placeholder_indexes(value):
+        # Strip escaped braces first so "{{0}}" is not treated as a format placeholder.
+        text = value.replace("{{", "").replace("}}", "")
+        return {int(m.group(1)) for m in re.finditer(r"\{(\d+)(?:[^}]*)\}", text)}
+
+    def validate_consistency(self):
+        """Validate cross-language placeholder consistency and key-set symmetry."""
+        data = {lang: self._parse_resw_file(path) for lang, path in self.language_files.items()}
+        all_keys = set()
+        for values in data.values():
+            all_keys.update(values.keys())
+
+        placeholder_errors = []
+        for key in sorted(all_keys):
+            langs = [lang for lang in data if key in data[lang]]
+            # 空值/ResXNullRef 视为未翻译，不参与占位符比较。
+            indexes = {
+                lang: self._extract_placeholder_indexes(data[lang][key])
+                for lang in langs
+                if data[lang][key].strip()
+            }
+            if len(indexes) < 2:
+                continue
+            if len({frozenset(v) for v in indexes.values()}) > 1:
+                detail = "; ".join(
+                    f"{lang}={sorted(indexes[lang])}" for lang in sorted(indexes)
+                )
+                placeholder_errors.append(f"{key}: {detail}")
+
+        missing = []
+        if len(data) > 1:
+            for lang in sorted(data):
+                missing_keys = sorted(all_keys - set(data[lang].keys()))
+                if not missing_keys:
+                    continue
+                sample = ", ".join(missing_keys[:10])
+                suffix = " ..." if len(missing_keys) > 10 else ""
+                missing.append((lang, len(missing_keys), sample, suffix))
+        return placeholder_errors, missing
+
     def _write_text_validated(self, file_path, text, require_key=None, require_value=None):
         """
         Write text, validate, and roll back on failure.
@@ -332,7 +373,12 @@ def main():
     delete_parser = subparsers.add_parser("delete", help="删除资源key")
     delete_parser.add_argument("key", help="要删除的key")
     subparsers.add_parser("normalize", help="清理资源文件行尾空白")
-    subparsers.add_parser("validate", help="校验所有资源文件是否为合法 ResX")
+    validate_parser = subparsers.add_parser("validate", help="校验所有资源文件是否为合法 ResX")
+    validate_parser.add_argument(
+        "--strict-keys",
+        action="store_true",
+        help="key 集合不一致时返回非零退出码（默认仅警告）",
+    )
 
     args = parser.parse_args()
 
@@ -408,9 +454,27 @@ def main():
                 print(f"[FAIL] {lang}")
                 for err in errors:
                     print(f"  - {err}")
+
+        placeholder_errors, missing = rm.validate_consistency()
+        if placeholder_errors:
+            failed = True
+            print("[FAIL] 占位符不一致")
+            for err in placeholder_errors:
+                print(f"  - {err}")
+        if missing:
+            for lang, count, sample, suffix in missing:
+                print(f"[WARN] {lang} 缺失 {count} 个 key: {sample}{suffix}")
+            if args.strict_keys:
+                failed = True
+                print("[FAIL] key 集合不一致 (--strict-keys)")
+
         if failed:
             sys.exit(1)
-        print("全部资源文件校验通过")
+        if missing:
+            total_missing = sum(count for _, count, _, _ in missing)
+            print(f"全部资源文件校验通过（{len(missing)} 种语言存在缺失 key，共 {total_missing} 个）")
+        else:
+            print("全部资源文件校验通过")
 
 
 if __name__ == "__main__":
