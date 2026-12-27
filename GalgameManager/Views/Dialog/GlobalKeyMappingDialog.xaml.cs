@@ -8,7 +8,6 @@ using GalgameManager.Models;
 using GalgameManager.Views.Control;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml;
-using Microsoft.UI.Xaml.Media;
 using CommunityToolkit.WinUI;
 
 namespace GalgameManager.Views.Dialog;
@@ -30,9 +29,7 @@ public sealed partial class GlobalKeyMappingDialog : ContentDialog, INotifyPrope
     private static void OnInputModeChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
     {
         if (d is GlobalKeyMappingDialog dialog)
-        {
-            dialog.UpdateAllInputBoxes((InputMode)e.NewValue);
-        }
+            FlexibleHotkeyInputBox.SetInputModeRecursive(dialog, (InputMode)e.NewValue);
     }
 
     public ObservableCollection<KeyMapping> Mappings
@@ -75,14 +72,9 @@ public sealed partial class GlobalKeyMappingDialog : ContentDialog, INotifyPrope
         Mappings = new ObservableCollection<KeyMapping>();
         foreach (var mapping in mappings)
         {
-            Mappings.Add(new KeyMapping
-            {
-                Remark = mapping.Remark,
-                From = mapping.From is null ? [] : [.. mapping.From],
-                To = mapping.To is null ? [] : [.. mapping.To],
-                IsEnabled = mapping.IsEnabled,
-                IsGlobal = true
-            });
+            KeyMapping clone = GalgameManager.Helpers.KeyMappingMergeHelper.Clone(mapping);
+            clone.IsGlobal = true;
+            Mappings.Add(clone);
         }
 
         UpdateHasMappings();
@@ -161,36 +153,6 @@ public sealed partial class GlobalKeyMappingDialog : ContentDialog, INotifyPrope
         }
     }
 
-    private void UpdateAllInputBoxes(InputMode mode)
-    {
-        // 遍历所有FlexibleHotkeyInputBox并更新它们的模式
-        var inputBoxes = FindVisualChildren<FlexibleHotkeyInputBox>(this);
-        foreach (var inputBox in inputBoxes)
-        {
-            inputBox.InputMode = mode;
-        }
-    }
-
-    private static IEnumerable<T> FindVisualChildren<T>(DependencyObject? depObj) where T : DependencyObject
-    {
-        if (depObj != null)
-        {
-            for (var i = 0; i < VisualTreeHelper.GetChildrenCount(depObj); i++)
-            {
-                DependencyObject? child = VisualTreeHelper.GetChild(depObj, i);
-                if (child != null && child is T)
-                {
-                    yield return (T)child;
-                }
-
-                foreach (T childOfChild in FindVisualChildren<T>(child))
-                {
-                    yield return childOfChild;
-                }
-            }
-        }
-    }
-    
     public event PropertyChangedEventHandler? PropertyChanged;
 
     private void OnPropertyChanged([CallerMemberName] string? propertyName = null)

@@ -1,8 +1,6 @@
 ﻿using GalgameManager.Contracts.Services;
 using GalgameManager.Enums;
 using GalgameManager.Helpers;
-using SystemPath = System.IO.Path;
-
 
 namespace GalgameManager.Models.Sources;
 
@@ -117,12 +115,6 @@ public partial class GalgameFolderSource : GalgameSourceBase, ILocalGalgameSourc
                 break;
             }
         return shouldContain;
-    }
-
-    public static string GetGalgameName(string path)
-    {
-        return SystemPath.GetFileName(
-            SystemPath.GetDirectoryName(path + SystemPath.DirectorySeparatorChar)) ?? "";
     }
 
     /// <summary>

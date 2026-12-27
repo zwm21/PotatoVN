@@ -1,6 +1,6 @@
 ﻿using System.Buffers;
+using System.Globalization;
 using System.IO.Compression;
-using System.Reflection;
 using System.Text.Json;
 using Newtonsoft.Json.Linq;
 
@@ -94,6 +94,20 @@ public static class GzipJsonFile
             ArrayPool<byte>.Shared.Return(buffer);
         }
     }
+
+    internal static string? ReadPrimitive(ref Utf8JsonReader reader) => reader.TokenType switch
+    {
+        JsonTokenType.String => reader.GetString(),
+        JsonTokenType.Number => reader.TryGetInt64(out long integer)
+            ? integer.ToString(CultureInfo.InvariantCulture)
+            : reader.TryGetDecimal(out decimal dec)
+                ? dec.ToString(CultureInfo.InvariantCulture)
+                : reader.GetDouble().ToString(CultureInfo.InvariantCulture),
+        JsonTokenType.True => bool.TrueString,
+        JsonTokenType.False => bool.FalseString,
+        JsonTokenType.Null => string.Empty,
+        _ => null,
+    };
 }
 
 internal interface IGzipJsonTokenHandler

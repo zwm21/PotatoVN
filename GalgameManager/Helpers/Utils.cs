@@ -1,14 +1,9 @@
 ﻿using System.Drawing.Text;
 using System.Globalization;
 using System.Net.Http.Headers;
-using System.Net.NetworkInformation;
 using System.Text;
 using Windows.Foundation;
 using GalgameManager.Models;
-using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Controls.Primitives;
-using Microsoft.UI.Xaml.Media;
-using Microsoft.Web.WebView2.Core;
 
 namespace GalgameManager.Helpers;
 
@@ -62,42 +57,6 @@ public static partial class Utils
         client.DefaultRequestHeaders.Accept.Clear();
         client.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
         return client;
-    }
-
-    public static HttpClient AddToken(this HttpClient client, string token)
-    {
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
-        return client;
-    }
-
-    /// <summary>
-    /// 获取本机Mac地址
-    /// </summary>
-    /// <returns>若没有则返回空string</returns>
-    public static string GetMacAddress()
-    {
-        foreach(NetworkInterface nic in NetworkInterface.GetAllNetworkInterfaces())
-        {
-            if (nic.OperationalStatus == OperationalStatus.Up)
-                return nic.GetPhysicalAddress().ToString();
-        }
-        return string.Empty;
-    }
-
-    /// <summary>
-    /// 检查能否访问互联网
-    /// </summary>
-    public static async Task<bool> CheckInternetConnection()
-    {
-        try
-        {
-            HttpResponseMessage tmp = await GetDefaultHttpClient().GetAsync("https://www.baidu.com");
-            return tmp.IsSuccessStatusCode;
-        }
-        catch
-        {
-            return false;
-        }
     }
 
     public static string ToBase64(this string str) => Convert.ToBase64String(Encoding.UTF8.GetBytes(str));
@@ -221,35 +180,5 @@ public static partial class Utils
     {
         if (string.IsNullOrEmpty(src) || src is Galgame.DefaultImagePath) return false;
         return File.Exists(src);
-    }
-
-    /// <summary>
-    /// 检查WebView2是否可用
-    /// </summary>
-    /// <returns></returns>
-    public static bool IsWebview2Ok()
-    {
-        try
-        {
-            return CoreWebView2Environment.GetAvailableBrowserVersionString() != null;
-        }
-        catch (Exception)
-        {
-            return false;
-        }
-    }
-
-    public static bool IsAnyContentDialogOpen()
-    {
-        WindowEx? window = App.MainWindow;
-        if (window == null) return false;
-        IReadOnlyList<Popup>? popups = VisualTreeHelper.GetOpenPopups(window);
-        return popups.Any(p => p.Child is ContentDialog);
-    }
-
-    public static async Task WaitForDialogClosedAsync()
-    {
-        while (IsAnyContentDialogOpen())
-            await Task.Delay(200);
     }
 }

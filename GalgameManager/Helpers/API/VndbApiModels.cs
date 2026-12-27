@@ -128,13 +128,6 @@ public class VndbImage
     public float? Violence { get; set; }
 }
 
-public class VndbScreenshot : VndbImage
-{
-    public string? Thumbnail { get; set; }
-    public int[]? ThumbnailDims { get; set; }
-    // todo: Add screenshots.release.*
-}
-
 public class VndbTag
 {
     public string? Id { get; set; }
@@ -241,27 +234,9 @@ public class VndbFilters
         return new VndbFilters(jsonArray);
     }
 
-    public static VndbFilters Greater(string name, string value)
-    {
-        JArray jsonArray = new(name, ">", value);
-        return new VndbFilters(jsonArray);
-    }
-
-    public static VndbFilters GreaterEqual(string name, string value)
-    {
-        JArray jsonArray = new(name, ">=", value);
-        return new VndbFilters(jsonArray);
-    }
-
     public static VndbFilters Less(string name, string value)
     {
         JArray jsonArray = new(name, "<", value);
-        return new VndbFilters(jsonArray);
-    }
-
-    public static VndbFilters LessEqual(string name, string value)
-    {
-        JArray jsonArray = new(name, "<=", value);
         return new VndbFilters(jsonArray);
     }
 

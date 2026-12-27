@@ -56,19 +56,6 @@ public class LocalSettingStatus
     public bool ImportStaff = true;
     /// 游戏列表页/库页设置（排序等）与背景图设置是否已处理过导入
     public bool ImportPageSettings = true;
-    public void SetToExport()
-    {
-        ImportGalgame = false;
-        ImportGalgameSource = false;
-        ImportCategory = false;
-        ImportStaff = false;
-        ImportPageSettings = false;
-        GameLiteDbUpgrade = false;
-        CategoryLiteDbUpgrade = false;
-        SourceLiteDbUpgrade = false;
-        MultiStreamPageLiteDbUpgrade = false;
-        GalgameMultiInstallUpgrade = false;
-    }
 
     public LocalSettingStatus Clone() => (LocalSettingStatus)MemberwiseClone();
 }

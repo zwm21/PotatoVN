@@ -61,12 +61,6 @@ public static class FileHelper
         return FileService.Read<T>(Path.Combine(AppDataPath, subFolder ?? string.Empty), fileName, settings);
     }
 
-    /// 读取纯文本
-    public static string LoadWithoutJson(string fileName, string? subFolder = null)
-    {
-        return FileService.ReadWithoutJson(Path.Combine(AppDataPath, subFolder ?? string.Empty), fileName);
-    }
-
     public static void Delete(string fileName, string? subFolder = null)
     {
         FileService.Delete(Path.Combine(AppDataPath, subFolder ?? string.Empty), fileName);

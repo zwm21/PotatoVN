@@ -387,12 +387,4 @@
   <ItemGroup>
     <PRIResource Remove="Strings\zh-CN\Resources.resw" />
   </ItemGroup>
-
-  <ItemGroup>
-    <Resource Remove="Themes\Generic.xaml" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <Compile Remove="Helpers\GalgameSourceCustomConverter.cs" />
-  </ItemGroup>
 </Project>

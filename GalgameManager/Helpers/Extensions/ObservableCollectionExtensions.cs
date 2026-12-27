@@ -16,15 +16,6 @@ public static class ObservableCollectionExtensions
     public static void SyncCollection<T>(this ObservableCollection<T> collection, IList<T> other, bool sort = false)
         where T : notnull
     {
-        // var delta = other.Count - collection.Count;
-        // for (var i = 0; i < delta; i++)
-        //     collection.Add(other[0]); //内容不总要，只是要填充到对应的总数
-        // for (var i = delta; i < 0; i++)
-        //     collection.RemoveAt(collection.Count - 1);
-        //
-        // for (var i = 0; i < other.Count; i++) 
-        //     collection[i] = other[i];
-
         if (collection.Count == 0)
         {
             HashSet<T> seen = new(other.Count);

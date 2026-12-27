@@ -9,11 +9,6 @@ using RssStaffQueueItem = (Staff staff, RssType rss);
 public class GetStaffFromRssTask(StaffService staffService) : QueueTaskBase<RssStaffQueueItem>
 {
     public override string Title => "GetStaffFromRssTask_Title".GetLocalized();
-    
-    public void AddStaff(Staff staff, RssType rss)
-    {
-        TryAddStaff(staff, rss);
-    }
 
     public bool TryAddStaff(Staff staff, RssType rss)
     {

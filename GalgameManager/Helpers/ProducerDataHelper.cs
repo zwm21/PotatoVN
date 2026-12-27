@@ -1,7 +1,5 @@
-﻿using System.Globalization;
-using System.Text;
+﻿using System.Text;
 using System.Text.Json;
-using GalgameManager.Helpers;
 
 namespace GalgameManager.Helpers;
 
@@ -34,29 +32,6 @@ public static class ProducerDataHelper
         if (string.IsNullOrWhiteSpace(value)) return null;
         value = value.Trim();
         return IsNullLiteral(value) ? null : value;
-    }
-
-    private static string? ReadPrimitive(ref Utf8JsonReader reader)
-    {
-        switch (reader.TokenType)
-        {
-            case JsonTokenType.String:
-                return reader.GetString();
-            case JsonTokenType.Number:
-                if (reader.TryGetInt64(out long integer))
-                    return integer.ToString(CultureInfo.InvariantCulture);
-                if (reader.TryGetDecimal(out decimal dec))
-                    return dec.ToString(CultureInfo.InvariantCulture);
-                return reader.GetDouble().ToString(CultureInfo.InvariantCulture);
-            case JsonTokenType.True:
-                return bool.TrueString;
-            case JsonTokenType.False:
-                return bool.FalseString;
-            case JsonTokenType.Null:
-                return string.Empty;
-            default:
-                return null;
-        }
     }
 
     private static string? NormalizeName(string? value)
@@ -124,7 +99,7 @@ public static class ProducerDataHelper
                 case JsonTokenType.Null:
                     if (_depth == 2 && _property is not null)
                     {
-                        string? value = ReadPrimitive(ref reader);
+                        string? value = GzipJsonFile.ReadPrimitive(ref reader);
                         switch (_property)
                         {
                             case "id": _id = value; break;

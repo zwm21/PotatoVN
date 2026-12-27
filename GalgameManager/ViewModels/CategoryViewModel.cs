@@ -395,7 +395,6 @@ public partial class CategoryViewModel : ObservableObject, INavigationBackHandle
     private void EditCategory(Category category)
     {
         _navigationService.NavigateTo(typeof(CategorySettingViewModel).FullName!, category);
-        // _categoryService.UpdateCategory(category);
     }
 
     /// <summary>

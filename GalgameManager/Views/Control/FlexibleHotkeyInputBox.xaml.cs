@@ -785,6 +785,18 @@ public sealed partial class FlexibleHotkeyInputBox : INotifyPropertyChanged
         return null;
     }
 
+    internal static void SetInputModeRecursive(DependencyObject? root, InputMode mode)
+    {
+        if (root is null) return;
+        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
+        {
+            DependencyObject? child = VisualTreeHelper.GetChild(root, i);
+            if (child is FlexibleHotkeyInputBox inputBox)
+                inputBox.InputMode = mode;
+            SetInputModeRecursive(child, mode);
+        }
+    }
+
     private static string GetMouseDisplayName(int mouseCode) => mouseCode switch
     {
         1 => Localized("KeyMapping_Mouse_Left", "鼠标左键"),

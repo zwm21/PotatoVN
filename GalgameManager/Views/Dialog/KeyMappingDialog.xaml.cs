@@ -3,7 +3,6 @@ using Microsoft.UI.Xaml.Controls;
 using GalgameManager.Models;
 using GalgameManager.Views.Control;
 using Microsoft.UI.Xaml;
-using Microsoft.UI.Xaml.Media;
 using CommunityToolkit.WinUI;
 using System.Collections.ObjectModel;
 using GalgameManager.Contracts.Services;
@@ -39,9 +38,7 @@ public sealed partial class KeyMappingDialog : ContentDialog, IInputModeHost
     private static void OnInputModeChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
     {
         if (d is KeyMappingDialog dialog)
-        {
-            dialog.UpdateAllInputBoxes((InputMode)e.NewValue);
-        }
+            FlexibleHotkeyInputBox.SetInputModeRecursive(dialog, (InputMode)e.NewValue);
     }
 
     public KeyMappingDialog(GalgameSettingViewModel viewModel)
@@ -57,7 +54,8 @@ public sealed partial class KeyMappingDialog : ContentDialog, IInputModeHost
 
         // 创建原始数据的深拷贝，完全不修改 ViewModel 的数据
         _originalKeyMappings = new ObservableCollection<KeyMapping>(ViewModel.KeyMappings);
-        DialogKeyMappings = CreateDeepCopy(_originalKeyMappings);
+        DialogKeyMappings = new ObservableCollection<KeyMapping>(
+            _originalKeyMappings.Select(GalgameManager.Helpers.KeyMappingMergeHelper.Clone));
 
         // 初始化 HasMappings 状态
         UpdateHasMappings();
@@ -148,23 +146,6 @@ public sealed partial class KeyMappingDialog : ContentDialog, IInputModeHost
         UpdateHasMappings();
     }
 
-    private ObservableCollection<KeyMapping> CreateDeepCopy(ObservableCollection<KeyMapping> source)
-    {
-        var copy = new ObservableCollection<KeyMapping>();
-        foreach (var mapping in source)
-        {
-            copy.Add(new KeyMapping
-            {
-                Remark = mapping.Remark,
-                From = mapping.From?.ToList() ?? [],
-                To = mapping.To?.ToList() ?? [],
-                IsEnabled = mapping.IsEnabled,
-                IsGlobal = mapping.IsGlobal
-            });
-        }
-        return copy;
-    }
-
     private void RemoveKeyMapping(KeyMapping? mapping)
     {
         if (mapping is { IsGlobal: false })
@@ -230,36 +211,6 @@ public sealed partial class KeyMappingDialog : ContentDialog, IInputModeHost
         if (sender is ToggleSwitch toggleSwitch)
         {
             InputMode = toggleSwitch.IsOn ? InputMode.Dropdown : InputMode.Capture;
-        }
-    }
-
-    private void UpdateAllInputBoxes(InputMode mode)
-    {
-        // 遍历所有FlexibleHotkeyInputBox并更新它们的模式
-        var inputBoxes = FindVisualChildren<FlexibleHotkeyInputBox>(this);
-        foreach (var inputBox in inputBoxes)
-        {
-            inputBox.InputMode = mode;
-        }
-    }
-
-    private static IEnumerable<T> FindVisualChildren<T>(DependencyObject? depObj) where T : DependencyObject
-    {
-        if (depObj != null)
-        {
-            for (var i = 0; i < VisualTreeHelper.GetChildrenCount(depObj); i++)
-            {
-                DependencyObject? child = VisualTreeHelper.GetChild(depObj, i);
-                if (child != null && child is T)
-                {
-                    yield return (T)child;
-                }
-
-                foreach (T childOfChild in FindVisualChildren<T>(child))
-                {
-                    yield return childOfChild;
-                }
-            }
         }
     }
 }

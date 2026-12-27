@@ -6,47 +6,6 @@ namespace GalgameManager.Helpers;
 public static class FolderOperations
 {
     /// <summary>
-    /// 将文件夹子目录中的符号链接转换为实际文件夹
-    /// </summary>
-    /// <param name="folderPath">文件夹地址</param>
-    /// <exception cref="ArgumentException">文件夹为nul或空</exception>
-    /// <exception cref="DirectoryNotFoundException">文件夹不存在</exception>
-    public static void ConvertSymbolicLinksToActual(string folderPath)
-    {
-        if (string.IsNullOrEmpty(folderPath))
-        {
-            throw new ArgumentException("Folder path cannot be null or empty.");
-        }
-
-        if (!Directory.Exists(folderPath))
-        {
-            throw new DirectoryNotFoundException($"Folder not found: {folderPath}");
-        }
-
-        foreach (var subDir in Directory.GetDirectories(folderPath))
-            ConvertSymbolicLinkToActual(subDir);
-    }
-
-    /// <summary>
-    /// 将符号链接转换为实际文件夹
-    /// </summary>
-    public static void ConvertSymbolicLinkToActual(string path)
-    {
-        if (Directory.Exists(path) == false) return;
-        if (new DirectoryInfo(path).Parent is null) return;
-        if (new DirectoryInfo(path).LinkTarget is not { } linkTarget) return;
-        // 创建临时目录
-        var tempPath = Path.Combine(new DirectoryInfo(path).Parent!.FullName, Path.GetRandomFileName());
-        Directory.CreateDirectory(tempPath);
-        // 将目标路径的内容复制到临时目录
-        Copy(linkTarget, tempPath);
-        // 删除符号链接
-        Directory.Delete(path, true);
-        // 将临时目录的内容复制到实际路径，并删除临时目录
-        Directory.Move(tempPath, path);
-    }
-
-    /// <summary>
     /// 复制文件夹
     /// </summary>
     /// <param name="sourcePath">源</param>
@@ -98,14 +57,6 @@ public static class FolderOperations
     public static bool IsSymbolicLink(string path)
     {
         return new DirectoryInfo(path).LinkTarget is not null;
-    }
-
-    public static DirectoryInfo CreateSubdirectoryEx(this DirectoryInfo directory, string subdirectory,
-        bool overWrite = false)
-    {
-        if (overWrite && Directory.Exists(Path.Combine(directory.FullName, subdirectory)))
-            Directory.Delete(Path.Combine(directory.FullName, subdirectory), true);
-        return directory.CreateSubdirectory(subdirectory);
     }
 
     #region COPY_EX
