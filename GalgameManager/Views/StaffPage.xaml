@@ -385,7 +385,7 @@
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate x:DataType="helpers:StaffExternalGameWork">
                                         <Button Style="{ThemeResource TransparentButtonWithHover}"
-                                                Width="122"
+                                                Width="128"
                                                 Padding="6"
                                                 CornerRadius="8"
                                                 Opacity="{x:Bind CardOpacity, Mode=OneTime}"
@@ -394,9 +394,20 @@
                                                 ToolTipService.ToolTip="{x:Bind TooltipText, Mode=OneTime}">
                                             <StackPanel Spacing="4" HorizontalAlignment="Center">
                                                 <Grid Width="96" Height="132" CornerRadius="8">
+                                                    <Border CornerRadius="8"
+                                                            Background="{ThemeResource ControlFillColorSecondaryBrush}"
+                                                            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                                                            BorderThickness="1">
+                                                        <FontIcon FontFamily="Segoe Fluent Icons"
+                                                                  Glyph="&#xEB9F;"
+                                                                  FontSize="22"
+                                                                  Opacity="0.45"
+                                                                  HorizontalAlignment="Center"
+                                                                  VerticalAlignment="Center" />
+                                                    </Border>
                                                     <Rectangle RadiusX="8" RadiusY="8">
                                                         <Rectangle.Fill>
-                                                            <ImageBrush ImageSource="{x:Bind CoverSource, Mode=OneTime, Converter={StaticResource CoverImageConverter}}"
+                                                            <ImageBrush ImageSource="{x:Bind CoverSource, Mode=OneWay, Converter={StaticResource CoverImageConverter}, ConverterParameter=null_ignoreDefaultPotato}"
                                                                         Stretch="UniformToFill" />
                                                         </Rectangle.Fill>
                                                     </Rectangle>
@@ -414,13 +425,15 @@
                                                     </Border>
                                                     <Border HorizontalAlignment="Right" VerticalAlignment="Bottom"
                                                             Margin="4" Padding="4,2" CornerRadius="4"
-                                                            Background="#B3000000"
+                                                            Background="#CC141416"
+                                                            BorderBrush="#33FFFFFF"
+                                                            BorderThickness="1"
                                                             Visibility="{x:Bind IsInLibrary, Mode=OneTime, Converter={StaticResource BoolToVisibilityConverter}, ConverterParameter=true}">
                                                         <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE8A7;" FontSize="10" Foreground="White" />
                                                     </Border>
                                                 </Grid>
                                                 <TextBlock Text="{x:Bind DisplayName, Mode=OneTime}"
-                                                           MaxWidth="104"
+                                                           MaxWidth="112"
                                                            MaxLines="2"
                                                            TextWrapping="Wrap"
                                                            TextTrimming="CharacterEllipsis"
@@ -428,7 +441,7 @@
                                                            HorizontalAlignment="Center"
                                                            Style="{ThemeResource CaptionTextBlockStyle}" />
                                                 <TextBlock Text="{x:Bind DetailText, Mode=OneTime}"
-                                                           MaxWidth="104"
+                                                           MaxWidth="112"
                                                            FontSize="10"
                                                            TextTrimming="CharacterEllipsis"
                                                            TextAlignment="Center"

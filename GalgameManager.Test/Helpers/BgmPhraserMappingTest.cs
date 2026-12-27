@@ -114,6 +114,56 @@ public class BgmPhraserMappingTest
     }
 
     [Test]
+    public void ParseStaffAliases_SplitsNicknameOnJapaneseComma()
+    {
+        List<InfoBoxItemDto> infobox =
+        [
+            new()
+            {
+                key = "别名",
+                value = new JArray
+                {
+                    new JObject { ["k"] = "昵称", ["v"] = "おのりょー、なずなん、五行Mずな" },
+                    new JObject { ["v"] = "A、B" },
+                },
+            },
+        ];
+
+        List<string> aliases = BgmPhraser.ParseStaffAliases(infobox, "小野 涼子");
+
+        Assert.That(aliases, Is.EqualTo(new[] { "おのりょー", "なずなん", "五行Mずな", "A、B" }));
+    }
+
+    [Test]
+    public void ExtractCharacterActors_FiltersPlaceholderNoVoicePerson()
+    {
+        RelatedCharacterDto dto = new()
+        {
+            id = 16501,
+            name = "冬谷和臣",
+            type = CharacterTypeDto.Character,
+            relation = "主角",
+            actors =
+            [
+                new PersonDto
+                {
+                    id = 16194, name = "没有人", type = PersonTypeDto.person,
+                    career = [PersonCareerDto.seiyu], short_summary = string.Empty,
+                },
+                new PersonDto
+                {
+                    id = 4604, name = "たかはし智秋", type = PersonTypeDto.person,
+                    career = [PersonCareerDto.seiyu], short_summary = string.Empty,
+                },
+            ],
+        };
+
+        List<CharacterActorRef> actors = BgmPhraser.ExtractCharacterActors(dto);
+
+        Assert.That(actors.Select(a => a.BangumiId), Is.EqualTo(new[] { "4604" }));
+    }
+
+    [Test]
     public void FilterRelatedGameSubjects_AndCharacterSubjects_KeepGamesOnly()
     {
         List<RelatedSubjectDto> related =

@@ -65,7 +65,12 @@ public partial class GameRelationPanel
 
         try
         {
-            List<RelatedGameRef> related = await bgmPhraser.GetRelatedGamesAsync(bgmId.Value);
+            (List<RelatedGameRef> related, bool succeeded) = await bgmPhraser.GetRelatedGamesWithStatusAsync(bgmId.Value);
+            if (!succeeded)
+            {
+                RelationsAutoTriedGames.TryRemove(game.Uuid, out _);
+                return;
+            }
             if (related.Count == 0) return;
 
             game.RelatedGames = related;
@@ -78,6 +83,7 @@ public partial class GameRelationPanel
         }
         catch (Exception e)
         {
+            RelationsAutoTriedGames.TryRemove(game.Uuid, out _);
             _infoService.Log(InfoBarSeverity.Warning,
                 $"Failed to backfill related games for {game.Name.Value}: {PhraserDiagnostics.Describe(e)}");
         }

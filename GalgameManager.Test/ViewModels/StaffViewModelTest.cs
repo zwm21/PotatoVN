@@ -452,4 +452,24 @@ public class StaffViewModelTest
         _viewModel.ToggleAliasesCommand.Execute(null);
         Assert.That(_viewModel.VisibleAliases, Has.Count.EqualTo(7));
     }
+
+    [Test]
+    public void CareerString_FiltersUnknownAndFallsBackToDash()
+    {
+        Staff mixed = new();
+        mixed.Career.Add(Career.Seiyu);
+        mixed.Career.Add(Career.Unknown);
+        mixed.Career.Add(Career.Musician);
+        mixed.Career.Add(Career.Seiyu);
+        _viewModel.OnNavigatedTo(new StaffPageNavParameter { Staff = mixed });
+
+        Assert.That(_viewModel.CareerString,
+            Is.EqualTo($"{Career.Seiyu.GetLocalized()}, {Career.Musician.GetLocalized()}"));
+
+        Staff onlyUnknown = new();
+        onlyUnknown.Career.Add(Career.Unknown);
+        _viewModel.OnNavigatedTo(new StaffPageNavParameter { Staff = onlyUnknown });
+
+        Assert.That(_viewModel.CareerString, Is.EqualTo("-"));
+    }
 }

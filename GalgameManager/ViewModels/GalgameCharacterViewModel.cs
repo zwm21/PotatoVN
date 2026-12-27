@@ -151,6 +151,7 @@ public partial class GalgameCharacterViewModel (
 
         foreach (CharacterActorRef actor in Character.Actors)
         {
+            if (MetadataLinkHelper.IsPlaceholderActor(actor)) continue;
             Staff? localStaff = staffService is null
                 ? null
                 : MetadataLinkHelper.FindLocalStaff(staffService, actor.BangumiId, actor.VndbId);
@@ -203,45 +204,68 @@ public partial class GalgameCharacterViewModel (
         if (bgmCharId is null) return;
         if (!galgameService.PhraserList.TryGetValue((int)RssType.Bangumi, out IGalInfoPhraser? raw) ||
             raw is not BgmPhraser bgmPhraser) return;
-        if (!AutoBackfillTriedKeys.TryAdd($"bgm:{bgmCharId.Value}", 0)) return;
+        string triedKey = $"bgm:{bgmCharId.Value}";
+        if (!AutoBackfillTriedKeys.TryAdd(triedKey, 0)) return;
 
         bool changed = false;
+        bool allSucceeded = true;
         Galgame? owningGame = FindOwningGame(character);
 
-        if (character.Appearances.Count == 0)
+        try
         {
-            List<CharacterAppearanceRef> appearances = await bgmPhraser.GetCharacterAppearancesAsync(bgmCharId.Value);
-            if (appearances.Count > 0)
+            if (character.Appearances.Count == 0)
             {
-                character.Appearances = appearances;
-                changed = true;
-            }
-        }
-
-        if (character.Actors.Count == 0 && owningGame is not null)
-        {
-            int? gameBgmId = ExternalWebsiteHelper.TryParseBangumiId(
-                ExternalWebsiteHelper.GetIdSafely(owningGame.Ids, RssType.Bangumi));
-            if (gameBgmId is not null)
-            {
-                List<RelatedCharacterDto> remoteChars = await bgmPhraser.GetGameCharactersRawAsync(gameBgmId.Value);
-                RelatedCharacterDto? matched = remoteChars.FirstOrDefault(c => c.id == bgmCharId.Value);
-                if (matched is not null)
+                (List<CharacterAppearanceRef> appearances, bool succeeded) =
+                    await bgmPhraser.GetCharacterAppearancesWithStatusAsync(bgmCharId.Value);
+                if (!succeeded)
+                    allSucceeded = false;
+                else if (appearances.Count > 0)
                 {
-                    List<CharacterActorRef> actors = BgmPhraser.ExtractCharacterActors(matched);
-                    if (actors.Count > 0)
+                    character.Appearances = appearances;
+                    changed = true;
+                }
+            }
+
+            if (character.Actors.Count == 0 && owningGame is not null)
+            {
+                int? gameBgmId = ExternalWebsiteHelper.TryParseBangumiId(
+                    ExternalWebsiteHelper.GetIdSafely(owningGame.Ids, RssType.Bangumi));
+                if (gameBgmId is not null)
+                {
+                    (List<RelatedCharacterDto> remoteChars, bool succeeded) =
+                        await bgmPhraser.GetGameCharactersRawWithStatusAsync(gameBgmId.Value);
+                    if (!succeeded)
                     {
-                        character.Actors = actors;
-                        changed = true;
+                        allSucceeded = false;
                     }
-                    if (string.IsNullOrWhiteSpace(character.Relation) && !string.IsNullOrWhiteSpace(matched.relation))
+                    else
                     {
-                        character.Relation = matched.relation;
-                        changed = true;
+                        RelatedCharacterDto? matched = remoteChars.FirstOrDefault(c => c.id == bgmCharId.Value);
+                        if (matched is not null)
+                        {
+                            List<CharacterActorRef> actors = BgmPhraser.ExtractCharacterActors(matched);
+                            if (actors.Count > 0)
+                            {
+                                character.Actors = actors;
+                                changed = true;
+                            }
+                            if (string.IsNullOrWhiteSpace(character.Relation) && !string.IsNullOrWhiteSpace(matched.relation))
+                            {
+                                character.Relation = matched.relation;
+                                changed = true;
+                            }
+                        }
                     }
                 }
             }
         }
+        catch
+        {
+            allSucceeded = false;
+        }
+
+        if (!allSucceeded)
+            AutoBackfillTriedKeys.TryRemove(triedKey, out _);
 
         if (changed)
         {
@@ -377,6 +401,7 @@ public partial class GalgameCharacterViewModel (
             return;
         }
 
+        string? previousBangumiId = ExternalWebsiteHelper.GetIdSafely(Character.Ids, RssType.Bangumi);
         Character.Ids = ExternalWebsiteHelper.SetId(Character.Ids, RssType.Bangumi, bangumiId);
         Character.Ids = ExternalWebsiteHelper.SetId(Character.Ids, RssType.Vndb, vndbId);
 
@@ -392,6 +417,16 @@ public partial class GalgameCharacterViewModel (
         UpdateExternalWebsiteUris(Character);
         ExternalIdError = string.Empty;
         IsEditing = false;
+
+        if (!string.Equals(previousBangumiId, bangumiId, StringComparison.Ordinal))
+        {
+            if (ExternalWebsiteHelper.TryParseBangumiId(previousBangumiId) is { } oldId)
+                AutoBackfillTriedKeys.TryRemove($"bgm:{oldId}", out _);
+            if (ExternalWebsiteHelper.TryParseBangumiId(bangumiId) is { } newId)
+                AutoBackfillTriedKeys.TryRemove($"bgm:{newId}", out _);
+            RebuildLinks();
+            _ = TryAutoBackfillLinksAsync(Character);
+        }
     }
 
     private void ShowExternalIdError(string resourceKey)

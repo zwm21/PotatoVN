@@ -399,7 +399,7 @@ public class VndbPhraser : IGalInfoPhraser, IGalStatusSync, IGalCharacterPhraser
             Name = vnCharacter.Original ?? vnCharacter.Name ?? "",
             PreviewImageUrl = vnCharacter.Image?.Url,
             ImageUrl = vnCharacter.Image?.Url,
-            Summary = vnCharacter.Description ?? "-",
+            Summary = vnCharacter.Description ?? string.Empty,
             Gender = vnCharacter.Sex?[1] switch
             {
                 "m" => Gender.Male,

@@ -4700,4 +4700,7 @@
   <data name="StaffPage_VoicedLabel" xml:space="preserve">
     <value>CV</value>
   </data>
+  <data name="StaffPage_MoreRolesFormat" xml:space="preserve">
+    <value> 他(全{0}件)</value>
+  </data>
 </root>

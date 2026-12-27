@@ -227,59 +227,91 @@ public class BgmPhraser : IGalInfoPhraser, IGalStatusSync, IGalCharacterPhraser,
         return result;
     }
 
-    internal async Task<List<RelatedCharacterDto>> GetGameCharactersRawAsync(int subjectId)
+    private static async Task<T> RunWithTransientRetryAsync<T>(Func<Task<T>> action)
     {
         try
         {
-            return await _bgmApi.GetGameCharactersAsync(subjectId);
+            return await action();
+        }
+        catch (HttpRequestException)
+        {
+            await Task.Delay(200);
+            return await action();
+        }
+    }
+
+    internal async Task<List<RelatedCharacterDto>> GetGameCharactersRawAsync(int subjectId) =>
+        (await GetGameCharactersRawWithStatusAsync(subjectId)).Characters;
+
+    internal async Task<(List<RelatedCharacterDto> Characters, bool Succeeded)> GetGameCharactersRawWithStatusAsync(int subjectId)
+    {
+        try
+        {
+            return (await RunWithTransientRetryAsync(() => _bgmApi.GetGameCharactersAsync(subjectId)), true);
         }
         catch (Exception e)
         {
             LogDiagnostic(
                 $"BgmPhraser failed to get characters for subject {subjectId}: {PhraserDiagnostics.Describe(e)}");
-            return [];
+            return ([], false);
         }
     }
 
-    internal async Task<List<RelatedGameRef>> GetRelatedGamesAsync(int subjectId)
+    internal async Task<List<RelatedGameRef>> GetRelatedGamesAsync(int subjectId) =>
+        (await GetRelatedGamesWithStatusAsync(subjectId)).RelatedGames;
+
+    internal async Task<(List<RelatedGameRef> RelatedGames, bool Succeeded)> GetRelatedGamesWithStatusAsync(int subjectId)
     {
         try
         {
-            List<RelatedSubjectDto> related = await _bgmApi.GetGameRelatedSubjectsAsync(subjectId);
-            return FilterRelatedGameSubjects(related);
+            List<RelatedSubjectDto> related = await RunWithTransientRetryAsync(() => _bgmApi.GetGameRelatedSubjectsAsync(subjectId));
+            return (FilterRelatedGameSubjects(related), true);
         }
         catch (Exception e)
         {
             LogDiagnostic(
                 $"BgmPhraser failed to get related subjects for subject {subjectId}: {PhraserDiagnostics.Describe(e)}");
-            return [];
+            return ([], false);
         }
     }
 
-    internal async Task<List<CharacterAppearanceRef>> GetCharacterAppearancesAsync(int characterId)
+    internal async Task<List<CharacterAppearanceRef>> GetCharacterAppearancesAsync(int characterId) =>
+        (await GetCharacterAppearancesWithStatusAsync(characterId)).Appearances;
+
+    internal async Task<(List<CharacterAppearanceRef> Appearances, bool Succeeded)> GetCharacterAppearancesWithStatusAsync(int characterId)
     {
         try
         {
-            List<CharacterSubjectDto> subjects = await _bgmApi.GetCharacterSubjectsAsync(characterId);
-            return FilterCharacterGameSubjects(subjects);
+            List<CharacterSubjectDto> subjects = await RunWithTransientRetryAsync(() => _bgmApi.GetCharacterSubjectsAsync(characterId));
+            return (FilterCharacterGameSubjects(subjects), true);
         }
         catch (Exception e)
         {
             LogDiagnostic(
                 $"BgmPhraser failed to get subjects for character {characterId}: {PhraserDiagnostics.Describe(e)}");
-            return [];
+            return ([], false);
         }
     }
 
     internal async Task<(List<PersonCharacterDto> Characters, List<PersonSubjectDto> Subjects)> GetPersonGameWorksAsync(int personId)
     {
+        var result = await GetPersonGameWorksWithStatusAsync(personId);
+        return (result.Characters, result.Subjects);
+    }
+
+    internal async Task<(List<PersonCharacterDto> Characters, List<PersonSubjectDto> Subjects, bool Succeeded)>
+        GetPersonGameWorksWithStatusAsync(int personId)
+    {
         List<PersonCharacterDto> characters = [];
         List<PersonSubjectDto> subjects = [];
+        bool charsSucceeded = false;
+        bool subjectsSucceeded = false;
         try
         {
-            characters = (await _bgmApi.GetPersonCharactersAsync(personId))
+            characters = (await RunWithTransientRetryAsync(() => _bgmApi.GetPersonCharactersAsync(personId)))
                 .Where(item => item.subject_type == 4)
                 .ToList();
+            charsSucceeded = true;
         }
         catch (Exception e)
         {
@@ -288,21 +320,41 @@ public class BgmPhraser : IGalInfoPhraser, IGalStatusSync, IGalCharacterPhraser,
         }
         try
         {
-            subjects = (await _bgmApi.GetPersonSubjectsAsync(personId))
+            subjects = (await RunWithTransientRetryAsync(() => _bgmApi.GetPersonSubjectsAsync(personId)))
                 .Where(item => item.type == 4)
                 .ToList();
+            subjectsSucceeded = true;
         }
         catch (Exception e)
         {
             LogDiagnostic(
                 $"BgmPhraser failed to get subjects for person {personId}: {PhraserDiagnostics.Describe(e)}");
         }
-        return (characters, subjects);
+        return (characters, subjects, charsSucceeded && subjectsSucceeded);
+    }
+
+    internal async Task<string?> GetSubjectCoverUrlAsync(int subjectId)
+    {
+        try
+        {
+            GameDto subject = await RunWithTransientRetryAsync(() => _bgmApi.GetGameAsync(subjectId));
+            ImgDto images = subject.images;
+            string? url = images.common ?? images.medium ?? images.large ?? images.small;
+            return string.IsNullOrWhiteSpace(url) ? null : url;
+        }
+        catch (Exception e)
+        {
+            LogDiagnostic(
+                $"BgmPhraser failed to get cover url for subject {subjectId}: {PhraserDiagnostics.Describe(e)}");
+            return null;
+        }
     }
 
     internal static List<CharacterActorRef> ExtractCharacterActors(RelatedCharacterDto dto) =>
         (dto.actors ?? [])
-        .Where(actor => actor.id > 0 && !string.IsNullOrWhiteSpace(actor.name))
+        .Where(actor => actor.id > 0 &&
+                        actor.id != MetadataLinkHelper.BangumiNoVoicePersonId &&
+                        !string.IsNullOrWhiteSpace(actor.name))
         .Select(actor => new CharacterActorRef
         {
             Name = actor.name,
@@ -871,21 +923,26 @@ public class BgmPhraser : IGalInfoPhraser, IGalStatusSync, IGalCharacterPhraser,
                         ? entry["k"]!.Value<string>()
                         : null;
                     if (key is "日文名" or "罗马字" or "纯假名") continue;
-                    AddSplitAliases(rawValue, aliases, seen);
+                    AddSplitAliases(rawValue, aliases, seen, splitJapaneseComma: key == "昵称");
                 }
             }
             else if (item.value.Type == JTokenType.String)
             {
-                AddSplitAliases(item.value.Value<string>(), aliases, seen);
+                AddSplitAliases(item.value.Value<string>(), aliases, seen, splitJapaneseComma: false);
             }
         }
         return aliases;
     }
 
-    private static void AddSplitAliases(string? rawValue, List<string> aliases, HashSet<string> seen)
+    private static void AddSplitAliases(
+        string? rawValue,
+        List<string> aliases,
+        HashSet<string> seen,
+        bool splitJapaneseComma)
     {
         if (string.IsNullOrWhiteSpace(rawValue)) return;
-        foreach (string part in rawValue.Split(['＝', '='], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        char[] separators = splitJapaneseComma ? ['＝', '=', '、'] : ['＝', '='];
+        foreach (string part in rawValue.Split(separators, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
         {
             if (string.IsNullOrWhiteSpace(part) || !seen.Add(part)) continue;
             aliases.Add(part);
@@ -958,7 +1015,9 @@ public class BgmPhraser : IGalInfoPhraser, IGalStatusSync, IGalCharacterPhraser,
         // bgm上声优是单独在character里的，需要额外获取
         List<RelatedCharacterDto> characters = await _bgmApi.GetGameCharactersAsync(gameId.Value);
         foreach (RelatedCharacterDto character in characters.Where(dto => dto.actors is not null))
-            result.AddRange((character.actors ?? []).Select(seiyu => new StaffRelation
+            result.AddRange((character.actors ?? [])
+                .Where(seiyu => seiyu.id != MetadataLinkHelper.BangumiNoVoicePersonId)
+                .Select(seiyu => new StaffRelation
             {
                 ChineseName = seiyu.name,
                 ImageUrl = seiyu.images?.large,

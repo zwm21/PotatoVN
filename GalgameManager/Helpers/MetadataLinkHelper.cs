@@ -1,3 +1,4 @@
+using CommunityToolkit.Mvvm.ComponentModel;
 using GalgameManager.Contracts.Services;
 using GalgameManager.Enums;
 using GalgameManager.Helpers.API.Bgm;
@@ -5,17 +6,40 @@ using GalgameManager.Models;
 
 namespace GalgameManager.Helpers;
 
-public sealed record StaffExternalGameWork(
-    string? BangumiId,
-    string Name,
-    string? NameCn,
-    string? ImageUrl,
-    string? DetailText,
-    Galgame? LocalGame,
-    string? FullDetailText = null)
+public sealed partial class StaffExternalGameWork : ObservableObject
 {
+    public string? BangumiId { get; }
+    public string Name { get; }
+    public string? NameCn { get; }
+    public string? ImageUrl { get; }
+    public string? DetailText { get; }
+    public Galgame? LocalGame { get; }
+    public string? FullDetailText { get; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CoverSource))]
+    private string? _resolvedImageUrl;
+
+    public StaffExternalGameWork(
+        string? bangumiId,
+        string name,
+        string? nameCn,
+        string? imageUrl,
+        string? detailText,
+        Galgame? localGame,
+        string? fullDetailText = null)
+    {
+        BangumiId = bangumiId;
+        Name = name;
+        NameCn = nameCn;
+        ImageUrl = imageUrl;
+        DetailText = detailText;
+        LocalGame = localGame;
+        FullDetailText = fullDetailText;
+    }
+
     public string DisplayName => LocalGame?.Name.Value ?? (!string.IsNullOrWhiteSpace(NameCn) ? NameCn : Name);
-    public string CoverSource => LocalGame?.ImagePath.Value ?? ImageUrl ?? Galgame.DefaultImagePath;
+    public string? CoverSource => LocalGame?.ImagePath.Value ?? ResolvedImageUrl ?? ImageUrl;
     public bool IsInLibrary => LocalGame is not null;
     public double CardOpacity => IsInLibrary ? 1.0 : 0.58;
     public Uri? ExternalUri => ExternalWebsiteHelper.TryCreateBangumiSubjectUri(BangumiId);
@@ -31,6 +55,11 @@ public sealed record StaffExternalGameWork(
 
 public static class MetadataLinkHelper
 {
+    // Bangumi community placeholder person ("没有人" / "誰もいない") used for unvoiced characters.
+    public const int BangumiNoVoicePersonId = 16194;
+
+    public static bool IsPlaceholderActor(CharacterActorRef actor) =>
+        ExternalWebsiteHelper.TryParseBangumiId(actor.BangumiId) == BangumiNoVoicePersonId;
     public static int GetCharacterRelationRank(string? relation)
     {
         if (string.IsNullOrWhiteSpace(relation)) return 5;
@@ -122,7 +151,7 @@ public static class MetadataLinkHelper
 
     public static List<GalgameCharacter> GetVoicedCharactersInGame(Galgame game, Staff staff) =>
         game.Characters
-            .Where(character => character.Actors.Any(actor => DoesActorMatchStaff(actor, staff)))
+            .Where(character => character.Actors.Any(actor => !IsPlaceholderActor(actor) && DoesActorMatchStaff(actor, staff)))
             .ToList();
 
     public static (string? Subtitle, List<string> Aliases) BuildStaffDisplayAliases(Staff? staff)
@@ -131,13 +160,13 @@ public static class MetadataLinkHelper
         string? primary = staff.Name?.Trim();
         HashSet<string> seen = new(StringComparer.OrdinalIgnoreCase);
         if (!string.IsNullOrEmpty(primary))
-            seen.Add(primary);
+            seen.Add(NormalizeAliasKey(primary));
 
         List<string> subtitleParts = [];
         foreach (string? candidate in new[] { staff.ChineseName, staff.JapaneseName, staff.EnglishName })
         {
             string? trimmed = candidate?.Trim();
-            if (string.IsNullOrEmpty(trimmed) || !seen.Add(trimmed)) continue;
+            if (string.IsNullOrEmpty(trimmed) || !seen.Add(NormalizeAliasKey(trimmed))) continue;
             subtitleParts.Add(trimmed);
         }
 
@@ -145,18 +174,22 @@ public static class MetadataLinkHelper
         foreach (string rawAlias in staff.Aliases)
         {
             string trimmed = rawAlias.Trim();
-            if (string.IsNullOrEmpty(trimmed) || !seen.Add(trimmed)) continue;
+            if (string.IsNullOrEmpty(trimmed) || !seen.Add(NormalizeAliasKey(trimmed))) continue;
             aliases.Add(trimmed);
         }
 
         return (subtitleParts.Count > 0 ? string.Join(" / ", subtitleParts) : null, aliases);
     }
 
+    private static string NormalizeAliasKey(string value) =>
+        new(value.Where(c => !char.IsWhiteSpace(c)).ToArray());
+
     public static List<StaffExternalGameWork> BuildExternalGameWorks(
         IEnumerable<PersonCharacterDto> characters,
         IEnumerable<PersonSubjectDto> subjects,
         IEnumerable<Galgame> localGames,
-        IReadOnlySet<Guid> alreadyLinkedGameIds)
+        IReadOnlySet<Guid> alreadyLinkedGameIds,
+        Func<int, string>? formatMoreDetails = null)
     {
         List<Galgame> localGameList = localGames.ToList();
         Dictionary<int, (string Name, string NameCn, string? ImageUrl, List<string> Details)> merged = new();
@@ -167,9 +200,9 @@ public static class MetadataLinkHelper
             if (ch.subject_type != 4 || ch.subject_id <= 0) continue;
             if (!merged.TryGetValue(ch.subject_id, out var entry))
             {
-                // /v0/persons/{id}/characters 的 images 是角色头像而非游戏封面，改用条目封面接口。
-                entry = (ch.subject_name, ch.subject_name_cn,
-                    $"https://api.bgm.tv/v0/subjects/{ch.subject_id}/image?type=common", []);
+                // /v0/persons/{id}/characters only carries character avatars; leave game cover null
+                // so StaffViewModel resolves direct lain.bgm.tv URLs via authenticated BgmPhraser.
+                entry = (ch.subject_name, ch.subject_name_cn, null, []);
                 order.Add(ch.subject_id);
             }
             string detail = string.IsNullOrWhiteSpace(ch.staff) ? ch.name : $"{ch.name} · {ch.staff}";
@@ -183,9 +216,7 @@ public static class MetadataLinkHelper
             if (sub.type != 4 || sub.id <= 0) continue;
             if (!merged.TryGetValue(sub.id, out var entry))
             {
-                string? cover = !string.IsNullOrWhiteSpace(sub.image)
-                    ? sub.image
-                    : $"https://api.bgm.tv/v0/subjects/{sub.id}/image?type=common";
+                string? cover = string.IsNullOrWhiteSpace(sub.image) ? null : sub.image;
                 entry = (sub.name, sub.name_cn, cover, []);
                 order.Add(sub.id);
             }
@@ -209,7 +240,7 @@ public static class MetadataLinkHelper
             string? fullDetail = entry.Details.Count > 0 ? string.Join("、", entry.Details) : null;
             string? detail = entry.Details.Count > 0 ? string.Join("、", entry.Details.Take(2)) : null;
             if (entry.Details.Count > 2)
-                detail += $" 等{entry.Details.Count}项";
+                detail += formatMoreDetails?.Invoke(entry.Details.Count) ?? $" ({entry.Details.Count})";
             result.Add(new StaffExternalGameWork(
                 bgmId,
                 entry.Name,

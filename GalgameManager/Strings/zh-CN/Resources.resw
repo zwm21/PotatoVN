@@ -5352,4 +5352,7 @@
   <data name="StaffPage_VoicedLabel" xml:space="preserve">
     <value>配音</value>
   </data>
+  <data name="StaffPage_MoreRolesFormat" xml:space="preserve">
+    <value> 等{0}项</value>
+  </data>
 </root>

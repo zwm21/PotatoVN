@@ -318,6 +318,18 @@ public class GalgameCharacterViewModelTest
         });
     }
 
+    [Test]
+    public void OnNavigatedTo_SkipsPlaceholderNoVoiceActor()
+    {
+        GalgameCharacter character = NewCharacter("16501", null);
+        character.Actors.Add(new CharacterActorRef { Name = "没有人", BangumiId = "16194" });
+        character.Actors.Add(new CharacterActorRef { Name = "Real VA", BangumiId = "4604" });
+
+        _viewModel.OnNavigatedTo(new GalgameCharacterPageNavParameter { GalgameCharacter = character });
+
+        Assert.That(_viewModel.VoiceActors.Select(v => v.Actor.BangumiId), Is.EqualTo(new[] { "4604" }));
+    }
+
     private static GalgameCharacter NewCharacter(string? bangumiId, string? vndbId)
     {
         GalgameCharacter character = new();

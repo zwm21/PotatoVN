@@ -32,6 +32,8 @@ public partial class StaffViewModel(
 
     private static readonly ConcurrentDictionary<int, (List<PersonCharacterDto> Characters, List<PersonSubjectDto> Subjects)>
         PersonWorksCache = new();
+    private static readonly ConcurrentDictionary<int, string> SubjectCoverCache = new();
+    private static readonly SemaphoreSlim CoverFetchLimiter = new(4, 4);
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CareerString))]
@@ -68,6 +70,8 @@ public partial class StaffViewModel(
 
     private List<string> _allAliases = [];
     private List<StaffExternalGameWork> _allOtherWorks = [];
+    private (List<PersonCharacterDto> Characters, List<PersonSubjectDto> Subjects)? _lastRawWorks;
+    private Staff? _lastRawWorksStaff;
     private int _shownOtherWorkCount = InitialOtherWorkCount;
 
     public ObservableCollection<string> VisibleAliases { get; } = [];
@@ -118,8 +122,15 @@ public partial class StaffViewModel(
     public IAsyncRelayCommand OpenInVndbCommand => ExternalWebsites.OpenInVndbCommand;
 
 
-    public string CareerString =>
-        Staff?.Career.Count > 0 ? string.Join(", ", Staff.Career.Select(c => c.GetLocalized())) : "-";
+    public string CareerString
+    {
+        get
+        {
+            if (Staff is null || Staff.Career.Count == 0) return "-";
+            List<Career> known = Staff.Career.Where(c => c != Career.Unknown).Distinct().ToList();
+            return known.Count > 0 ? string.Join(", ", known.Select(c => c.GetLocalized())) : "-";
+        }
+    }
 
 
     public readonly Gender[] Genders = { Gender.Female, Gender.Male, Gender.Unknown };
@@ -149,6 +160,8 @@ public partial class StaffViewModel(
         RebuildAliasDisplay();
         RebuildLocalWorkItems();
         _allOtherWorks = [];
+        _lastRawWorks = null;
+        _lastRawWorksStaff = null;
         VisibleOtherWorks.Clear();
         NotifyOtherWorkProperties();
         _ = LoadOtherWorksAsync(Staff, forceRefresh: false);
@@ -250,6 +263,79 @@ public partial class StaffViewModel(
         foreach (StaffExternalGameWork work in _allOtherWorks.Take(_shownOtherWorkCount))
             VisibleOtherWorks.Add(work);
         NotifyOtherWorkProperties();
+        _ = ResolveVisibleOtherWorkCoversAsync(Staff);
+    }
+
+    private void RebuildOtherWorksFromLastRaw()
+    {
+        if (Staff is null || galgameService is null ||
+            !ReferenceEquals(_lastRawWorksStaff, Staff) ||
+            _lastRawWorks is not { } rawWorks)
+            return;
+
+        HashSet<Guid> linkedIds = Staff.Games.Select(g => g.GameId).ToHashSet();
+        _allOtherWorks = MetadataLinkHelper.BuildExternalGameWorks(
+            rawWorks.Characters,
+            rawWorks.Subjects,
+            galgameService.Galgames,
+            linkedIds,
+            count => string.Format("StaffPage_MoreRolesFormat".GetLocalized(), count));
+        ApplyVisibleOtherWorks();
+    }
+
+    private async Task ResolveVisibleOtherWorkCoversAsync(Staff? targetStaff)
+    {
+        if (targetStaff is null || galgameService is null) return;
+        if (!galgameService.PhraserList.TryGetValue((int)RssType.Bangumi, out IGalInfoPhraser? raw) ||
+            raw is not BgmPhraser bgmPhraser) return;
+
+        List<(StaffExternalGameWork Work, int SubjectId)> pending = [];
+        foreach (StaffExternalGameWork work in VisibleOtherWorks.ToList())
+        {
+            if (work.IsInLibrary ||
+                !string.IsNullOrWhiteSpace(work.ImageUrl) ||
+                !string.IsNullOrWhiteSpace(work.ResolvedImageUrl))
+                continue;
+            if (ExternalWebsiteHelper.TryParseBangumiId(work.BangumiId) is not { } subjectId)
+                continue;
+            if (SubjectCoverCache.TryGetValue(subjectId, out string? cachedUrl))
+                work.ResolvedImageUrl = cachedUrl;
+            else
+                pending.Add((work, subjectId));
+        }
+
+        if (pending.Count == 0) return;
+
+        await Task.WhenAll(pending.Select(async item =>
+        {
+            await CoverFetchLimiter.WaitAsync();
+            try
+            {
+                if (!ReferenceEquals(Staff, targetStaff)) return;
+                if (SubjectCoverCache.TryGetValue(item.SubjectId, out string? cachedUrl))
+                {
+                    UiThreadInvokeHelper.Invoke(() =>
+                    {
+                        if (ReferenceEquals(Staff, targetStaff))
+                            item.Work.ResolvedImageUrl = cachedUrl;
+                    });
+                    return;
+                }
+
+                string? coverUrl = await bgmPhraser.GetSubjectCoverUrlAsync(item.SubjectId);
+                if (string.IsNullOrWhiteSpace(coverUrl)) return;
+                SubjectCoverCache[item.SubjectId] = coverUrl;
+                UiThreadInvokeHelper.Invoke(() =>
+                {
+                    if (ReferenceEquals(Staff, targetStaff))
+                        item.Work.ResolvedImageUrl = coverUrl;
+                });
+            }
+            finally
+            {
+                CoverFetchLimiter.Release();
+            }
+        }));
     }
 
     private void NotifyOtherWorkProperties()
@@ -271,18 +357,19 @@ public partial class StaffViewModel(
         IsLoadingOtherWorks = true;
         try
         {
-            if (forceRefresh || !PersonWorksCache.TryGetValue(bgmPersonId.Value, out var rawWorks))
+            (List<PersonCharacterDto> Characters, List<PersonSubjectDto> Subjects) rawWorks;
+            if (forceRefresh || !PersonWorksCache.TryGetValue(bgmPersonId.Value, out rawWorks))
             {
-                rawWorks = await bgmPhraser.GetPersonGameWorksAsync(bgmPersonId.Value);
-                if (rawWorks.Characters.Count > 0 || rawWorks.Subjects.Count > 0)
+                var fetched = await bgmPhraser.GetPersonGameWorksWithStatusAsync(bgmPersonId.Value);
+                rawWorks = (fetched.Characters, fetched.Subjects);
+                if (fetched.Succeeded)
                     PersonWorksCache[bgmPersonId.Value] = rawWorks;
             }
             if (!ReferenceEquals(Staff, targetStaff)) return;
 
-            HashSet<Guid> linkedIds = targetStaff.Games.Select(g => g.GameId).ToHashSet();
-            _allOtherWorks = MetadataLinkHelper.BuildExternalGameWorks(
-                rawWorks.Characters, rawWorks.Subjects, galgameService.Galgames, linkedIds);
-            ApplyVisibleOtherWorks();
+            _lastRawWorks = rawWorks;
+            _lastRawWorksStaff = targetStaff;
+            RebuildOtherWorksFromLastRaw();
         }
         catch (Exception e)
         {
@@ -330,6 +417,7 @@ public partial class StaffViewModel(
             return;
         }
 
+        string? previousBangumiId = ExternalWebsiteHelper.GetIdSafely(Staff.Ids, RssType.Bangumi);
         Staff.Ids = ExternalWebsiteHelper.SetId(Staff.Ids, RssType.Bangumi, bangumiId);
         Staff.Ids = ExternalWebsiteHelper.SetId(Staff.Ids, RssType.Vndb, vndbId);
 
@@ -374,6 +462,17 @@ public partial class StaffViewModel(
         // 刷新CareerString
         OnPropertyChanged(nameof(CareerString));
         RebuildAliasDisplay();
+
+        if (!string.Equals(previousBangumiId, bangumiId, StringComparison.Ordinal))
+        {
+            _allOtherWorks = [];
+            _lastRawWorks = null;
+            _lastRawWorksStaff = null;
+            _shownOtherWorkCount = InitialOtherWorkCount;
+            VisibleOtherWorks.Clear();
+            NotifyOtherWorkProperties();
+            _ = LoadOtherWorksAsync(Staff, forceRefresh: false);
+        }
     }
 
     private void ShowExternalIdError(string resourceKey)
@@ -389,6 +488,7 @@ public partial class StaffViewModel(
         Staff.RemoveGame(game.Game);
         staffService.Save(Staff);
         RebuildLocalWorkItems();
+        RebuildOtherWorksFromLastRaw();
     }
 
     [RelayCommand]
@@ -403,6 +503,7 @@ public partial class StaffViewModel(
             Staff.AddGame(selectedGame, selectedCareers);
             staffService.Save(Staff);
             RebuildLocalWorkItems();
+            RebuildOtherWorksFromLastRaw();
         }
     }
 

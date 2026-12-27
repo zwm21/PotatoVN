@@ -121,7 +121,13 @@ public partial class GameCharacterPanel
 
         try
         {
-            List<RelatedCharacterDto> remoteChars = await bgmPhraser.GetGameCharactersRawAsync(bgmId.Value);
+            (List<RelatedCharacterDto> remoteChars, bool succeeded) =
+                await bgmPhraser.GetGameCharactersRawWithStatusAsync(bgmId.Value);
+            if (!succeeded)
+            {
+                ActorsAutoTriedGames.TryRemove(game.Uuid, out _);
+                return;
+            }
             if (remoteChars.Count == 0) return;
 
             bool changed = false;
@@ -157,6 +163,7 @@ public partial class GameCharacterPanel
         }
         catch (Exception e)
         {
+            ActorsAutoTriedGames.TryRemove(game.Uuid, out _);
             _infoService.Log(InfoBarSeverity.Warning,
                 $"Failed to backfill character actors for {game.Name.Value}: {PhraserDiagnostics.Describe(e)}");
         }
@@ -212,13 +219,23 @@ public sealed class GameCharacterCardItem(
     public Brush? RelationBorder { get; } = relationBorder;
     public Brush? RelationForeground { get; } = relationForeground;
     public bool HasRelation => !string.IsNullOrWhiteSpace(Character.Relation);
-    public CharacterActorRef? PrimaryActor => Character.Actors.Count > 0 ? Character.Actors[0] : null;
+    private List<CharacterActorRef> ValidActors =>
+        Character.Actors.Where(a => !MetadataLinkHelper.IsPlaceholderActor(a)).ToList();
+    public CharacterActorRef? PrimaryActor =>
+        Character.Actors.FirstOrDefault(a => !MetadataLinkHelper.IsPlaceholderActor(a));
     public bool HasPrimaryActor => PrimaryActor is not null;
     public string PrimaryActorDisplay => PrimaryActor is null ? string.Empty : $"CV {PrimaryActor.Name}";
-    public string PrimaryActorTooltip => Character.Actors.Count switch
+    public string PrimaryActorTooltip
     {
-        0 => string.Empty,
-        1 => $"CV: {Character.Actors[0].Name}",
-        _ => $"CV: {string.Join(" / ", Character.Actors.Select(a => a.Name))}",
-    };
+        get
+        {
+            List<CharacterActorRef> actors = ValidActors;
+            return actors.Count switch
+            {
+                0 => string.Empty,
+                1 => $"CV: {actors[0].Name}",
+                _ => $"CV: {string.Join(" / ", actors.Select(a => a.Name))}",
+            };
+        }
+    }
 }

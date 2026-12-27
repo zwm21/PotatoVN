@@ -43,6 +43,26 @@ public class MetadataLinkHelperTest
     }
 
     [Test]
+    public void BuildStaffDisplayAliases_IgnoresWhitespaceWhenDeduplicatingNames()
+    {
+        Staff staff = new()
+        {
+            JapaneseName = "小野 涼子",
+            ChineseName = "小野涼子",
+            EnglishName = "Ono Ryouko",
+            Aliases = ["小野　涼子", "五行なずな"],
+        };
+
+        (string? subtitle, List<string> aliases) = MetadataLinkHelper.BuildStaffDisplayAliases(staff);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(subtitle, Is.EqualTo("Ono Ryouko"));
+            Assert.That(aliases, Is.EqualTo(new[] { "五行なずな" }));
+        });
+    }
+
+    [Test]
     public void BuildExternalGameWorks_FiltersNonGamesAndExcludesLinkedGames()
     {
         Galgame linked = new("春色桜瀬");
@@ -69,7 +89,7 @@ public class MetadataLinkHelperTest
         ];
 
         List<StaffExternalGameWork> works = MetadataLinkHelper.BuildExternalGameWorks(
-            chars, subjects, [linked, ownedUnlinked], new HashSet<Guid> { linked.Uuid });
+            chars, subjects, [linked, ownedUnlinked], new HashSet<Guid> { linked.Uuid }, count => $" +{count}");
 
         Assert.Multiple(() =>
         {
@@ -77,13 +97,51 @@ public class MetadataLinkHelperTest
             Assert.That(works[0].IsInLibrary, Is.True);
             Assert.That(works[0].LocalGame, Is.SameAs(ownedUnlinked));
             Assert.That(works[0].CardOpacity, Is.EqualTo(1.0));
-            Assert.That(works[0].ImageUrl, Is.EqualTo("https://api.bgm.tv/v0/subjects/235/image?type=common"));
+            Assert.That(works[0].ImageUrl, Is.Null);
             Assert.That(works[1].IsInLibrary, Is.False);
             Assert.That(works[1].DisplayName, Is.EqualTo("偶像大师 L4U"));
             Assert.That(works[1].CoverSource, Is.EqualTo("https://lain.bgm.tv/pic/cover/l/484.jpg"));
             Assert.That(works[1].DetailText, Is.EqualTo("三浦あずさ · 配角、主题歌演出"));
             Assert.That(works[1].TooltipText, Is.EqualTo("偶像大师 L4U\n三浦あずさ · 配角、主题歌演出"));
             Assert.That(works[1].CardOpacity, Is.LessThan(1.0));
+        });
+
+        works[1].ResolvedImageUrl = "https://lain.bgm.tv/r/400/pic/cover/l/484.jpg";
+        Assert.That(works[1].CoverSource, Is.EqualTo("https://lain.bgm.tv/r/400/pic/cover/l/484.jpg"));
+    }
+
+    [Test]
+    public void BuildExternalGameWorks_UsesFormatMoreDetailsCallback()
+    {
+        List<PersonCharacterDto> chars =
+        [
+            new() { id = 1, subject_id = 500, subject_type = 4, name = "A", staff = "主角", subject_name = "Game" },
+            new() { id = 2, subject_id = 500, subject_type = 4, name = "B", staff = "配角", subject_name = "Game" },
+            new() { id = 3, subject_id = 500, subject_type = 4, name = "C", staff = "配角", subject_name = "Game" },
+        ];
+
+        List<StaffExternalGameWork> works = MetadataLinkHelper.BuildExternalGameWorks(
+            chars, [], [], new HashSet<Guid>(), count => $" ({count} total)");
+
+        Assert.That(works[0].DetailText, Is.EqualTo("A · 主角、B · 配角 (3 total)"));
+    }
+
+    [Test]
+    public void GetVoicedCharactersInGame_IgnoresPlaceholderNoVoiceActor()
+    {
+        Staff placeholderStaff = new() { JapaneseName = "誰もいない" };
+        placeholderStaff.Ids[(int)RssType.Bangumi] = MetadataLinkHelper.BangumiNoVoicePersonId.ToString();
+        Galgame game = new("Game");
+        game.Characters.Add(new GalgameCharacter
+        {
+            Name = "Hero",
+            Actors = [new CharacterActorRef { Name = "没有人", BangumiId = "16194" }],
+        });
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(MetadataLinkHelper.IsPlaceholderActor(game.Characters[0].Actors[0]), Is.True);
+            Assert.That(MetadataLinkHelper.GetVoicedCharactersInGame(game, placeholderStaff), Is.Empty);
         });
     }
 
