@@ -15,12 +15,11 @@
             Margin="{StaticResource SmallTopBottomMargin}"
             Style="{ThemeResource SubtitleTextBlockStyle}"
             Text="Tags"/>
-        <ItemsRepeater
+        <ItemsControl
             ItemsSource="{x:Bind Game.Tags.Value, FallbackValue={}, Mode=OneWay}">
-            <ItemsRepeater.ItemTemplate>
+            <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="x:String">
                     <Button
-                        DataContext="{x:Bind}"
                         CornerRadius="10" Padding="0" BorderBrush="{x:Null}"
                         Margin="5 7 5 7"
                         BorderThickness="0"
@@ -28,10 +27,12 @@
                         <TextBlock Padding="5" Text="{x:Bind}" />
                     </Button>
                 </DataTemplate>
-            </ItemsRepeater.ItemTemplate>
-            <ItemsRepeater.Layout>
-                <cmtk:WrapLayout Orientation="Horizontal" />
-            </ItemsRepeater.Layout>
-        </ItemsRepeater>
+            </ItemsControl.ItemTemplate>
+            <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                    <cmtk:WrapPanel Orientation="Horizontal" />
+                </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+        </ItemsControl>
     </StackPanel>
 </local:GamePanelBase>

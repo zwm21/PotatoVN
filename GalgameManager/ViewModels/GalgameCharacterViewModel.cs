@@ -100,7 +100,7 @@ public partial class GalgameCharacterViewModel (
 
     private void UpdateVisibility()
     {
-        IsSummaryVisible = Character?.Summary! != string.Empty ? Visibility.Visible : Visibility.Collapsed;
+        IsSummaryVisible = !string.IsNullOrWhiteSpace(Character?.Summary) ? Visibility.Visible : Visibility.Collapsed;
     }
 
     [RelayCommand]

@@ -52,6 +52,10 @@
                                     MaxHeight="40"
                                     Margin="{StaticResource XXSmallTopMargin}"
                                     HorizontalAlignment="Center"
+                                    TextAlignment="Center"
+                                    TextWrapping="Wrap"
+                                    TextTrimming="CharacterEllipsis"
+                                    ToolTipService.ToolTip="{x:Bind Name, Mode=OneWay}"
                                     Style="{ThemeResource BodyTextStyle}"
                                     Text="{x:Bind Name, Mode=OneWay}" />
                             </StackPanel>

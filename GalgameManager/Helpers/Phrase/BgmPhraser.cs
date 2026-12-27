@@ -501,62 +501,73 @@ public class BgmPhraser : IGalInfoPhraser, IGalStatusSync, IGalCharacterPhraser,
         try
         {
             JToken jsonToken = JToken.Parse(await response.Content.ReadAsStringAsync());
-            GalgameCharacter character = new()
-            {
-                Name = jsonToken["name"]?.ToObject<string?>() ?? "",
-                BirthDay = jsonToken["birth_day"]?.ToObject<int?>(),
-                BirthMon = jsonToken["birth_mon"]?.ToObject<int?>(),
-                BirthYear = jsonToken["birth_year"]?.ToObject<int?>(),
-                Summary = jsonToken["summary"]?.ToObject<string?>() ?? "-", 
-                BloodType = jsonToken["blood_type"]?.ToObject<string?>(),
-                PreviewImageUrl = jsonToken["images"]?["large"]?.ToObject<string?>()?.Replace("/l/", "/g/"),
-                ImageUrl = jsonToken["images"]?["large"]?.ToObject<string?>(),
-            };
-            // 对血型做特殊处理，blood_type可能为空
-            List<JToken>? infoBox = jsonToken["infobox"]?.ToObject<List<JToken>>();
-            JToken? bloodTypeInfoBox = infoBox?.Find(x => x["key"]?.ToObject<string>()?.Contains("血型") ?? false);
-            if (bloodTypeInfoBox?["value"] != null)
-            {
-                character.BloodType = bloodTypeInfoBox["value"]!.ToObject<string>();
-            }
-            
-            JToken? heightTypeInfoBox = infoBox?.Find(x => x["key"]?.ToObject<string>()?.Contains("身高") ?? false);
-            if (heightTypeInfoBox?["value"] != null)
-            {
-                character.Height = heightTypeInfoBox["value"]!.ToObject<string>();
-            }
-            
-            JToken? weightTypeInfoBox = infoBox?.Find(x => x["key"]?.ToObject<string>()?.Contains("体重") ?? false);
-            if (weightTypeInfoBox?["value"] != null)
-            {
-                character.Weight = weightTypeInfoBox["value"]!.ToObject<string>();
-            }
-            
-            JToken? BWHTypeInfoBox = infoBox?.Find(x => x["key"]?.ToObject<string>()?.Contains("BWH") ?? false);
-            if (BWHTypeInfoBox?["value"] != null)
-            {
-                character.BWH = BWHTypeInfoBox["value"]!.ToObject<string>();
-            }
-            
-            JToken? birthDateTypeInfoBox = infoBox?.Find(x => x["key"]?.ToObject<string>()?.Contains("生日") ?? false);
-            if (birthDateTypeInfoBox?["value"] != null)
-            {
-                character.BirthDate = birthDateTypeInfoBox["value"]!.ToObject<string>();
-            }
-
-            character.Gender = jsonToken["gender"]?.ToObject<string?>() switch
-            {
-                "male" => Gender.Male,
-                "female" => Gender.Female,
-                _ => Gender.Unknown
-            };
-
-            return character;
+            return ParseCharacterJson(jsonToken);
         }
         catch
         {
             return null;
         }
+    }
+
+    internal static GalgameCharacter ParseCharacterJson(JToken jsonToken)
+    {
+        GalgameCharacter character = new()
+        {
+            Name = jsonToken["name"]?.ToObject<string?>() ?? string.Empty,
+            BirthDay = jsonToken["birth_day"]?.ToObject<int?>(),
+            BirthMon = jsonToken["birth_mon"]?.ToObject<int?>(),
+            BirthYear = jsonToken["birth_year"]?.ToObject<int?>(),
+            Summary = jsonToken["summary"]?.ToObject<string?>() ?? string.Empty,
+            BloodType = MapBloodType(jsonToken["blood_type"]),
+            PreviewImageUrl = jsonToken["images"]?["large"]?.ToObject<string?>()?.Replace("/l/", "/g/"),
+            ImageUrl = jsonToken["images"]?["large"]?.ToObject<string?>(),
+        };
+
+        List<JToken>? infoBox = jsonToken["infobox"] as JArray is { } arr ? [.. arr] : null;
+        if (GetInfoBoxString(infoBox, "血型") is { } bloodType)
+            character.BloodType = bloodType;
+        if (GetInfoBoxString(infoBox, "身高") is { } height)
+            character.Height = height;
+        if (GetInfoBoxString(infoBox, "体重") is { } weight)
+            character.Weight = weight;
+        if (GetInfoBoxString(infoBox, "BWH") is { } bwh)
+            character.BWH = bwh;
+        if (GetInfoBoxString(infoBox, "生日") is { } birthDate)
+            character.BirthDate = birthDate;
+
+        character.Gender = jsonToken["gender"]?.ToObject<string?>() switch
+        {
+            "male" => Gender.Male,
+            "female" => Gender.Female,
+            _ => Gender.Unknown
+        };
+
+        return character;
+    }
+
+    private static string? MapBloodType(JToken? token) => token?.Type switch
+    {
+        JTokenType.Integer => token.Value<int>() switch
+        {
+            1 => "A",
+            2 => "B",
+            3 => "AB",
+            4 => "O",
+            _ => null,
+        },
+        JTokenType.String => string.IsNullOrWhiteSpace(token.Value<string>()) ? null : token.Value<string>(),
+        _ => null,
+    };
+
+    private static string? GetInfoBoxString(List<JToken>? infoBox, string keySubstring)
+    {
+        JToken? value = infoBox?
+            .FirstOrDefault(x => x["key"]?.Type == JTokenType.String &&
+                                 (x["key"]!.Value<string>()?.Contains(keySubstring, StringComparison.Ordinal) ?? false))
+            ?["value"];
+        if (value?.Type != JTokenType.String) return null;
+        string? text = value.Value<string>();
+        return string.IsNullOrWhiteSpace(text) ? null : text;
     }
 
     public async Task<(GalStatusSyncResult, string)> UploadAsync(Galgame galgame)

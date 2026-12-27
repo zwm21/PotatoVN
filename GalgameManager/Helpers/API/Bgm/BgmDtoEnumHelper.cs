@@ -8,7 +8,8 @@ public static class BgmDtoEnumHelper
     {
         return career switch
         {
-            PersonCareerDto.mangaka or PersonCareerDto.artist or PersonCareerDto.illustrator => Career.Painter,
+            PersonCareerDto.mangaka or PersonCareerDto.illustrator => Career.Painter,
+            PersonCareerDto.artist => Career.Musician,
             PersonCareerDto.writer => Career.Writer,
             PersonCareerDto.producer => Career.Producer,
             PersonCareerDto.seiyu => Career.Seiyu,

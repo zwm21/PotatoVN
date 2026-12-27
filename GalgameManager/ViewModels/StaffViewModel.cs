@@ -98,7 +98,7 @@ public partial class StaffViewModel(
         Staff = staffPageNavigationParameter.Staff;
         UpdateExternalWebsiteUris(Staff);
         
-        // 使用LINQ简化Career的添加
+        Careers.Clear();
         var validCareers = Enum.GetValues<Career>().Where(c => c != Career.Unknown);
         foreach (var career in validCareers)
         {

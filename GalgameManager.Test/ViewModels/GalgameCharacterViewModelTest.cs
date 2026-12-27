@@ -266,6 +266,19 @@ public class GalgameCharacterViewModelTest
         Assert.That(_viewModel.ExternalIdError, Is.Empty);
     }
 
+    [TestCase("", Microsoft.UI.Xaml.Visibility.Collapsed)]
+    [TestCase("   ", Microsoft.UI.Xaml.Visibility.Collapsed)]
+    [TestCase("简介内容", Microsoft.UI.Xaml.Visibility.Visible)]
+    public void OnNavigatedTo_SetsSummaryVisibilityFromContent(string summary, Microsoft.UI.Xaml.Visibility expected)
+    {
+        GalgameCharacter character = NewCharacter("44654", null);
+        character.Summary = summary;
+
+        _viewModel.OnNavigatedTo(new GalgameCharacterPageNavParameter { GalgameCharacter = character });
+
+        Assert.That(_viewModel.IsSummaryVisible, Is.EqualTo(expected));
+    }
+
     private static GalgameCharacter NewCharacter(string? bangumiId, string? vndbId)
     {
         GalgameCharacter character = new();

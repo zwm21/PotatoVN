@@ -187,7 +187,9 @@ public partial class GameHeaderPanel
     {
         if (Game is null) return;
         bool showPlayTimeSetting = await _localSettingsService.ReadSettingAsync<bool>(KeyValues.GalgamePageNewLayout_ShowExpectedPlayTime);
-        bool shouldShow = showPlayTimeSetting && !string.IsNullOrEmpty(Game.ExpectedPlayTime.Value);
+        bool shouldShow = showPlayTimeSetting &&
+                          !string.IsNullOrWhiteSpace(Game.ExpectedPlayTime.Value) &&
+                          Game.ExpectedPlayTime.Value != Galgame.DefaultString;
         // 直接设置UI元素可见性
         PlayTimePanel.Visibility = shouldShow ? Visibility.Visible : Visibility.Collapsed;
     }

@@ -407,7 +407,7 @@ public class VndbPhraser : IGalInfoPhraser, IGalStatusSync, IGalCharacterPhraser
                 _ => Gender.Unknown
             },
             Height = vnCharacter.Height!=null?$"{vnCharacter.Height}cm":"-",
-            Weight = vnCharacter.Weight!=null?$"{vnCharacter.Weight}cm":"-",
+            Weight = vnCharacter.Weight!=null?$"{vnCharacter.Weight}kg":"-",
             BWH = vnCharacter.Bust!=null?$"B{vnCharacter.Bust}({vnCharacter.Cup})/W{vnCharacter.Waist}/H{vnCharacter.Hips}":"-",
             BloodType = vnCharacter.BloodType,
             BirthMon = vnCharacter.Birthday?[0],

@@ -404,4 +404,24 @@ public class StaffViewModelTest
             Assert.That(_viewModel.VndbId, Is.EqualTo("s222"));
         });
     }
+
+    [Test]
+    public void OnNavigatedTo_CalledTwice_DoesNotDuplicateCareers()
+    {
+        Staff first = new();
+        first.Career.Add(Career.Seiyu);
+        Staff second = new();
+        second.Career.Add(Career.Musician);
+
+        _viewModel.OnNavigatedTo(new StaffPageNavParameter { Staff = first });
+        int initialCount = _viewModel.Careers.Count;
+        _viewModel.OnNavigatedTo(new StaffPageNavParameter { Staff = second });
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(_viewModel.Careers.Count, Is.EqualTo(initialCount));
+            Assert.That(_viewModel.Careers.Single(c => c.Career == Career.Musician).IsChecked, Is.True);
+            Assert.That(_viewModel.Careers.Single(c => c.Career == Career.Seiyu).IsChecked, Is.False);
+        });
+    }
 }
