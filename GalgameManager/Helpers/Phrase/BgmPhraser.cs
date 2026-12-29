@@ -453,6 +453,40 @@ public class BgmPhraser : IGalInfoPhraser, IGalStatusSync, IGalCharacterPhraser,
         return await GetCharacterById(id);
     }
 
+    internal async Task<string?> ResolveStaffIdFromGamesAsync(Staff staff, IEnumerable<Galgame> games)
+    {
+        List<int> gameIds = games
+            .Select(g => ExternalWebsiteHelper.TryParseBangumiId(
+                ExternalWebsiteHelper.GetIdSafely(g.Ids, RssType.Bangumi)))
+            .Where(id => id.HasValue)
+            .Select(id => id!.Value)
+            .Distinct()
+            .Take(3)
+            .ToList();
+
+        foreach (int gameId in gameIds)
+        {
+            try
+            {
+                List<RelatedPersonDto> persons = await RunWithTransientRetryAsync(() => _bgmApi.GetGamePersonsAsync(gameId));
+                string? matchedId = MetadataComplementHelper.MatchStaffIdFromCandidates(
+                    staff,
+                    persons
+                        .Where(p => p.id > 0)
+                        .Select(p => (Id: p.id.ToString(), Names: (IEnumerable<string?>)[p.name])));
+                if (!string.IsNullOrWhiteSpace(matchedId))
+                    return matchedId;
+            }
+            catch (Exception e)
+            {
+                LogDiagnostic(
+                    $"BgmPhraser failed to resolve staff {staff.Name} from subject {gameId}: {PhraserDiagnostics.Describe(e)}");
+            }
+        }
+
+        return null;
+    }
+
     public async Task<int?> ResolveDeveloperIdAsync(Category category, Producer? producer = null)
     {
         HashSet<string> candidateNames = BuildDeveloperCandidateNames(category, producer);

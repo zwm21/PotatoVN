@@ -443,50 +443,67 @@ public partial class GalgameCollectionService : IGalgameCollectionService
         if (phraser is not IGalCharacterPhraser characterPhraser) return galgameCharacter;
         GalgameCharacter? tmp = await characterPhraser.GetGalgameCharacter(galgameCharacter);
         if (tmp == null) return galgameCharacter;
-        galgameCharacter.Name = tmp.Name;
-        galgameCharacter.Summary = tmp.Summary;
-        galgameCharacter.Gender = tmp.Gender;
-        galgameCharacter.BirthDay = tmp.BirthDay;
-        galgameCharacter.BirthMon = tmp.BirthMon;
-        galgameCharacter.BirthYear = tmp.BirthYear;
-        galgameCharacter.BirthDate = tmp.BirthDate;
-        galgameCharacter.BloodType = tmp.BloodType;
-        galgameCharacter.Height = tmp.Height;
-        galgameCharacter.Weight = tmp.Weight;
-        galgameCharacter.BWH = tmp.BWH;
+
+        galgameCharacter.Ids = ExternalWebsiteHelper.MergeIds(galgameCharacter.Ids, tmp.Ids, overwriteExisting: false);
+        if (!MetadataComplementHelper.IsMissingText(tmp.Name))
+            galgameCharacter.Name = tmp.Name;
+        if (!MetadataComplementHelper.IsMissingText(tmp.Summary))
+            galgameCharacter.Summary = tmp.Summary;
+        if (!MetadataComplementHelper.IsMissingGender(tmp.Gender))
+            galgameCharacter.Gender = tmp.Gender;
+        if (!MetadataComplementHelper.IsMissingBirthday(tmp))
+        {
+            galgameCharacter.BirthDay = tmp.BirthDay;
+            galgameCharacter.BirthMon = tmp.BirthMon;
+            galgameCharacter.BirthDate = !MetadataComplementHelper.IsMissingText(tmp.BirthDate)
+                ? tmp.BirthDate
+                : $"{tmp.BirthMon}月{tmp.BirthDay}日";
+            if (tmp.BirthYear is > 0)
+                galgameCharacter.BirthYear = tmp.BirthYear;
+        }
+        else if (galgameCharacter.BirthYear is null && tmp.BirthYear is > 0)
+        {
+            galgameCharacter.BirthYear = tmp.BirthYear;
+        }
+        if (!MetadataComplementHelper.IsMissingText(tmp.BloodType))
+            galgameCharacter.BloodType = tmp.BloodType;
+        if (!MetadataComplementHelper.IsMissingText(tmp.Height))
+            galgameCharacter.Height = tmp.Height;
+        if (!MetadataComplementHelper.IsMissingText(tmp.Weight))
+            galgameCharacter.Weight = tmp.Weight;
+        if (!MetadataComplementHelper.IsMissingText(tmp.BWH))
+            galgameCharacter.BWH = tmp.BWH;
         if (tmp.Actors.Count > 0)
             galgameCharacter.Actors = tmp.Actors;
         if (tmp.Appearances.Count > 0)
             galgameCharacter.Appearances = tmp.Appearances;
 
         HttpClient? client = (phraser as IHttpClientProvider)?.HttpClient;
-        galgameCharacter.ImagePath = await DownloadHelper.DownloadAndSaveImageWithDiffThread(tmp.ImageUrl,
+        string? imagePath = await DownloadHelper.DownloadAndSaveImageWithDiffThread(tmp.ImageUrl,
             fileNameWithoutExtension: DownloadHelper.GetCharacterImageFileName(gameUuid, galgameCharacter.Name),
-            client: client) ?? Galgame.DefaultCharacterImagePath;
-        galgameCharacter.PreviewImagePath = await DownloadHelper.DownloadAndSaveImageWithDiffThread(tmp.PreviewImageUrl,
-            fileNameWithoutExtension: DownloadHelper.GetCharacterImageFileName(gameUuid, galgameCharacter.Name, preview: true)) ??
-            Galgame.DefaultCharacterImagePath;
+            client: client);
+        if (imagePath is not null)
+            galgameCharacter.ImagePath = imagePath;
+        else if (string.IsNullOrWhiteSpace(galgameCharacter.ImagePath))
+            galgameCharacter.ImagePath = Galgame.DefaultCharacterImagePath;
+
+        string? previewPath = await DownloadHelper.DownloadAndSaveImageWithDiffThread(tmp.PreviewImageUrl,
+            fileNameWithoutExtension: DownloadHelper.GetCharacterImageFileName(gameUuid, galgameCharacter.Name, preview: true),
+            client: client);
+        if (previewPath is not null)
+            galgameCharacter.PreviewImagePath = previewPath;
+        else if (string.IsNullOrWhiteSpace(galgameCharacter.PreviewImagePath))
+            galgameCharacter.PreviewImagePath = Galgame.DefaultCharacterImagePath;
+
         return galgameCharacter;
     }
 
     private static void MergeCharacterLinks(IEnumerable<GalgameCharacter> oldCharacters, IEnumerable<GalgameCharacter> newCharacters)
     {
-        List<GalgameCharacter> oldList = oldCharacters.ToList();
-        foreach (GalgameCharacter next in newCharacters)
-        {
-            string? bgmId = ExternalWebsiteHelper.GetIdSafely(next.Ids, RssType.Bangumi);
-            string? vndbId = ExternalWebsiteHelper.GetIdSafely(next.Ids, RssType.Vndb);
-            GalgameCharacter? prev = oldList.FirstOrDefault(old =>
-                (!string.IsNullOrEmpty(bgmId) &&
-                 string.Equals(ExternalWebsiteHelper.GetIdSafely(old.Ids, RssType.Bangumi), bgmId, StringComparison.Ordinal)) ||
-                (!string.IsNullOrEmpty(vndbId) &&
-                 string.Equals(ExternalWebsiteHelper.GetIdSafely(old.Ids, RssType.Vndb), vndbId, StringComparison.Ordinal)));
-            if (prev is null) continue;
-            if (next.Actors.Count == 0 && prev.Actors.Count > 0)
-                next.Actors = prev.Actors;
-            if (next.Appearances.Count == 0 && prev.Appearances.Count > 0)
-                next.Appearances = prev.Appearances;
-        }
+        List<(GalgameCharacter Primary, GalgameCharacter Secondary)> matched =
+            MetadataComplementHelper.MatchCharacters(newCharacters, oldCharacters);
+        foreach ((GalgameCharacter next, GalgameCharacter prev) in matched)
+            MetadataComplementHelper.MergeMissingCharacter(next, prev);
     }
 
     private async Task<bool> ParseAsync(Galgame galgame, IGalInfoPhraser phraser, GameParseType type)
@@ -579,7 +596,73 @@ public partial class GalgameCollectionService : IGalgameCollectionService
             }
             galgame.LastFetchInfoTime = DateTime.Now;
         });
+
+        await ComplementFromSecondarySourceAsync(galgame, phraser.GetPhraseType(), type);
         return true;
+    }
+
+    internal async Task ComplementFromSecondarySourceAsync(Galgame galgame, RssType primaryRss, GameParseType type)
+    {
+        if (primaryRss is not (RssType.Bangumi or RssType.Vndb)) return;
+        bool checkGameInfo = type.HasFlag(GameParseType.GameInfo);
+        bool checkCharacters = type.HasFlag(GameParseType.Character);
+        if (!checkGameInfo && !checkCharacters) return;
+
+        RssType secondaryRss = primaryRss == RssType.Bangumi ? RssType.Vndb : RssType.Bangumi;
+        try
+        {
+            if (string.IsNullOrWhiteSpace(ExternalWebsiteHelper.GetIdSafely(galgame.Ids, RssType.Bangumi)) ||
+                string.IsNullOrWhiteSpace(ExternalWebsiteHelper.GetIdSafely(galgame.Ids, RssType.Vndb)))
+            {
+                PotatoDBMapper.Models.MapModel? map = await PhraseHelper.TryGetMapAsync(galgame);
+                if (map is not null)
+                {
+                    if (map.VndbId > 0 && string.IsNullOrWhiteSpace(ExternalWebsiteHelper.GetIdSafely(galgame.Ids, RssType.Vndb)))
+                        galgame.Ids = ExternalWebsiteHelper.SetId(galgame.Ids, RssType.Vndb, map.VndbId.ToString());
+                    if (map.BgmId > 0 && map.BgmSimilarity >= PhraseHelper.MinSimilarity &&
+                        string.IsNullOrWhiteSpace(ExternalWebsiteHelper.GetIdSafely(galgame.Ids, RssType.Bangumi)))
+                        galgame.Ids = ExternalWebsiteHelper.SetId(galgame.Ids, RssType.Bangumi, map.BgmId.ToString());
+                }
+            }
+        }
+        catch (Exception e)
+        {
+            _infoService.Log(InfoBarSeverity.Warning,
+                $"Offline ID mapping failed while complementing {galgame.Name.Value}: {PhraserDiagnostics.Describe(e)}");
+        }
+
+        string? secondaryId = ExternalWebsiteHelper.GetIdSafely(galgame.Ids, secondaryRss);
+        if (string.IsNullOrWhiteSpace(secondaryId) || secondaryId == "-1") return;
+        if (!MetadataComplementHelper.HasMissingGameOrCharacterFields(galgame, checkGameInfo, checkCharacters)) return;
+        if (!PhraserList.TryGetValue((int)secondaryRss, out IGalInfoPhraser? secondaryPhraser)) return;
+
+        try
+        {
+            Galgame probe = new()
+            {
+                RssType = secondaryRss,
+                Ids = (string?[])galgame.Ids.Clone(),
+            };
+            probe.Name.Value = galgame.Name.Value;
+            Galgame? secondary = await secondaryPhraser.GetGalgameInfo(probe);
+            if (secondary is null) return;
+
+            int merged = 0;
+            await UiThreadInvokeHelper.InvokeAsync(() =>
+            {
+                merged = MetadataComplementHelper.MergeMissingGameInfo(galgame, secondary, checkGameInfo, checkCharacters);
+            });
+            if (merged > 0)
+            {
+                _infoService.Log(InfoBarSeverity.Informational,
+                    $"Complemented {merged} missing field(s) for \"{galgame.Name.Value}\" from {secondaryRss}.");
+            }
+        }
+        catch (Exception e)
+        {
+            _infoService.Log(InfoBarSeverity.Warning,
+                $"Failed to complement \"{galgame.Name.Value}\" from {secondaryRss}: {PhraserDiagnostics.Describe(e)}");
+        }
     }
 
     /// <summary>

@@ -152,16 +152,25 @@ public class StaffService : IStaffService
             await UiThreadInvokeHelper.InvokeAsync(() =>
             {
                 staff.Ids = ExternalWebsiteHelper.MergeIds(staff.Ids, result.Ids, overwriteExisting: true);
-                staff.JapaneseName = result.JapaneseName;
-                staff.EnglishName = result.EnglishName;
-                staff.ChineseName = result.ChineseName;
-                staff.Aliases = result.Aliases;
-                staff.Gender = result.Gender;
-                staff.Career.SyncCollection(result.Career);
+                if (!MetadataComplementHelper.IsMissingText(result.JapaneseName))
+                    staff.JapaneseName = result.JapaneseName;
+                if (!MetadataComplementHelper.IsMissingText(result.EnglishName))
+                    staff.EnglishName = result.EnglishName;
+                if (!MetadataComplementHelper.IsMissingText(result.ChineseName))
+                    staff.ChineseName = result.ChineseName;
+                if (result.Aliases.Count > 0)
+                    staff.Aliases = result.Aliases;
+                if (!MetadataComplementHelper.IsMissingGender(result.Gender))
+                    staff.Gender = result.Gender;
+                if (result.Career.Count > 0)
+                    staff.Career.SyncCollection(result.Career);
                 staff.ImagePath = imagePath ?? staff.ImagePath;
-                staff.ImageUrl = result.ImageUrl;
-                staff.Description = result.Description;
-                staff.BirthDate = result.BirthDate;
+                if (!MetadataComplementHelper.IsMissingText(result.ImageUrl))
+                    staff.ImageUrl = result.ImageUrl;
+                if (!MetadataComplementHelper.IsMissingText(result.Description))
+                    staff.Description = result.Description;
+                if (result.BirthDate.HasValue)
+                    staff.BirthDate = result.BirthDate;
             });
             Save(staff);
             if (hasNoImage)
@@ -173,6 +182,84 @@ public class StaffService : IStaffService
             _infoService.Log(InfoBarSeverity.Warning,
                 $"Failed to update staff {staff.Name}({staff.Id}) from {rss}: {e}");
             return StaffParseStatus.DetailsFailed;
+        }
+    }
+
+    internal async Task<bool> ComplementStaffFromSecondaryAsync(Staff staff, RssType primaryRss)
+    {
+        if (primaryRss is not (RssType.Bangumi or RssType.Vndb)) return false;
+        if (!MetadataComplementHelper.HasMissingStaffFields(staff)) return false;
+
+        RssType secondaryRss = primaryRss == RssType.Bangumi ? RssType.Vndb : RssType.Bangumi;
+        if (!_galgameService.PhraserList.TryGetValue((int)secondaryRss, out IGalInfoPhraser? rawPhraser) ||
+            rawPhraser is not IGalStaffParser secondaryParser) return false;
+
+        try
+        {
+            bool changed = false;
+            string? secondaryId = ExternalWebsiteHelper.GetIdSafely(staff.Ids, secondaryRss);
+            if (string.IsNullOrWhiteSpace(secondaryId))
+            {
+                List<Galgame> linkedGames = staff.Games.Select(g => g.Game).Where(g => g is not null).ToList();
+                string? resolvedId = secondaryRss switch
+                {
+                    RssType.Vndb when rawPhraser is VndbPhraser vndbPhraser =>
+                        await vndbPhraser.ResolveStaffIdFromGamesAsync(staff, linkedGames),
+                    RssType.Bangumi when rawPhraser is BgmPhraser bgmPhraser =>
+                        await bgmPhraser.ResolveStaffIdFromGamesAsync(staff, linkedGames),
+                    _ => null,
+                };
+                if (!string.IsNullOrWhiteSpace(resolvedId))
+                {
+                    secondaryId = resolvedId;
+                    await UiThreadInvokeHelper.InvokeAsync(() =>
+                        staff.Ids = ExternalWebsiteHelper.SetId(staff.Ids, secondaryRss, resolvedId));
+                    changed = true;
+                }
+            }
+
+            if (string.IsNullOrWhiteSpace(secondaryId))
+            {
+                if (changed) Save(staff);
+                return changed;
+            }
+
+            Staff probe = new()
+            {
+                Ids = (string?[])staff.Ids.Clone(),
+                JapaneseName = staff.JapaneseName,
+                EnglishName = staff.EnglishName,
+                ChineseName = staff.ChineseName,
+                Aliases = staff.Aliases.ToList(),
+            };
+            Staff? result = await secondaryParser.GetStaffAsync(probe);
+            if (result is not null)
+            {
+                await UiThreadInvokeHelper.InvokeAsync(() =>
+                    changed |= MetadataComplementHelper.MergeMissingStaff(staff, result));
+            }
+
+            if (string.IsNullOrWhiteSpace(staff.ImagePath) &&
+                !MetadataComplementHelper.IsMissingText(staff.ImageUrl))
+            {
+                string? downloaded = await DownloadHelper.DownloadAndSaveImageWithDiffThread(staff.ImageUrl,
+                    onException: e => LogStaffImageDownloadFailure(staff, secondaryRss, staff.ImageUrl, e));
+                if (downloaded is not null)
+                {
+                    await UiThreadInvokeHelper.InvokeAsync(() => staff.ImagePath = downloaded);
+                    changed = true;
+                }
+            }
+
+            if (changed)
+                Save(staff);
+            return changed;
+        }
+        catch (Exception e)
+        {
+            _infoService.Log(InfoBarSeverity.Warning,
+                $"Failed to complement staff {staff.Name}({staff.Id}) from {secondaryRss}: {e}");
+            return false;
         }
     }
 

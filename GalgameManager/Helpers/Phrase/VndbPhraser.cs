@@ -29,6 +29,9 @@ public class VndbPhraser : IGalInfoPhraser, IGalStatusSync, IGalCharacterPhraser
     private const string ReleaseFields = "id, languages.lang, languages.title, vns.id, producers.developer, " +
                                          "producers.publisher, producers.original, images.url, released";
     private const string StaffFields = "id, aid, name, original, lang, gender, description";
+    private const string CharacterFields =
+        "id, name, original, aliases, description, image.url, blood_type, height, weight, bust, waist, hips, cup, age, birthday, sex, vns.id, vns.role";
+    private const int MaxCharacterResults = 100;
     private const string SearchRankSort = "searchrank";
 
     private bool _authed;
@@ -246,37 +249,13 @@ public class VndbPhraser : IGalInfoPhraser, IGalStatusSync, IGalCharacterPhraser
                 VndbResponse<VndbCharacter> vndbCharacterResponse = await _vndbApi.GetVnCharacterAsync(new VndbQuery
                 {
                     Filters = VndbFilters.Equal("vn", VndbFilters.Equal("id", id)),
-                    Fields = "id, name, original, vns.id, vns.role"
+                    Fields = CharacterFields,
+                    Results = MaxCharacterResults,
                 });
-                if (vndbCharacterResponse.Results is not null && vndbResponse.Results.Count != 0)
+                if (vndbCharacterResponse.Results is not null && vndbCharacterResponse.Results.Count != 0)
                 {
                     foreach (VndbCharacter character in vndbCharacterResponse.Results)
-                    {
-                        GalgameCharacter c = new()
-                        {
-                            Name = character.Original ?? character.Name ?? "",
-                            Ids =
-                            {
-                                [(int)GetPhraseType()] =
-                                    character.Id!.StartsWith("c") ? character.Id[1..] : character.Id
-                            }
-                        };
-                        List<VndbVn.VndbRole?>? vns = character.Vns?.Where(vn => vn.Id == id).Select(vn => vn.Role)
-                            .ToList();
-                        if (vns is { Count: > 0 })
-                        {
-                            c.Relation = vns[0] switch
-                            {
-                                VndbVn.VndbRole.Main => "主角",
-                                VndbVn.VndbRole.Primary => "主要人物",
-                                VndbVn.VndbRole.Side => "次要人物",
-                                VndbVn.VndbRole.Appears => "仅出现",
-                                _ => "-"
-                            };
-                        }
-
-                        result.Characters.Add(c);
-                    }
+                        result.Characters.Add(MapVndbCharacter(character, id));
                 }
             }
             catch (Exception e)
@@ -387,34 +366,123 @@ public class VndbPhraser : IGalInfoPhraser, IGalStatusSync, IGalCharacterPhraser
     {
         VndbResponse<VndbCharacter> characterResponse = await _vndbApi.GetVnCharacterAsync(new VndbQuery
         {
-            Fields =
-                "id, name, original, aliases, description, image.url, blood_type, height, weight, bust, waist, hips, cup, age, birthday, sex, vns.id, vns.role",
-            Filters = VndbFilters.Equal("id", id.StartsWith("c")?id:$"c{id}")
+            Fields = CharacterFields,
+            Filters = VndbFilters.Equal("id", id.StartsWith("c") ? id : $"c{id}")
         });
         if (characterResponse.Count < 1 || characterResponse.Results == null ||
             characterResponse.Results.Count < 1) return null;
-        VndbCharacter vnCharacter = characterResponse.Results[0];
-        GalgameCharacter character = new()
+        return MapVndbCharacter(characterResponse.Results[0]);
+    }
+
+    internal async Task<List<GalgameCharacter>> GetVnCharactersByGameIdAsync(string rawVndbId)
+    {
+        string? vnId = rawVndbId.StartsWith('r')
+            ? await GetVndbIdFromReleaseId(rawVndbId)
+            : rawVndbId;
+        if (string.IsNullOrWhiteSpace(vnId)) return [];
+        vnId = vnId.StartsWith('v') ? vnId : "v" + vnId;
+
+        VndbResponse<VndbCharacter>? response = await CallVndbApiAsync(() => _vndbApi.GetVnCharacterAsync(new VndbQuery
         {
-            Name = vnCharacter.Original ?? vnCharacter.Name ?? "",
+            Filters = VndbFilters.Equal("vn", VndbFilters.Equal("id", vnId)),
+            Fields = CharacterFields,
+            Results = MaxCharacterResults,
+        }), "get vn characters for complement");
+        if (response?.Results is null || response.Results.Count == 0) return [];
+        return response.Results.Select(c => MapVndbCharacter(c, vnId)).ToList();
+    }
+
+    internal async Task<string?> ResolveStaffIdFromGamesAsync(Staff staff, IEnumerable<Galgame> games)
+    {
+        List<Galgame> candidates = games
+            .Where(g => !string.IsNullOrWhiteSpace(ExternalWebsiteHelper.GetIdSafely(g.Ids, RssType.Vndb)))
+            .GroupBy(g => ExternalWebsiteHelper.GetIdSafely(g.Ids, RssType.Vndb))
+            .Select(g => g.First())
+            .Take(3)
+            .ToList();
+
+        foreach (Galgame game in candidates)
+        {
+            (List<StaffRelation> staffList, bool succeeded) = await GetStaffsWithStatusAsync(game);
+            if (!succeeded || staffList.Count == 0) continue;
+            string? matchedId = MetadataComplementHelper.MatchStaffIdFromCandidates(
+                staff,
+                staffList
+                    .Select(s => (
+                        Id: ExternalWebsiteHelper.GetIdSafely(s.Ids, RssType.Vndb) ?? string.Empty,
+                        Names: (IEnumerable<string?>)[s.JapaneseName, s.EnglishName])));
+            if (!string.IsNullOrWhiteSpace(matchedId))
+                return matchedId;
+        }
+
+        return null;
+    }
+
+    internal static GalgameCharacter MapVndbCharacter(VndbCharacter vnCharacter, string? targetVnId = null)
+    {
+        string? normalizedId = string.IsNullOrWhiteSpace(vnCharacter.Id)
+            ? null
+            : vnCharacter.Id.StartsWith('c') ? vnCharacter.Id[1..] : vnCharacter.Id;
+
+        int? birthMon = null;
+        int? birthDay = null;
+        string? birthDate = null;
+        if (vnCharacter.Birthday is { Length: >= 2 } bd && bd[0] is >= 1 and <= 12 && bd[1] is >= 1 and <= 31)
+        {
+            birthMon = bd[0];
+            birthDay = bd[1];
+            birthDate = $"{bd[0]}月{bd[1]}日";
+        }
+
+        string? bwh = null;
+        if (vnCharacter.Bust is > 0)
+        {
+            string cup = string.IsNullOrWhiteSpace(vnCharacter.Cup) ? string.Empty : $"({vnCharacter.Cup})";
+            bwh = $"B{vnCharacter.Bust}{cup}/W{vnCharacter.Waist}/H{vnCharacter.Hips}";
+        }
+
+        string relation = string.Empty;
+        if (!string.IsNullOrWhiteSpace(targetVnId))
+        {
+            VndbVn.VndbRole? role = vnCharacter.Vns?.FirstOrDefault(vn => vn.Id == targetVnId)?.Role;
+            relation = role switch
+            {
+                VndbVn.VndbRole.Main => "主角",
+                VndbVn.VndbRole.Primary => "主要人物",
+                VndbVn.VndbRole.Side => "次要人物",
+                VndbVn.VndbRole.Appears => "仅出现",
+                _ => string.Empty,
+            };
+        }
+
+        return new GalgameCharacter
+        {
+            Name = vnCharacter.Original ?? vnCharacter.Name ?? string.Empty,
+            Relation = relation,
             PreviewImageUrl = vnCharacter.Image?.Url,
             ImageUrl = vnCharacter.Image?.Url,
             Summary = vnCharacter.Description ?? string.Empty,
-            Gender = vnCharacter.Sex?[1] switch
-            {
-                "m" => Gender.Male,
-                "f" => Gender.Female,
-                _ => Gender.Unknown
-            },
-            Height = vnCharacter.Height!=null?$"{vnCharacter.Height}cm":"-",
-            Weight = vnCharacter.Weight!=null?$"{vnCharacter.Weight}kg":"-",
-            BWH = vnCharacter.Bust!=null?$"B{vnCharacter.Bust}({vnCharacter.Cup})/W{vnCharacter.Waist}/H{vnCharacter.Hips}":"-",
-            BloodType = vnCharacter.BloodType,
-            BirthMon = vnCharacter.Birthday?[0],
-            BirthDay = vnCharacter.Birthday?[1],
-            BirthDate = vnCharacter.Birthday != null ? $"{vnCharacter.Birthday?[0]}月{vnCharacter.Birthday?[1]}日":"-"
+            Gender = vnCharacter.Sex is { Length: >= 2 } sex
+                ? sex[1] switch
+                {
+                    "m" => Gender.Male,
+                    "f" => Gender.Female,
+                    _ => Gender.Unknown,
+                }
+                : Gender.Unknown,
+            Height = vnCharacter.Height is > 0 ? $"{vnCharacter.Height}cm" : null,
+            Weight = vnCharacter.Weight is > 0 ? $"{vnCharacter.Weight}kg" : null,
+            BWH = bwh,
+            BloodType = string.IsNullOrWhiteSpace(vnCharacter.BloodType)
+                ? null
+                : vnCharacter.BloodType.Trim().ToUpperInvariant(),
+            BirthMon = birthMon,
+            BirthDay = birthDay,
+            BirthDate = birthDate,
+            Ids = normalizedId is null
+                ? new string?[Galgame.PhraserNumber]
+                : ExternalWebsiteHelper.SetId(null, RssType.Vndb, normalizedId),
         };
-        return character;
     }
     private static string GetChineseName(IReadOnlyCollection<VndbTitle>? titles)
     {

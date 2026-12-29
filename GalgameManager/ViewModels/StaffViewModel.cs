@@ -550,6 +550,8 @@ public partial class StaffViewModel(
             if (staffService is StaffService concreteStaffService)
             {
                 status = await concreteStaffService.ParseStaffWithResultAsync(targetStaff, rss);
+                if (status == StaffParseStatus.Success)
+                    await concreteStaffService.ComplementStaffFromSecondaryAsync(targetStaff, rss);
             }
             else
             {

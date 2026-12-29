@@ -12,6 +12,7 @@ using GalgameManager.Helpers;
 using GalgameManager.Helpers.API.Bgm;
 using GalgameManager.Helpers.Phrase;
 using GalgameManager.Models;
+using GalgameManager.WinApp.Base.Contracts;
 using GalgameManager.WinApp.Base.Contracts.NavigationApi.NavigateParameters;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -323,6 +324,8 @@ public partial class GalgameCharacterViewModel (
                 }
             }
 
+            await ComplementCharacterFromSecondaryAsync(target, rss, owningGame);
+
             if (owningGame is not null)
                 await galgameService.SaveGalgameAsync(owningGame);
 
@@ -342,6 +345,116 @@ public partial class GalgameCharacterViewModel (
         finally
         {
             IsRefreshing = false;
+        }
+    }
+
+    internal async Task ComplementCharacterFromSecondaryAsync(
+        GalgameCharacter target,
+        RssType primaryRss,
+        Galgame? owningGame)
+    {
+        if (primaryRss is not (RssType.Bangumi or RssType.Vndb)) return;
+        if (!MetadataComplementHelper.HasMissingCharacterFields(target)) return;
+
+        RssType secondaryRss = primaryRss == RssType.Bangumi ? RssType.Vndb : RssType.Bangumi;
+        if (!galgameService.PhraserList.TryGetValue((int)secondaryRss, out IGalInfoPhraser? secondaryPhraser)) return;
+
+        try
+        {
+            GalgameCharacter? matched = null;
+            string? secondaryCharId = ExternalWebsiteHelper.GetIdSafely(target.Ids, secondaryRss);
+            if (!string.IsNullOrWhiteSpace(secondaryCharId) && secondaryPhraser is IGalCharacterPhraser charPhraser)
+            {
+                matched = await charPhraser.GetGalgameCharacter(target);
+            }
+            else if (owningGame is not null)
+            {
+                string? secondaryGameId = ExternalWebsiteHelper.GetIdSafely(owningGame.Ids, secondaryRss);
+                if (string.IsNullOrWhiteSpace(secondaryGameId))
+                {
+                    PotatoDBMapper.Models.MapModel? map = await PhraseHelper.TryGetMapAsync(owningGame);
+                    if (map is not null)
+                    {
+                        if (secondaryRss == RssType.Vndb && map.VndbId > 0)
+                            secondaryGameId = map.VndbId.ToString();
+                        else if (secondaryRss == RssType.Bangumi && map.BgmId > 0 &&
+                                 map.BgmSimilarity >= PhraseHelper.MinSimilarity)
+                            secondaryGameId = map.BgmId.ToString();
+                        if (!string.IsNullOrWhiteSpace(secondaryGameId))
+                            owningGame.Ids = ExternalWebsiteHelper.SetId(owningGame.Ids, secondaryRss, secondaryGameId);
+                    }
+                }
+
+                if (!string.IsNullOrWhiteSpace(secondaryGameId))
+                {
+                    if (secondaryRss == RssType.Vndb && secondaryPhraser is VndbPhraser vndbPhraser)
+                    {
+                        List<GalgameCharacter> remoteChars = await vndbPhraser.GetVnCharactersByGameIdAsync(secondaryGameId);
+                        matched = MetadataComplementHelper.MatchCharacters([target], remoteChars)
+                            .FirstOrDefault().Secondary;
+                    }
+                    else if (secondaryRss == RssType.Bangumi && secondaryPhraser is BgmPhraser bgmPhraser &&
+                             ExternalWebsiteHelper.TryParseBangumiId(secondaryGameId) is { } bgmGameId)
+                    {
+                        List<RelatedCharacterDto> rawChars = await bgmPhraser.GetGameCharactersRawAsync(bgmGameId);
+                        List<GalgameCharacter> remoteChars = rawChars
+                            .Where(c => c.id is > 0)
+                            .Select(c => new GalgameCharacter
+                            {
+                                Name = c.name,
+                                Relation = c.relation,
+                                Actors = BgmPhraser.ExtractCharacterActors(c),
+                                Ids = ExternalWebsiteHelper.SetId(null, RssType.Bangumi, c.id.ToString()),
+                            })
+                            .ToList();
+                        GalgameCharacter? candidate = MetadataComplementHelper.MatchCharacters([target], remoteChars)
+                            .FirstOrDefault().Secondary;
+                        if (candidate is not null)
+                        {
+                            GalgameCharacter? details = await bgmPhraser.GetGalgameCharacter(candidate);
+                            if (details is not null)
+                            {
+                                MetadataComplementHelper.MergeMissingCharacter(details, candidate);
+                                matched = details;
+                            }
+                            else
+                            {
+                                matched = candidate;
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (matched is null) return;
+            var (_, needsImage) = MetadataComplementHelper.MergeMissingCharacter(target, matched);
+            if (needsImage && !string.IsNullOrWhiteSpace(matched.ImageUrl))
+            {
+                Guid imageNamespace = owningGame?.Uuid ?? Guid.Empty;
+                HttpClient? client = (secondaryPhraser as IHttpClientProvider)?.HttpClient;
+                string? downloaded = await DownloadHelper.DownloadAndSaveImageWithDiffThread(
+                    matched.ImageUrl,
+                    fileNameWithoutExtension: DownloadHelper.GetCharacterImageFileName(imageNamespace, target.Name),
+                    client: client);
+                if (downloaded is not null)
+                    target.ImagePath = downloaded;
+                if ((string.IsNullOrWhiteSpace(target.PreviewImagePath) ||
+                     target.PreviewImagePath == Galgame.DefaultCharacterImagePath) &&
+                    !string.IsNullOrWhiteSpace(matched.PreviewImageUrl))
+                {
+                    string? preview = await DownloadHelper.DownloadAndSaveImageWithDiffThread(
+                        matched.PreviewImageUrl,
+                        fileNameWithoutExtension: DownloadHelper.GetCharacterImageFileName(imageNamespace, target.Name, preview: true),
+                        client: client);
+                    if (preview is not null)
+                        target.PreviewImagePath = preview;
+                }
+            }
+        }
+        catch (Exception e)
+        {
+            infoService?.Log(InfoBarSeverity.Warning,
+                $"Failed to complement character {target.Name} from {secondaryRss}: {PhraserDiagnostics.Describe(e)}");
         }
     }
 
