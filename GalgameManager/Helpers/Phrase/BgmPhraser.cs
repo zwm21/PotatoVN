@@ -28,6 +28,7 @@ public class BgmPhraser : IGalInfoPhraser, IGalStatusSync, IGalCharacterPhraser,
     private readonly IInfoService? _infoService;
 
     internal HttpClient HttpClient => _httpClient;
+    internal TimeSpan PersonWorksTimeout { get; set; } = TimeSpan.FromSeconds(10);
 
     public BgmPhraser(BgmPhraserData data, IInfoService? infoService = null)
     {
@@ -229,18 +230,41 @@ public class BgmPhraser : IGalInfoPhraser, IGalStatusSync, IGalCharacterPhraser,
         return result;
     }
 
-    private static async Task<T> RunWithTransientRetryAsync<T>(Func<Task<T>> action)
+    private static async Task<T> RunWithTransientRetryAsync<T>(Func<Task<T>> action, TimeSpan? timeout = null)
     {
+        long start = Environment.TickCount64;
         try
         {
-            return await action();
+            return await RunWithTimeoutAsync(action, timeout);
         }
-        catch (HttpRequestException)
+        catch (HttpRequestException) when (timeout is null || Environment.TickCount64 - start < 2000)
         {
             await Task.Delay(200);
-            return await action();
+            return await RunWithTimeoutAsync(action, timeout);
         }
     }
+
+    private static async Task<T> RunWithTimeoutAsync<T>(Func<Task<T>> action, TimeSpan? timeout)
+    {
+        Task<T> task = action();
+        if (timeout is null) return await task;
+        try
+        {
+            return await task.WaitAsync(timeout.Value);
+        }
+        catch (TimeoutException)
+        {
+            ObserveFault(task);
+            throw;
+        }
+    }
+
+    private static void ObserveFault(Task task) =>
+        _ = task.ContinueWith(
+            static t => _ = t.Exception,
+            CancellationToken.None,
+            TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously,
+            TaskScheduler.Default);
 
     internal async Task<List<RelatedCharacterDto>> GetGameCharactersRawAsync(int subjectId) =>
         (await GetGameCharactersRawWithStatusAsync(subjectId)).Characters;
@@ -306,7 +330,8 @@ public class BgmPhraser : IGalInfoPhraser, IGalStatusSync, IGalCharacterPhraser,
     {
         try
         {
-            List<PersonSubjectDto> subjects = (await RunWithTransientRetryAsync(() => _bgmApi.GetPersonSubjectsAsync(personId)))
+            List<PersonSubjectDto> subjects =
+                (await RunWithTransientRetryAsync(() => _bgmApi.GetPersonSubjectsAsync(personId), PersonWorksTimeout))
                 .Where(item => item.type == 4)
                 .ToList();
             return (subjects, true);
@@ -322,29 +347,38 @@ public class BgmPhraser : IGalInfoPhraser, IGalStatusSync, IGalCharacterPhraser,
     internal async Task<(List<PersonCharacterDto> Characters, List<PersonSubjectDto> Subjects, bool Succeeded)>
         GetPersonGameWorksWithStatusAsync(int personId)
     {
-        List<PersonCharacterDto> characters = [];
-        bool charsSucceeded = false;
+        Task<(List<PersonCharacterDto> Characters, bool Succeeded)> charsTask = GetPersonGameCharactersWithStatusAsync(personId);
+        Task<(List<PersonSubjectDto> Subjects, bool Succeeded)> subjectsTask = GetPersonGameSubjectsWithStatusAsync(personId);
+        await Task.WhenAll(charsTask, subjectsTask);
+        var (characters, charsSucceeded) = await charsTask;
+        var (subjects, subjectsSucceeded) = await subjectsTask;
+        return (characters, subjects, charsSucceeded && subjectsSucceeded);
+    }
+
+    private async Task<(List<PersonCharacterDto> Characters, bool Succeeded)>
+        GetPersonGameCharactersWithStatusAsync(int personId)
+    {
         try
         {
-            characters = (await RunWithTransientRetryAsync(() => _bgmApi.GetPersonCharactersAsync(personId)))
+            List<PersonCharacterDto> characters =
+                (await RunWithTransientRetryAsync(() => _bgmApi.GetPersonCharactersAsync(personId), PersonWorksTimeout))
                 .Where(item => item.subject_type == 4)
                 .ToList();
-            charsSucceeded = true;
+            return (characters, true);
         }
         catch (Exception e)
         {
             LogDiagnostic(
                 $"BgmPhraser failed to get voiced characters for person {personId}: {PhraserDiagnostics.Describe(e)}");
+            return ([], false);
         }
-        var (subjects, subjectsSucceeded) = await GetPersonGameSubjectsWithStatusAsync(personId);
-        return (characters, subjects, charsSucceeded && subjectsSucceeded);
     }
 
     internal async Task<string?> GetSubjectCoverUrlAsync(int subjectId)
     {
         try
         {
-            GameDto subject = await RunWithTransientRetryAsync(() => _bgmApi.GetGameAsync(subjectId));
+            GameDto subject = await RunWithTransientRetryAsync(() => _bgmApi.GetGameAsync(subjectId), PersonWorksTimeout);
             ImgDto images = subject.images;
             string? url = images.common ?? images.medium ?? images.large ?? images.small;
             return string.IsNullOrWhiteSpace(url) ? null : url;

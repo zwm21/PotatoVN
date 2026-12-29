@@ -21,16 +21,30 @@ public class StaffViewModelTest
     private StaffViewModel _viewModel = null!;
     private Mock<IStaffService> _staffService = null!;
     private Mock<IInfoService> _infoService = null!;
+    private string _tempCacheDir = null!;
 
     [SetUp]
     public void SetUp()
     {
+        _tempCacheDir = Path.Combine(Path.GetTempPath(), $"pvn-staff-vm-cache-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(_tempCacheDir);
         Mock<INavigationService> navigationService = new();
         Mock<IFilterService> filterService = new();
         _staffService = new Mock<IStaffService>();
         _infoService = new Mock<IInfoService>();
         _viewModel = new StaffViewModel(navigationService.Object, filterService.Object, _staffService.Object,
-            _infoService.Object);
+            _infoService.Object)
+        {
+            WorksCacheFolderOverride = _tempCacheDir,
+        };
+    }
+
+    [TearDown]
+    public void TearDown()
+    {
+        ExternalPersonWorksCache.ClearMemoryCache(_tempCacheDir);
+        if (Directory.Exists(_tempCacheDir))
+            Directory.Delete(_tempCacheDir, recursive: true);
     }
 
     [Test]
@@ -512,7 +526,10 @@ public class StaffViewModelTest
         try
         {
             StaffViewModel vm = new(new Mock<INavigationService>().Object, new Mock<IFilterService>().Object,
-                _staffService.Object, _infoService.Object, gameService.Object);
+                _staffService.Object, _infoService.Object, gameService.Object)
+            {
+                WorksCacheFolderOverride = _tempCacheDir,
+            };
             Staff staff = new();
             staff.Ids[(int)RssType.Bangumi] = "987654";
 
@@ -575,7 +592,10 @@ public class StaffViewModelTest
         });
 
         StaffViewModel vm = new(new Mock<INavigationService>().Object, new Mock<IFilterService>().Object,
-            _staffService.Object, _infoService.Object, gameService.Object);
+            _staffService.Object, _infoService.Object, gameService.Object)
+        {
+            WorksCacheFolderOverride = _tempCacheDir,
+        };
         Staff staff = new();
         staff.Ids[(int)RssType.Bangumi] = "987655";
 
@@ -604,6 +624,170 @@ public class StaffViewModelTest
             Assert.That(actions, Does.Not.Contain(NotifyCollectionChangedAction.Reset));
             for (int i = 0; i < initialSnapshot.Length; i++)
                 Assert.That(vm.VisibleOtherWorks[i], Is.SameAs(initialSnapshot[i]));
+        });
+    }
+
+    [Test]
+    public async Task LoadOtherWorks_FreshDiskCacheLoadsOfflineWithoutNetworkCall()
+    {
+        ExternalPersonWorksCache.Save(
+            _tempCacheDir,
+            ExternalPersonWorksKind.Staff,
+            987656,
+            [
+                new PersonCharacterDto
+                {
+                    id = 1,
+                    name = "Alice",
+                    staff = "主角",
+                    subject_id = 910001,
+                    subject_type = 4,
+                    subject_name = "CachedVoiceGame",
+                },
+            ],
+            []);
+        ExternalPersonWorksCache.ClearMemoryCache(_tempCacheDir);
+
+        Mock<IBgmApi> bgmApi = new();
+        bgmApi.Setup(x => x.GetGameAsync(It.IsAny<int>())).ThrowsAsync(new HttpRequestException("offline test"));
+        BgmPhraser phraser = new(new BgmPhraserData(null), bgmApi.Object);
+        Mock<IGalgameCollectionService> gameService = new();
+        gameService.SetupGet(x => x.Galgames).Returns(new ObservableCollection<Galgame>());
+        gameService.SetupGet(x => x.PhraserList).Returns(new Dictionary<int, IGalInfoPhraser>
+        {
+            [(int)RssType.Bangumi] = phraser,
+        });
+        StaffViewModel vm = new(new Mock<INavigationService>().Object, new Mock<IFilterService>().Object,
+            _staffService.Object, _infoService.Object, gameService.Object)
+        {
+            WorksCacheFolderOverride = _tempCacheDir,
+        };
+        Staff staff = new();
+        staff.Ids[(int)RssType.Bangumi] = "987656";
+        vm.Staff = staff;
+
+        await vm.LoadOtherWorksAsync(staff, forceRefresh: false);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(vm.IsLoadingOtherWorks, Is.False);
+            Assert.That(vm.HasOtherWorksLoadFailed, Is.False);
+            Assert.That(vm.VisibleOtherWorks.Select(w => w.BangumiId), Is.EqualTo(new[] { "910001" }));
+        });
+        bgmApi.Verify(x => x.GetPersonCharactersAsync(It.IsAny<int>()), Times.Never);
+        bgmApi.Verify(x => x.GetPersonSubjectsAsync(It.IsAny<int>()), Times.Never);
+    }
+
+    [Test]
+    public async Task LoadOtherWorks_PartialSuccessShowsWorksWithoutPoisoningDiskCache()
+    {
+        Mock<IBgmApi> bgmApi = new();
+        bgmApi.Setup(x => x.GetPersonCharactersAsync(987657)).ReturnsAsync(
+        [
+            new PersonCharacterDto
+            {
+                id = 2,
+                name = "Bob",
+                staff = "主角",
+                subject_id = 920001,
+                subject_type = 4,
+                subject_name = "PartialGame",
+            },
+        ]);
+        bgmApi.Setup(x => x.GetPersonSubjectsAsync(987657)).ThrowsAsync(new HttpRequestException("offline"));
+        bgmApi.Setup(x => x.GetGameAsync(It.IsAny<int>())).ThrowsAsync(new HttpRequestException("offline"));
+        BgmPhraser phraser = new(new BgmPhraserData(null), bgmApi.Object);
+        Mock<IGalgameCollectionService> gameService = new();
+        gameService.SetupGet(x => x.Galgames).Returns(new ObservableCollection<Galgame>());
+        gameService.SetupGet(x => x.PhraserList).Returns(new Dictionary<int, IGalInfoPhraser>
+        {
+            [(int)RssType.Bangumi] = phraser,
+        });
+        StaffViewModel vm = new(new Mock<INavigationService>().Object, new Mock<IFilterService>().Object,
+            _staffService.Object, _infoService.Object, gameService.Object)
+        {
+            WorksCacheFolderOverride = _tempCacheDir,
+        };
+        Staff staff = new();
+        staff.Ids[(int)RssType.Bangumi] = "987657";
+        vm.Staff = staff;
+
+        await vm.LoadOtherWorksAsync(staff, forceRefresh: false);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(vm.IsLoadingOtherWorks, Is.False);
+            Assert.That(vm.HasOtherWorksLoadFailed, Is.False);
+            Assert.That(vm.VisibleOtherWorks.Select(w => w.BangumiId), Is.EqualTo(new[] { "920001" }));
+            Assert.That(ExternalPersonWorksCache.TryGet(_tempCacheDir, ExternalPersonWorksKind.Staff, 987657), Is.Null);
+        });
+    }
+
+    [Test]
+    public async Task LoadOtherWorks_TimeoutRunsEndpointsInParallelAndRetryRecovers()
+    {
+        Mock<IBgmApi> bgmApi = new();
+        bool hang = true;
+        int charsStarted = 0;
+        int subjectsStarted = 0;
+        bgmApi.Setup(x => x.GetPersonCharactersAsync(987658)).Returns(() =>
+        {
+            Interlocked.Increment(ref charsStarted);
+            return hang
+                ? new TaskCompletionSource<List<PersonCharacterDto>>().Task
+                : Task.FromResult<List<PersonCharacterDto>>([]);
+        });
+        bgmApi.Setup(x => x.GetPersonSubjectsAsync(987658)).Returns(() =>
+        {
+            Interlocked.Increment(ref subjectsStarted);
+            return hang
+                ? new TaskCompletionSource<List<PersonSubjectDto>>().Task
+                : Task.FromResult<List<PersonSubjectDto>>(
+                [
+                    new PersonSubjectDto { id = 930001, type = 4, name = "RecoveredStaffGame", staff = "音乐" },
+                ]);
+        });
+        bgmApi.Setup(x => x.GetGameAsync(It.IsAny<int>())).ThrowsAsync(new HttpRequestException("offline"));
+        BgmPhraser phraser = new(new BgmPhraserData(null), bgmApi.Object)
+        {
+            PersonWorksTimeout = TimeSpan.FromMilliseconds(120),
+        };
+        Mock<IGalgameCollectionService> gameService = new();
+        gameService.SetupGet(x => x.Galgames).Returns(new ObservableCollection<Galgame>());
+        gameService.SetupGet(x => x.PhraserList).Returns(new Dictionary<int, IGalInfoPhraser>
+        {
+            [(int)RssType.Bangumi] = phraser,
+        });
+        StaffViewModel vm = new(new Mock<INavigationService>().Object, new Mock<IFilterService>().Object,
+            _staffService.Object, _infoService.Object, gameService.Object)
+        {
+            WorksCacheFolderOverride = _tempCacheDir,
+        };
+        Staff staff = new();
+        staff.Ids[(int)RssType.Bangumi] = "987658";
+        vm.Staff = staff;
+
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        await vm.LoadOtherWorksAsync(staff, forceRefresh: false);
+        sw.Stop();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(charsStarted, Is.EqualTo(1));
+            Assert.That(subjectsStarted, Is.EqualTo(1));
+            Assert.That(sw.ElapsedMilliseconds, Is.LessThan(2000));
+            Assert.That(vm.IsLoadingOtherWorks, Is.False);
+            Assert.That(vm.HasOtherWorks, Is.False);
+            Assert.That(vm.HasOtherWorksLoadFailed, Is.True);
+        });
+
+        hang = false;
+        await vm.RetryLoadOtherWorksCommand.ExecuteAsync(null);
+        Assert.Multiple(() =>
+        {
+            Assert.That(vm.IsLoadingOtherWorks, Is.False);
+            Assert.That(vm.HasOtherWorksLoadFailed, Is.False);
+            Assert.That(vm.VisibleOtherWorks.Select(w => w.BangumiId), Is.EqualTo(new[] { "930001" }));
         });
     }
 }

@@ -4823,4 +4823,13 @@
   <data name="ExternalWork_AlreadyInLibrary" xml:space="preserve">
     <value>すでにライブラリにあります：{0}</value>
   </data>
+  <data name="StaffPage_LoadWorksFailed.Text" xml:space="preserve">
+    <value>その他の参加作品を取得できません</value>
+  </data>
+  <data name="ProducerPage_LoadWorksFailed.Text" xml:space="preserve">
+    <value>その他の作品を取得できません</value>
+  </data>
+  <data name="ExternalWorks_Retry.Content" xml:space="preserve">
+    <value>再試行</value>
+  </data>
 </root>

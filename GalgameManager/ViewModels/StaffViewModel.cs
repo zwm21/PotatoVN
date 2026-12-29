@@ -1,5 +1,4 @@
-﻿using System.Collections.Concurrent;
-using System.Collections.ObjectModel;
+﻿using System.Collections.ObjectModel;
 using System.Diagnostics;
 using Windows.System;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -31,8 +30,8 @@ public partial class StaffViewModel(
     private const int InitialOtherWorkCount = 12;
     private const int OtherWorkPageSize = 24;
 
-    private static readonly ConcurrentDictionary<int, (List<PersonCharacterDto> Characters, List<PersonSubjectDto> Subjects)>
-        PersonWorksCache = new();
+    private int _otherWorksLoadVersion;
+    internal string? WorksCacheFolderOverride { get; set; }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CareerString))]
@@ -49,6 +48,9 @@ public partial class StaffViewModel(
 
     [ObservableProperty]
     private bool _isLoadingOtherWorks;
+
+    [ObservableProperty]
+    private bool _hasOtherWorksLoadFailed;
 
     [ObservableProperty]
     private string _editableName = string.Empty;
@@ -163,6 +165,9 @@ public partial class StaffViewModel(
         _lastRawWorks = null;
         _lastRawWorksStaff = null;
         VisibleOtherWorks.Clear();
+        IsLoadingOtherWorks = false;
+        HasOtherWorksLoadFailed = false;
+        Interlocked.Increment(ref _otherWorksLoadVersion);
         NotifyOtherWorkProperties();
         _ = LoadOtherWorksAsync(Staff, forceRefresh: false);
     }
@@ -368,40 +373,84 @@ public partial class StaffViewModel(
         OnPropertyChanged(nameof(ShowMoreWorksLabel));
     }
 
-    private async Task LoadOtherWorksAsync(Staff? targetStaff, bool forceRefresh)
+    [RelayCommand]
+    private Task RetryLoadOtherWorksAsync() => LoadOtherWorksAsync(Staff, forceRefresh: true);
+
+    private string GetWorksCacheFolder() =>
+        WorksCacheFolderOverride ?? ExternalPersonWorksCache.GetDefaultCacheFolder();
+
+    internal async Task LoadOtherWorksAsync(Staff? targetStaff, bool forceRefresh)
     {
         if (targetStaff is null || galgameService is null) return;
         int? bgmPersonId = ExternalWebsiteHelper.TryParseBangumiId(
             ExternalWebsiteHelper.GetIdSafely(targetStaff.Ids, RssType.Bangumi));
         if (bgmPersonId is null) return;
+
+        int loadVersion = Interlocked.Increment(ref _otherWorksLoadVersion);
+        string cacheFolder = GetWorksCacheFolder();
+        CachedPersonWorks? cached = forceRefresh
+            ? null
+            : ExternalPersonWorksCache.TryGet(cacheFolder, ExternalPersonWorksKind.Staff, bgmPersonId.Value);
+        if (cached is not null)
+        {
+            _lastRawWorks = (cached.Characters, cached.Subjects);
+            _lastRawWorksStaff = targetStaff;
+            HasOtherWorksLoadFailed = false;
+            RebuildOtherWorksFromLastRaw();
+            if (ExternalPersonWorksCache.IsFresh(cached))
+            {
+                IsLoadingOtherWorks = false;
+                return;
+            }
+        }
+
         if (!galgameService.PhraserList.TryGetValue((int)RssType.Bangumi, out IGalInfoPhraser? raw) ||
             raw is not BgmPhraser bgmPhraser) return;
 
-        IsLoadingOtherWorks = true;
+        bool hasExistingDisplay = cached is not null || HasOtherWorks;
+        if (!hasExistingDisplay)
+        {
+            IsLoadingOtherWorks = true;
+            HasOtherWorksLoadFailed = false;
+        }
         try
         {
-            (List<PersonCharacterDto> Characters, List<PersonSubjectDto> Subjects) rawWorks;
-            if (forceRefresh || !PersonWorksCache.TryGetValue(bgmPersonId.Value, out rawWorks))
-            {
-                var fetched = await bgmPhraser.GetPersonGameWorksWithStatusAsync(bgmPersonId.Value);
-                rawWorks = (fetched.Characters, fetched.Subjects);
-                if (fetched.Succeeded)
-                    PersonWorksCache[bgmPersonId.Value] = rawWorks;
-            }
-            if (!ReferenceEquals(Staff, targetStaff)) return;
+            var fetched = await bgmPhraser.GetPersonGameWorksWithStatusAsync(bgmPersonId.Value);
+            if (!ReferenceEquals(Staff, targetStaff) || loadVersion != Volatile.Read(ref _otherWorksLoadVersion))
+                return;
 
-            _lastRawWorks = rawWorks;
-            _lastRawWorksStaff = targetStaff;
-            RebuildOtherWorksFromLastRaw();
+            if (fetched.Succeeded)
+            {
+                ExternalPersonWorksCache.Save(cacheFolder, ExternalPersonWorksKind.Staff, bgmPersonId.Value,
+                    fetched.Characters, fetched.Subjects);
+                _lastRawWorks = (fetched.Characters, fetched.Subjects);
+                _lastRawWorksStaff = targetStaff;
+                HasOtherWorksLoadFailed = false;
+                RebuildOtherWorksFromLastRaw();
+            }
+            else if (!hasExistingDisplay && (fetched.Characters.Count > 0 || fetched.Subjects.Count > 0))
+            {
+                _lastRawWorks = (fetched.Characters, fetched.Subjects);
+                _lastRawWorksStaff = targetStaff;
+                HasOtherWorksLoadFailed = false;
+                RebuildOtherWorksFromLastRaw();
+            }
+            else if (!hasExistingDisplay)
+            {
+                HasOtherWorksLoadFailed = true;
+            }
         }
         catch (Exception e)
         {
             infoService?.Log(InfoBarSeverity.Warning,
                 $"Failed to load external works for staff {targetStaff.Name}: {PhraserDiagnostics.Describe(e)}");
+            if (ReferenceEquals(Staff, targetStaff) && loadVersion == Volatile.Read(ref _otherWorksLoadVersion) &&
+                !hasExistingDisplay)
+                HasOtherWorksLoadFailed = true;
         }
         finally
         {
-            if (ReferenceEquals(Staff, targetStaff))
+            if (ReferenceEquals(Staff, targetStaff) && loadVersion == Volatile.Read(ref _otherWorksLoadVersion))
                 IsLoadingOtherWorks = false;
         }
     }
@@ -493,6 +542,9 @@ public partial class StaffViewModel(
             _lastRawWorksStaff = null;
             _shownOtherWorkCount = InitialOtherWorkCount;
             VisibleOtherWorks.Clear();
+            IsLoadingOtherWorks = false;
+            HasOtherWorksLoadFailed = false;
+            Interlocked.Increment(ref _otherWorksLoadVersion);
             NotifyOtherWorkProperties();
             _ = LoadOtherWorksAsync(Staff, forceRefresh: false);
         }

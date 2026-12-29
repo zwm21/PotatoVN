@@ -4888,4 +4888,13 @@ Open the log folder now?</value>
   <data name="ExternalWork_AlreadyInLibrary" xml:space="preserve">
     <value>Already in library: {0}</value>
   </data>
+  <data name="StaffPage_LoadWorksFailed.Text" xml:space="preserve">
+    <value>Unable to load other works right now</value>
+  </data>
+  <data name="ProducerPage_LoadWorksFailed.Text" xml:space="preserve">
+    <value>Unable to load other works right now</value>
+  </data>
+  <data name="ExternalWorks_Retry.Content" xml:space="preserve">
+    <value>Retry</value>
+  </data>
 </root>

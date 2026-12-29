@@ -21,15 +21,29 @@ public class ProducerViewModelTest
     private Mock<IFilterService> _filterService = null!;
     private Mock<IInfoService> _infoService = null!;
     private ProducerViewModel _viewModel = null!;
+    private string _tempCacheDir = null!;
 
     [SetUp]
     public void SetUp()
     {
+        _tempCacheDir = Path.Combine(Path.GetTempPath(), $"pvn-producer-vm-test-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(_tempCacheDir);
         _navigationService = new Mock<INavigationService>();
         _filterService = new Mock<IFilterService>();
         _infoService = new Mock<IInfoService>();
         _viewModel = new ProducerViewModel(_navigationService.Object, _filterService.Object,
-            infoService: _infoService.Object);
+            infoService: _infoService.Object)
+        {
+            WorksCacheFolderOverride = _tempCacheDir,
+        };
+    }
+
+    [TearDown]
+    public void TearDown()
+    {
+        ExternalPersonWorksCache.ClearMemoryCache(_tempCacheDir);
+        if (Directory.Exists(_tempCacheDir))
+            Directory.Delete(_tempCacheDir, recursive: true);
     }
 
     [Test]
@@ -331,7 +345,7 @@ public class ProducerViewModelTest
         });
     }
 
-    private static (ProducerViewModel ViewModel, Mock<IGalgameCollectionService> GameService, Mock<IBgmApi> BgmApi)
+    private (ProducerViewModel ViewModel, Mock<IGalgameCollectionService> GameService, Mock<IBgmApi> BgmApi)
         CreateViewModelWithBgm(IEnumerable<Galgame>? localGames = null, Mock<ICategoryService>? categoryService = null)
     {
         Mock<IBgmApi> bgmApi = new();
@@ -351,7 +365,10 @@ public class ProducerViewModelTest
             new Mock<IFilterService>().Object,
             gameService.Object,
             categoryService?.Object,
-            new Mock<IInfoService>().Object);
+            new Mock<IInfoService>().Object)
+        {
+            WorksCacheFolderOverride = _tempCacheDir,
+        };
         return (vm, gameService, bgmApi);
     }
 
@@ -548,6 +565,7 @@ public class ProducerViewModelTest
         Assert.Multiple(() =>
         {
             Assert.That(vm.HasOtherWorks, Is.False);
+            Assert.That(vm.HasOtherWorksLoadFailed, Is.True);
             Assert.That(calls, Is.EqualTo(2));
         });
 
@@ -555,8 +573,132 @@ public class ProducerViewModelTest
         Assert.Multiple(() =>
         {
             Assert.That(vm.HasOtherWorks, Is.True);
+            Assert.That(vm.HasOtherWorksLoadFailed, Is.False);
             Assert.That(vm.VisibleOtherWorks.Select(w => w.BangumiId), Is.EqualTo(new[] { "6001" }));
             Assert.That(calls, Is.EqualTo(3));
+        });
+    }
+
+    [Test]
+    public async Task LoadOtherWorks_FreshDiskCacheLoadsOfflineWithoutNetworkCall()
+    {
+        Galgame localGame = new("LocalMatch") { Ids = ExternalWebsiteHelper.SetId(null, RssType.Bangumi, "7002") };
+        ExternalPersonWorksCache.Save(
+            _tempCacheDir,
+            ExternalPersonWorksKind.Company,
+            739007,
+            [],
+            [
+                new PersonSubjectDto { id = 7001, type = 4, name = "OfflineGame", staff = "开发" },
+                new PersonSubjectDto { id = 7002, type = 4, name = "LocalMatch", staff = "开发" },
+            ]);
+        ExternalPersonWorksCache.ClearMemoryCache(_tempCacheDir);
+
+        var (vm, _, bgmApi) = CreateViewModelWithBgm([localGame]);
+        Category category = new("CachedSoft")
+        {
+            Ids = ExternalWebsiteHelper.SetId(null, RssType.Bangumi, "739007"),
+        };
+        vm.Category = category;
+
+        await vm.LoadOtherWorksAsync(category, forceRefresh: false);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(vm.IsLoadingOtherWorks, Is.False);
+            Assert.That(vm.HasOtherWorksLoadFailed, Is.False);
+            Assert.That(vm.HasOtherWorks, Is.True);
+            Assert.That(vm.VisibleOtherWorks.Select(w => w.BangumiId), Is.EqualTo(new[] { "7001", "7002" }));
+            Assert.That(vm.VisibleOtherWorks[1].IsInLibrary, Is.True);
+        });
+        bgmApi.Verify(x => x.GetPersonSubjectsAsync(It.IsAny<int>()), Times.Never);
+    }
+
+    [Test]
+    public async Task LoadOtherWorks_StaleDiskCacheDisplaysImmediatelyAndKeepsOldDataOnOfflineFailure()
+    {
+        ExternalPersonWorksCache.Save(
+            _tempCacheDir,
+            ExternalPersonWorksKind.Company,
+            739008,
+            [],
+            [new PersonSubjectDto { id = 8001, type = 4, name = "StaleCachedGame", staff = "开发" }],
+            DateTimeOffset.UtcNow - TimeSpan.FromDays(2));
+        ExternalPersonWorksCache.ClearMemoryCache(_tempCacheDir);
+
+        var (vm, _, bgmApi) = CreateViewModelWithBgm();
+        bgmApi.Setup(x => x.GetPersonSubjectsAsync(739008)).ThrowsAsync(new HttpRequestException("offline"));
+        Category category = new("StaleSoft")
+        {
+            Ids = ExternalWebsiteHelper.SetId(null, RssType.Bangumi, "739008"),
+        };
+        vm.Category = category;
+
+        await vm.LoadOtherWorksAsync(category, forceRefresh: false);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(vm.IsLoadingOtherWorks, Is.False);
+            Assert.That(vm.HasOtherWorksLoadFailed, Is.False);
+            Assert.That(vm.HasOtherWorks, Is.True);
+            Assert.That(vm.VisibleOtherWorks.Select(w => w.BangumiId), Is.EqualTo(new[] { "8001" }));
+        });
+        bgmApi.Verify(x => x.GetPersonSubjectsAsync(739008), Times.AtLeastOnce);
+    }
+
+    [Test]
+    public async Task LoadOtherWorks_TimeoutFinishesQuicklyAndRetryRecovers()
+    {
+        Mock<IBgmApi> bgmApi = new();
+        bool hang = true;
+        bgmApi.Setup(x => x.GetPersonSubjectsAsync(739009)).Returns(() =>
+            hang
+                ? new TaskCompletionSource<List<PersonSubjectDto>>().Task
+                : Task.FromResult<List<PersonSubjectDto>>(
+                [
+                    new PersonSubjectDto { id = 9001, type = 4, name = "OnlineRecovered", staff = "开发" },
+                ]));
+        bgmApi.Setup(x => x.GetGameAsync(It.IsAny<int>())).ThrowsAsync(new HttpRequestException("offline test"));
+        BgmPhraser phraser = new(new BgmPhraserData(null), bgmApi.Object)
+        {
+            PersonWorksTimeout = TimeSpan.FromMilliseconds(100),
+        };
+        Mock<IGalgameCollectionService> gameService = new();
+        gameService.SetupGet(x => x.Galgames).Returns(new ObservableCollection<Galgame>());
+        gameService.SetupGet(x => x.PhraserList).Returns(new Dictionary<int, IGalInfoPhraser>
+        {
+            [(int)RssType.Bangumi] = phraser,
+        });
+        ProducerViewModel vm = new(new Mock<INavigationService>().Object, new Mock<IFilterService>().Object,
+            gameService.Object, infoService: _infoService.Object)
+        {
+            WorksCacheFolderOverride = _tempCacheDir,
+        };
+        Category category = new("HangingSoft")
+        {
+            Ids = ExternalWebsiteHelper.SetId(null, RssType.Bangumi, "739009"),
+        };
+        vm.Category = category;
+
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        await vm.LoadOtherWorksAsync(category, forceRefresh: false);
+        sw.Stop();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(sw.ElapsedMilliseconds, Is.LessThan(2000));
+            Assert.That(vm.IsLoadingOtherWorks, Is.False);
+            Assert.That(vm.HasOtherWorks, Is.False);
+            Assert.That(vm.HasOtherWorksLoadFailed, Is.True);
+        });
+
+        hang = false;
+        await vm.RetryLoadOtherWorksCommand.ExecuteAsync(null);
+        Assert.Multiple(() =>
+        {
+            Assert.That(vm.IsLoadingOtherWorks, Is.False);
+            Assert.That(vm.HasOtherWorksLoadFailed, Is.False);
+            Assert.That(vm.VisibleOtherWorks.Select(w => w.BangumiId), Is.EqualTo(new[] { "9001" }));
         });
     }
 }

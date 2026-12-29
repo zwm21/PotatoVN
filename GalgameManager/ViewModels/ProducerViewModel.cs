@@ -22,18 +22,19 @@ public partial class ProducerViewModel : ObservableRecipient, INavigationAware
     private const int InitialOtherWorkCount = 12;
     private const int OtherWorkPageSize = 24;
     private static readonly ConcurrentDictionary<Guid, byte> FailedBgmLookupCategoryIds = new();
-    private static readonly ConcurrentDictionary<int, List<PersonSubjectDto>> CompanySubjectsCache = new();
     private readonly INavigationService _navigationService;
     private readonly IFilterService _filterService;
     private readonly IGalgameCollectionService? _galgameCollectionService;
     private readonly ICategoryService? _categoryService;
     private readonly IInfoService? _infoService;
     private int _bangumiResolutionVersion;
+    private int _otherWorksLoadVersion;
     private List<StaffExternalGameWork> _allOtherWorks = [];
     private List<PersonSubjectDto>? _lastRawSubjects;
     private Category? _lastRawSubjectsCategory;
     private int _shownOtherWorkCount = InitialOtherWorkCount;
     internal Func<Category, Producer?, Task<int?>>? BangumiIdResolver { get; set; }
+    internal string? WorksCacheFolderOverride { get; set; }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(Games))]
@@ -48,6 +49,7 @@ public partial class ProducerViewModel : ObservableRecipient, INavigationAware
     [ObservableProperty] private string _description = string.Empty;
     [ObservableProperty] private bool _hasProducerInfo;
     [ObservableProperty] private bool _isLoadingOtherWorks;
+    [ObservableProperty] private bool _hasOtherWorksLoadFailed;
     [ObservableProperty] private string _statusMessage = string.Empty;
     [ObservableProperty] private bool _isEditingExternalIds;
     [ObservableProperty] private string _editableBangumiId = string.Empty;
@@ -351,12 +353,14 @@ public partial class ProducerViewModel : ObservableRecipient, INavigationAware
 
     private void ResetOtherWorks()
     {
+        Interlocked.Increment(ref _otherWorksLoadVersion);
         _allOtherWorks = [];
         _lastRawSubjects = null;
         _lastRawSubjectsCategory = null;
         _shownOtherWorkCount = InitialOtherWorkCount;
         VisibleOtherWorks.Clear();
         IsLoadingOtherWorks = false;
+        HasOtherWorksLoadFailed = false;
         NotifyOtherWorkProperties();
     }
 
@@ -374,39 +378,76 @@ public partial class ProducerViewModel : ObservableRecipient, INavigationAware
             ? bgmPhraser
             : null;
 
+    [RelayCommand]
+    private Task RetryLoadOtherWorksAsync() => LoadOtherWorksAsync(Category, forceRefresh: true);
+
+    private string GetWorksCacheFolder() =>
+        WorksCacheFolderOverride ?? ExternalPersonWorksCache.GetDefaultCacheFolder();
+
     internal async Task LoadOtherWorksAsync(Category? targetCategory, bool forceRefresh)
     {
         if (targetCategory is null || _galgameCollectionService is null) return;
         int? bgmPersonId = ExternalWebsiteHelper.TryParseBangumiId(
             ExternalWebsiteHelper.GetIdSafely(targetCategory.Ids, RssType.Bangumi));
         if (bgmPersonId is null) return;
+
+        int loadVersion = Interlocked.Increment(ref _otherWorksLoadVersion);
+        string cacheFolder = GetWorksCacheFolder();
+        CachedPersonWorks? cached = forceRefresh
+            ? null
+            : ExternalPersonWorksCache.TryGet(cacheFolder, ExternalPersonWorksKind.Company, bgmPersonId.Value);
+        if (cached is not null)
+        {
+            _lastRawSubjects = cached.Subjects;
+            _lastRawSubjectsCategory = targetCategory;
+            HasOtherWorksLoadFailed = false;
+            RebuildOtherWorksFromLastRaw();
+            if (ExternalPersonWorksCache.IsFresh(cached))
+            {
+                IsLoadingOtherWorks = false;
+                return;
+            }
+        }
+
         if (GetBgmPhraser() is not { } bgmPhraser) return;
 
-        IsLoadingOtherWorks = true;
+        bool hasExistingDisplay = cached is not null || HasOtherWorks;
+        if (!hasExistingDisplay)
+        {
+            IsLoadingOtherWorks = true;
+            HasOtherWorksLoadFailed = false;
+        }
         try
         {
-            List<PersonSubjectDto> rawSubjects;
-            if (forceRefresh || !CompanySubjectsCache.TryGetValue(bgmPersonId.Value, out rawSubjects!))
-            {
-                var fetched = await bgmPhraser.GetPersonGameSubjectsWithStatusAsync(bgmPersonId.Value);
-                rawSubjects = fetched.Subjects;
-                if (fetched.Succeeded)
-                    CompanySubjectsCache[bgmPersonId.Value] = rawSubjects;
-            }
-            if (!ReferenceEquals(Category, targetCategory)) return;
+            var fetched = await bgmPhraser.GetPersonGameSubjectsWithStatusAsync(bgmPersonId.Value);
+            if (!ReferenceEquals(Category, targetCategory) || loadVersion != Volatile.Read(ref _otherWorksLoadVersion))
+                return;
 
-            _lastRawSubjects = rawSubjects;
-            _lastRawSubjectsCategory = targetCategory;
-            RebuildOtherWorksFromLastRaw();
+            if (fetched.Succeeded)
+            {
+                ExternalPersonWorksCache.Save(cacheFolder, ExternalPersonWorksKind.Company, bgmPersonId.Value,
+                    [], fetched.Subjects);
+                _lastRawSubjects = fetched.Subjects;
+                _lastRawSubjectsCategory = targetCategory;
+                HasOtherWorksLoadFailed = false;
+                RebuildOtherWorksFromLastRaw();
+            }
+            else if (!hasExistingDisplay)
+            {
+                HasOtherWorksLoadFailed = true;
+            }
         }
         catch (Exception e)
         {
             _infoService?.Log(InfoBarSeverity.Warning,
                 $"Failed to load external works for producer {targetCategory.Name}: {PhraserDiagnostics.Describe(e)}");
+            if (ReferenceEquals(Category, targetCategory) && loadVersion == Volatile.Read(ref _otherWorksLoadVersion) &&
+                !hasExistingDisplay)
+                HasOtherWorksLoadFailed = true;
         }
         finally
         {
-            if (ReferenceEquals(Category, targetCategory))
+            if (ReferenceEquals(Category, targetCategory) && loadVersion == Volatile.Read(ref _otherWorksLoadVersion))
                 IsLoadingOtherWorks = false;
         }
     }

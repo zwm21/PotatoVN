@@ -378,6 +378,17 @@
                                        Style="{ThemeResource CaptionTextBlockStyle}"
                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                         </StackPanel>
+                        <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center"
+                                    Visibility="{x:Bind ViewModel.HasOtherWorksLoadFailed, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
+                            <TextBlock x:Uid="StaffPage_LoadWorksFailed"
+                                       Style="{ThemeResource CaptionTextBlockStyle}"
+                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                       VerticalAlignment="Center" />
+                            <HyperlinkButton x:Uid="ExternalWorks_Retry"
+                                             Command="{x:Bind ViewModel.RetryLoadOtherWorksCommand}"
+                                             Padding="4,0"
+                                             VerticalAlignment="Center" />
+                        </StackPanel>
                         <StackPanel Spacing="8"
                                     Visibility="{x:Bind ViewModel.HasOtherWorks, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
                             <TextBlock x:Uid="StaffPage_OtherWorks"
