@@ -140,6 +140,29 @@ public partial class GalgameCollectionService
         await RaiseGalgameMutatedAsync(new GalgameMutationEventArgs(game, GalgameChangeKind.Added, origin));
     }
 
+    internal async Task FinalizeUserAddedVirtualGameAsync(Galgame game)
+    {
+        if (!IsCurrentGameInstance(game)) return;
+        string sourceKey = game.Name.Value ?? game.OriginalName.Value ?? game.Id ?? game.Uuid.ToString();
+        if (_galSrcService.GetGalgameSource(GalgameSourceType.Virtual, string.Empty) is { } virtualSource &&
+            !virtualSource.Contain(game))
+        {
+            _galSrcService.MoveInNoOperate(virtualSource, game, sourceKey);
+            await SaveGalgameAsync(game);
+            await RaiseGalgameMutatedAsync(new GalgameMutationEventArgs(game, GalgameChangeKind.SourceEntries,
+                GalgameChangeOrigin.LocalOperation));
+        }
+
+        try
+        {
+            await CustomSortOrderHelper.MoveNewGameToTopIfEnabledAsync(LocalSettingsService, _galgames, game);
+        }
+        catch (Exception e)
+        {
+            _infoService.DeveloperEvent(e: e);
+        }
+    }
+
     public async Task<Galgame> SetLocalPathAsync(Galgame galgame, string path)
     {
         Galgame result = await DealWithExistGameAsync(GalgameSourceType.LocalFolder, path, galgame, null);

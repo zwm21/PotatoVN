@@ -1,4 +1,10 @@
+using System.Collections.ObjectModel;
+using GalgameManager.Contracts.Services;
+using GalgameManager.Enums;
 using GalgameManager.Helpers;
+using GalgameManager.Models;
+using Moq;
+using Newtonsoft.Json;
 
 namespace GalgameManager.Test.Helpers;
 
@@ -66,5 +72,80 @@ public class CustomSortOrderHelperTest
         List<string> result = CustomSortOrderHelper.PutFirst(order, uuid);
 
         Assert.That(result, Is.EqualTo(new[] { uuid.ToString(), "a" }));
+    }
+
+    [Test]
+    public async Task MoveNewGameToTopIfEnabledAsync_Disabled_DoesNotChangeOrderOrSettings()
+    {
+        Galgame existing = new("Existing");
+        Galgame added = new("Added");
+        ObservableCollection<Galgame> galgames = [existing, added];
+        Mock<ILocalSettingsService> settings = new();
+        settings.Setup(x => x.ReadSettingAsync<bool>(KeyValues.AddGameToTop, false, null, false))
+            .ReturnsAsync(false);
+
+        await CustomSortOrderHelper.MoveNewGameToTopIfEnabledAsync(settings.Object, galgames, added);
+
+        Assert.That(galgames, Is.EqualTo(new[] { existing, added }));
+        settings.Verify(x => x.SaveSettingAsync(KeyValues.CustomSortOrder, It.IsAny<List<string>>(), true, false,
+            null, false), Times.Never);
+    }
+
+    [Test]
+    public async Task MoveNewGameToTopIfEnabledAsync_CustomSort_UpdatesOrderAndMovesToFront()
+    {
+        Galgame existing = new("Existing");
+        Galgame added = new("Added");
+        ObservableCollection<Galgame> galgames = [existing, added];
+        List<string>? savedOrder = null;
+        Mock<ILocalSettingsService> settings = new();
+        settings.Setup(x => x.ReadSettingAsync<bool>(KeyValues.AddGameToTop, false, null, false))
+            .ReturnsAsync(true);
+        settings.Setup(x => x.ReadSettingAsync<List<string>>(KeyValues.CustomSortOrder, true, null, false))
+            .ReturnsAsync([existing.Uuid.ToString()]);
+        settings.Setup(x => x.ReadSettingAsync<int>(KeyValues.PrimarySortKey, false, null, false))
+            .ReturnsAsync((int)SortKeys.Custom);
+        settings.Setup(x => x.SaveSettingAsync(KeyValues.CustomSortOrder, It.IsAny<List<string>>(), true, false,
+                null, false))
+            .Callback<string, List<string>, bool, bool, List<JsonConverter>?, bool>(
+                (_, value, _, _, _, _) => savedOrder = value)
+            .Returns(Task.CompletedTask);
+
+        await CustomSortOrderHelper.MoveNewGameToTopIfEnabledAsync(settings.Object, galgames, added);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(galgames, Is.EqualTo(new[] { added, existing }));
+            Assert.That(savedOrder, Is.EqualTo(new[] { added.Uuid.ToString(), existing.Uuid.ToString() }));
+        });
+    }
+
+    [Test]
+    public async Task MoveNewGameToTopIfEnabledAsync_NonCustomSort_SavesOrderWithoutMovingCollection()
+    {
+        Galgame existing = new("Existing");
+        Galgame added = new("Added");
+        ObservableCollection<Galgame> galgames = [existing, added];
+        List<string>? savedOrder = null;
+        Mock<ILocalSettingsService> settings = new();
+        settings.Setup(x => x.ReadSettingAsync<bool>(KeyValues.AddGameToTop, false, null, false))
+            .ReturnsAsync(true);
+        settings.Setup(x => x.ReadSettingAsync<List<string>>(KeyValues.CustomSortOrder, true, null, false))
+            .ReturnsAsync([existing.Uuid.ToString()]);
+        settings.Setup(x => x.ReadSettingAsync<int>(KeyValues.PrimarySortKey, false, null, false))
+            .ReturnsAsync((int)SortKeys.AddTime);
+        settings.Setup(x => x.SaveSettingAsync(KeyValues.CustomSortOrder, It.IsAny<List<string>>(), true, false,
+                null, false))
+            .Callback<string, List<string>, bool, bool, List<JsonConverter>?, bool>(
+                (_, value, _, _, _, _) => savedOrder = value)
+            .Returns(Task.CompletedTask);
+
+        await CustomSortOrderHelper.MoveNewGameToTopIfEnabledAsync(settings.Object, galgames, added);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(galgames, Is.EqualTo(new[] { existing, added }));
+            Assert.That(savedOrder, Is.EqualTo(new[] { added.Uuid.ToString(), existing.Uuid.ToString() }));
+        });
     }
 }

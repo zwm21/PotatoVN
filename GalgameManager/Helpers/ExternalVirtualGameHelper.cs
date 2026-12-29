@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using GalgameManager.Contracts.Services;
 using GalgameManager.Enums;
 using GalgameManager.Models;
+using GalgameManager.Services;
 using Microsoft.UI.Xaml.Controls;
 
 namespace GalgameManager.Helpers;
@@ -104,6 +105,8 @@ public static class ExternalVirtualGameHelper
 
             Galgame game = CreateVirtualGameFromExternal(work, playType);
             await galgameService.AddVirtualGalgameAsync(game);
+            if (galgameService is GalgameCollectionService concreteService)
+                await concreteService.FinalizeUserAddedVirtualGameAsync(game);
             UiThreadInvokeHelper.Invoke(() => onGameAvailable?.Invoke(game));
 
             bool parsed;

@@ -241,6 +241,34 @@ public class GalgameCollectionServiceTest : ServiceTestBase
     }
 
     [Test]
+    public async Task FinalizeUserAddedVirtualGameAsync_MountsVirtualSourceAndMovesGameToTop()
+    {
+        GalgameCollectionService service = await CreateInitializedServiceAsync();
+        Galgame existing = CreateGame("原有游戏");
+        Galgame added = CreateGame("新虚拟游戏");
+        await service.AddVirtualGalgameAsync(existing);
+        await service.AddVirtualGalgameAsync(added);
+
+        await Settings.SaveSettingAsync(KeyValues.AddGameToTop, true);
+        await Settings.SaveSettingAsync(KeyValues.PrimarySortKey, (int)SortKeys.Custom);
+        await Settings.SaveSettingAsync(KeyValues.CustomSortOrder, new List<string> { existing.Uuid.ToString() }, true);
+
+        GalgameSourceBase virtualSource = new VirtualSource();
+        _galSrcService.Setup(x => x.GetGalgameSource(GalgameSourceType.Virtual, string.Empty))
+            .Returns(virtualSource);
+
+        await service.FinalizeUserAddedVirtualGameAsync(added);
+
+        List<string>? savedOrder = await Settings.ReadSettingAsync<List<string>>(KeyValues.CustomSortOrder, true);
+        Assert.Multiple(() =>
+        {
+            Assert.That(service.Galgames, Is.EqualTo(new[] { added, existing }));
+            Assert.That(savedOrder, Is.EqualTo(new[] { added.Uuid.ToString(), existing.Uuid.ToString() }));
+        });
+        _galSrcService.Verify(x => x.MoveInNoOperate(virtualSource, added, "新虚拟游戏", null), Times.Once);
+    }
+
+    [Test]
     public async Task GalgameMutated_FailingSubscriber_DoesNotBlockOtherSubscribers()
     {
         GalgameCollectionService service = await CreateInitializedServiceAsync();

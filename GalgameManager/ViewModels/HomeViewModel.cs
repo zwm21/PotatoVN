@@ -41,7 +41,6 @@ public partial class HomeViewModel : ObservableObject, INavigationAware
     private readonly IBgTaskService _bgTaskService;
     private readonly ICategoryService _categoryService;
     private bool _addGameToTop; // 手动排序下，首页单个添加的新游戏是否默认置顶
-    private readonly SemaphoreSlim _addGameToTopLock = new(1, 1);
     private int _navigationVersion;
     private bool _eventsSubscribed;
     private bool _sortInitialized;
@@ -1191,25 +1190,12 @@ public partial class HomeViewModel : ObservableObject, INavigationAware
     {
         try
         {
-            await _addGameToTopLock.WaitAsync();
-            try
-            {
-                List<string> customSortOrder = await _localSettingsService
-                    .ReadSettingAsync<List<string>>(KeyValues.CustomSortOrder, true) ?? [];
-                customSortOrder = CustomSortOrderHelper.PutFirst(customSortOrder, game.Uuid);
-                await _localSettingsService.SaveSettingAsync(KeyValues.CustomSortOrder, customSortOrder, true);
-
-                if (PrimaryKey == SortKeys.Custom)
-                {
-                    int index = _galgameService.Galgames.IndexOf(game);
-                    if (index > 0)
-                        _galgameService.Galgames.Move(index, 0);
-                }
-            }
-            finally
-            {
-                _addGameToTopLock.Release();
-            }
+            await CustomSortOrderHelper.MoveNewGameToTopIfEnabledAsync(
+                _localSettingsService,
+                _galgameService.Galgames,
+                game,
+                isCustomSortOverride: PrimaryKey == SortKeys.Custom,
+                addGameToTopOverride: true);
         }
         catch (Exception e)
         {
