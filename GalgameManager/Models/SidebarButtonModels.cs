@@ -8,6 +8,7 @@ public static class SidebarButtonIds
     public const string Home = "builtin:home";
     public const string Library = "builtin:library";
     public const string Category = "builtin:category";
+    public const string Characters = "builtin:characters";
     public const string AnnualReport = "builtin:annual-report";
     public const string Info = "builtin:info";
     public const string Account = "builtin:account";

@@ -28,6 +28,7 @@ public class PageService : IPageService
         Configure<GalgameSettingViewModel, GalgameSettingPage>();
         Configure<PlayedTimeViewModel, PlayedTimePage>();
         Configure<CategoryViewModel, CategoryPage>();
+        Configure<CharactersViewModel, CharactersPage>();
         Configure<CategorySettingViewModel, CategorySettingPage>();
         Configure<AccountViewModel, AccountPage>();
         Configure<InfoViewModel, InfoPage>();

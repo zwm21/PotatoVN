@@ -69,6 +69,7 @@ public sealed partial class ShellPage : Page
         AutomationProperties.SetAutomationId(HomeNavItem, "HomeNavItem");
         AutomationProperties.SetAutomationId(LibraryNavItem, "LibraryNavItem");
         AutomationProperties.SetAutomationId(CategoryNavItem, "CategoryNavItem");
+        AutomationProperties.SetAutomationId(CharactersNavItem, "CharactersNavItem");
 
         ViewModel.NavigationService.Frame = NavigationFrame;
         // 先于 NavigationViewService 订阅，确保在 Frame 导航与页面布局前启动指示条动画。
@@ -97,6 +98,7 @@ public sealed partial class ShellPage : Page
             _builtInNavItems[SidebarButtonIds.Home] = HomeNavItem;
             _builtInNavItems[SidebarButtonIds.Library] = LibraryNavItem;
             _builtInNavItems[SidebarButtonIds.Category] = CategoryNavItem;
+            _builtInNavItems[SidebarButtonIds.Characters] = CharactersNavItem;
             _builtInNavItems[SidebarButtonIds.AnnualReport] = AnnualReportNavItem;
             _builtInNavItems[SidebarButtonIds.Info] = InfoNavItem;
             _builtInNavItems[SidebarButtonIds.Account] = AccountNavItem;
@@ -753,7 +755,7 @@ public sealed partial class ShellPage : Page
         foreach (SidebarButton button in _sidebarService.GetButtons()
                      .Where(button => button is { IsPlugin: true, IsVisible: true, Placement: WinApp.Base.Models.Plugin.SidebarButtonPlacement.Menu })
                      .OrderBy(button => button.Order))
-            AddPluginButton(button, NavigationViewControl.MenuItems, 4 + _pluginMenuItems.Count, _pluginMenuItems);
+            AddPluginButton(button, NavigationViewControl.MenuItems, 5 + _pluginMenuItems.Count, _pluginMenuItems);
 
         foreach (SidebarButton button in _sidebarService.GetButtons()
                      .Where(button => button is { IsPlugin: true, IsVisible: true, Placement: WinApp.Base.Models.Plugin.SidebarButtonPlacement.Footer })

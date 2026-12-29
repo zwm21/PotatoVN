@@ -4783,4 +4783,97 @@ Open the log folder now?</value>
   <data name="ProducerPage_LoadingWorks.Text" xml:space="preserve">
     <value>Loading other works...</value>
   </data>
+  <data name="Shell_CharactersText.Text" xml:space="preserve">
+    <value>Characters</value>
+  </data>
+  <data name="CharactersText" xml:space="preserve">
+    <value>Characters</value>
+  </data>
+  <data name="CharactersPage_Tab_All.Text" xml:space="preserve">
+    <value>All characters</value>
+  </data>
+  <data name="CharactersPage_Tab_Birthdays.Text" xml:space="preserve">
+    <value>Birthdays</value>
+  </data>
+  <data name="CharactersPage_SearchPlaceholder.PlaceholderText" xml:space="preserve">
+    <value>Search character, game, or voice actor...</value>
+  </data>
+  <data name="CharactersPage_Gender_All" xml:space="preserve">
+    <value>All genders</value>
+  </data>
+  <data name="CharactersPage_Gender_Female" xml:space="preserve">
+    <value>Female</value>
+  </data>
+  <data name="CharactersPage_Gender_Male" xml:space="preserve">
+    <value>Male</value>
+  </data>
+  <data name="CharactersPage_Gender_Unknown" xml:space="preserve">
+    <value>Unknown</value>
+  </data>
+  <data name="CharactersPage_Sort_RecentGame" xml:space="preserve">
+    <value>Recent game</value>
+  </data>
+  <data name="CharactersPage_Sort_Name" xml:space="preserve">
+    <value>Name</value>
+  </data>
+  <data name="CharactersPage_Sort_Birthday" xml:space="preserve">
+    <value>Birthday</value>
+  </data>
+  <data name="CharactersPage_Filter_Primary.Content" xml:space="preserve">
+    <value>Main</value>
+  </data>
+  <data name="CharactersPage_Filter_HasBirthday.Content" xml:space="preserve">
+    <value>With birthday</value>
+  </data>
+  <data name="CharactersPage_Filter_HasActor.Content" xml:space="preserve">
+    <value>With VA</value>
+  </data>
+  <data name="CharactersPage_ResetFilters.Content" xml:space="preserve">
+    <value>Reset</value>
+  </data>
+  <data name="CharactersPage_SummaryFormat" xml:space="preserve">
+    <value>{0} characters ({1} games, {2} with birthday)</value>
+  </data>
+  <data name="CharactersPage_FilteredCountFormat" xml:space="preserve">
+    <value>Showing {0} / {1}</value>
+  </data>
+  <data name="CharactersPage_EmptyCharacters.Text" xml:space="preserve">
+    <value>No matching characters</value>
+  </data>
+  <data name="CharactersPage_EmptyBirthdays.Text" xml:space="preserve">
+    <value>No local birthday data (only fetched characters and staff are shown)</value>
+  </data>
+  <data name="CharactersPage_BirthdayScope_All.Text" xml:space="preserve">
+    <value>All</value>
+  </data>
+  <data name="CharactersPage_BirthdayScope_Characters.Text" xml:space="preserve">
+    <value>Characters</value>
+  </data>
+  <data name="CharactersPage_BirthdayScope_Staff.Text" xml:space="preserve">
+    <value>Staff</value>
+  </data>
+  <data name="CharactersPage_BirthdaySummaryFormat" xml:space="preserve">
+    <value>{0} characters · {1} staff with birthday (local data only)</value>
+  </data>
+  <data name="CharactersPage_UpcomingBirthdays.Text" xml:space="preserve">
+    <value>Upcoming birthdays (next 30 days)</value>
+  </data>
+  <data name="CharactersPage_BirthdayToday" xml:space="preserve">
+    <value>Today</value>
+  </data>
+  <data name="CharactersPage_BirthdayDaysLaterFormat" xml:space="preserve">
+    <value>In {0}d</value>
+  </data>
+  <data name="CharactersPage_MonthFormat" xml:space="preserve">
+    <value>Month {0}</value>
+  </data>
+  <data name="CharactersPage_Type_Character" xml:space="preserve">
+    <value>Character</value>
+  </data>
+  <data name="CharactersPage_Type_Staff" xml:space="preserve">
+    <value>Staff</value>
+  </data>
+  <data name="CharactersPage_CurrentMonthBadge.Text" xml:space="preserve">
+    <value>This month</value>
+  </data>
 </root>

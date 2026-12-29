@@ -4718,4 +4718,97 @@
   <data name="ProducerPage_LoadingWorks.Text" xml:space="preserve">
     <value>その他の作品を取得中...</value>
   </data>
+  <data name="Shell_CharactersText.Text" xml:space="preserve">
+    <value>キャラ</value>
+  </data>
+  <data name="CharactersText" xml:space="preserve">
+    <value>キャラ</value>
+  </data>
+  <data name="CharactersPage_Tab_All.Text" xml:space="preserve">
+    <value>すべてのキャラ</value>
+  </data>
+  <data name="CharactersPage_Tab_Birthdays.Text" xml:space="preserve">
+    <value>誕生日</value>
+  </data>
+  <data name="CharactersPage_SearchPlaceholder.PlaceholderText" xml:space="preserve">
+    <value>キャラ名・作品名・声優を検索...</value>
+  </data>
+  <data name="CharactersPage_Gender_All" xml:space="preserve">
+    <value>すべての性別</value>
+  </data>
+  <data name="CharactersPage_Gender_Male" xml:space="preserve">
+    <value>男性</value>
+  </data>
+  <data name="CharactersPage_Gender_Unknown" xml:space="preserve">
+    <value>不明</value>
+  </data>
+  <data name="CharactersPage_Sort_RecentGame" xml:space="preserve">
+    <value>最近のプレイ順</value>
+  </data>
+  <data name="CharactersPage_Sort_Name" xml:space="preserve">
+    <value>名前順</value>
+  </data>
+  <data name="CharactersPage_Sort_Birthday" xml:space="preserve">
+    <value>誕生日順</value>
+  </data>
+  <data name="CharactersPage_Filter_Primary.Content" xml:space="preserve">
+    <value>主要キャラ</value>
+  </data>
+  <data name="CharactersPage_Filter_HasBirthday.Content" xml:space="preserve">
+    <value>誕生日あり</value>
+  </data>
+  <data name="CharactersPage_Filter_HasActor.Content" xml:space="preserve">
+    <value>声優あり</value>
+  </data>
+  <data name="CharactersPage_ResetFilters.Content" xml:space="preserve">
+    <value>リセット</value>
+  </data>
+  <data name="CharactersPage_SummaryFormat" xml:space="preserve">
+    <value>全 {0} キャラ（{1} 作品、誕生日あり {2} 人）</value>
+  </data>
+  <data name="CharactersPage_FilteredCountFormat" xml:space="preserve">
+    <value>表示 {0} / {1}</value>
+  </data>
+  <data name="CharactersPage_EmptyCharacters.Text" xml:space="preserve">
+    <value>条件に一致するキャラはいません</value>
+  </data>
+  <data name="CharactersPage_EmptyBirthdays.Text" xml:space="preserve">
+    <value>ローカルに誕生日データがありません（取得済みのキャラ・スタッフのみ集計）</value>
+  </data>
+  <data name="CharactersPage_BirthdayScope_All.Text" xml:space="preserve">
+    <value>すべて</value>
+  </data>
+  <data name="CharactersPage_BirthdayScope_Characters.Text" xml:space="preserve">
+    <value>キャラ</value>
+  </data>
+  <data name="CharactersPage_BirthdayScope_Staff.Text" xml:space="preserve">
+    <value>スタッフ</value>
+  </data>
+  <data name="CharactersPage_BirthdaySummaryFormat" xml:space="preserve">
+    <value>キャラ {0} 人・スタッフ {1} 人に誕生日データあり（ローカル取得分のみ）</value>
+  </data>
+  <data name="CharactersPage_UpcomingBirthdays.Text" xml:space="preserve">
+    <value>もうすぐ誕生日（30日以内）</value>
+  </data>
+  <data name="CharactersPage_BirthdayToday" xml:space="preserve">
+    <value>今日</value>
+  </data>
+  <data name="CharactersPage_BirthdayDaysLaterFormat" xml:space="preserve">
+    <value>あと {0} 日</value>
+  </data>
+  <data name="CharactersPage_MonthFormat" xml:space="preserve">
+    <value>{0} 月</value>
+  </data>
+  <data name="CharactersPage_Type_Character" xml:space="preserve">
+    <value>キャラ</value>
+  </data>
+  <data name="CharactersPage_Type_Staff" xml:space="preserve">
+    <value>スタッフ</value>
+  </data>
+  <data name="CharactersPage_CurrentMonthBadge.Text" xml:space="preserve">
+    <value>今月</value>
+  </data>
+  <data name="CharactersPage_Gender_Female" xml:space="preserve">
+    <value>女性</value>
+  </data>
 </root>

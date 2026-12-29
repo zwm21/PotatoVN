@@ -68,6 +68,16 @@ public class SidebarService : ISidebarService
         },
         new()
         {
+            UniqueId = SidebarButtonIds.Characters,
+            Title = "CharactersText".GetLocalized(),
+            Placement = SidebarButtonPlacement.Menu,
+            Order = 4,
+            FallbackGlyph = "&#xE716;",
+            FluentGlyph = "&#xE716;",
+            AutoVisible = true,
+        },
+        new()
+        {
             UniqueId = SidebarButtonIds.AnnualReport,
             Title = "AnnualReportText".GetLocalized(),
             Placement = SidebarButtonPlacement.Footer,

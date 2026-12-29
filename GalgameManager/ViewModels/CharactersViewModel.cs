@@ -1,0 +1,262 @@
+using System.Collections.ObjectModel;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using GalgameManager.Contracts.Services;
+using GalgameManager.Contracts.ViewModels;
+using GalgameManager.Enums;
+using GalgameManager.Helpers;
+using GalgameManager.Models;
+using GalgameManager.WinApp.Base.Contracts.NavigationApi.NavigateParameters;
+
+namespace GalgameManager.ViewModels;
+
+public sealed record CharacterGenderOption(CharacterGenderFilter Value, string Label);
+public sealed record CharacterSortOption(CharacterSortKey Value, string Label);
+
+public partial class CharactersViewModel(
+    INavigationService navigationService,
+    IGalgameCollectionService galgameService,
+    IStaffService staffService
+) : ObservableRecipient, INavigationAware
+{
+    private const int UpcomingWindowDays = 30;
+
+    private List<AggregatedCharacterItem> _allCharacters = [];
+    private List<Staff> _allStaffs = [];
+    private int _characterBirthdayCount;
+    private int _staffBirthdayCount;
+    private int _gameCount;
+
+    internal Func<DateTime> TodayProvider { get; set; } = () => DateTime.Today;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsCharactersTab))]
+    [NotifyPropertyChangedFor(nameof(IsBirthdaysTab))]
+    private int _selectedTabIndex;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsBirthdayScopeAll))]
+    [NotifyPropertyChangedFor(nameof(IsBirthdayScopeCharacters))]
+    [NotifyPropertyChangedFor(nameof(IsBirthdayScopeStaff))]
+    private BirthdayScope _birthdayScope = BirthdayScope.All;
+
+    [ObservableProperty] private string _searchKey = string.Empty;
+    [ObservableProperty] private bool _onlyPrimary;
+    [ObservableProperty] private bool _onlyWithBirthday;
+    [ObservableProperty] private bool _onlyWithActors;
+    [ObservableProperty] private CharacterGenderOption? _selectedGenderOption;
+    [ObservableProperty] private CharacterSortOption? _selectedSortOption;
+    [ObservableProperty] private string _characterSummaryText = string.Empty;
+    [ObservableProperty] private string _filteredCountText = string.Empty;
+    [ObservableProperty] private string _birthdaySummaryText = string.Empty;
+
+    public bool IsCharactersTab => SelectedTabIndex == 0;
+    public bool IsBirthdaysTab => SelectedTabIndex == 1;
+    public bool IsBirthdayScopeAll => BirthdayScope == BirthdayScope.All;
+    public bool IsBirthdayScopeCharacters => BirthdayScope == BirthdayScope.Characters;
+    public bool IsBirthdayScopeStaff => BirthdayScope == BirthdayScope.Staff;
+
+    public bool HasFilteredCharacters => FilteredCharacters.Count > 0;
+    public bool HasUpcomingBirthdays => UpcomingBirthdays.Count > 0;
+    public bool HasBirthdayGroups => BirthdayMonthGroups.Count > 0;
+    public bool IsBirthdaysEmpty => BirthdayMonthGroups.Count == 0;
+
+    public IReadOnlyList<CharacterGenderOption> GenderOptions { get; } =
+    [
+        new(CharacterGenderFilter.All, "CharactersPage_Gender_All".GetLocalized()),
+        new(CharacterGenderFilter.Female, "CharactersPage_Gender_Female".GetLocalized()),
+        new(CharacterGenderFilter.Male, "CharactersPage_Gender_Male".GetLocalized()),
+        new(CharacterGenderFilter.Unknown, "CharactersPage_Gender_Unknown".GetLocalized()),
+    ];
+
+    public IReadOnlyList<CharacterSortOption> SortOptions { get; } =
+    [
+        new(CharacterSortKey.RecentGame, "CharactersPage_Sort_RecentGame".GetLocalized()),
+        new(CharacterSortKey.Name, "CharactersPage_Sort_Name".GetLocalized()),
+        new(CharacterSortKey.Birthday, "CharactersPage_Sort_Birthday".GetLocalized()),
+    ];
+
+    public ObservableCollection<AggregatedCharacterItem> FilteredCharacters { get; } = [];
+    public ObservableCollection<BirthdayEntryItem> UpcomingBirthdays { get; } = [];
+    public ObservableCollection<BirthdayMonthGroup> BirthdayMonthGroups { get; } = [];
+
+    public void OnNavigatedTo(object parameter)
+    {
+        SelectedGenderOption ??= GenderOptions[0];
+        SelectedSortOption ??= SortOptions[0];
+        RefreshData();
+    }
+
+    public void OnNavigatedFrom()
+    {
+    }
+
+    public void RefreshData()
+    {
+        _gameCount = galgameService.Galgames.Count;
+        _allStaffs = staffService.GetStaffs();
+        _allCharacters = CharacterAggregationHelper.BuildAggregatedCharacters(
+            galgameService.Galgames,
+            staffService);
+        _characterBirthdayCount = _allCharacters.Count(c => c.HasBirthday);
+        _staffBirthdayCount = _allStaffs.Count(s => s.BirthDate.HasValue);
+
+        CharacterSummaryText = string.Format(
+            "CharactersPage_SummaryFormat".GetLocalized(),
+            _allCharacters.Count,
+            _gameCount,
+            _characterBirthdayCount);
+        BirthdaySummaryText = string.Format(
+            "CharactersPage_BirthdaySummaryFormat".GetLocalized(),
+            _characterBirthdayCount,
+            _staffBirthdayCount);
+
+        ApplyCharacterFilter();
+        RebuildBirthdays();
+    }
+
+    partial void OnSearchKeyChanged(string value) => ApplyCharacterFilter();
+    partial void OnOnlyPrimaryChanged(bool value) => ApplyCharacterFilter();
+    partial void OnOnlyWithBirthdayChanged(bool value) => ApplyCharacterFilter();
+    partial void OnOnlyWithActorsChanged(bool value) => ApplyCharacterFilter();
+    partial void OnSelectedGenderOptionChanged(CharacterGenderOption? value) => ApplyCharacterFilter();
+    partial void OnSelectedSortOptionChanged(CharacterSortOption? value) => ApplyCharacterFilter();
+    partial void OnBirthdayScopeChanged(BirthdayScope value) => RebuildBirthdays();
+
+    [RelayCommand]
+    private void ResetFilters()
+    {
+        SearchKey = string.Empty;
+        OnlyPrimary = false;
+        OnlyWithBirthday = false;
+        OnlyWithActors = false;
+        SelectedGenderOption = GenderOptions[0];
+        SelectedSortOption = SortOptions[0];
+    }
+
+    [RelayCommand]
+    private void OpenCharacter(AggregatedCharacterItem? item)
+    {
+        if (item is null) return;
+        navigationService.NavigateTo(
+            typeof(GalgameCharacterViewModel).FullName!,
+            new GalgameCharacterPageNavParameter { GalgameCharacter = item.PrimaryCharacter });
+    }
+
+    [RelayCommand]
+    private void OpenGame(Galgame? game)
+    {
+        if (game is null) return;
+        NavigationHelper.NavigateToGalgamePage(navigationService, new GalgamePageParameter { Galgame = game });
+    }
+
+    [RelayCommand]
+    private void OpenStaff(Staff? staff)
+    {
+        if (staff is null) return;
+        navigationService.NavigateTo(
+            typeof(StaffViewModel).FullName!,
+            new StaffPageNavParameter { Staff = staff });
+    }
+
+    [RelayCommand]
+    private void OpenBirthdayEntry(BirthdayEntryItem? entry)
+    {
+        if (entry is null) return;
+        if (entry.IsStaff && entry.Staff is not null)
+        {
+            OpenStaff(entry.Staff);
+            return;
+        }
+        if (entry.Character is not null)
+        {
+            navigationService.NavigateTo(
+                typeof(GalgameCharacterViewModel).FullName!,
+                new GalgameCharacterPageNavParameter { GalgameCharacter = entry.Character });
+        }
+    }
+
+    private void ApplyCharacterFilter()
+    {
+        CharacterGenderFilter genderFilter = SelectedGenderOption?.Value ?? CharacterGenderFilter.All;
+        CharacterSortKey sortKey = SelectedSortOption?.Value ?? CharacterSortKey.RecentGame;
+        List<AggregatedCharacterItem> filtered = CharacterAggregationHelper.FilterAndSortCharacters(
+            _allCharacters,
+            SearchKey,
+            genderFilter,
+            OnlyPrimary,
+            OnlyWithBirthday,
+            OnlyWithActors,
+            sortKey);
+
+        FilteredCharacters.Clear();
+        foreach (AggregatedCharacterItem item in filtered)
+            FilteredCharacters.Add(item);
+
+        FilteredCountText = string.Format(
+            "CharactersPage_FilteredCountFormat".GetLocalized(),
+            FilteredCharacters.Count,
+            _allCharacters.Count);
+        OnPropertyChanged(nameof(HasFilteredCharacters));
+    }
+
+    private void RebuildBirthdays()
+    {
+        DateTime today = TodayProvider().Date;
+        string characterLabel = "CharactersPage_Type_Character".GetLocalized();
+        string staffLabel = "CharactersPage_Type_Staff".GetLocalized();
+        string todayLabel = "CharactersPage_BirthdayToday".GetLocalized();
+        string daysLaterFormat = "CharactersPage_BirthdayDaysLaterFormat".GetLocalized();
+        string monthFormat = "CharactersPage_MonthFormat".GetLocalized();
+
+        List<BirthdayEntryItem> entries = CharacterAggregationHelper.BuildBirthdayEntries(
+            _allCharacters,
+            _allStaffs,
+            BirthdayScope,
+            today,
+            characterLabel,
+            staffLabel,
+            days => days == 0 ? todayLabel : string.Format(daysLaterFormat, days),
+            FormatStaffSubtitle);
+
+        UpcomingBirthdays.Clear();
+        foreach (BirthdayEntryItem entry in entries
+                     .Where(e => e.DaysUntil <= UpcomingWindowDays)
+                     .OrderBy(e => e.DaysUntil)
+                     .ThenBy(e => e.IsStaff)
+                     .ThenBy(e => e.DisplayName, StringComparer.CurrentCultureIgnoreCase))
+        {
+            UpcomingBirthdays.Add(entry);
+        }
+
+        BirthdayMonthGroups.Clear();
+        for (int month = 1; month <= 12; month++)
+        {
+            List<BirthdayEntryItem> monthItems = entries
+                .Where(e => e.Month == month)
+                .OrderBy(e => e.Day)
+                .ThenBy(e => e.IsStaff)
+                .ThenBy(e => e.DisplayName, StringComparer.CurrentCultureIgnoreCase)
+                .ToList();
+            if (monthItems.Count == 0) continue;
+
+            BirthdayMonthGroups.Add(new BirthdayMonthGroup
+            {
+                Month = month,
+                Header = string.Format(monthFormat, month),
+                IsCurrentMonth = month == today.Month,
+                Items = new ObservableCollection<BirthdayEntryItem>(monthItems),
+            });
+        }
+
+        OnPropertyChanged(nameof(HasUpcomingBirthdays));
+        OnPropertyChanged(nameof(HasBirthdayGroups));
+        OnPropertyChanged(nameof(IsBirthdaysEmpty));
+    }
+
+    private static string FormatStaffSubtitle(Staff staff)
+    {
+        List<Career> known = staff.Career.Where(c => c != Career.Unknown).Distinct().Take(2).ToList();
+        return known.Count > 0 ? string.Join(", ", known.Select(c => c.GetLocalized())) : string.Empty;
+    }
+}
