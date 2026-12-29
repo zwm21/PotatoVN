@@ -26,7 +26,10 @@ public static class MetadataComplementHelper
         if (IsMissingText(name)) return null;
         string normalized = name!.Trim().Normalize(NormalizationForm.FormKC);
         if (string.Equals(normalized, "null", StringComparison.OrdinalIgnoreCase)) return null;
-        string compact = new(normalized.Where(c => !char.IsWhiteSpace(c)).ToArray());
+        // Strip whitespace and common name middle dots so Bangumi ("A B") and VNDB ("A・B") match.
+        string compact = new(normalized
+            .Where(c => !char.IsWhiteSpace(c) && c is not ('・' or '･' or '·' or '•'))
+            .ToArray());
         return compact.Length == 0 ? null : compact.ToLowerInvariant();
     }
 

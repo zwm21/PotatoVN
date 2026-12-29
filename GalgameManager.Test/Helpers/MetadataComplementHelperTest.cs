@@ -28,6 +28,11 @@ public class MetadataComplementHelperTest
             Assert.That(MetadataComplementHelper.IsMissingText("-"), Is.True);
             Assert.That(MetadataComplementHelper.IsMissingText(Galgame.DefaultString), Is.True);
             Assert.That(MetadataComplementHelper.IsMissingText("YU-RIS"), Is.False);
+            Assert.That(MetadataComplementHelper.NormalizePersonName("青野・クーデルハイツ・鈴蘭"),
+                Is.EqualTo(MetadataComplementHelper.NormalizePersonName("青野クーデルハイツ 鈴蘭")));
+            Assert.That(MetadataComplementHelper.NormalizePersonName("A·B•C･D"),
+                Is.EqualTo("abcd"));
+            Assert.That(MetadataComplementHelper.NormalizePersonName("・・・"), Is.Null);
         });
     }
 
@@ -92,20 +97,24 @@ public class MetadataComplementHelperTest
         };
         GalgameCharacter pUnique = new() { Name = "読丸 千代里" };
         GalgameCharacter sUnique = new() { Name = "読丸千代里" };
+        GalgameCharacter pDot = new() { Name = "青野クーデルハイツ 鈴蘭" };
+        GalgameCharacter sDot = new() { Name = "青野・クーデルハイツ・鈴蘭" };
         GalgameCharacter pDup1 = new() { Name = "モブ" };
         GalgameCharacter pDup2 = new() { Name = "モブ" };
         GalgameCharacter sDup = new() { Name = "モブ" };
 
         List<(GalgameCharacter Primary, GalgameCharacter Secondary)> matched =
-            MetadataComplementHelper.MatchCharacters([pById, pUnique, pDup1, pDup2], [sById, sUnique, sDup]);
+            MetadataComplementHelper.MatchCharacters([pById, pUnique, pDot, pDup1, pDup2], [sById, sUnique, sDot, sDup]);
 
-        Assert.That(matched, Has.Count.EqualTo(2));
+        Assert.That(matched, Has.Count.EqualTo(3));
         Assert.Multiple(() =>
         {
             Assert.That(matched[0].Primary, Is.SameAs(pById));
             Assert.That(matched[0].Secondary, Is.SameAs(sById));
             Assert.That(matched[1].Primary, Is.SameAs(pUnique));
             Assert.That(matched[1].Secondary, Is.SameAs(sUnique));
+            Assert.That(matched[2].Primary, Is.SameAs(pDot));
+            Assert.That(matched[2].Secondary, Is.SameAs(sDot));
         });
     }
 
