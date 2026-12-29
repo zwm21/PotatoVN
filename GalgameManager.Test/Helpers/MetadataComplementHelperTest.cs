@@ -229,6 +229,66 @@ public class MetadataComplementHelperTest
     }
 
     [Test]
+    public async Task VndbPhraser_GetVnCharactersByGameIdAsync_RetriesTransientSslFailure()
+    {
+        int calls = 0;
+        Mock<IVndbApi> vndbApi = new();
+        vndbApi.Setup(x => x.GetVnCharacterAsync(It.IsAny<VndbQuery>())).Returns(() =>
+        {
+            calls++;
+            if (calls == 1)
+                throw new HttpRequestException("The SSL connection could not be established");
+            return Task.FromResult(new VndbResponse<VndbCharacter>
+            {
+                Results =
+                [
+                    new VndbCharacter
+                    {
+                        Id = "c41358",
+                        Original = "青野・クーデルハイツ・鈴蘭",
+                        Birthday = [5, 2],
+                        Height = 143,
+                        BloodType = "o",
+                        Sex = ["f", "f"],
+                    },
+                ],
+            });
+        });
+        VndbPhraser phraser = new(vndbApi.Object);
+
+        List<GalgameCharacter> result = await phraser.GetVnCharactersByGameIdAsync("859");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(calls, Is.EqualTo(2));
+            Assert.That(result, Has.Count.EqualTo(1));
+            Assert.That(result[0].Ids[(int)RssType.Vndb], Is.EqualTo("41358"));
+            Assert.That(result[0].BirthDate, Is.EqualTo("5月2日"));
+        });
+    }
+
+    [Test]
+    public async Task VndbPhraser_GetVnCharactersByGameIdAsync_DoesNotRetryBadRequest()
+    {
+        int calls = 0;
+        Mock<IVndbApi> vndbApi = new();
+        vndbApi.Setup(x => x.GetVnCharacterAsync(It.IsAny<VndbQuery>())).Returns(() =>
+        {
+            calls++;
+            throw new HttpRequestException("bad request", null, System.Net.HttpStatusCode.BadRequest);
+        });
+        VndbPhraser phraser = new(vndbApi.Object);
+
+        List<GalgameCharacter> result = await phraser.GetVnCharactersByGameIdAsync("859");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(calls, Is.EqualTo(1));
+            Assert.That(result, Is.Empty);
+        });
+    }
+
+    [Test]
     public void MatchStaffIdFromCandidates_RequiresUniqueMatchAcrossAliases()
     {
         Staff staff = new()

@@ -364,12 +364,12 @@ public class VndbPhraser : IGalInfoPhraser, IGalStatusSync, IGalCharacterPhraser
 
     private async Task<GalgameCharacter?> GetCharacterById(string id)
     {
-        VndbResponse<VndbCharacter> characterResponse = await _vndbApi.GetVnCharacterAsync(new VndbQuery
+        VndbResponse<VndbCharacter>? characterResponse = await CallVndbApiAsync(() => _vndbApi.GetVnCharacterAsync(new VndbQuery
         {
             Fields = CharacterFields,
             Filters = VndbFilters.Equal("id", id.StartsWith("c") ? id : $"c{id}")
-        });
-        if (characterResponse.Count < 1 || characterResponse.Results == null ||
+        }), "get character by id");
+        if (characterResponse is null || characterResponse.Count < 1 || characterResponse.Results == null ||
             characterResponse.Results.Count < 1) return null;
         return MapVndbCharacter(characterResponse.Results[0]);
     }
@@ -931,9 +931,10 @@ public class VndbPhraser : IGalInfoPhraser, IGalStatusSync, IGalCharacterPhraser
         return id.StartsWith('v') ? id : "v" + id;
     }
 
-    /// 一个简单的wrapper，自动处理throttle，返回值为null时表示失败
+    /// 一个简单的wrapper，自动处理throttle和瞬时网络/TLS抖动，返回值为null时表示失败
     private async Task<VndbResponse<T>?> CallVndbApiAsync<T>(Func<Task<VndbResponse<T>>> func, string operation)
     {
+        int transientRetries = 0;
         while (true)
         {
             try
@@ -944,6 +945,11 @@ public class VndbPhraser : IGalInfoPhraser, IGalStatusSync, IGalCharacterPhraser
             {
                 await Task.Delay(60 * 1000); // 1 minute
             }
+            catch (HttpRequestException e) when (transientRetries < 2 && IsTransientHttpError(e))
+            {
+                transientRetries++;
+                await Task.Delay(250 * transientRetries);
+            }
             catch (Exception e)
             {
                 LogDiagnostic($"VndbPhraser failed to {operation}: {PhraserDiagnostics.Describe(e)}");
@@ -951,6 +957,11 @@ public class VndbPhraser : IGalInfoPhraser, IGalStatusSync, IGalCharacterPhraser
             }
         }
     }
+
+    private static bool IsTransientHttpError(HttpRequestException e) =>
+        e.StatusCode is null or System.Net.HttpStatusCode.BadGateway
+            or System.Net.HttpStatusCode.ServiceUnavailable
+            or System.Net.HttpStatusCode.GatewayTimeout;
 
 
 }
