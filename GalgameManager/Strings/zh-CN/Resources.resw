@@ -5364,4 +5364,10 @@
   <data name="StaffPage_ShowAllWorks.Content" xml:space="preserve">
     <value>显示全部</value>
   </data>
+  <data name="ProducerPage_OtherWorks.Text" xml:space="preserve">
+    <value>其他作品</value>
+  </data>
+  <data name="ProducerPage_LoadingWorks.Text" xml:space="preserve">
+    <value>正在获取其他作品...</value>
+  </data>
 </root>

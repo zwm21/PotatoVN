@@ -1,6 +1,11 @@
+using System.Collections.ObjectModel;
+using System.Collections.Specialized;
+using GalgameManager.Contracts.Phrase;
 using GalgameManager.Contracts.Services;
 using GalgameManager.Enums;
 using GalgameManager.Helpers;
+using GalgameManager.Helpers.API.Bgm;
+using GalgameManager.Helpers.Phrase;
 using GalgameManager.Models;
 using GalgameManager.Models.Filters;
 using GalgameManager.ViewModels;
@@ -323,6 +328,235 @@ public class ProducerViewModelTest
         {
             Assert.That(_viewModel.IsEditingExternalIds, Is.False);
             Assert.That(_viewModel.ExternalIdError, Is.Empty);
+        });
+    }
+
+    private static (ProducerViewModel ViewModel, Mock<IGalgameCollectionService> GameService, Mock<IBgmApi> BgmApi)
+        CreateViewModelWithBgm(IEnumerable<Galgame>? localGames = null, Mock<ICategoryService>? categoryService = null)
+    {
+        Mock<IBgmApi> bgmApi = new();
+        bgmApi.Setup(x => x.GetGameAsync(It.IsAny<int>())).ThrowsAsync(new HttpRequestException("offline test"));
+        BgmPhraser phraser = new(new BgmPhraserData(null), bgmApi.Object);
+
+        Mock<IGalgameCollectionService> gameService = new();
+        ObservableCollection<Galgame> games = new(localGames ?? []);
+        gameService.SetupGet(x => x.Galgames).Returns(games);
+        gameService.SetupGet(x => x.PhraserList).Returns(new Dictionary<int, IGalInfoPhraser>
+        {
+            [(int)RssType.Bangumi] = phraser,
+        });
+
+        ProducerViewModel vm = new(
+            new Mock<INavigationService>().Object,
+            new Mock<IFilterService>().Object,
+            gameService.Object,
+            categoryService?.Object,
+            new Mock<IInfoService>().Object);
+        return (vm, gameService, bgmApi);
+    }
+
+    private static async Task WaitForWorksLoadedAsync(ProducerViewModel vm)
+    {
+        for (int i = 0; i < 60 && vm.IsLoadingOtherWorks; i++)
+            await Task.Delay(25);
+    }
+
+    [Test]
+    public async Task LoadOtherWorks_FiltersGameTypeDeduplicatesRolesAndMarksInLibraryUnlinked()
+    {
+        Galgame linkedGame = new("LinkedGame") { Ids = ExternalWebsiteHelper.SetId(null, RssType.Bangumi, "1001") };
+        Galgame inLibUnlinked = new("InLibraryGame") { Ids = ExternalWebsiteHelper.SetId(null, RssType.Bangumi, "1002") };
+        Category category = new("TestSoft")
+        {
+            Ids = ExternalWebsiteHelper.SetId(null, RssType.Bangumi, "739001"),
+        };
+        category.GalgamesX.Add(linkedGame);
+
+        var (vm, _, bgmApi) = CreateViewModelWithBgm([linkedGame, inLibUnlinked]);
+        bgmApi.Setup(x => x.GetPersonSubjectsAsync(739001)).ReturnsAsync(
+        [
+            new PersonSubjectDto { id = 1001, type = 4, name = "Linked", staff = "开发" },
+            new PersonSubjectDto { id = 1002, type = 4, name = "InLib", staff = "开发" },
+            new PersonSubjectDto { id = 1003, type = 4, name = "Unowned", staff = "开发" },
+            new PersonSubjectDto { id = 1003, type = 4, name = "Unowned", staff = "发行" },
+            new PersonSubjectDto { id = 1004, type = 2, name = "Anime", staff = "原作" },
+        ]);
+
+        vm.OnNavigatedTo(category);
+        await WaitForWorksLoadedAsync(vm);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(vm.HasOtherWorks, Is.True);
+            Assert.That(vm.VisibleOtherWorks, Has.Count.EqualTo(2));
+            Assert.That(vm.VisibleOtherWorks[0].BangumiId, Is.EqualTo("1002"));
+            Assert.That(vm.VisibleOtherWorks[0].IsInLibrary, Is.True);
+            Assert.That(vm.VisibleOtherWorks[0].LocalGame, Is.SameAs(inLibUnlinked));
+            Assert.That(vm.VisibleOtherWorks[0].CardOpacity, Is.EqualTo(1.0));
+            Assert.That(vm.VisibleOtherWorks[1].BangumiId, Is.EqualTo("1003"));
+            Assert.That(vm.VisibleOtherWorks[1].IsInLibrary, Is.False);
+            Assert.That(vm.VisibleOtherWorks[1].CardOpacity, Is.EqualTo(0.58));
+            Assert.That(vm.VisibleOtherWorks[1].DetailText, Is.EqualTo("开发、发行"));
+        });
+    }
+
+    [Test]
+    public async Task ShowMoreWorksAndShowAllWorks_AppendIncrementallyWithoutReset()
+    {
+        List<PersonSubjectDto> subjects = Enumerable.Range(1, 40)
+            .Select(i => new PersonSubjectDto
+            {
+                id = 740000 + i,
+                type = 4,
+                name = $"Game{i}",
+                staff = "开发",
+            })
+            .ToList();
+        var (vm, _, bgmApi) = CreateViewModelWithBgm();
+        bgmApi.Setup(x => x.GetPersonSubjectsAsync(739002)).ReturnsAsync(subjects);
+
+        Category category = new("ManyWorks")
+        {
+            Ids = ExternalWebsiteHelper.SetId(null, RssType.Bangumi, "739002"),
+        };
+        vm.OnNavigatedTo(category);
+        await WaitForWorksLoadedAsync(vm);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(vm.VisibleOtherWorks, Has.Count.EqualTo(12));
+            Assert.That(vm.HasMoreOtherWorks, Is.True);
+            Assert.That(vm.CanShowAllOtherWorks, Is.True);
+        });
+
+        StaffExternalGameWork[] initialSnapshot = vm.VisibleOtherWorks.ToArray();
+        List<NotifyCollectionChangedAction> actions = [];
+        vm.VisibleOtherWorks.CollectionChanged += (_, e) => actions.Add(e.Action);
+
+        vm.ShowMoreWorksCommand.Execute(null);
+        Assert.Multiple(() =>
+        {
+            Assert.That(vm.VisibleOtherWorks, Has.Count.EqualTo(36));
+            Assert.That(vm.HasMoreOtherWorks, Is.True);
+            Assert.That(vm.CanShowAllOtherWorks, Is.False);
+            Assert.That(actions, Does.Not.Contain(NotifyCollectionChangedAction.Reset));
+            for (int i = 0; i < initialSnapshot.Length; i++)
+                Assert.That(vm.VisibleOtherWorks[i], Is.SameAs(initialSnapshot[i]));
+        });
+
+        StaffExternalGameWork[] expandedSnapshot = vm.VisibleOtherWorks.ToArray();
+        vm.ShowAllWorksCommand.Execute(null);
+        Assert.Multiple(() =>
+        {
+            Assert.That(vm.VisibleOtherWorks, Has.Count.EqualTo(40));
+            Assert.That(vm.HasMoreOtherWorks, Is.False);
+            Assert.That(vm.CanShowAllOtherWorks, Is.False);
+            Assert.That(actions, Does.Not.Contain(NotifyCollectionChangedAction.Reset));
+            for (int i = 0; i < expandedSnapshot.Length; i++)
+                Assert.That(vm.VisibleOtherWorks[i], Is.SameAs(expandedSnapshot[i]));
+        });
+    }
+
+    [Test]
+    public async Task ResolveMissingBangumiIdAsync_TriggersLoadOtherWorks()
+    {
+        Mock<ICategoryService> categoryService = new();
+        var (vm, _, bgmApi) = CreateViewModelWithBgm(categoryService: categoryService);
+        bgmApi.Setup(x => x.GetPersonSubjectsAsync(739003)).ReturnsAsync(
+        [
+            new PersonSubjectDto { id = 3001, type = 4, name = "ResolvedGame", staff = "开发" },
+        ]);
+        TaskCompletionSource<int?> resolverTcs = new();
+        vm.BangumiIdResolver = (_, _) => resolverTcs.Task;
+
+        Category category = new("ResolveSoft");
+        vm.OnNavigatedTo(category);
+        Task resolveTask = vm.ResolveMissingBangumiIdAsync(category, vm.Producer);
+        resolverTcs.SetResult(739003);
+        await resolveTask;
+        await WaitForWorksLoadedAsync(vm);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(vm.HasOtherWorks, Is.True);
+            Assert.That(vm.VisibleOtherWorks, Has.Count.EqualTo(1));
+            Assert.That(vm.VisibleOtherWorks[0].BangumiId, Is.EqualTo("3001"));
+        });
+    }
+
+    [Test]
+    public async Task SaveExternalIds_ChangingBangumiIdReloadsAndClearingCollapses()
+    {
+        Mock<ICategoryService> categoryService = new();
+        var (vm, _, bgmApi) = CreateViewModelWithBgm(categoryService: categoryService);
+        bgmApi.Setup(x => x.GetPersonSubjectsAsync(739004)).ReturnsAsync(
+        [
+            new PersonSubjectDto { id = 4001, type = 4, name = "FirstGame", staff = "开发" },
+        ]);
+        bgmApi.Setup(x => x.GetPersonSubjectsAsync(739005)).ReturnsAsync(
+        [
+            new PersonSubjectDto { id = 5001, type = 4, name = "SecondGame", staff = "开发" },
+        ]);
+
+        Category category = new("SwitchSoft")
+        {
+            Ids = ExternalWebsiteHelper.SetId(null, RssType.Bangumi, "739004"),
+        };
+        vm.OnNavigatedTo(category);
+        await WaitForWorksLoadedAsync(vm);
+        Assert.That(vm.VisibleOtherWorks.Select(w => w.BangumiId), Is.EqualTo(new[] { "4001" }));
+
+        vm.EditExternalIdsCommand.Execute(null);
+        vm.EditableBangumiId = "739005";
+        vm.EditableVndbId = string.Empty;
+        vm.SaveExternalIdsCommand.Execute(null);
+        await WaitForWorksLoadedAsync(vm);
+        Assert.That(vm.VisibleOtherWorks.Select(w => w.BangumiId), Is.EqualTo(new[] { "5001" }));
+
+        vm.EditExternalIdsCommand.Execute(null);
+        vm.EditableBangumiId = string.Empty;
+        vm.SaveExternalIdsCommand.Execute(null);
+        Assert.Multiple(() =>
+        {
+            Assert.That(vm.HasOtherWorks, Is.False);
+            Assert.That(vm.VisibleOtherWorks, Is.Empty);
+        });
+    }
+
+    [Test]
+    public async Task LoadOtherWorks_FailedFetchDoesNotPoisonCache()
+    {
+        var (vm, _, bgmApi) = CreateViewModelWithBgm();
+        int calls = 0;
+        bgmApi.Setup(x => x.GetPersonSubjectsAsync(739006)).Returns(() =>
+        {
+            calls++;
+            if (calls <= 2)
+                throw new HttpRequestException("transient failure");
+            return Task.FromResult<List<PersonSubjectDto>>(
+            [
+                new PersonSubjectDto { id = 6001, type = 4, name = "RecoveredGame", staff = "开发" },
+            ]);
+        });
+
+        Category category = new("FlakySoft")
+        {
+            Ids = ExternalWebsiteHelper.SetId(null, RssType.Bangumi, "739006"),
+        };
+        vm.OnNavigatedTo(category);
+        await WaitForWorksLoadedAsync(vm);
+        Assert.Multiple(() =>
+        {
+            Assert.That(vm.HasOtherWorks, Is.False);
+            Assert.That(calls, Is.EqualTo(2));
+        });
+
+        await vm.LoadOtherWorksAsync(category, forceRefresh: false);
+        Assert.Multiple(() =>
+        {
+            Assert.That(vm.HasOtherWorks, Is.True);
+            Assert.That(vm.VisibleOtherWorks.Select(w => w.BangumiId), Is.EqualTo(new[] { "6001" }));
+            Assert.That(calls, Is.EqualTo(3));
         });
     }
 }

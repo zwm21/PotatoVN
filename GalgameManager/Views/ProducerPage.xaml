@@ -5,7 +5,9 @@
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:converter="using:GalgameManager.Helpers.Converter"
+    xmlns:cmtk="using:CommunityToolkit.WinUI.Controls"
     xmlns:cmtkConverters="using:CommunityToolkit.WinUI.Converters"
+    xmlns:helpers="using:GalgameManager.Helpers"
     xmlns:models="using:GalgameManager.Models"
     xmlns:prefab="using:GalgameManager.Views.Prefab"
     mc:Ignorable="d"
@@ -14,9 +16,14 @@
 
     <Page.Resources>
         <converter:ImagePathConverter x:Key="ImagePathConverter" DecodePixelWidth="460" />
+        <converter:ImagePathConverter x:Key="CoverImageConverter" DecodePixelWidth="240" />
         <cmtkConverters:StringVisibilityConverter x:Key="StringVisibilityConverter" />
         <cmtkConverters:CollectionVisibilityConverter x:Key="CollectionVisibilityConverter" />
         <converter:BoolToVisibilityConverter x:Key="BoolToVisibilityConverter" />
+        <MenuFlyout x:Name="ReloadOtherWorkCoverFlyout">
+            <MenuFlyoutItem Icon="Refresh" x:Uid="StaffPage_ReloadCover"
+                           Click="ReloadOtherWorkCoverFlyout_OnClick" />
+        </MenuFlyout>
     </Page.Resources>
 
     <Grid>
@@ -196,6 +203,112 @@
                         <UniformGridLayout ItemsStretch="Fill" MinItemWidth="175" MinRowSpacing="1"/>
                     </ItemsRepeater.Layout>
                 </ItemsRepeater>
+            </StackPanel>
+
+            <!-- 该社其他未入库作品 -->
+            <StackPanel Spacing="8" Margin="0,0,0,24">
+                <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center"
+                            Visibility="{x:Bind ViewModel.IsLoadingOtherWorks, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
+                    <ProgressRing IsActive="True" Width="16" Height="16" />
+                    <TextBlock x:Uid="ProducerPage_LoadingWorks"
+                               Style="{ThemeResource CaptionTextBlockStyle}"
+                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                </StackPanel>
+                <StackPanel Spacing="8"
+                            Visibility="{x:Bind ViewModel.HasOtherWorks, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
+                    <TextBlock x:Uid="ProducerPage_OtherWorks"
+                               Margin="{StaticResource SmallTopBottomMargin}"
+                               Style="{ThemeResource SubtitleTextBlockStyle}" />
+                    <ItemsControl ItemsSource="{x:Bind ViewModel.VisibleOtherWorks, Mode=OneWay}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <cmtk:WrapPanel Orientation="Horizontal" HorizontalSpacing="8" VerticalSpacing="8" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="helpers:StaffExternalGameWork">
+                                <Button Style="{ThemeResource TransparentButtonWithHover}"
+                                        Width="128"
+                                        Padding="6"
+                                        CornerRadius="8"
+                                        Opacity="{x:Bind CardOpacity, Mode=OneTime}"
+                                        Command="{Binding ElementName=Page, Path=ViewModel.OpenOtherWorkCommand}"
+                                        CommandParameter="{x:Bind}"
+                                        RightTapped="OtherWorkButton_OnRightTapped"
+                                        ToolTipService.ToolTip="{x:Bind TooltipText, Mode=OneTime}">
+                                    <StackPanel Spacing="4" HorizontalAlignment="Center">
+                                        <Grid Width="96" Height="132" CornerRadius="8">
+                                            <Border Tag="Placeholder"
+                                                    CornerRadius="8"
+                                                    Background="{ThemeResource ControlFillColorSecondaryBrush}"
+                                                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                                                    BorderThickness="1">
+                                                <FontIcon FontFamily="Segoe Fluent Icons"
+                                                          Glyph="&#xEB9F;"
+                                                          FontSize="22"
+                                                          Opacity="0.45"
+                                                          HorizontalAlignment="Center"
+                                                          VerticalAlignment="Center" />
+                                            </Border>
+                                            <Image Source="{x:Bind CoverSource, Mode=OneWay, Converter={StaticResource CoverImageConverter}, ConverterParameter=null_ignoreDefaultPotato}"
+                                                   Stretch="UniformToFill"
+                                                   HorizontalAlignment="Stretch"
+                                                   VerticalAlignment="Stretch"
+                                                   Loaded="CoverImage_Loaded"
+                                                   ImageOpened="CoverImage_ImageOpened"
+                                                   ImageFailed="CoverImage_ImageFailed" />
+                                            <Border HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                                                    Margin="4" Padding="6,2" CornerRadius="4"
+                                                    Background="#CC141416"
+                                                    BorderBrush="#33FFFFFF"
+                                                    BorderThickness="1"
+                                                    Visibility="{x:Bind IsInLibrary, Mode=OneTime, Converter={StaticResource BoolToVisibilityConverter}}">
+                                                <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                                                    <Ellipse Width="5" Height="5" Fill="#4ADE80" VerticalAlignment="Center" />
+                                                    <TextBlock x:Uid="GalgamePage_RelationInLibrary" FontSize="10"
+                                                               Foreground="White" />
+                                                </StackPanel>
+                                            </Border>
+                                            <Border HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                                                    Margin="4" Padding="4,2" CornerRadius="4"
+                                                    Background="#CC141416"
+                                                    BorderBrush="#33FFFFFF"
+                                                    BorderThickness="1"
+                                                    Visibility="{x:Bind IsInLibrary, Mode=OneTime, Converter={StaticResource BoolToVisibilityConverter}, ConverterParameter=true}">
+                                                <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE8A7;" FontSize="10" Foreground="White" />
+                                            </Border>
+                                        </Grid>
+                                        <TextBlock Text="{x:Bind DisplayName, Mode=OneTime}"
+                                                   MaxWidth="112"
+                                                   MaxLines="2"
+                                                   TextWrapping="Wrap"
+                                                   TextTrimming="CharacterEllipsis"
+                                                   TextAlignment="Center"
+                                                   HorizontalAlignment="Center"
+                                                   Style="{ThemeResource CaptionTextBlockStyle}" />
+                                        <TextBlock Text="{x:Bind DetailText, Mode=OneTime}"
+                                                   MaxWidth="112"
+                                                   FontSize="10"
+                                                   TextTrimming="CharacterEllipsis"
+                                                   TextAlignment="Center"
+                                                   HorizontalAlignment="Center"
+                                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                    </StackPanel>
+                                </Button>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <StackPanel Orientation="Horizontal"
+                                Spacing="8"
+                                Margin="4,4,0,0"
+                                Visibility="{x:Bind ViewModel.HasMoreOtherWorks, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
+                        <Button Content="{x:Bind ViewModel.ShowMoreWorksLabel, Mode=OneWay}"
+                                Command="{x:Bind ViewModel.ShowMoreWorksCommand}" />
+                        <Button x:Uid="StaffPage_ShowAllWorks"
+                                Command="{x:Bind ViewModel.ShowAllWorksCommand}"
+                                Visibility="{x:Bind ViewModel.CanShowAllOtherWorks, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
+                    </StackPanel>
+                </StackPanel>
             </StackPanel>
         </StackPanel>
         </ScrollViewer>

@@ -301,13 +301,29 @@ public class BgmPhraser : IGalInfoPhraser, IGalStatusSync, IGalCharacterPhraser,
         return (result.Characters, result.Subjects);
     }
 
+    internal async Task<(List<PersonSubjectDto> Subjects, bool Succeeded)>
+        GetPersonGameSubjectsWithStatusAsync(int personId)
+    {
+        try
+        {
+            List<PersonSubjectDto> subjects = (await RunWithTransientRetryAsync(() => _bgmApi.GetPersonSubjectsAsync(personId)))
+                .Where(item => item.type == 4)
+                .ToList();
+            return (subjects, true);
+        }
+        catch (Exception e)
+        {
+            LogDiagnostic(
+                $"BgmPhraser failed to get subjects for person {personId}: {PhraserDiagnostics.Describe(e)}");
+            return ([], false);
+        }
+    }
+
     internal async Task<(List<PersonCharacterDto> Characters, List<PersonSubjectDto> Subjects, bool Succeeded)>
         GetPersonGameWorksWithStatusAsync(int personId)
     {
         List<PersonCharacterDto> characters = [];
-        List<PersonSubjectDto> subjects = [];
         bool charsSucceeded = false;
-        bool subjectsSucceeded = false;
         try
         {
             characters = (await RunWithTransientRetryAsync(() => _bgmApi.GetPersonCharactersAsync(personId)))
@@ -320,18 +336,7 @@ public class BgmPhraser : IGalInfoPhraser, IGalStatusSync, IGalCharacterPhraser,
             LogDiagnostic(
                 $"BgmPhraser failed to get voiced characters for person {personId}: {PhraserDiagnostics.Describe(e)}");
         }
-        try
-        {
-            subjects = (await RunWithTransientRetryAsync(() => _bgmApi.GetPersonSubjectsAsync(personId)))
-                .Where(item => item.type == 4)
-                .ToList();
-            subjectsSucceeded = true;
-        }
-        catch (Exception e)
-        {
-            LogDiagnostic(
-                $"BgmPhraser failed to get subjects for person {personId}: {PhraserDiagnostics.Describe(e)}");
-        }
+        var (subjects, subjectsSucceeded) = await GetPersonGameSubjectsWithStatusAsync(personId);
         return (characters, subjects, charsSucceeded && subjectsSucceeded);
     }
 

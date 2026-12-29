@@ -1,5 +1,7 @@
 using System.Collections.Concurrent;
+using System.Collections.ObjectModel;
 using System.Diagnostics;
+using Windows.System;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using GalgameManager.Contracts.Phrase;
@@ -7,6 +9,7 @@ using GalgameManager.Contracts.Services;
 using GalgameManager.Contracts.ViewModels;
 using GalgameManager.Enums;
 using GalgameManager.Helpers;
+using GalgameManager.Helpers.API.Bgm;
 using GalgameManager.Helpers.Phrase;
 using GalgameManager.Models;
 using GalgameManager.Models.Filters;
@@ -16,13 +19,20 @@ namespace GalgameManager.ViewModels;
 
 public partial class ProducerViewModel : ObservableRecipient, INavigationAware
 {
+    private const int InitialOtherWorkCount = 12;
+    private const int OtherWorkPageSize = 24;
     private static readonly ConcurrentDictionary<Guid, byte> FailedBgmLookupCategoryIds = new();
+    private static readonly ConcurrentDictionary<int, List<PersonSubjectDto>> CompanySubjectsCache = new();
     private readonly INavigationService _navigationService;
     private readonly IFilterService _filterService;
     private readonly IGalgameCollectionService? _galgameCollectionService;
     private readonly ICategoryService? _categoryService;
     private readonly IInfoService? _infoService;
     private int _bangumiResolutionVersion;
+    private List<StaffExternalGameWork> _allOtherWorks = [];
+    private List<PersonSubjectDto>? _lastRawSubjects;
+    private Category? _lastRawSubjectsCategory;
+    private int _shownOtherWorkCount = InitialOtherWorkCount;
     internal Func<Category, Producer?, Task<int?>>? BangumiIdResolver { get; set; }
 
     [ObservableProperty]
@@ -37,6 +47,7 @@ public partial class ProducerViewModel : ObservableRecipient, INavigationAware
     [ObservableProperty] private string _website = string.Empty;
     [ObservableProperty] private string _description = string.Empty;
     [ObservableProperty] private bool _hasProducerInfo;
+    [ObservableProperty] private bool _isLoadingOtherWorks;
     [ObservableProperty] private string _statusMessage = string.Empty;
     [ObservableProperty] private bool _isEditingExternalIds;
     [ObservableProperty] private string _editableBangumiId = string.Empty;
@@ -64,6 +75,12 @@ public partial class ProducerViewModel : ObservableRecipient, INavigationAware
     }
 
     public List<Galgame> Games => Category?.GalgamesX ?? [];
+    public ObservableCollection<StaffExternalGameWork> VisibleOtherWorks { get; } = [];
+    public bool HasOtherWorks => VisibleOtherWorks.Count > 0;
+    public bool HasMoreOtherWorks => _allOtherWorks.Count > VisibleOtherWorks.Count;
+    public bool CanShowAllOtherWorks => _allOtherWorks.Count - VisibleOtherWorks.Count > OtherWorkPageSize;
+    public string ShowMoreWorksLabel =>
+        string.Format("StaffPage_ShowMoreWorks".GetLocalized(), _allOtherWorks.Count - VisibleOtherWorks.Count);
     public bool HasWebsite => WebsiteUri is not null;
     public bool CanOpenInBgm => ExternalWebsites.CanOpenInBgm;
     public bool CanOpenInVndb => ExternalWebsites.CanOpenInVndb;
@@ -128,9 +145,12 @@ public partial class ProducerViewModel : ObservableRecipient, INavigationAware
         Description = Producer?.Description ?? string.Empty;
         HasProducerInfo = Producer is not null;
         StatusMessage = HasProducerInfo ? string.Empty : "ProducerPage_NoMatchingInfo".GetLocalized();
+        ResetOtherWorks();
 
         if (BgmUri is null)
             _ = ResolveMissingBangumiIdAsync(category, Producer);
+        else
+            _ = LoadOtherWorksAsync(category, forceRefresh: false);
     }
 
     public void OnNavigatedFrom()
@@ -144,6 +164,7 @@ public partial class ProducerViewModel : ObservableRecipient, INavigationAware
         Func<Category, Producer?, Task<int?>>? resolver = GetBangumiIdResolver();
         if (resolver is null) return;
 
+        bool shouldLoadWorks = false;
         try
         {
             var resolvedId = await resolver(category, producer);
@@ -160,12 +181,18 @@ public partial class ProducerViewModel : ObservableRecipient, INavigationAware
             category.Ids = ExternalWebsiteHelper.SetId(category.Ids, RssType.Bangumi, resolvedId.Value.ToString());
             _categoryService?.Save(category: category);
             if (ReferenceEquals(Category, category))
+            {
                 RefreshExternalWebsites();
+                shouldLoadWorks = true;
+            }
         }
         catch (Exception)
         {
             // 按需补全失败时保留当前可用外链，避免打断详情页浏览。
         }
+
+        if (shouldLoadWorks && ReferenceEquals(Category, category))
+            await LoadOtherWorksAsync(category, forceRefresh: false);
     }
 
     private Func<Category, Producer?, Task<int?>>? GetBangumiIdResolver()
@@ -204,6 +231,8 @@ public partial class ProducerViewModel : ObservableRecipient, INavigationAware
             return;
         }
 
+        int? previousBangumiId = ExternalWebsiteHelper.TryParseBangumiId(
+            ExternalWebsiteHelper.GetIdSafely(Category.Ids, RssType.Bangumi));
         Interlocked.Increment(ref _bangumiResolutionVersion);
         Category.Ids = ExternalWebsiteHelper.SetId(Category.Ids, RssType.Bangumi, bangumiId);
         Category.Ids = ExternalWebsiteHelper.SetId(Category.Ids, RssType.Vndb, vndbId);
@@ -211,6 +240,14 @@ public partial class ProducerViewModel : ObservableRecipient, INavigationAware
         RefreshExternalWebsites();
         ExternalIdError = string.Empty;
         IsEditingExternalIds = false;
+
+        int? newBangumiId = ExternalWebsiteHelper.TryParseBangumiId(bangumiId);
+        if (previousBangumiId != newBangumiId)
+        {
+            ResetOtherWorks();
+            if (newBangumiId is not null)
+                _ = LoadOtherWorksAsync(Category, forceRefresh: false);
+        }
     }
 
     [RelayCommand]
@@ -248,6 +285,176 @@ public partial class ProducerViewModel : ObservableRecipient, INavigationAware
     {
         if (Category is null) return;
         NavigationHelper.NavigateToHomePage(_navigationService, _filterService, [new CategoryFilter(Category)]);
+    }
+
+    [RelayCommand]
+    private async Task OpenOtherWorkAsync(StaffExternalGameWork? work)
+    {
+        if (work is null) return;
+        if (work.LocalGame is not null)
+        {
+            NavigationHelper.NavigateToGalgamePage(_navigationService,
+                new GalgamePageParameter { Galgame = work.LocalGame });
+            return;
+        }
+        if (work.ExternalUri is not null)
+            await Launcher.LaunchUriAsync(work.ExternalUri);
+    }
+
+    [RelayCommand]
+    private void ShowMoreWorks()
+    {
+        _shownOtherWorkCount += OtherWorkPageSize;
+        ApplyVisibleOtherWorks();
+    }
+
+    [RelayCommand]
+    private void ShowAllWorks()
+    {
+        _shownOtherWorkCount = _allOtherWorks.Count;
+        ApplyVisibleOtherWorks();
+    }
+
+    [RelayCommand]
+    private async Task ReloadOtherWorkCoverAsync(StaffExternalGameWork? work)
+    {
+        if (Category is null || _galgameCollectionService is null || work is null || work.IsInLibrary) return;
+        if (ExternalWebsiteHelper.TryParseBangumiId(work.BangumiId) is not { } subjectId) return;
+        if (GetBgmPhraser() is not { } bgmPhraser) return;
+
+        Category targetCategory = Category;
+        string? previousPath = work.ResolvedImageUrl;
+        work.ResolvedImageUrl = null;
+        string cacheFolder = ExternalCoverCache.GetDefaultCacheFolder();
+
+        bool succeeded = await ExternalWorkCoverLoader.DownloadAndApplyCoverAsync(
+            bgmPhraser, work, subjectId, cacheFolder, forceRefresh: true,
+            () => ReferenceEquals(Category, targetCategory));
+        if (!succeeded && ReferenceEquals(Category, targetCategory))
+        {
+            work.ResolvedImageUrl = previousPath;
+            _infoService?.Info(InfoBarSeverity.Warning, msg: "StaffPage_ReloadCoverFailed".GetLocalized());
+        }
+    }
+
+    private void ResetOtherWorks()
+    {
+        _allOtherWorks = [];
+        _lastRawSubjects = null;
+        _lastRawSubjectsCategory = null;
+        _shownOtherWorkCount = InitialOtherWorkCount;
+        VisibleOtherWorks.Clear();
+        IsLoadingOtherWorks = false;
+        NotifyOtherWorkProperties();
+    }
+
+    private void NotifyOtherWorkProperties()
+    {
+        OnPropertyChanged(nameof(HasOtherWorks));
+        OnPropertyChanged(nameof(HasMoreOtherWorks));
+        OnPropertyChanged(nameof(CanShowAllOtherWorks));
+        OnPropertyChanged(nameof(ShowMoreWorksLabel));
+    }
+
+    private BgmPhraser? GetBgmPhraser() =>
+        _galgameCollectionService?.PhraserList.TryGetValue((int)RssType.Bangumi, out IGalInfoPhraser? raw) == true
+        && raw is BgmPhraser bgmPhraser
+            ? bgmPhraser
+            : null;
+
+    internal async Task LoadOtherWorksAsync(Category? targetCategory, bool forceRefresh)
+    {
+        if (targetCategory is null || _galgameCollectionService is null) return;
+        int? bgmPersonId = ExternalWebsiteHelper.TryParseBangumiId(
+            ExternalWebsiteHelper.GetIdSafely(targetCategory.Ids, RssType.Bangumi));
+        if (bgmPersonId is null) return;
+        if (GetBgmPhraser() is not { } bgmPhraser) return;
+
+        IsLoadingOtherWorks = true;
+        try
+        {
+            List<PersonSubjectDto> rawSubjects;
+            if (forceRefresh || !CompanySubjectsCache.TryGetValue(bgmPersonId.Value, out rawSubjects!))
+            {
+                var fetched = await bgmPhraser.GetPersonGameSubjectsWithStatusAsync(bgmPersonId.Value);
+                rawSubjects = fetched.Subjects;
+                if (fetched.Succeeded)
+                    CompanySubjectsCache[bgmPersonId.Value] = rawSubjects;
+            }
+            if (!ReferenceEquals(Category, targetCategory)) return;
+
+            _lastRawSubjects = rawSubjects;
+            _lastRawSubjectsCategory = targetCategory;
+            RebuildOtherWorksFromLastRaw();
+        }
+        catch (Exception e)
+        {
+            _infoService?.Log(InfoBarSeverity.Warning,
+                $"Failed to load external works for producer {targetCategory.Name}: {PhraserDiagnostics.Describe(e)}");
+        }
+        finally
+        {
+            if (ReferenceEquals(Category, targetCategory))
+                IsLoadingOtherWorks = false;
+        }
+    }
+
+    private void RebuildOtherWorksFromLastRaw()
+    {
+        if (Category is null || _galgameCollectionService is null ||
+            !ReferenceEquals(_lastRawSubjectsCategory, Category) ||
+            _lastRawSubjects is null)
+            return;
+
+        HashSet<Guid> linkedIds = Category.GalgamesX.Select(g => g.Uuid).ToHashSet();
+        _allOtherWorks = MetadataLinkHelper.BuildExternalGameWorks(
+            [],
+            _lastRawSubjects,
+            _galgameCollectionService.Galgames,
+            linkedIds,
+            count => string.Format("StaffPage_MoreRolesFormat".GetLocalized(), count));
+        ApplyVisibleOtherWorks();
+    }
+
+    private void ApplyVisibleOtherWorks()
+    {
+        int targetCount = Math.Min(_shownOtherWorkCount, _allOtherWorks.Count);
+        // Append incrementally when expanding ("显示更多"/"显示全部") so existing card containers
+        // and already-opened cover Images are preserved instead of resetting placeholders.
+        bool isPrefix = VisibleOtherWorks.Count <= targetCount;
+        if (isPrefix)
+        {
+            for (int i = 0; i < VisibleOtherWorks.Count; i++)
+            {
+                if (!ReferenceEquals(VisibleOtherWorks[i], _allOtherWorks[i]))
+                {
+                    isPrefix = false;
+                    break;
+                }
+            }
+        }
+
+        if (!isPrefix)
+            VisibleOtherWorks.Clear();
+
+        string cacheFolder = ExternalCoverCache.GetDefaultCacheFolder();
+        for (int i = VisibleOtherWorks.Count; i < targetCount; i++)
+        {
+            StaffExternalGameWork work = _allOtherWorks[i];
+            ExternalWorkCoverLoader.ApplyCachedPath(work, cacheFolder);
+            VisibleOtherWorks.Add(work);
+        }
+        NotifyOtherWorkProperties();
+        _ = ResolveVisibleOtherWorkCoversAsync(Category);
+    }
+
+    private async Task ResolveVisibleOtherWorkCoversAsync(Category? targetCategory)
+    {
+        if (targetCategory is null || GetBgmPhraser() is not { } bgmPhraser) return;
+        await ExternalWorkCoverLoader.ResolveVisibleCoversAsync(
+            VisibleOtherWorks.ToList(),
+            bgmPhraser,
+            () => ReferenceEquals(Category, targetCategory));
     }
 
     private static Uri? CreateWebsiteUri(string? website)

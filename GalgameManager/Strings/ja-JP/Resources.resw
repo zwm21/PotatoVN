@@ -4712,4 +4712,10 @@
   <data name="StaffPage_ShowAllWorks.Content" xml:space="preserve">
     <value>すべて表示</value>
   </data>
+  <data name="ProducerPage_OtherWorks.Text" xml:space="preserve">
+    <value>その他の作品</value>
+  </data>
+  <data name="ProducerPage_LoadingWorks.Text" xml:space="preserve">
+    <value>その他の作品を取得中...</value>
+  </data>
 </root>
