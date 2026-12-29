@@ -5463,4 +5463,16 @@
   <data name="CharactersPage_CurrentMonthBadge.Text" xml:space="preserve">
     <value>本月</value>
   </data>
+  <data name="ExternalWork_AddVirtualGame.Text" xml:space="preserve">
+    <value>加入虚拟游戏（想玩）</value>
+  </data>
+  <data name="ExternalWork_AddedVirtualGame" xml:space="preserve">
+    <value>已以「想玩」加入虚拟游戏：{0}（可在游戏库 → 虚拟游戏查看）</value>
+  </data>
+  <data name="ExternalWork_AddedVirtualGameParseFailed" xml:space="preserve">
+    <value>已加入虚拟游戏：{0}，但元数据抓取失败，可稍后在详情页重试</value>
+  </data>
+  <data name="ExternalWork_AlreadyInLibrary" xml:space="preserve">
+    <value>该作品已在库中：{0}</value>
+  </data>
 </root>

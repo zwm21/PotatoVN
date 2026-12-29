@@ -337,6 +337,18 @@ public partial class ProducerViewModel : ObservableRecipient, INavigationAware
         }
     }
 
+    [RelayCommand]
+    private async Task AddOtherWorkAsVirtualGameAsync(StaffExternalGameWork? work)
+    {
+        if (_galgameCollectionService is null || work is null || !work.CanAddAsVirtualGame) return;
+        await ExternalVirtualGameHelper.AddOrFindVirtualGameAsync(
+            _galgameCollectionService,
+            _infoService,
+            new ExternalGameWorkRef(work.Name, work.NameCn, work.BangumiId, null),
+            onGameAvailable: game => work.LocalGame = game,
+            onMetadataUpdated: _ => work.RefreshLocalGameCover());
+    }
+
     private void ResetOtherWorks()
     {
         _allOtherWorks = [];

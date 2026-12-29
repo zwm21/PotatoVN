@@ -14,6 +14,10 @@
     <UserControl.Resources>
         <converter:ImagePathConverter x:Key="ImagePathConverter" DecodePixelWidth="200" />
         <converter:BoolToVisibilityConverter x:Key="BoolToVisibilityConverter" />
+        <MenuFlyout x:Name="RelationFlyout">
+            <MenuFlyoutItem Icon="Add" x:Uid="ExternalWork_AddVirtualGame"
+                           Click="AddRelationVirtualGameFlyout_OnClick" />
+        </MenuFlyout>
     </UserControl.Resources>
 
     <StackPanel x:Name="Panel" Margin="0,0,0,24">
@@ -33,9 +37,10 @@
                             Width="128"
                             Padding="6"
                             CornerRadius="8"
-                            Opacity="{x:Bind CardOpacity, Mode=OneTime}"
+                            Opacity="{x:Bind CardOpacity, Mode=OneWay}"
                             Click="RelationButton_OnClick"
-                            ToolTipService.ToolTip="{x:Bind TooltipText, Mode=OneTime}">
+                            RightTapped="RelationButton_OnRightTapped"
+                            ToolTipService.ToolTip="{x:Bind TooltipText, Mode=OneWay}">
                         <StackPanel Spacing="5" HorizontalAlignment="Center">
                             <Grid Width="96" Height="132" CornerRadius="8">
                                 <Border Tag="Placeholder"
@@ -50,7 +55,7 @@
                                               HorizontalAlignment="Center"
                                               VerticalAlignment="Center" />
                                 </Border>
-                                <Image Source="{x:Bind CoverSource, Mode=OneTime, Converter={StaticResource ImagePathConverter}}"
+                                <Image Source="{x:Bind CoverSource, Mode=OneWay, Converter={StaticResource ImagePathConverter}}"
                                        Stretch="UniformToFill"
                                        HorizontalAlignment="Stretch"
                                        VerticalAlignment="Stretch"
@@ -72,7 +77,7 @@
                                         Background="#CC141416"
                                         BorderBrush="#33FFFFFF"
                                         BorderThickness="1"
-                                        Visibility="{x:Bind IsInLibrary, Mode=OneTime, Converter={StaticResource BoolToVisibilityConverter}}">
+                                        Visibility="{x:Bind IsInLibrary, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
                                     <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
                                         <Ellipse Width="5" Height="5" Fill="#4ADE80" VerticalAlignment="Center" />
                                         <TextBlock x:Uid="GalgamePage_RelationInLibrary"
@@ -85,11 +90,11 @@
                                         Background="#CC141416"
                                         BorderBrush="#33FFFFFF"
                                         BorderThickness="1"
-                                        Visibility="{x:Bind IsInLibrary, Mode=OneTime, Converter={StaticResource BoolToVisibilityConverter}, ConverterParameter=true}">
+                                        Visibility="{x:Bind IsInLibrary, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}, ConverterParameter=true}">
                                     <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE8A7;" FontSize="10" Foreground="White" />
                                 </Border>
                             </Grid>
-                            <TextBlock Text="{x:Bind DisplayName, Mode=OneTime}"
+                            <TextBlock Text="{x:Bind DisplayName, Mode=OneWay}"
                                        MaxWidth="112"
                                        MaxLines="2"
                                        TextWrapping="Wrap"

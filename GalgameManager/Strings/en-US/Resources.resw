@@ -4876,4 +4876,16 @@ Open the log folder now?</value>
   <data name="CharactersPage_CurrentMonthBadge.Text" xml:space="preserve">
     <value>This month</value>
   </data>
+  <data name="ExternalWork_AddVirtualGame.Text" xml:space="preserve">
+    <value>Add as virtual game (Plan to play)</value>
+  </data>
+  <data name="ExternalWork_AddedVirtualGame" xml:space="preserve">
+    <value>Added as virtual game (Plan to play): {0} (view under Library → Virtual games)</value>
+  </data>
+  <data name="ExternalWork_AddedVirtualGameParseFailed" xml:space="preserve">
+    <value>Added as virtual game: {0}, but metadata fetch failed. You can retry on its detail page.</value>
+  </data>
+  <data name="ExternalWork_AlreadyInLibrary" xml:space="preserve">
+    <value>Already in library: {0}</value>
+  </data>
 </root>

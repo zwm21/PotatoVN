@@ -348,6 +348,18 @@ public partial class StaffViewModel(
         }
     }
 
+    [RelayCommand]
+    private async Task AddOtherWorkAsVirtualGameAsync(StaffExternalGameWork? work)
+    {
+        if (galgameService is null || work is null || !work.CanAddAsVirtualGame) return;
+        await ExternalVirtualGameHelper.AddOrFindVirtualGameAsync(
+            galgameService,
+            infoService,
+            new ExternalGameWorkRef(work.Name, work.NameCn, work.BangumiId, null),
+            onGameAvailable: game => work.LocalGame = game,
+            onMetadataUpdated: _ => work.RefreshLocalGameCover());
+    }
+
     private void NotifyOtherWorkProperties()
     {
         OnPropertyChanged(nameof(HasOtherWorks));

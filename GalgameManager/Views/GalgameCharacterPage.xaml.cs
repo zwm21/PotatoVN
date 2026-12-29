@@ -2,6 +2,7 @@
 using GalgameManager.ViewModels;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media.Imaging;
 using Microsoft.UI.Xaml.Navigation;
 using CommunityToolkit.WinUI.Animations;
@@ -10,6 +11,8 @@ namespace GalgameManager.Views;
 
 public sealed partial class GalgameCharacterPage : Page
 {
+    private CharacterAppearanceItem? _currentContextAppearance;
+
     public GalgameCharacterViewModel ViewModel
     {
         get;
@@ -38,6 +41,22 @@ public sealed partial class GalgameCharacterPage : Page
                 navigationService.SetListDataItemForNextConnectedAnimation(ViewModel.Character);
             }
         }
+    }
+
+    private void AppearanceButton_OnRightTapped(object sender, RightTappedRoutedEventArgs e)
+    {
+        if (sender is not FrameworkElement { DataContext: CharacterAppearanceItem { CanAddAsVirtualGame: true } item } element)
+            return;
+        _currentContextAppearance = item;
+        AppearanceFlyout.ShowAt(element, e.GetPosition(element));
+    }
+
+    private void AddAppearanceVirtualGameFlyout_OnClick(object sender, RoutedEventArgs e)
+    {
+        if (_currentContextAppearance is null) return;
+        CharacterAppearanceItem target = _currentContextAppearance;
+        _currentContextAppearance = null;
+        ViewModel.AddAppearanceAsVirtualGameCommand.Execute(target);
     }
 
     private void CoverImage_Loaded(object sender, RoutedEventArgs e)

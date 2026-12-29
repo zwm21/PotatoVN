@@ -13,8 +13,16 @@ public sealed partial class StaffExternalGameWork : ObservableObject
     public string? NameCn { get; }
     public string? ImageUrl { get; }
     public string? DetailText { get; }
-    public Galgame? LocalGame { get; }
     public string? FullDetailText { get; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsInLibrary))]
+    [NotifyPropertyChangedFor(nameof(CanAddAsVirtualGame))]
+    [NotifyPropertyChangedFor(nameof(CardOpacity))]
+    [NotifyPropertyChangedFor(nameof(CoverSource))]
+    [NotifyPropertyChangedFor(nameof(DisplayName))]
+    [NotifyPropertyChangedFor(nameof(TooltipText))]
+    private Galgame? _localGame;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CoverSource))]
@@ -34,14 +42,21 @@ public sealed partial class StaffExternalGameWork : ObservableObject
         NameCn = nameCn;
         ImageUrl = imageUrl;
         DetailText = detailText;
-        LocalGame = localGame;
+        _localGame = localGame;
         FullDetailText = fullDetailText;
     }
 
     public string DisplayName => LocalGame?.Name.Value ?? (!string.IsNullOrWhiteSpace(NameCn) ? NameCn : Name);
-    public string? CoverSource => LocalGame?.ImagePath.Value ?? ResolvedImageUrl;
+    public string? CoverSource =>
+        !string.IsNullOrWhiteSpace(LocalGame?.ImagePath.Value) &&
+        !string.Equals(LocalGame.ImagePath.Value, Galgame.DefaultImagePath, StringComparison.OrdinalIgnoreCase)
+            ? LocalGame.ImagePath.Value
+            : ResolvedImageUrl;
     public bool IsInLibrary => LocalGame is not null;
+    public bool CanAddAsVirtualGame =>
+        !IsInLibrary && ExternalVirtualGameHelper.CanAddAsVirtualGame(BangumiId, null);
     public double CardOpacity => IsInLibrary ? 1.0 : 0.58;
+    public void RefreshLocalGameCover() => OnPropertyChanged(nameof(CoverSource));
     public Uri? ExternalUri => ExternalWebsiteHelper.TryCreateBangumiSubjectUri(BangumiId);
     public string TooltipText
     {

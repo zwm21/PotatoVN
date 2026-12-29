@@ -45,7 +45,18 @@ public sealed partial class StaffPage : Page
             return;
         _currentContextOtherWork = item;
         _currentContextPlaceholder = FindPlaceholderBorder(element);
+        AddOtherWorkVirtualGameMenuItem.Visibility =
+            item.CanAddAsVirtualGame ? Visibility.Visible : Visibility.Collapsed;
         ReloadOtherWorkCoverFlyout.ShowAt(element, e.GetPosition(element));
+    }
+
+    private void AddOtherWorkVirtualGameFlyout_OnClick(object sender, RoutedEventArgs e)
+    {
+        if (_currentContextOtherWork is null) return;
+        StaffExternalGameWork target = _currentContextOtherWork;
+        _currentContextOtherWork = null;
+        _currentContextPlaceholder = null;
+        ViewModel.AddOtherWorkAsVirtualGameCommand.Execute(target);
     }
 
     private void ReloadOtherWorkCoverFlyout_OnClick(object sender, RoutedEventArgs e)

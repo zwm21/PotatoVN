@@ -4811,4 +4811,16 @@
   <data name="CharactersPage_Gender_Female" xml:space="preserve">
     <value>女性</value>
   </data>
+  <data name="ExternalWork_AddVirtualGame.Text" xml:space="preserve">
+    <value>仮想ゲームに追加（やりたい）</value>
+  </data>
+  <data name="ExternalWork_AddedVirtualGame" xml:space="preserve">
+    <value>仮想ゲーム（やりたい）に追加しました：{0}（ライブラリ → 仮想ゲームで確認）</value>
+  </data>
+  <data name="ExternalWork_AddedVirtualGameParseFailed" xml:space="preserve">
+    <value>仮想ゲームに追加しました：{0}（メタデータの取得に失敗したため、後で詳細ページから再試行できます）</value>
+  </data>
+  <data name="ExternalWork_AlreadyInLibrary" xml:space="preserve">
+    <value>すでにライブラリにあります：{0}</value>
+  </data>
 </root>

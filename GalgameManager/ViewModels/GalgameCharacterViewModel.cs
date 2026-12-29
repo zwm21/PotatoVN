@@ -165,10 +165,13 @@ public partial class GalgameCharacterViewModel (
             addedLocalIds.Add(game.Uuid);
             Appearances.Add(new CharacterAppearanceItem(
                 game.Name.Value ?? string.Empty,
+                null,
                 Character.Relation,
                 game.ImagePath.Value ?? Galgame.DefaultImagePath,
                 game,
-                null));
+                null,
+                ExternalWebsiteHelper.GetIdSafely(game.Ids, RssType.Bangumi),
+                ExternalWebsiteHelper.GetIdSafely(game.Ids, RssType.Vndb)));
         }
 
         foreach (CharacterAppearanceRef appearance in Character.Appearances)
@@ -186,11 +189,14 @@ public partial class GalgameCharacterViewModel (
             Uri? externalUri = ExternalWebsiteHelper.TryCreateBangumiSubjectUri(appearance.BangumiId)
                                ?? ExternalWebsiteHelper.TryCreateVndbEntityUri(appearance.VndbId, 'v');
             Appearances.Add(new CharacterAppearanceItem(
-                displayName,
+                appearance.Name,
+                appearance.NameCn,
                 appearance.Staff,
                 cover,
                 localGame,
-                externalUri));
+                externalUri,
+                appearance.BangumiId,
+                appearance.VndbId));
         }
 
         OnPropertyChanged(nameof(HasVoiceActors));
@@ -487,6 +493,18 @@ public partial class GalgameCharacterViewModel (
     }
 
     [RelayCommand]
+    private async Task AddAppearanceAsVirtualGameAsync(CharacterAppearanceItem? item)
+    {
+        if (item is null || !item.CanAddAsVirtualGame) return;
+        await ExternalVirtualGameHelper.AddOrFindVirtualGameAsync(
+            galgameService,
+            infoService,
+            new ExternalGameWorkRef(item.RawName, item.RawNameCn, item.BangumiId, item.VndbId),
+            onGameAvailable: game => item.LocalGame = game,
+            onMetadataUpdated: _ => item.RefreshLocalGameCover());
+    }
+
+    [RelayCommand]
     private void Edit()
     {
         if (Character is null) return;
@@ -597,20 +615,59 @@ public sealed class CharacterVoiceActorItem(CharacterActorRef actor, Staff? loca
         ?? ExternalWebsiteHelper.TryCreateVndbEntityUri(Actor.VndbId, 's');
 }
 
-public sealed class CharacterAppearanceItem(
-    string displayName,
-    string? relation,
-    string coverSource,
-    Galgame? localGame,
-    Uri? externalUri)
+public sealed partial class CharacterAppearanceItem : ObservableObject
 {
-    public string DisplayName { get; } = displayName;
-    public string RelationLabel { get; } = relation ?? string.Empty;
+    private readonly string _fallbackDisplayName;
+    private readonly string _fallbackCoverSource;
+
+    public string RawName { get; }
+    public string? RawNameCn { get; }
+    public string? BangumiId { get; }
+    public string? VndbId { get; }
+    public string RelationLabel { get; }
     public bool HasRelation => !string.IsNullOrWhiteSpace(RelationLabel);
-    public string CoverSource { get; } = coverSource;
-    public Galgame? LocalGame { get; } = localGame;
-    public Uri? ExternalUri { get; } = externalUri;
+    public Uri? ExternalUri { get; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsInLibrary))]
+    [NotifyPropertyChangedFor(nameof(CanAddAsVirtualGame))]
+    [NotifyPropertyChangedFor(nameof(CardOpacity))]
+    [NotifyPropertyChangedFor(nameof(DisplayName))]
+    [NotifyPropertyChangedFor(nameof(CoverSource))]
+    [NotifyPropertyChangedFor(nameof(TooltipText))]
+    private Galgame? _localGame;
+
+    public CharacterAppearanceItem(
+        string name,
+        string? nameCn,
+        string? relation,
+        string coverSource,
+        Galgame? localGame,
+        Uri? externalUri,
+        string? bangumiId = null,
+        string? vndbId = null)
+    {
+        RawName = name;
+        RawNameCn = nameCn;
+        _fallbackDisplayName = !string.IsNullOrWhiteSpace(nameCn) ? nameCn : name;
+        RelationLabel = relation ?? string.Empty;
+        _fallbackCoverSource = coverSource;
+        _localGame = localGame;
+        ExternalUri = externalUri;
+        BangumiId = bangumiId;
+        VndbId = vndbId;
+    }
+
+    public string DisplayName => LocalGame?.Name.Value ?? _fallbackDisplayName;
+    public string CoverSource =>
+        !string.IsNullOrWhiteSpace(LocalGame?.ImagePath.Value) &&
+        !string.Equals(LocalGame.ImagePath.Value, Galgame.DefaultImagePath, StringComparison.OrdinalIgnoreCase)
+            ? LocalGame.ImagePath.Value
+            : _fallbackCoverSource;
     public bool IsInLibrary => LocalGame is not null;
+    public bool CanAddAsVirtualGame =>
+        !IsInLibrary && ExternalVirtualGameHelper.CanAddAsVirtualGame(BangumiId, VndbId);
     public double CardOpacity => IsInLibrary ? 1.0 : 0.58;
+    public void RefreshLocalGameCover() => OnPropertyChanged(nameof(CoverSource));
     public string TooltipText => HasRelation ? $"{DisplayName} · {RelationLabel}" : DisplayName;
 }

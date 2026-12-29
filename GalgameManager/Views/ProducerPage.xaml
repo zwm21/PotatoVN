@@ -21,6 +21,9 @@
         <cmtkConverters:CollectionVisibilityConverter x:Key="CollectionVisibilityConverter" />
         <converter:BoolToVisibilityConverter x:Key="BoolToVisibilityConverter" />
         <MenuFlyout x:Name="ReloadOtherWorkCoverFlyout">
+            <MenuFlyoutItem x:Name="AddOtherWorkVirtualGameMenuItem"
+                           Icon="Add" x:Uid="ExternalWork_AddVirtualGame"
+                           Click="AddOtherWorkVirtualGameFlyout_OnClick" />
             <MenuFlyoutItem Icon="Refresh" x:Uid="StaffPage_ReloadCover"
                            Click="ReloadOtherWorkCoverFlyout_OnClick" />
         </MenuFlyout>
@@ -231,11 +234,11 @@
                                         Width="128"
                                         Padding="6"
                                         CornerRadius="8"
-                                        Opacity="{x:Bind CardOpacity, Mode=OneTime}"
+                                        Opacity="{x:Bind CardOpacity, Mode=OneWay}"
                                         Command="{Binding ElementName=Page, Path=ViewModel.OpenOtherWorkCommand}"
                                         CommandParameter="{x:Bind}"
                                         RightTapped="OtherWorkButton_OnRightTapped"
-                                        ToolTipService.ToolTip="{x:Bind TooltipText, Mode=OneTime}">
+                                        ToolTipService.ToolTip="{x:Bind TooltipText, Mode=OneWay}">
                                     <StackPanel Spacing="4" HorizontalAlignment="Center">
                                         <Grid Width="96" Height="132" CornerRadius="8">
                                             <Border Tag="Placeholder"
@@ -262,7 +265,7 @@
                                                     Background="#CC141416"
                                                     BorderBrush="#33FFFFFF"
                                                     BorderThickness="1"
-                                                    Visibility="{x:Bind IsInLibrary, Mode=OneTime, Converter={StaticResource BoolToVisibilityConverter}}">
+                                                    Visibility="{x:Bind IsInLibrary, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
                                                 <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
                                                     <Ellipse Width="5" Height="5" Fill="#4ADE80" VerticalAlignment="Center" />
                                                     <TextBlock x:Uid="GalgamePage_RelationInLibrary" FontSize="10"
@@ -274,11 +277,11 @@
                                                     Background="#CC141416"
                                                     BorderBrush="#33FFFFFF"
                                                     BorderThickness="1"
-                                                    Visibility="{x:Bind IsInLibrary, Mode=OneTime, Converter={StaticResource BoolToVisibilityConverter}, ConverterParameter=true}">
+                                                    Visibility="{x:Bind IsInLibrary, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}, ConverterParameter=true}">
                                                 <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE8A7;" FontSize="10" Foreground="White" />
                                             </Border>
                                         </Grid>
-                                        <TextBlock Text="{x:Bind DisplayName, Mode=OneTime}"
+                                        <TextBlock Text="{x:Bind DisplayName, Mode=OneWay}"
                                                    MaxWidth="112"
                                                    MaxLines="2"
                                                    TextWrapping="Wrap"

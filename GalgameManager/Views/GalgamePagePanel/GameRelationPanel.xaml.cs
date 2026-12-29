@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Collections.ObjectModel;
 using Windows.System;
+using CommunityToolkit.Mvvm.ComponentModel;
 using GalgameManager.Contracts.Phrase;
 using GalgameManager.Contracts.Services;
 using GalgameManager.Enums;
@@ -10,6 +11,7 @@ using GalgameManager.Models;
 using GalgameManager.ViewModels;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media.Imaging;
 
 namespace GalgameManager.Views.GalgamePagePanel;
@@ -21,6 +23,7 @@ public partial class GameRelationPanel
     private readonly IGalgameCollectionService _galgameService = App.GetService<IGalgameCollectionService>();
     private readonly INavigationService _navigationService = App.GetService<INavigationService>();
     private readonly IInfoService _infoService = App.GetService<IInfoService>();
+    private GameRelationCardItem? _currentContextRelation;
 
     public ObservableCollection<GameRelationCardItem> RelationItems { get; } = [];
 
@@ -103,6 +106,28 @@ public partial class GameRelationPanel
             await Launcher.LaunchUriAsync(item.ExternalUri);
     }
 
+    private void RelationButton_OnRightTapped(object sender, RightTappedRoutedEventArgs e)
+    {
+        if (sender is not FrameworkElement { DataContext: GameRelationCardItem { CanAddAsVirtualGame: true } item } element)
+            return;
+        _currentContextRelation = item;
+        RelationFlyout.ShowAt(element, e.GetPosition(element));
+    }
+
+    private async void AddRelationVirtualGameFlyout_OnClick(object sender, RoutedEventArgs e)
+    {
+        if (_currentContextRelation is null) return;
+        GameRelationCardItem target = _currentContextRelation;
+        _currentContextRelation = null;
+        await ExternalVirtualGameHelper.AddOrFindVirtualGameAsync(
+            _galgameService,
+            _infoService,
+            new ExternalGameWorkRef(target.Relation.Name, target.Relation.NameCn,
+                target.Relation.BangumiId, target.Relation.VndbId),
+            onGameAvailable: game => target.LocalGame = game,
+            onMetadataUpdated: _ => target.RefreshLocalGameCover());
+    }
+
     private void CoverImage_Loaded(object sender, RoutedEventArgs e)
     {
         if (sender is Image { Source: BitmapImage { PixelWidth: > 0 } })
@@ -126,11 +151,22 @@ public partial class GameRelationPanel
     }
 }
 
-public sealed class GameRelationCardItem(RelatedGameRef relation, Galgame? localGame)
+public sealed partial class GameRelationCardItem(RelatedGameRef relation, Galgame? localGame) : ObservableObject
 {
     public RelatedGameRef Relation { get; } = relation;
-    public Galgame? LocalGame { get; } = localGame;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsInLibrary))]
+    [NotifyPropertyChangedFor(nameof(CanAddAsVirtualGame))]
+    [NotifyPropertyChangedFor(nameof(CardOpacity))]
+    [NotifyPropertyChangedFor(nameof(DisplayName))]
+    [NotifyPropertyChangedFor(nameof(CoverSource))]
+    [NotifyPropertyChangedFor(nameof(TooltipText))]
+    private Galgame? _localGame = localGame;
+
     public bool IsInLibrary => LocalGame is not null;
+    public bool CanAddAsVirtualGame =>
+        !IsInLibrary && ExternalVirtualGameHelper.CanAddAsVirtualGame(Relation.BangumiId, Relation.VndbId);
     public double CardOpacity => IsInLibrary ? 1.0 : 0.58;
     public string RelationLabel => Relation.Relation ?? string.Empty;
     public bool HasRelation => !string.IsNullOrWhiteSpace(RelationLabel);
@@ -138,9 +174,11 @@ public sealed class GameRelationCardItem(RelatedGameRef relation, Galgame? local
         LocalGame?.Name.Value
         ?? (!string.IsNullOrWhiteSpace(Relation.NameCn) ? Relation.NameCn : Relation.Name);
     public string CoverSource =>
-        LocalGame?.ImagePath.Value
-        ?? Relation.ImageUrl
-        ?? Galgame.DefaultImagePath;
+        !string.IsNullOrWhiteSpace(LocalGame?.ImagePath.Value) &&
+        !string.Equals(LocalGame.ImagePath.Value, Galgame.DefaultImagePath, StringComparison.OrdinalIgnoreCase)
+            ? LocalGame.ImagePath.Value
+            : Relation.ImageUrl ?? Galgame.DefaultImagePath;
+    public void RefreshLocalGameCover() => OnPropertyChanged(nameof(CoverSource));
     public Uri? ExternalUri =>
         ExternalWebsiteHelper.TryCreateBangumiSubjectUri(Relation.BangumiId)
         ?? ExternalWebsiteHelper.TryCreateVndbEntityUri(Relation.VndbId, 'v');
