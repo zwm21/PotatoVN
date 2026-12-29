@@ -85,7 +85,7 @@ public partial class GalgameCollectionService
                 _infoService.DeveloperEvent(e:e);
             }
         });
-        GameParseType parseType = GameParseType.HeaderImage | GameParseType.Character;
+        GameParseType parseType = GameParseType.HeaderImage | GameParseType.Character | GameParseType.PlayStatus;
         if (meta.ImagePath.Value == Galgame.DefaultImagePath) parseType |= GameParseType.Image;
         await ParseGalInfoInternalAsync(meta, RssType.None, requireConfirm: false, parseType, notify: false);
         if (!IsCurrentGameInstance(meta))
@@ -115,7 +115,7 @@ public partial class GalgameCollectionService
         }
         GalgameChangeKind changes = GalgameChangeKind.Added | GalgameChangeKind.Metadata |
                                     GalgameChangeKind.SourceEntries | GalgameChangeKind.Images |
-                                    GalgameChangeKind.Characters;
+                                    GalgameChangeKind.Characters | GalgameChangeKind.PlayStatus;
         await RaiseGalgameMutatedAsync(new GalgameMutationEventArgs(meta, changes,
             GalgameChangeOrigin.LocalOperation));
         return meta;

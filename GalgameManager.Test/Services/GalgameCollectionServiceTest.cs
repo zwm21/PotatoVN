@@ -355,6 +355,68 @@ public class GalgameCollectionServiceTest : ServiceTestBase
         BgTaskService.Verify(x => x.CreateBgTask<GetHeaderFromRssTask>(It.IsAny<object[]>()), Times.Once);
     }
 
+    [TestCase(true)]
+    [TestCase(false)]
+    public async Task AddGameAsync_VirtualSource_RespectsSyncPlayStatusWhenPhrasing(bool syncEnabled)
+    {
+        await Settings.SaveSettingAsync(KeyValues.RssType, RssType.Bangumi);
+        await Settings.SaveSettingAsync(KeyValues.SyncPlayStatusWhenPhrasing, syncEnabled);
+        GalgameCollectionService service = await CreateInitializedServiceAsync();
+        Galgame parsed = new()
+        {
+            RssType = RssType.Bangumi,
+            Id = "bgm-789",
+            Name = "Parsed Game",
+        };
+        Mock<IGalInfoPhraser> phraser = new();
+        phraser.Setup(x => x.GetGalgameInfo(It.IsAny<Galgame>())).ReturnsAsync(parsed);
+        phraser.Setup(x => x.GetPhraseType()).Returns(RssType.Bangumi);
+        Mock<IGalStatusSync> statusSync = phraser.As<IGalStatusSync>();
+        statusSync.Setup(x => x.DownloadAsync(It.IsAny<Galgame>()))
+            .Callback<Galgame>(g =>
+            {
+                g.PlayType = PlayType.Played;
+                g.MyRate = 9;
+                g.Comment = "神作";
+            })
+            .ReturnsAsync((GalStatusSyncResult.Ok, "ok"));
+        service.PhraserList[(int)RssType.Bangumi] = phraser.Object;
+        service.PhraserList[(int)RssType.Vndb] = new Mock<IGalInfoPhraser>().Object;
+
+        BgTaskService.Setup(x => x.CreateBgTask<GetHeaderFromRssTask>(It.IsAny<object[]>()))
+            .Returns(() => new GetHeaderFromRssTask(service, Settings));
+        GalgameSourceBase source = new Mock<GalgameSourceBase>().Object;
+        _galSrcService.Setup(x => x.GetSourcePath(GalgameSourceType.Virtual, "游戏乙")).Returns("游戏乙");
+        _galSrcService.Setup(x => x.GetGalgameSource(GalgameSourceType.Virtual, "游戏乙"))
+            .Returns((GalgameSourceBase?)null);
+        _galSrcService.Setup(x => x.AddGalgameSourceAsync(GalgameSourceType.Virtual, "游戏乙",
+                It.IsAny<bool>(), It.IsAny<bool>()))
+            .ReturnsAsync(source);
+        List<GalgameMutationEventArgs> mutations = [];
+        service.GalgameMutated += (_, args) => mutations.Add(args);
+
+        Galgame result = await service.AddGameAsync(GalgameSourceType.Virtual, "游戏乙", force: true,
+            requireConfirm: false);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(mutations, Has.Count.EqualTo(1));
+            Assert.That(mutations[0].Changes.HasFlag(GalgameChangeKind.PlayStatus), Is.True);
+            if (syncEnabled)
+            {
+                Assert.That(result.PlayType, Is.EqualTo(PlayType.Played));
+                Assert.That(result.MyRate, Is.EqualTo(9));
+                Assert.That(result.Comment, Is.EqualTo("神作"));
+            }
+            else
+            {
+                Assert.That(result.MyRate, Is.Zero);
+                Assert.That(result.Comment, Is.Empty);
+            }
+        });
+        statusSync.Verify(x => x.DownloadAsync(result), syncEnabled ? Times.Once() : Times.Never());
+    }
+
     // 验证用户在确认框取消(Secondary)或直接关闭(None)时，不添加游戏也不自动建库
     [TestCase(ContentDialogResult.Secondary)]
     [TestCase(ContentDialogResult.None)]
