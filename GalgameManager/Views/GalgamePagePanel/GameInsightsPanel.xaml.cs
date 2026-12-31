@@ -69,7 +69,7 @@ public partial class GameInsightsPanel
     private void UpdateResponsiveLayout(double width)
     {
         if (width <= 0) return;
-        bool wide = width >= 920;
+        bool wide = width >= 960;
         if (_layoutInitialized && wide == _isWideLayout) return;
         _isWideLayout = wide;
         _layoutInitialized = true;

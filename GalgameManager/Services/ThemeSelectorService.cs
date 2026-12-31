@@ -11,7 +11,7 @@ namespace GalgameManager.Services;
 
 public class ThemeSelectorService : IThemeSelectorService
 {
-    private const string SettingsKey = "AppBackgroundRequestedTheme";
+    internal const string SettingsKey = "AppBackgroundRequestedTheme";
     private BackgroundMaterialEnum _previousMaterial = BackgroundMaterialEnum.Mica;
 
     public ElementTheme Theme { get; set; } = ElementTheme.Default;

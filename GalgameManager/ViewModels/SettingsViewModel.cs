@@ -45,6 +45,9 @@ public partial class SettingsViewModel : ObservableObject, INavigationAware
     private readonly IPluginService _pluginService;
     private readonly INavigationService _navigationService;
     private string _versionDescription;
+    private bool _suppressThemeSave;
+    private bool _suppressPaletteSave;
+    private bool _settingsEventsSubscribed;
 
     #region UI_STRINGS //历史遗留，不要继续使用这种方式获取字符串
 
@@ -299,6 +302,91 @@ public partial class SettingsViewModel : ObservableObject, INavigationAware
         OnPropertyChanged(nameof(AppearanceSummary));
     }
 
+    private void SyncThemeFromService()
+    {
+        ElementTheme theme = _themeSelectorService.Theme;
+        if (ElementTheme == theme)
+        {
+            NotifyThemeSelectionChanged();
+            return;
+        }
+        _suppressThemeSave = true;
+        try
+        {
+            ElementTheme = theme;
+        }
+        finally
+        {
+            _suppressThemeSave = false;
+        }
+        NotifyThemeSelectionChanged();
+    }
+
+    private async void OnLocalSettingsChanged(string key, object? value)
+    {
+        if (key == ThemeSelectorService.SettingsKey)
+        {
+            if (!TryParseElementTheme(value, out ElementTheme theme)) return;
+            await UiThreadInvokeHelper.RunOnUiThreadAsync(() =>
+            {
+                if (ElementTheme == theme)
+                {
+                    NotifyThemeSelectionChanged();
+                    return;
+                }
+                _suppressThemeSave = true;
+                try
+                {
+                    ElementTheme = theme;
+                }
+                finally
+                {
+                    _suppressThemeSave = false;
+                }
+                NotifyThemeSelectionChanged();
+            });
+            return;
+        }
+
+        if (key != KeyValues.ColorPalette) return;
+        string? paletteId = value as string ?? value?.ToString();
+        ThemePaletteDefinition palette = ThemePaletteCatalog.Get(paletteId);
+        await UiThreadInvokeHelper.RunOnUiThreadAsync(() =>
+        {
+            if (!string.Equals(SelectedColorPalette?.Id, palette.Id, StringComparison.OrdinalIgnoreCase))
+            {
+                _suppressPaletteSave = true;
+                try
+                {
+                    SelectedColorPalette = palette;
+                }
+                finally
+                {
+                    _suppressPaletteSave = false;
+                }
+            }
+            UpdatePaletteSelection();
+            OnPropertyChanged(nameof(PaletteSummaryText));
+            OnPropertyChanged(nameof(AppearanceSummary));
+        });
+    }
+
+    private static bool TryParseElementTheme(object? value, out ElementTheme theme)
+    {
+        if (value is ElementTheme direct)
+        {
+            theme = direct;
+            return true;
+        }
+        if (value is string text && Enum.TryParse(text, out ElementTheme parsed))
+        {
+            theme = parsed;
+            return true;
+        }
+        theme = ElementTheme.Default;
+        return false;
+    }
+
     [RelayCommand]
     private void OpenInfoPage() => _navigationService.NavigateTo(typeof(InfoViewModel).FullName!);
 
@@ -315,6 +403,7 @@ public partial class SettingsViewModel : ObservableObject, INavigationAware
         // 设置页会被 Frame 缓存；外部入口（例如单游戏按键映射对话框）修改总开关后，
         // 每次返回设置页都重新读取，避免界面状态与真实启动配置不一致。
         GameReMapEnabled = await _localSettingsService.ReadSettingAsync<bool>(KeyValues.GameReMapEnabled);
+        SyncThemeFromService();
         RefreshHeaderSummaries();
         _ = RefreshExternalCacheStatsAsync();
         _ = RefreshInsightsAsync();
@@ -339,6 +428,11 @@ public partial class SettingsViewModel : ObservableObject, INavigationAware
         _sidebarService = sidebarService;
         _pluginService = pluginService;
         _navigationService = navigationService;
+        if (!_settingsEventsSubscribed)
+        {
+            _localSettingsService.OnSettingChanged += OnLocalSettingsChanged;
+            _settingsEventsSubscribed = true;
+        }
         RssTypes = RssHelperX.GetAvailableTypes(galgameService);
 
         //THEME
@@ -547,6 +641,11 @@ public partial class SettingsViewModel : ObservableObject, INavigationAware
 
     partial void OnElementThemeChanged(ElementTheme value)
     {
+        if (_suppressThemeSave)
+        {
+            NotifyThemeSelectionChanged();
+            return;
+        }
         _themeSelectorService.SetThemeAsync(value);
         NotifyThemeSelectionChanged();
     }
@@ -554,6 +653,13 @@ public partial class SettingsViewModel : ObservableObject, INavigationAware
     partial void OnSelectedColorPaletteChanged(ThemePaletteDefinition value)
     {
         if (value is null) return;
+        if (_suppressPaletteSave)
+        {
+            UpdatePaletteSelection();
+            OnPropertyChanged(nameof(PaletteSummaryText));
+            OnPropertyChanged(nameof(AppearanceSummary));
+            return;
+        }
         _localSettingsService.SaveSettingAsync(KeyValues.ColorPalette, value.Id);
         ThemePaletteHelper.Apply(_themeSelectorService.Theme, value.Id);
         UpdatePaletteSelection();
