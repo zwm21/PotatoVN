@@ -37,6 +37,8 @@ public partial class ConsoleViewModel : ObservableObject, INavigationAware
     /// <summary>增量刷新节拍。250ms 足够顺眼，又不至于把 UI 线程的这点活儿摊太碎。</summary>
     private static readonly TimeSpan RefreshInterval = TimeSpan.FromMilliseconds(250);
 
+    private const int KeywordDebounceMs = 150;
+
     private readonly InMemoryLogSink _logSink;
     private readonly ILocalSettingsService _localSettingsService;
     private readonly IGalgameCollectionService _galgameCollectionService;
@@ -50,6 +52,17 @@ public partial class ConsoleViewModel : ObservableObject, INavigationAware
     /// <summary>已同步到界面的最大序号；0 表示尚未同步过任何条目。</summary>
     private long _lastSequenceId;
 
+    /// <summary>级别统计已处理到的序号。</summary>
+    private long _statsSequenceId;
+    private ConsoleLevelCounts _levelCounts;
+    private readonly Queue<ConsoleLogEntry> _countedQueue = new();
+
+    /// <summary>暂停期间积压的新条目；恢复时一次性补齐。</summary>
+    private readonly List<ConsoleLogEntry> _pausedBacklog = [];
+    private long _pausedBacklogStartSequence;
+
+    private CancellationTokenSource? _keywordDebounceCts;
+
     /// <summary>命令历史与当前翻页游标；<c>-1</c> 表示正在编辑新行。</summary>
     private readonly List<string> _commandHistory = [];
     private int _historyCursor = -1;
@@ -57,7 +70,8 @@ public partial class ConsoleViewModel : ObservableObject, INavigationAware
     /// <summary>按 Up/Down 翻历史时暂存用户正在编辑的那半行，翻回来时要还原。</summary>
     private string _draftInput = string.Empty;
 
-    public ObservableCollection<ConsoleListItem> Entries { get; } = [];
+    private readonly BatchObservableCollection<ConsoleListItem> _entries = new();
+    public ObservableCollection<ConsoleListItem> Entries => _entries;
 
     /// <summary>正在追踪的游戏，每个占控制台追踪区的一行；空集合时整块容器隐藏。</summary>
     public ObservableCollection<ConsoleTrackingItem> ActiveTrackings { get; } = [];
@@ -65,6 +79,33 @@ public partial class ConsoleViewModel : ObservableObject, INavigationAware
     [ObservableProperty] private LogEventLevel? _minLevel;
     [ObservableProperty] private string _keyword = string.Empty;
     [ObservableProperty] private bool _autoScroll = true;
+    [ObservableProperty] private bool _compactDuplicates = true;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(PauseButtonText))]
+    [NotifyPropertyChangedFor(nameof(PausedStatusVisibility))]
+    private bool _isPaused;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(PausedBacklogText))]
+    private int _pausedBacklogCount;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ScrollToBottomVisibility))]
+    private bool _isUserScrolledAway;
+
+    [ObservableProperty] private string _displayedCountText = string.Empty;
+
+    public string PauseButtonText => IsPaused
+        ? "ConsolePage_Resume".GetLocalized()
+        : "ConsolePage_Pause".GetLocalized();
+
+    public Visibility PausedStatusVisibility => IsPaused ? Visibility.Visible : Visibility.Collapsed;
+
+    public string PausedBacklogText => "ConsolePage_PausedBacklog".GetLocalized(PausedBacklogCount);
+
+    public Visibility ScrollToBottomVisibility =>
+        IsUserScrolledAway ? Visibility.Visible : Visibility.Collapsed;
 
     /// <summary>追踪区容器显隐；无活跃任务时为 <see cref="Visibility.Collapsed"/>。</summary>
     [ObservableProperty] private Visibility _trackingBarVisibility = Visibility.Collapsed;
@@ -96,13 +137,16 @@ public partial class ConsoleViewModel : ObservableObject, INavigationAware
         _infoService = infoService;
         LevelOptions =
         [
-            new(null, "ConsolePage_MinLevel_All".GetLocalized()),
-            new(LogEventLevel.Debug, "ConsolePage_MinLevel_Debug".GetLocalized()),
-            new(LogEventLevel.Information, "ConsolePage_MinLevel_Information".GetLocalized()),
-            new(LogEventLevel.Warning, "ConsolePage_MinLevel_Warning".GetLocalized()),
-            new(LogEventLevel.Error, "ConsolePage_MinLevel_Error".GetLocalized()),
+            new(null, "ConsolePage_MinLevel_All".GetLocalized(), level => MinLevel = level),
+            new(LogEventLevel.Debug, "ConsolePage_MinLevel_Debug".GetLocalized(), level => MinLevel = level),
+            new(LogEventLevel.Information, "ConsolePage_MinLevel_Information".GetLocalized(), level => MinLevel = level),
+            new(LogEventLevel.Warning, "ConsolePage_MinLevel_Warning".GetLocalized(), level => MinLevel = level),
+            new(LogEventLevel.Error, "ConsolePage_MinLevel_Error".GetLocalized(), level => MinLevel = level),
         ];
         _selectedLevelOption = LevelOptions[0];
+        _selectedLevelOption.IsSelected = true;
+        UpdateLevelCountsUi();
+        UpdateDisplayedCountText();
     }
 
     public void OnNavigatedTo(object parameter)
@@ -115,7 +159,11 @@ public partial class ConsoleViewModel : ObservableObject, INavigationAware
         StartTimer();
     }
 
-    public void OnNavigatedFrom() => StopTimer();
+    public void OnNavigatedFrom()
+    {
+        CancelKeywordDebounce();
+        StopTimer();
+    }
 
     #region 定时器生命周期
 
@@ -186,9 +234,79 @@ public partial class ConsoleViewModel : ObservableObject, INavigationAware
 
     #region 筛选条件变化
 
-    partial void OnMinLevelChanged(LogEventLevel? value) => RebuildAll();
+    partial void OnMinLevelChanged(LogEventLevel? value)
+    {
+        SyncSelectedLevelOption(value);
+        RebuildAll();
+    }
 
-    partial void OnKeywordChanged(string value) => RebuildAll();
+    partial void OnKeywordChanged(string value) => ScheduleKeywordRebuild();
+
+    partial void OnCompactDuplicatesChanged(bool value) => RebuildAll();
+
+    partial void OnAutoScrollChanged(bool value)
+    {
+        if (!value) return;
+        IsUserScrolledAway = false;
+        ScrollToEndIfNeeded();
+    }
+
+    private void ScheduleKeywordRebuild()
+    {
+        CancelKeywordDebounce();
+        CancellationTokenSource cts = new();
+        _keywordDebounceCts = cts;
+        _ = DebounceKeywordRebuildAsync(cts);
+    }
+
+    private void CancelKeywordDebounce()
+    {
+        CancellationTokenSource? cts = _keywordDebounceCts;
+        _keywordDebounceCts = null;
+        if (cts is null) return;
+        try
+        {
+            cts.Cancel();
+        }
+        catch (ObjectDisposedException)
+        {
+            // 任务已经结束并释放；无需再取消。
+        }
+    }
+
+    private async Task DebounceKeywordRebuildAsync(CancellationTokenSource cts)
+    {
+        try
+        {
+            await Task.Delay(KeywordDebounceMs, cts.Token);
+            if (cts.IsCancellationRequested) return;
+            await UiThreadInvokeHelper.RunOnUiThreadAsync(() =>
+            {
+                if (!cts.IsCancellationRequested) RebuildAll();
+            });
+        }
+        catch (OperationCanceledException)
+        {
+            // 被更新的击键取代。
+        }
+        catch (Exception e)
+        {
+            _infoService.DeveloperEvent(e: e);
+        }
+        finally
+        {
+            if (ReferenceEquals(_keywordDebounceCts, cts))
+                _keywordDebounceCts = null;
+            cts.Dispose();
+        }
+    }
+
+    /// <summary>测试/显式刷新用：跳过 150ms 防抖立即按当前关键词重建。</summary>
+    internal void FlushKeywordDebounce()
+    {
+        CancelKeywordDebounce();
+        RebuildAll();
+    }
 
     /// <summary>
     /// 下拉选中项变化时同步到 <see cref="MinLevel"/>。<br/>
@@ -196,38 +314,133 @@ public partial class ConsoleViewModel : ObservableObject, INavigationAware
     /// UI 包装——ComboBox 绑后者、筛选器读前者。分开是因为 ComboBox 需要能显示文案的选项对象，
     /// 而筛选器需要 <see cref="LogEventLevel?"/>。
     /// </summary>
-    partial void OnSelectedLevelOptionChanged(ConsoleLevelOption value) => MinLevel = value.Level;
+    partial void OnSelectedLevelOptionChanged(ConsoleLevelOption value)
+    {
+        if (value is null) return;
+        MinLevel = value.Level;
+    }
+
+    private void SyncSelectedLevelOption(LogEventLevel? level)
+    {
+        for (var i = 0; i < LevelOptions.Count; i++)
+        {
+            ConsoleLevelOption option = LevelOptions[i];
+            option.IsSelected = option.Level == level;
+            if (option.Level == level && !ReferenceEquals(SelectedLevelOption, option))
+                SelectedLevelOption = option;
+        }
+    }
 
     /// <summary>
     /// 从 <see cref="InMemoryLogSink.Snapshot"/> 过一遍筛选器全量重建界面列表。<br/>
-    /// 命令回显与日志共用同一个 sink，且命令回显豁免级别筛选，因此切换级别绝不会把
-    /// 已执行命令的输出冲掉——这正是「共用缓冲」换来的好处。<br/>
+    /// 使用 <see cref="BatchObservableCollection{T}.ReplaceAll"/> 只发一次 Reset 通知，
+    /// 避免 2,000 条日志逐条 Add 造成的高频重排与闪烁；暂停时排除积压条目。<br/>
     /// <see cref="_lastSequenceId"/> 必须跟着重置成当前最新序号，否则紧接着的增量同步
     /// 会把刚重建出来的条目再追加一遍。
     /// </summary>
     private void RebuildAll()
     {
-        List<ConsoleLogEntry> filtered = ConsoleLogFilter.Filter(_logSink.Snapshot(), MinLevel, Keyword);
-        Entries.Clear();
-        for (var i = 0; i < filtered.Count; i++) Entries.Add(ConsoleListItem.Create(filtered[i]));
+        IReadOnlyList<ConsoleLogEntry> snapshot = _logSink.Snapshot();
+        ResetStatsFrom(snapshot);
+        if (IsPaused)
+        {
+            _pausedBacklog.Clear();
+            for (var i = 0; i < snapshot.Count; i++)
+                if (snapshot[i].Sequence > _pausedBacklogStartSequence)
+                    _pausedBacklog.Add(snapshot[i]);
+            while (_pausedBacklog.Count > _logSink.Capacity) _pausedBacklog.RemoveAt(0);
+            PausedBacklogCount = _pausedBacklog.Count;
+        }
+
+        IReadOnlyList<ConsoleLogEntry> visible = IsPaused
+            ? snapshot.Where(e => e.Sequence <= _pausedBacklogStartSequence).ToList()
+            : snapshot;
+        List<ConsoleLogEntry> filtered = ConsoleLogFilter.Filter(visible, MinLevel, Keyword);
+        List<ConsoleListItem> items = BuildListItems(filtered);
+        _entries.ReplaceAll(items);
         _lastSequenceId = _logSink.LatestSequenceId;
+        if (Entries.Count == 0) IsUserScrolledAway = false;
+        UpdateDisplayedCountText();
         ScrollToEndIfNeeded();
     }
 
+    private List<ConsoleListItem> BuildListItems(IReadOnlyList<ConsoleLogEntry> filtered)
+    {
+        List<ConsoleListItem> items = [];
+        if (!CompactDuplicates)
+        {
+            for (var i = 0; i < filtered.Count; i++) items.Add(ConsoleListItem.Create(filtered[i]));
+            return items;
+        }
+        List<ConsoleLogGroup> groups = ConsoleLogCompactor.Compact(filtered);
+        for (var i = 0; i < groups.Count; i++)
+            items.Add(ConsoleListItem.Create(groups[i].Entry, groups[i].Count));
+        return items;
+    }
+
+    private void ResetStatsFrom(IReadOnlyList<ConsoleLogEntry> snapshot)
+    {
+        _levelCounts = ConsoleLogStats.Count(snapshot);
+        _countedQueue.Clear();
+        for (var i = 0; i < snapshot.Count; i++) _countedQueue.Enqueue(snapshot[i]);
+        _statsSequenceId = _logSink.LatestSequenceId;
+        UpdateLevelCountsUi();
+    }
+
+    private void SyncStats()
+    {
+        long latest = _logSink.LatestSequenceId;
+        if (latest < _statsSequenceId)
+        {
+            ResetStatsFrom(_logSink.Snapshot());
+            return;
+        }
+        if (latest == _statsSequenceId) return;
+        long expected = latest - _statsSequenceId;
+        IReadOnlyList<ConsoleLogEntry> delta = _logSink.GetEntriesSince(_statsSequenceId);
+        if (delta.Count != expected)
+        {
+            ResetStatsFrom(_logSink.Snapshot());
+            return;
+        }
+        for (var i = 0; i < delta.Count; i++)
+        {
+            ConsoleLogStats.Add(ref _levelCounts, delta[i]);
+            _countedQueue.Enqueue(delta[i]);
+        }
+        while (_countedQueue.Count > _logSink.Capacity)
+            ConsoleLogStats.Subtract(ref _levelCounts, _countedQueue.Dequeue());
+        _statsSequenceId = latest;
+        UpdateLevelCountsUi();
+    }
+
+    private void UpdateLevelCountsUi()
+    {
+        for (var i = 0; i < LevelOptions.Count; i++)
+        {
+            ConsoleLevelOption option = LevelOptions[i];
+            option.Count = option.Level switch
+            {
+                null => _levelCounts.Total,
+                LogEventLevel.Debug or LogEventLevel.Verbose => _levelCounts.Debug,
+                LogEventLevel.Information => _levelCounts.Info,
+                LogEventLevel.Warning => _levelCounts.Warning,
+                LogEventLevel.Error or LogEventLevel.Fatal => _levelCounts.Error,
+                _ => 0,
+            };
+        }
+    }
+
+    private void UpdateDisplayedCountText() =>
+        DisplayedCountText = "ConsolePage_Status_Shown".GetLocalized(Entries.Count);
+
     /// <summary>
     /// 增量同步：只把 <see cref="_lastSequenceId"/> 之后的新条目里匹配筛选条件的追加进界面。<br/>
-    /// <b>命令执行走的就是这条路</b>（见 <see cref="ExecuteCommandLine"/>）——除 <c>clear</c> 外，
-    /// 任何命令都只增量追加，绝不清空 <see cref="Entries"/>。<br/>
-    /// <see cref="RebuildAll"/> 只在三种情况下触发：首次进入页面、用户改级别/关键词、
-    /// 以及 <see cref="InMemoryLogSink.Clear"/> 后序号倒退。第三条实际是死分支——
-    /// <see cref="InMemoryLogSink"/> 的 <c>_latestSequenceId</c> 由 <c>Emit</c> 与
-    /// <c>AppendCommand</c> 共用的同一个计数器 <c>++</c> 产出，<c>Clear()</c> 刻意不复位它，
-    /// 所以 <see cref="InMemoryLogSink.LatestSequenceId"/> 严格单调递增，
-    /// 正常流程永远走不到 <c>latest &lt; _lastSequenceId</c>（由
-    /// <c>InMemoryLogSinkTest.AlternatingEmitAndAppendCommand_KeepsSequenceMonotonic</c> 钉死）。
+    /// 暂停时新条目进入积压缓冲而不改 UI；恢复时一次性重建补齐。
     /// </summary>
     private void SyncIncremental()
     {
+        SyncStats();
         long latest = _logSink.LatestSequenceId;
         if (latest < _lastSequenceId)
         {
@@ -237,24 +450,44 @@ public partial class ConsoleViewModel : ObservableObject, INavigationAware
         if (latest == _lastSequenceId) return;
 
         IReadOnlyList<ConsoleLogEntry> delta = _logSink.GetEntriesSince(_lastSequenceId);
+        if (IsPaused)
+        {
+            for (var i = 0; i < delta.Count; i++) _pausedBacklog.Add(delta[i]);
+            while (_pausedBacklog.Count > _logSink.Capacity) _pausedBacklog.RemoveAt(0);
+            _lastSequenceId = latest;
+            PausedBacklogCount = _pausedBacklog.Count;
+            return;
+        }
+
         var added = 0;
         for (var i = 0; i < delta.Count; i++)
         {
-            if (!ConsoleLogFilter.Matches(delta[i], MinLevel, Keyword)) continue;
-            Entries.Add(ConsoleListItem.Create(delta[i]));
+            ConsoleLogEntry entry = delta[i];
+            if (!ConsoleLogFilter.Matches(entry, MinLevel, Keyword)) continue;
+            if (CompactDuplicates && _entries.Count > 0 && ConsoleLogCompactor.CanFold(_entries[^1].Entry, entry))
+            {
+                _entries[^1].IncrementRepeat(entry);
+            }
+            else
+            {
+                _entries.Add(ConsoleListItem.Create(entry));
+            }
             added++;
         }
         _lastSequenceId = latest;
 
-        // 一条都没进来就立刻返回，连集合都不要碰：ObservableCollection 的任何改动通知
-        // 都会让虚拟化面板重新映射可见窗口，当前筛选条件把新条目全滤掉时那是白做工。
-        if (added == 0) return;
+        if (added == 0)
+        {
+            UpdateDisplayedCountText();
+            return;
+        }
 
         // 界面集合与 sink 同步封顶：sink 是环形缓冲，满了会把最旧的挤掉，
         // 界面这边不同步裁剪就会无限增长，把 ListView 的虚拟化优势整个吃掉。
         while (Entries.Count > _logSink.Capacity)
-            Entries.RemoveAt(0);
+            _entries.RemoveAt(0);
 
+        UpdateDisplayedCountText();
         ScrollToEndIfNeeded();
     }
 
@@ -316,22 +549,70 @@ public partial class ConsoleViewModel : ObservableObject, INavigationAware
     [RelayCommand]
     private void Clear()
     {
+        CancelKeywordDebounce();
         _logSink.Clear();
-        Entries.Clear();
+        _entries.ReplaceAll([]);
         // Clear 不复序号位，_lastSequenceId 保持原值即可继续增量同步。
         _lastSequenceId = _logSink.LatestSequenceId;
+        _pausedBacklog.Clear();
+        _pausedBacklogStartSequence = _lastSequenceId;
+        PausedBacklogCount = 0;
+        IsUserScrolledAway = false;
+        ResetStatsFrom(_logSink.Snapshot());
+        UpdateDisplayedCountText();
     }
+
+    [RelayCommand]
+    private void TogglePause()
+    {
+        if (IsPaused) Resume();
+        else Pause();
+    }
+
+    private void Pause()
+    {
+        SyncIncremental();
+        IsPaused = true;
+        _pausedBacklogStartSequence = _lastSequenceId;
+        _pausedBacklog.Clear();
+        PausedBacklogCount = 0;
+    }
+
+    private void Resume()
+    {
+        IsPaused = false;
+        _pausedBacklog.Clear();
+        PausedBacklogCount = 0;
+        RebuildAll();
+    }
+
+    [RelayCommand]
+    private void ScrollToBottom()
+    {
+        IsUserScrolledAway = false;
+        if (_logList is null || Entries.Count == 0) return;
+        _logList.ScrollIntoView(Entries[^1]);
+    }
+
+    public void NotifyScrolledToBottom() => IsUserScrolledAway = false;
+
+    public void NotifyUserScrolledAway() => IsUserScrolledAway = true;
 
     /// <summary>
     /// 把「脱敏环境摘要 + 当前过滤后的日志」写进剪贴板，方便用户贴 issue。<br/>
-    /// 环境摘要刻意不含任何账号/令牌类信息（那本来也不该出现在控制台里），
-    /// 只含版本、部署模式、路径与规模统计。
+    /// 缓存统计放到后台线程枚举目录；最终文本会把当前用户目录脱敏为 <c>&lt;USER&gt;</c>。
     /// </summary>
     [RelayCommand]
-    private void CopyDiagnostics()
+    private async Task CopyDiagnostics()
     {
         try
         {
+            List<(ConsoleLogEntry Entry, int RepeatCount)> entries = new(Entries.Count);
+            for (var i = 0; i < Entries.Count; i++)
+                entries.Add((Entries[i].Entry, Entries[i].RepeatCount));
+            (ExternalCacheStats coverCache, ExternalCacheStats personWorksCache) = await Task.Run(() =>
+                (ExternalCacheManager.GetCoverCacheStats(), ExternalCacheManager.GetPersonWorksCacheStats()));
+
             StringBuilder sb = new();
             sb.Append("Version: ").AppendLine(AppVersion.DisplayVersion);
             sb.Append("Mode: ").AppendLine(ResolveRunMode());
@@ -341,24 +622,26 @@ public partial class ConsoleViewModel : ObservableObject, INavigationAware
             sb.Append("Entries: ").AppendLine(Entries.Count.ToString());
             sb.Append("MinLevel: ").AppendLine(MinLevel?.ToString() ?? "(all)");
             sb.Append("Keyword: ").AppendLine(Keyword);
-            ExternalCacheStats coverCache = ExternalCacheManager.GetCoverCacheStats();
-            ExternalCacheStats personWorksCache = ExternalCacheManager.GetPersonWorksCacheStats();
             sb.Append("CoverCache: ").Append(coverCache.FileCount).Append(" files, ")
                 .AppendLine(ConsoleFormatHelper.FormatFileSize(coverCache.TotalBytes));
             sb.Append("PersonWorksCache: ").Append(personWorksCache.FileCount).Append(" files, ")
                 .AppendLine(ConsoleFormatHelper.FormatFileSize(personWorksCache.TotalBytes));
             sb.AppendLine().AppendLine("=== Log ===");
-            for (var i = 0; i < Entries.Count; i++)
+            for (var i = 0; i < entries.Count; i++)
             {
-                ConsoleLogEntry entry = Entries[i].Entry;
+                (ConsoleLogEntry entry, int repeatCount) = entries[i];
                 sb.Append('[').Append(entry.Sequence).Append("] ").Append(entry.Level).Append(' ')
-                    .Append(entry.Kind).Append(' ').AppendLine(entry.Message);
+                    .Append(entry.Kind).Append(' ').Append(entry.Message);
+                if (repeatCount > 1) sb.Append(" (×").Append(repeatCount).Append(')');
+                sb.AppendLine();
                 if (entry.Exception is not null)
                     sb.AppendLine(entry.Exception);
             }
 
+            string text = ConsoleFormatHelper.RedactUserPaths(sb.ToString(),
+                Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), Environment.UserName);
             DataPackage package = new();
-            package.SetText(sb.ToString());
+            package.SetText(text);
             Clipboard.SetContent(package);
             _infoService.Info(InfoBarSeverity.Success, msg: "ConsolePage_CopyDiagnostics_Done".GetLocalized(),
                 displayTimeMs: 2000);
@@ -843,7 +1126,7 @@ public partial class ConsoleViewModel : ObservableObject, INavigationAware
 
     private void ScrollToEndIfNeeded()
     {
-        if (!AutoScroll) return;
+        if (!AutoScroll || IsUserScrolledAway) return;
         if (_logList is null) return;
         if (Entries.Count == 0) return;
         _logList.ScrollIntoView(Entries[^1]);
@@ -856,9 +1139,36 @@ public partial class ConsoleViewModel : ObservableObject, INavigationAware
 /// 「最小级别」下拉的一项；用非空对象包装 <c>null</c>，避免 WinUI ComboBox 将 null 视为未选中而不渲染。
 /// <see cref="Level"/> 为 <c>null</c> 表示不限级别。
 /// </summary>
-/// <param name="Level">筛选级别；null 表示不限级别</param>
-/// <param name="Label">下拉里显示的中文/本地化文案</param>
-public sealed record ConsoleLevelOption(LogEventLevel? Level, string Label);
+public sealed partial class ConsoleLevelOption : ObservableObject
+{
+    private readonly Action<LogEventLevel?>? _onSelect;
+
+    public LogEventLevel? Level { get; }
+    public string Label { get; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(DisplayText))]
+    private int _count;
+
+    [ObservableProperty] private bool _isSelected;
+
+    public string DisplayText => $"{Label} ({Count})";
+
+    public ConsoleLevelOption(LogEventLevel? level, string label, Action<LogEventLevel?>? onSelect = null)
+    {
+        Level = level;
+        Label = label;
+        _onSelect = onSelect;
+    }
+
+    [RelayCommand]
+    private void Select()
+    {
+        _onSelect?.Invoke(Level);
+        IsSelected = true;
+        OnPropertyChanged(nameof(IsSelected));
+    }
+}
 
 /// <summary>
 /// 追踪区的一行：一个正在追踪的游戏。<br/>

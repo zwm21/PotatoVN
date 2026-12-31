@@ -247,4 +247,38 @@ public class ConsoleFormatHelperTest
     }
 
     #endregion
+
+    #region RedactUserPaths
+
+    [Test]
+    public void RedactUserPaths_ReplacesProfileAndUserDirectory()
+    {
+        const string text = @"LogDir: C:\Users\Alice\AppData\Local\PotatoVN\Logs" + "\n" +
+                            @"Other: D:\Users\Alice\data\n" +
+                            "Literal: %USERPROFILE%\\AppData";
+
+        string redacted = ConsoleFormatHelper.RedactUserPaths(text, @"C:\Users\Alice", "Alice");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(redacted, Does.Not.Contain("Alice"));
+            Assert.That(redacted, Does.Contain(@"<USER>\AppData\Local\PotatoVN\Logs"));
+            Assert.That(redacted, Does.Contain(@"D:\Users\<USER>\data"));
+            Assert.That(redacted, Does.Contain("Literal: <USER>\\AppData"));
+        });
+    }
+
+    [Test]
+    public void RedactUserPaths_DoesNotReplaceUserNamePrefix()
+    {
+        Assert.Multiple(() =>
+        {
+            Assert.That(ConsoleFormatHelper.RedactUserPaths(@"C:\Users\Alice2\data", @"C:\Users\Alice", "Alice"),
+                Is.EqualTo(@"C:\Users\Alice2\data"));
+            Assert.That(ConsoleFormatHelper.RedactUserPaths("/Users/Alice2/data", "/Users/Alice", "Alice"),
+                Is.EqualTo("/Users/Alice2/data"));
+        });
+    }
+
+    #endregion
 }

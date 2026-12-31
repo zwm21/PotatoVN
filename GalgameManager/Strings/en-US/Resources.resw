@@ -5433,4 +5433,22 @@ Error details:
   <data name="ConsolePage_CopyDiagnostics_Done" xml:space="preserve">
     <value>Diagnostics copied</value>
   </data>
+  <data name="ConsolePage_Pause" xml:space="preserve">
+    <value>Pause</value>
+  </data>
+  <data name="ConsolePage_Resume" xml:space="preserve">
+    <value>Resume</value>
+  </data>
+  <data name="ConsolePage_PausedBacklog" xml:space="preserve">
+    <value>Paused · {0} new</value>
+  </data>
+  <data name="ConsolePage_Status_Shown" xml:space="preserve">
+    <value>Showing {0}</value>
+  </data>
+  <data name="ConsolePage_ScrollToBottom.Content" xml:space="preserve">
+    <value>↓ Back to bottom</value>
+  </data>
+  <data name="ConsolePage_CompactToggle.Content" xml:space="preserve">
+    <value>Collapse repeats</value>
+  </data>
 </root>

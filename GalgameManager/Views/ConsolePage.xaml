@@ -11,11 +11,17 @@
     ActualThemeChanged="OnActualThemeChanged"
     mc:Ignorable="d">
 
+    <Page.KeyboardAccelerators>
+        <KeyboardAccelerator Modifiers="Control" Key="F" Invoked="CtrlF_OnInvoked" />
+        <KeyboardAccelerator Modifiers="Control" Key="L" Invoked="CtrlL_OnInvoked" />
+    </Page.KeyboardAccelerators>
+
     <Grid Margin="20,10,25,10" RowSpacing="8">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
@@ -53,17 +59,19 @@
                 -->
                 <ComboBox.ItemTemplate>
                     <DataTemplate x:DataType="viewmodels:ConsoleLevelOption">
-                        <TextBlock Text="{x:Bind Label}" />
+                        <TextBlock Text="{x:Bind DisplayText, Mode=OneWay}" />
                     </DataTemplate>
                 </ComboBox.ItemTemplate>
             </ComboBox>
 
             <TextBox
+                x:Name="KeywordBox"
                 Grid.Column="2"
                 Height="32"
                 VerticalAlignment="Center"
                 AcceptsReturn="False"
                 TextWrapping="NoWrap"
+                KeyDown="KeywordBox_OnKeyDown"
                 x:Uid="ConsolePage_Keyword"
                 Text="{x:Bind ViewModel.Keyword, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
 
@@ -78,6 +86,9 @@
                 <Button Height="32" x:Uid="ConsolePage_CopyDiagnostics" Command="{x:Bind ViewModel.CopyDiagnosticsCommand}" />
                 <Button Height="32" x:Uid="ConsolePage_OpenLogDirectory" Command="{x:Bind ViewModel.OpenLogDirectoryCommand}" />
                 <Button Height="32" x:Uid="ConsolePage_Clear" Command="{x:Bind ViewModel.ClearCommand}" />
+                <Button Height="32"
+                        Content="{x:Bind ViewModel.PauseButtonText, Mode=OneWay}"
+                        Command="{x:Bind ViewModel.TogglePauseCommand}" />
             </StackPanel>
         </Grid>
 
@@ -159,22 +170,40 @@
                             FontFamily="Consolas, Cascadia Mono, Courier New"
                             FontSize="12"
                             Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                            Text="{x:Bind Timestamp}" />
+                            Text="{x:Bind Timestamp, Mode=OneWay}" />
                         <TextBlock
                             Grid.Column="1"
                             FontFamily="Consolas, Cascadia Mono, Courier New"
                             FontSize="12"
                             Foreground="{x:Bind Brush}"
                             Text="{x:Bind Tag}" />
-                        <StackPanel Grid.Column="2" Spacing="2">
+                        <Grid Grid.Column="2" ColumnSpacing="4" RowSpacing="2">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
                             <TextBlock
+                                Grid.Row="0"
+                                Grid.Column="0"
                                 FontFamily="Consolas, Cascadia Mono, Courier New"
                                 FontSize="12"
                                 Foreground="{x:Bind Brush}"
                                 IsTextSelectionEnabled="True"
                                 Text="{x:Bind Message}"
                                 TextWrapping="Wrap" />
-                            <StackPanel Visibility="{x:Bind ExceptionAreaVisibility}">
+                            <TextBlock
+                                Grid.Row="0"
+                                Grid.Column="1"
+                                VerticalAlignment="Top"
+                                FontSize="11"
+                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                Text="{x:Bind CountBadge, Mode=OneWay}"
+                                Visibility="{x:Bind RepeatBadgeVisibility, Mode=OneWay}" />
+                            <StackPanel Grid.Row="1" Grid.ColumnSpan="2" Visibility="{x:Bind ExceptionAreaVisibility}">
                                 <HyperlinkButton
                                     Padding="0"
                                     MinHeight="0"
@@ -199,11 +228,20 @@
                                     TextWrapping="Wrap"
                                     Visibility="{x:Bind ExceptionDetailVisibility, Mode=OneWay}" />
                             </StackPanel>
-                        </StackPanel>
+                        </Grid>
                     </Grid>
                 </DataTemplate>
             </ListView.ItemTemplate>
         </ListView>
+
+        <Button
+            Grid.Row="2"
+            HorizontalAlignment="Right"
+            VerticalAlignment="Bottom"
+            Margin="0,0,16,8"
+            x:Uid="ConsolePage_ScrollToBottom"
+            Command="{x:Bind ViewModel.ScrollToBottomCommand}"
+            Visibility="{x:Bind ViewModel.ScrollToBottomVisibility, Mode=OneWay}" />
 
         <!--  底部 Mini CLI  -->
         <Grid Grid.Row="3" Height="32" ColumnSpacing="8">
@@ -234,5 +272,42 @@
                 x:Uid="ConsolePage_Run"
                 Command="{x:Bind ViewModel.SubmitCommandCommand}" />
         </Grid>
+
+        <!-- 状态栏：级别计数 + 可点击级别筛选 + 暂停积压 + 重复折叠开关 -->
+        <StackPanel Grid.Row="4" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+            <ItemsControl ItemsSource="{x:Bind ViewModel.LevelOptions, Mode=OneWay}">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <StackPanel Orientation="Horizontal" Spacing="4" />
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="viewmodels:ConsoleLevelOption">
+                        <ToggleButton Padding="6,1"
+                                      MinHeight="0"
+                                      FontSize="12"
+                                      IsChecked="{x:Bind IsSelected, Mode=OneWay}"
+                                      Command="{x:Bind SelectCommand}">
+                            <TextBlock Text="{x:Bind DisplayText, Mode=OneWay}" />
+                        </ToggleButton>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBlock
+                VerticalAlignment="Center"
+                FontSize="12"
+                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                Text="{x:Bind ViewModel.DisplayedCountText, Mode=OneWay}" />
+            <TextBlock
+                VerticalAlignment="Center"
+                FontSize="12"
+                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                Text="{x:Bind ViewModel.PausedBacklogText, Mode=OneWay}"
+                Visibility="{x:Bind ViewModel.PausedStatusVisibility, Mode=OneWay}" />
+            <ToggleButton
+                Height="26"
+                x:Uid="ConsolePage_CompactToggle"
+                IsChecked="{x:Bind ViewModel.CompactDuplicates, Mode=TwoWay}" />
+        </StackPanel>
     </Grid>
 </Page>

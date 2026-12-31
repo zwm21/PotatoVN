@@ -1,3 +1,5 @@
+using System.Text;
+
 namespace GalgameManager.Helpers;
 
 /// <summary>
@@ -112,5 +114,57 @@ public static class ConsoleFormatHelper
         if (bytes < 1024) return $"{bytes} B";
         if (bytes < 1024 * 1024) return $"{bytes / 1024.0:F1} KB";
         return $"{bytes / (1024.0 * 1024.0):F2} MB";
+    }
+
+    /// <summary>
+    /// 将诊断文本中的当前用户目录脱敏为 <c>&lt;USER&gt;</c>。<br/>
+    /// 优先替换完整用户目录（如 <c>C:\Users\Alice</c>），再兜底替换
+    /// <c>\Users\Alice</c> / <c>/Users/Alice</c> 与字面量 <c>%USERPROFILE%</c>。
+    /// </summary>
+    public static string RedactUserPaths(string text, string? userProfile, string? userName)
+    {
+        if (string.IsNullOrEmpty(text)) return text ?? string.Empty;
+        string result = text;
+        if (!string.IsNullOrWhiteSpace(userProfile))
+            result = ReplaceWithBoundary(result, userProfile, "<USER>");
+        if (!string.IsNullOrWhiteSpace(userName))
+        {
+            result = ReplaceWithBoundary(result, $"\\Users\\{userName}", "\\Users\\<USER>");
+            result = ReplaceWithBoundary(result, $"/Users/{userName}", "/Users/<USER>");
+        }
+        result = result.Replace("%USERPROFILE%", "<USER>", StringComparison.OrdinalIgnoreCase);
+        return result;
+    }
+
+    private static string ReplaceWithBoundary(string text, string token, string replacement)
+    {
+        if (string.IsNullOrEmpty(text) || string.IsNullOrEmpty(token)) return text;
+        StringBuilder? builder = null;
+        var index = 0;
+        while (index < text.Length)
+        {
+            int found = text.IndexOf(token, index, StringComparison.OrdinalIgnoreCase);
+            if (found < 0) break;
+            int after = found + token.Length;
+            if (!IsTokenBoundary(text, after))
+            {
+                index = after;
+                continue;
+            }
+            builder ??= new StringBuilder(text.Length + 8);
+            builder.Append(text, index, found - index);
+            builder.Append(replacement);
+            index = after;
+        }
+        if (builder is null) return text;
+        builder.Append(text, index, text.Length - index);
+        return builder.ToString();
+    }
+
+    private static bool IsTokenBoundary(string text, int index)
+    {
+        if (index >= text.Length) return true;
+        char c = text[index];
+        return c is '\\' or '/' or '"' or '\'' || char.IsWhiteSpace(c);
     }
 }

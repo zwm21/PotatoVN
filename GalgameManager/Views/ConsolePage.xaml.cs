@@ -2,11 +2,15 @@ using GalgameManager.ViewModels;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media;
 using Windows.System;
 namespace GalgameManager.Views;
 
 public sealed partial class ConsolePage : Page
 {
+    private ScrollViewer? _logScrollViewer;
+    private double _lastVerticalOffset;
+
     public ConsoleViewModel ViewModel
     {
         get;
@@ -27,6 +31,7 @@ public sealed partial class ConsolePage : Page
     private void OnLoaded(object sender, RoutedEventArgs e)
     {
         ViewModel.AttachLogList(LogList);
+        AttachLogScrollViewer();
         ConsoleListItem.ApplyTheme(ActualTheme);
         ViewModel.StartTimer();
     }
@@ -46,6 +51,7 @@ public sealed partial class ConsolePage : Page
     /// </summary>
     private void OnUnloaded(object sender, RoutedEventArgs e)
     {
+        DetachLogScrollViewer();
         ViewModel.DetachLogList();
         ViewModel.StopTimer();
     }
@@ -73,6 +79,10 @@ public sealed partial class ConsolePage : Page
                 ViewModel.NavigateHistory(1);
                 MoveCaretToEnd();
                 break;
+            case VirtualKey.Escape:
+                e.Handled = true;
+                ViewModel.CommandInput = string.Empty;
+                break;
         }
     }
 
@@ -91,5 +101,66 @@ public sealed partial class ConsolePage : Page
     {
         if (sender is FrameworkElement { Tag: ConsoleListItem item })
             ViewModel.CopyEntryText(item.BuildFullText());
+    }
+
+    private void CtrlF_OnInvoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
+    {
+        args.Handled = true;
+        KeywordBox.Focus(FocusState.Programmatic);
+        KeywordBox.SelectAll();
+    }
+
+    private void CtrlL_OnInvoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
+    {
+        args.Handled = true;
+        ViewModel.ClearCommand.Execute(null);
+    }
+
+    private void KeywordBox_OnKeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        if (e.Key != VirtualKey.Escape) return;
+        e.Handled = true;
+        ViewModel.Keyword = string.Empty;
+    }
+
+    private void AttachLogScrollViewer()
+    {
+        DetachLogScrollViewer();
+        _logScrollViewer = FindDescendantScrollViewer(LogList);
+        if (_logScrollViewer is null) return;
+        _lastVerticalOffset = _logScrollViewer.VerticalOffset;
+        _logScrollViewer.ViewChanged += LogScrollViewer_OnViewChanged;
+        if (_logScrollViewer.VerticalOffset >= _logScrollViewer.ScrollableHeight - 2)
+            ViewModel.NotifyScrolledToBottom();
+    }
+
+    private void DetachLogScrollViewer()
+    {
+        if (_logScrollViewer is not null)
+            _logScrollViewer.ViewChanged -= LogScrollViewer_OnViewChanged;
+        _logScrollViewer = null;
+    }
+
+    private void LogScrollViewer_OnViewChanged(object? sender, ScrollViewerViewChangedEventArgs e)
+    {
+        if (_logScrollViewer is null) return;
+        double offset = _logScrollViewer.VerticalOffset;
+        if (offset >= _logScrollViewer.ScrollableHeight - 2)
+            ViewModel.NotifyScrolledToBottom();
+        else if (offset < _lastVerticalOffset - 1)
+            ViewModel.NotifyUserScrolledAway();
+        _lastVerticalOffset = offset;
+    }
+
+    private static ScrollViewer? FindDescendantScrollViewer(DependencyObject root)
+    {
+        var count = VisualTreeHelper.GetChildrenCount(root);
+        for (var i = 0; i < count; i++)
+        {
+            DependencyObject child = VisualTreeHelper.GetChild(root, i);
+            if (child is ScrollViewer viewer) return viewer;
+            if (FindDescendantScrollViewer(child) is { } nested) return nested;
+        }
+        return null;
     }
 }

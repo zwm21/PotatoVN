@@ -5544,4 +5544,22 @@
   <data name="ConsolePage_CopyDiagnostics_Done" xml:space="preserve">
     <value>已复制诊断信息</value>
   </data>
+  <data name="ConsolePage_Pause" xml:space="preserve">
+    <value>暂停</value>
+  </data>
+  <data name="ConsolePage_Resume" xml:space="preserve">
+    <value>恢复</value>
+  </data>
+  <data name="ConsolePage_PausedBacklog" xml:space="preserve">
+    <value>已暂停 · 积压 {0} 条</value>
+  </data>
+  <data name="ConsolePage_Status_Shown" xml:space="preserve">
+    <value>显示 {0} 条</value>
+  </data>
+  <data name="ConsolePage_ScrollToBottom.Content" xml:space="preserve">
+    <value>↓ 回到底部</value>
+  </data>
+  <data name="ConsolePage_CompactToggle.Content" xml:space="preserve">
+    <value>折叠重复日志</value>
+  </data>
 </root>

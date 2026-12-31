@@ -21,7 +21,7 @@ namespace GalgameManager.ViewModels;
 /// </summary>
 public sealed partial class ConsoleListItem : ObservableObject
 {
-    public ConsoleLogEntry Entry { get; }
+    public ConsoleLogEntry Entry { get; private set; }
 
     public long Sequence => Entry.Sequence;
     public string Message => Entry.Message;
@@ -50,7 +50,16 @@ public sealed partial class ConsoleListItem : ObservableObject
     /// record，渲染一次就定型，提前算好还能让虚拟化复用行时零开销。<br/>
     /// 带毫秒是刻意的——排查「两条日志谁先谁后」时，秒级精度经常分不出来。
     /// </summary>
-    public string Timestamp { get; }
+    [ObservableProperty] private string _timestamp = string.Empty;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CountBadge))]
+    [NotifyPropertyChangedFor(nameof(RepeatBadgeVisibility))]
+    private int _repeatCount = 1;
+
+    public string CountBadge => "×" + RepeatCount;
+
+    public Visibility RepeatBadgeVisibility => RepeatCount > 1 ? Visibility.Visible : Visibility.Collapsed;
 
     /// <summary>行首的级别/种类标签，固定 3 字符，保证等宽对齐。</summary>
     public string Tag { get; }
@@ -82,18 +91,27 @@ public sealed partial class ConsoleListItem : ObservableObject
     public SolidColorBrush Brush => ThemePalette.Get(Appearance);
 
     private ConsoleListItem(ConsoleLogEntry entry, string timestamp, string tag,
-        ConsoleEntryAppearance appearance)
+        ConsoleEntryAppearance appearance, int repeatCount)
     {
         Entry = entry;
-        Timestamp = timestamp;
+        _timestamp = timestamp;
         Tag = tag;
         Appearance = appearance;
+        _repeatCount = repeatCount;
     }
 
-    public static ConsoleListItem Create(ConsoleLogEntry entry)
+    public static ConsoleListItem Create(ConsoleLogEntry entry, int repeatCount = 1)
     {
         (string tag, ConsoleEntryAppearance appearance) = ConsoleFormatHelper.ResolveAppearance(entry);
-        return new ConsoleListItem(entry, entry.Timestamp.ToString("HH:mm:ss.fff"), tag, appearance);
+        return new ConsoleListItem(entry, entry.Timestamp.ToString("HH:mm:ss.fff"), tag, appearance, repeatCount);
+    }
+
+    /// <summary>把一条相邻重复日志并入当前行：计数 +1，时间戳更新到最新。</summary>
+    public void IncrementRepeat(ConsoleLogEntry latest)
+    {
+        Entry = latest;
+        Timestamp = latest.Timestamp.ToString("HH:mm:ss.fff");
+        RepeatCount++;
     }
 
     /// <summary>按页面当前实际主题切换静态色板；重复传入同一主题是幂等的。</summary>
@@ -113,7 +131,9 @@ public sealed partial class ConsoleListItem : ObservableObject
     {
         StringBuilder sb = new();
         sb.Append('[').Append(Entry.Sequence).Append("] ").Append(Entry.Level).Append(' ')
-            .Append(Entry.Kind).Append(' ').AppendLine(Entry.Message);
+            .Append(Entry.Kind).Append(' ').Append(Entry.Message);
+        if (RepeatCount > 1) sb.Append(" (×").Append(RepeatCount).Append(')');
+        sb.AppendLine();
         if (HasException) sb.AppendLine(Entry.Exception);
         return sb.ToString().TrimEnd();
     }

@@ -5434,4 +5434,22 @@
   <data name="ConsolePage_CopyDiagnostics_Done" xml:space="preserve">
     <value>診断情報をコピーしました</value>
   </data>
+  <data name="ConsolePage_Pause" xml:space="preserve">
+    <value>一時停止</value>
+  </data>
+  <data name="ConsolePage_Resume" xml:space="preserve">
+    <value>再開</value>
+  </data>
+  <data name="ConsolePage_PausedBacklog" xml:space="preserve">
+    <value>一時停止中 · 未反映 {0} 件</value>
+  </data>
+  <data name="ConsolePage_Status_Shown" xml:space="preserve">
+    <value>{0} 件表示</value>
+  </data>
+  <data name="ConsolePage_ScrollToBottom.Content" xml:space="preserve">
+    <value>↓ 最下部へ</value>
+  </data>
+  <data name="ConsolePage_CompactToggle.Content" xml:space="preserve">
+    <value>重複ログをまとめる</value>
+  </data>
 </root>
