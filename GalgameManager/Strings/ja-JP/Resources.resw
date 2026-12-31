@@ -5452,4 +5452,247 @@
   <data name="ConsolePage_CompactToggle.Content" xml:space="preserve">
     <value>重複ログをまとめる</value>
   </data>
+  <data name="ConsolePage_Parse_Game_MissingArg" xml:space="preserve">
+    <value>引数が不足しています：ゲーム名または UUID</value>
+  </data>
+  <data name="ConsolePage_Parse_Config_MissingSubcommand" xml:space="preserve">
+    <value>config にはサブコマンドが必要です：list または get</value>
+  </data>
+  <data name="ConsolePage_Parse_Config_Get_MissingKey" xml:space="preserve">
+    <value>引数が不足しています：設定キー</value>
+  </data>
+  <data name="ConsolePage_Parse_Config_Get_TooManyArgs" xml:space="preserve">
+    <value>引数が多すぎます：config get はキーを 1 つだけ受け付けます</value>
+  </data>
+  <data name="ConsolePage_Parse_Config_UnknownSubcommand" xml:space="preserve">
+    <value>不明なサブコマンド：config {0}</value>
+  </data>
+  <data name="ConsolePage_Parse_Tray_UnknownSubcommand" xml:space="preserve">
+    <value>不明なサブコマンド：tray {0}</value>
+  </data>
+  <data name="ConsolePage_Parse_Notify_MissingSubcommand" xml:space="preserve">
+    <value>notify にはサブコマンドが 1 つ必要です：summary または break</value>
+  </data>
+  <data name="ConsolePage_Parse_Notify_UnknownSubcommand" xml:space="preserve">
+    <value>不明なサブコマンド：notify {0}</value>
+  </data>
+  <data name="ConsolePage_Parse_Cache_MissingSubcommand" xml:space="preserve">
+    <value>cache にはサブコマンドが必要です：stats または clear</value>
+  </data>
+  <data name="ConsolePage_Parse_Cache_UnknownSubcommand" xml:space="preserve">
+    <value>不明なサブコマンド：cache {0}</value>
+  </data>
+  <data name="ConsolePage_Parse_Task_MissingSubcommand" xml:space="preserve">
+    <value>task にはサブコマンドが必要です：list</value>
+  </data>
+  <data name="ConsolePage_Parse_Task_UnknownSubcommand" xml:space="preserve">
+    <value>不明なサブコマンド：task {0}</value>
+  </data>
+  <data name="ConsolePage_Parse_Plugin_MissingSubcommand" xml:space="preserve">
+    <value>plugin にはサブコマンドが必要です：list</value>
+  </data>
+  <data name="ConsolePage_Parse_Plugin_UnknownSubcommand" xml:space="preserve">
+    <value>不明なサブコマンド：plugin {0}</value>
+  </data>
+  <data name="ConsolePage_Parse_Staff_MissingArg" xml:space="preserve">
+    <value>引数が不足しています：スタッフ名または ID</value>
+  </data>
+  <data name="ConsolePage_Parse_Errors_TooManyArgs" xml:space="preserve">
+    <value>引数が多すぎます：errors は件数を 1 つだけ受け付けます</value>
+  </data>
+  <data name="ConsolePage_Parse_Errors_InvalidCount" xml:space="preserve">
+    <value>無効な件数：{0}</value>
+  </data>
+  <data name="ConsolePage_Parse_UnknownCommand" xml:space="preserve">
+    <value>不明なコマンド：{0}</value>
+  </data>
+  <data name="ConsolePage_Usage_Help" xml:space="preserve">
+    <value>help - すべてのコマンドと使い方を表示</value>
+  </data>
+  <data name="ConsolePage_Usage_Env" xml:space="preserve">
+    <value>env - バージョン、配置モード、ログ/DB パス、外部キャッシュ、プラグイン数を表示</value>
+  </data>
+  <data name="ConsolePage_Usage_Game" xml:space="preserve">
+    <value>game &lt;name|uuid&gt; - ゲームを検索（名前はあいまい一致）</value>
+  </data>
+  <data name="ConsolePage_Usage_Track" xml:space="preserve">
+    <value>track - 追跡中のプレイ時間タスクのスナップショットを表示</value>
+  </data>
+  <data name="ConsolePage_Usage_ConfigList" xml:space="preserve">
+    <value>config list [prefix] - 照会可能な設定キーを一覧表示（プレフィックスで絞り込み可）</value>
+  </data>
+  <data name="ConsolePage_Usage_ConfigGet" xml:space="preserve">
+    <value>config get &lt;key&gt; - 単一の設定値を読み取る（ホワイトリストの安全キーのみ）</value>
+  </data>
+  <data name="ConsolePage_Usage_TrayRebuild" xml:space="preserve">
+    <value>tray rebuild - トレイの右クリックメニューを強制再構築</value>
+  </data>
+  <data name="ConsolePage_Usage_NotifySummary" xml:space="preserve">
+    <value>notify summary - プレイ時間サマリーの通知を手動で表示</value>
+  </data>
+  <data name="ConsolePage_Usage_NotifyBreak" xml:space="preserve">
+    <value>notify break - 休憩リマインダーの通知を手動で表示</value>
+  </data>
+  <data name="ConsolePage_Usage_Gc" xml:space="preserve">
+    <value>gc - ガベージコレクションを強制実行しメモリ使用量を表示</value>
+  </data>
+  <data name="ConsolePage_Usage_Clear" xml:space="preserve">
+    <value>clear - コンソール出力をクリア</value>
+  </data>
+  <data name="ConsolePage_Usage_CacheStats" xml:space="preserve">
+    <value>cache stats - 外部カバー/人物作品キャッシュのファイル数と容量を表示</value>
+  </data>
+  <data name="ConsolePage_Usage_CacheClear" xml:space="preserve">
+    <value>cache clear - 外部キャッシュと対応するメモリキャッシュをクリア</value>
+  </data>
+  <data name="ConsolePage_Usage_TaskList" xml:space="preserve">
+    <value>task list - すべてのバックグラウンドタスクの種類、タイトル、進捗、状態を一覧表示</value>
+  </data>
+  <data name="ConsolePage_Usage_PluginList" xml:space="preserve">
+    <value>plugin list - インストール済みプラグインの名前、ID、バージョン、読み込み状態を一覧表示</value>
+  </data>
+  <data name="ConsolePage_Usage_Staff" xml:space="preserve">
+    <value>staff &lt;query&gt; - 名前、別名、Bangumi/VNDB ID でスタッフを検索</value>
+  </data>
+  <data name="ConsolePage_Usage_Errors" xml:space="preserve">
+    <value>errors [n] - 最近の警告/エラーログ n 件を表示（既定 10、範囲 1-50）</value>
+  </data>
+  <data name="ConsolePage_Cache_Stats_Cover" xml:space="preserve">
+    <value>カバーキャッシュ: </value>
+  </data>
+  <data name="ConsolePage_Cache_Stats_PersonWorks" xml:space="preserve">
+    <value>人物作品キャッシュ: </value>
+  </data>
+  <data name="ConsolePage_Cache_Stats_Total" xml:space="preserve">
+    <value>合計: </value>
+  </data>
+  <data name="ConsolePage_Cache_Clear_Done" xml:space="preserve">
+    <value>外部キャッシュをクリアしました: </value>
+  </data>
+  <data name="ConsolePage_Task_None" xml:space="preserve">
+    <value>バックグラウンドタスクはありません</value>
+  </data>
+  <data name="ConsolePage_Plugin_None" xml:space="preserve">
+    <value>インストール済みのプラグインはありません</value>
+  </data>
+  <data name="ConsolePage_Staff_NoMatch" xml:space="preserve">
+    <value>一致するスタッフが見つかりません: </value>
+  </data>
+  <data name="ConsolePage_Errors_None" xml:space="preserve">
+    <value>警告またはエラーログはありません</value>
+  </data>
+  <data name="ConsolePage_Env_Plugins" xml:space="preserve">
+    <value>プラグイン数: </value>
+  </data>
+  <data name="ConsolePage_CommandBusy" xml:space="preserve">
+    <value>非同期コマンドが実行中です。しばらくしてからお試しください</value>
+  </data>
+  <data name="ConsolePage_Completion_Candidates" xml:space="preserve">
+    <value>候補: </value>
+  </data>
+  <data name="ConsoleConfigDesc_SearchChildFolder" xml:space="preserve">
+    <value>サブフォルダをスキャン</value>
+  </data>
+  <data name="ConsoleConfigDesc_IgnoreFetchResult" xml:space="preserve">
+    <value>取得結果を無視</value>
+  </data>
+  <data name="ConsoleConfigDesc_AutoCategory" xml:space="preserve">
+    <value>自動分類</value>
+  </data>
+  <data name="ConsoleConfigDesc_MemoryImprove" xml:space="preserve">
+    <value>メモリ使用量を最適化</value>
+  </data>
+  <data name="ConsoleConfigDesc_MagpieTotalSwitch" xml:space="preserve">
+    <value>Magpie マスタースイッチ</value>
+  </data>
+  <data name="ConsoleConfigDesc_AlwaysEnableMagpie" xml:space="preserve">
+    <value>ゲーム設定に関係なく常に Magpie を有効化</value>
+  </data>
+  <data name="ConsoleConfigDesc_AlwaysMuteInBackground" xml:space="preserve">
+    <value>バックグラウンド時にゲームをミュート</value>
+  </data>
+  <data name="ConsoleConfigDesc_GameReMapEnabled" xml:space="preserve">
+    <value>ホットキーマッピングを有効化</value>
+  </data>
+  <data name="ConsoleConfigDesc_RecordOnlyWhenForeground" xml:space="preserve">
+    <value>フォアグラウンド時のみプレイ時間を記録</value>
+  </data>
+  <data name="ConsoleConfigDesc_MinToTrayWhenAutoStart" xml:space="preserve">
+    <value>自動起動時にトレイへ最小化</value>
+  </data>
+  <data name="ConsoleConfigDesc_TimeAsHour" xml:space="preserve">
+    <value>時間を __h__m 形式で表示</value>
+  </data>
+  <data name="ConsoleConfigDesc_TransparentNavigationView" xml:space="preserve">
+    <value>ナビゲーション背景を透明化</value>
+  </data>
+  <data name="ConsoleConfigDesc_FixHorizontalPicture" xml:space="preserve">
+    <value>横長画像をトリミング</value>
+  </data>
+  <data name="ConsoleConfigDesc_DisplayVirtualGame" xml:space="preserve">
+    <value>仮想ゲームを表示</value>
+  </data>
+  <data name="ConsoleConfigDesc_SpecialDisplayVirtualGame" xml:space="preserve">
+    <value>仮想ゲームの不透明度を下げる</value>
+  </data>
+  <data name="ConsoleConfigDesc_ShowGameNameInControl" xml:space="preserve">
+    <value>コントロールにゲーム名を表示</value>
+  </data>
+  <data name="ConsoleConfigDesc_LibraryNavBar" xml:space="preserve">
+    <value>ライブラリのナビゲーションバーを表示</value>
+  </data>
+  <data name="ConsoleConfigDesc_LibraryStatistics" xml:space="preserve">
+    <value>ライブラリの統計を表示</value>
+  </data>
+  <data name="ConsoleConfigDesc_CustomBackgroundEnabled" xml:space="preserve">
+    <value>カスタム背景画像を有効化</value>
+  </data>
+  <data name="ConsoleConfigDesc_UseBannerAsBackground" xml:space="preserve">
+    <value>最後に起動したゲームのバナーを背景に使用</value>
+  </data>
+  <data name="ConsoleConfigDesc_NotifyWhenGetGalgameInFolder" xml:space="preserve">
+    <value>フォルダスキャン完了時に通知</value>
+  </data>
+  <data name="ConsoleConfigDesc_EventGetGalgameInFolderEmpty" xml:space="preserve">
+    <value>フォルダスキャン結果が空のときに通知</value>
+  </data>
+  <data name="ConsoleConfigDesc_NotifyWhenUnpackGame" xml:space="preserve">
+    <value>解凍完了時に通知</value>
+  </data>
+  <data name="ConsoleConfigDesc_NotifyPlayTimeSummary" xml:space="preserve">
+    <value>ゲーム終了後にプレイ時間サマリーを表示</value>
+  </data>
+  <data name="ConsoleConfigDesc_FingerprintPlanEnabled" xml:space="preserve">
+    <value>指紋共有プログラムに参加</value>
+  </data>
+  <data name="ConsoleConfigDesc_DevelopmentMode" xml:space="preserve">
+    <value>開発者モード</value>
+  </data>
+  <data name="ConsoleConfigDesc_SyncPlayStatusWhenPhrasing" xml:space="preserve">
+    <value>ゲーム情報取得時にプレイ状態を同期</value>
+  </data>
+  <data name="ConsoleConfigDesc_AddGameToTop" xml:space="preserve">
+    <value>ホームで個別追加した新規ゲームを手動並び替えの先頭に配置</value>
+  </data>
+  <data name="ConsoleConfigDesc_MinPlayTimeRecordThreshold" xml:space="preserve">
+    <value>プレイ回数に計上する最小時間（分）</value>
+  </data>
+  <data name="ConsoleConfigDesc_BreakReminderInterval" xml:space="preserve">
+    <value>定時休憩リマインダーの間隔（分、0 で無効）</value>
+  </data>
+  <data name="ConsoleConfigDesc_GlassAlpha" xml:space="preserve">
+    <value>ガラス透明度 0-255</value>
+  </data>
+  <data name="ConsoleConfigDesc_RegexPattern" xml:space="preserve">
+    <value>ゲーム名正規表現</value>
+  </data>
+  <data name="ConsoleConfigDesc_GameFolderMustContain" xml:space="preserve">
+    <value>ゲームフォルダに必須の文字列</value>
+  </data>
+  <data name="ConsoleConfigDesc_GameFolderShouldContain" xml:space="preserve">
+    <value>ゲームフォルダに含めるべき文字列</value>
+  </data>
+  <data name="ConsoleConfigDesc_GlassColor" xml:space="preserve">
+    <value>ガラス色 hex RGB</value>
+  </data>
 </root>

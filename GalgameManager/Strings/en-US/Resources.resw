@@ -5451,4 +5451,247 @@ Error details:
   <data name="ConsolePage_CompactToggle.Content" xml:space="preserve">
     <value>Collapse repeats</value>
   </data>
+  <data name="ConsolePage_Parse_Game_MissingArg" xml:space="preserve">
+    <value>Missing argument: game name or UUID</value>
+  </data>
+  <data name="ConsolePage_Parse_Config_MissingSubcommand" xml:space="preserve">
+    <value>config requires a subcommand: list or get</value>
+  </data>
+  <data name="ConsolePage_Parse_Config_Get_MissingKey" xml:space="preserve">
+    <value>Missing argument: config key</value>
+  </data>
+  <data name="ConsolePage_Parse_Config_Get_TooManyArgs" xml:space="preserve">
+    <value>Too many arguments: config get accepts only one key</value>
+  </data>
+  <data name="ConsolePage_Parse_Config_UnknownSubcommand" xml:space="preserve">
+    <value>Unknown subcommand: config {0}</value>
+  </data>
+  <data name="ConsolePage_Parse_Tray_UnknownSubcommand" xml:space="preserve">
+    <value>Unknown subcommand: tray {0}</value>
+  </data>
+  <data name="ConsolePage_Parse_Notify_MissingSubcommand" xml:space="preserve">
+    <value>notify requires one subcommand: summary or break</value>
+  </data>
+  <data name="ConsolePage_Parse_Notify_UnknownSubcommand" xml:space="preserve">
+    <value>Unknown subcommand: notify {0}</value>
+  </data>
+  <data name="ConsolePage_Parse_Cache_MissingSubcommand" xml:space="preserve">
+    <value>cache requires a subcommand: stats or clear</value>
+  </data>
+  <data name="ConsolePage_Parse_Cache_UnknownSubcommand" xml:space="preserve">
+    <value>Unknown subcommand: cache {0}</value>
+  </data>
+  <data name="ConsolePage_Parse_Task_MissingSubcommand" xml:space="preserve">
+    <value>task requires a subcommand: list</value>
+  </data>
+  <data name="ConsolePage_Parse_Task_UnknownSubcommand" xml:space="preserve">
+    <value>Unknown subcommand: task {0}</value>
+  </data>
+  <data name="ConsolePage_Parse_Plugin_MissingSubcommand" xml:space="preserve">
+    <value>plugin requires a subcommand: list</value>
+  </data>
+  <data name="ConsolePage_Parse_Plugin_UnknownSubcommand" xml:space="preserve">
+    <value>Unknown subcommand: plugin {0}</value>
+  </data>
+  <data name="ConsolePage_Parse_Staff_MissingArg" xml:space="preserve">
+    <value>Missing argument: staff name or ID</value>
+  </data>
+  <data name="ConsolePage_Parse_Errors_TooManyArgs" xml:space="preserve">
+    <value>Too many arguments: errors accepts at most one count</value>
+  </data>
+  <data name="ConsolePage_Parse_Errors_InvalidCount" xml:space="preserve">
+    <value>Invalid count: {0}</value>
+  </data>
+  <data name="ConsolePage_Parse_UnknownCommand" xml:space="preserve">
+    <value>Unknown command: {0}</value>
+  </data>
+  <data name="ConsolePage_Usage_Help" xml:space="preserve">
+    <value>help - Show all commands and usage</value>
+  </data>
+  <data name="ConsolePage_Usage_Env" xml:space="preserve">
+    <value>env - Print version, deployment mode, log/database paths, external cache and plugin count</value>
+  </data>
+  <data name="ConsolePage_Usage_Game" xml:space="preserve">
+    <value>game &lt;name|uuid&gt; - Look up a game (name supports fuzzy matching)</value>
+  </data>
+  <data name="ConsolePage_Usage_Track" xml:space="preserve">
+    <value>track - Print snapshots of active play-time tracking tasks</value>
+  </data>
+  <data name="ConsolePage_Usage_ConfigList" xml:space="preserve">
+    <value>config list [prefix] - List queryable config keys (optional prefix filter)</value>
+  </data>
+  <data name="ConsolePage_Usage_ConfigGet" xml:space="preserve">
+    <value>config get &lt;key&gt; - Read a single config value (whitelisted safe keys only)</value>
+  </data>
+  <data name="ConsolePage_Usage_TrayRebuild" xml:space="preserve">
+    <value>tray rebuild - Force rebuild the tray context menu</value>
+  </data>
+  <data name="ConsolePage_Usage_NotifySummary" xml:space="preserve">
+    <value>notify summary - Trigger a manual play-time summary toast</value>
+  </data>
+  <data name="ConsolePage_Usage_NotifyBreak" xml:space="preserve">
+    <value>notify break - Trigger a manual break reminder toast</value>
+  </data>
+  <data name="ConsolePage_Usage_Gc" xml:space="preserve">
+    <value>gc - Force garbage collection and print memory usage</value>
+  </data>
+  <data name="ConsolePage_Usage_Clear" xml:space="preserve">
+    <value>clear - Clear console output</value>
+  </data>
+  <data name="ConsolePage_Usage_CacheStats" xml:space="preserve">
+    <value>cache stats - Show file count and size of external cover/person-works caches</value>
+  </data>
+  <data name="ConsolePage_Usage_CacheClear" xml:space="preserve">
+    <value>cache clear - Clear external caches and their in-memory caches</value>
+  </data>
+  <data name="ConsolePage_Usage_TaskList" xml:space="preserve">
+    <value>task list - List all background tasks with type, title, progress and state</value>
+  </data>
+  <data name="ConsolePage_Usage_PluginList" xml:space="preserve">
+    <value>plugin list - List installed plugins with name, ID, version and load state</value>
+  </data>
+  <data name="ConsolePage_Usage_Staff" xml:space="preserve">
+    <value>staff &lt;query&gt; - Search staff by name, alias or Bangumi/VNDB ID</value>
+  </data>
+  <data name="ConsolePage_Usage_Errors" xml:space="preserve">
+    <value>errors [n] - Show the latest n warning/error logs (default 10, range 1-50)</value>
+  </data>
+  <data name="ConsolePage_Cache_Stats_Cover" xml:space="preserve">
+    <value>Cover cache: </value>
+  </data>
+  <data name="ConsolePage_Cache_Stats_PersonWorks" xml:space="preserve">
+    <value>Person works cache: </value>
+  </data>
+  <data name="ConsolePage_Cache_Stats_Total" xml:space="preserve">
+    <value>Total: </value>
+  </data>
+  <data name="ConsolePage_Cache_Clear_Done" xml:space="preserve">
+    <value>External cache cleared: </value>
+  </data>
+  <data name="ConsolePage_Task_None" xml:space="preserve">
+    <value>No background tasks</value>
+  </data>
+  <data name="ConsolePage_Plugin_None" xml:space="preserve">
+    <value>No plugins installed</value>
+  </data>
+  <data name="ConsolePage_Staff_NoMatch" xml:space="preserve">
+    <value>No matching staff found: </value>
+  </data>
+  <data name="ConsolePage_Errors_None" xml:space="preserve">
+    <value>No warning or error logs</value>
+  </data>
+  <data name="ConsolePage_Env_Plugins" xml:space="preserve">
+    <value>Plugins: </value>
+  </data>
+  <data name="ConsolePage_CommandBusy" xml:space="preserve">
+    <value>An async command is already running, please try again shortly</value>
+  </data>
+  <data name="ConsolePage_Completion_Candidates" xml:space="preserve">
+    <value>Candidates: </value>
+  </data>
+  <data name="ConsoleConfigDesc_SearchChildFolder" xml:space="preserve">
+    <value>Scan subfolders</value>
+  </data>
+  <data name="ConsoleConfigDesc_IgnoreFetchResult" xml:space="preserve">
+    <value>Ignore scraping results</value>
+  </data>
+  <data name="ConsoleConfigDesc_AutoCategory" xml:space="preserve">
+    <value>Auto categorize</value>
+  </data>
+  <data name="ConsoleConfigDesc_MemoryImprove" xml:space="preserve">
+    <value>Optimize memory usage</value>
+  </data>
+  <data name="ConsoleConfigDesc_MagpieTotalSwitch" xml:space="preserve">
+    <value>Magpie master switch</value>
+  </data>
+  <data name="ConsoleConfigDesc_AlwaysEnableMagpie" xml:space="preserve">
+    <value>Always enable Magpie regardless of game settings</value>
+  </data>
+  <data name="ConsoleConfigDesc_AlwaysMuteInBackground" xml:space="preserve">
+    <value>Mute game in background</value>
+  </data>
+  <data name="ConsoleConfigDesc_GameReMapEnabled" xml:space="preserve">
+    <value>Enable hotkey mapping</value>
+  </data>
+  <data name="ConsoleConfigDesc_RecordOnlyWhenForeground" xml:space="preserve">
+    <value>Record play time only when foreground</value>
+  </data>
+  <data name="ConsoleConfigDesc_MinToTrayWhenAutoStart" xml:space="preserve">
+    <value>Minimize to tray on auto start</value>
+  </data>
+  <data name="ConsoleConfigDesc_TimeAsHour" xml:space="preserve">
+    <value>Show time as __h__m</value>
+  </data>
+  <data name="ConsoleConfigDesc_TransparentNavigationView" xml:space="preserve">
+    <value>Transparent navigation background</value>
+  </data>
+  <data name="ConsoleConfigDesc_FixHorizontalPicture" xml:space="preserve">
+    <value>Crop landscape images</value>
+  </data>
+  <data name="ConsoleConfigDesc_DisplayVirtualGame" xml:space="preserve">
+    <value>Show virtual games</value>
+  </data>
+  <data name="ConsoleConfigDesc_SpecialDisplayVirtualGame" xml:space="preserve">
+    <value>Lower opacity for virtual games</value>
+  </data>
+  <data name="ConsoleConfigDesc_ShowGameNameInControl" xml:space="preserve">
+    <value>Show game name in control</value>
+  </data>
+  <data name="ConsoleConfigDesc_LibraryNavBar" xml:space="preserve">
+    <value>Show library navigation bar</value>
+  </data>
+  <data name="ConsoleConfigDesc_LibraryStatistics" xml:space="preserve">
+    <value>Show library statistics</value>
+  </data>
+  <data name="ConsoleConfigDesc_CustomBackgroundEnabled" xml:space="preserve">
+    <value>Enable custom background image</value>
+  </data>
+  <data name="ConsoleConfigDesc_UseBannerAsBackground" xml:space="preserve">
+    <value>Use last launched game banner as background</value>
+  </data>
+  <data name="ConsoleConfigDesc_NotifyWhenGetGalgameInFolder" xml:space="preserve">
+    <value>Notify when folder scan completes</value>
+  </data>
+  <data name="ConsoleConfigDesc_EventGetGalgameInFolderEmpty" xml:space="preserve">
+    <value>Notify when folder scan returns empty</value>
+  </data>
+  <data name="ConsoleConfigDesc_NotifyWhenUnpackGame" xml:space="preserve">
+    <value>Notify when unpack completes</value>
+  </data>
+  <data name="ConsoleConfigDesc_NotifyPlayTimeSummary" xml:space="preserve">
+    <value>Show play-time summary after exiting a game</value>
+  </data>
+  <data name="ConsoleConfigDesc_FingerprintPlanEnabled" xml:space="preserve">
+    <value>Join fingerprint sharing program</value>
+  </data>
+  <data name="ConsoleConfigDesc_DevelopmentMode" xml:space="preserve">
+    <value>Developer mode</value>
+  </data>
+  <data name="ConsoleConfigDesc_SyncPlayStatusWhenPhrasing" xml:space="preserve">
+    <value>Sync play status when fetching game info</value>
+  </data>
+  <data name="ConsoleConfigDesc_AddGameToTop" xml:space="preserve">
+    <value>Place newly added home game at top of manual sort</value>
+  </data>
+  <data name="ConsoleConfigDesc_MinPlayTimeRecordThreshold" xml:space="preserve">
+    <value>Minimum play time to count a session (minutes)</value>
+  </data>
+  <data name="ConsoleConfigDesc_BreakReminderInterval" xml:space="preserve">
+    <value>Break reminder interval (minutes, 0 disables)</value>
+  </data>
+  <data name="ConsoleConfigDesc_GlassAlpha" xml:space="preserve">
+    <value>Glass transparency 0-255</value>
+  </data>
+  <data name="ConsoleConfigDesc_RegexPattern" xml:space="preserve">
+    <value>Game name regex</value>
+  </data>
+  <data name="ConsoleConfigDesc_GameFolderMustContain" xml:space="preserve">
+    <value>Game folder must contain</value>
+  </data>
+  <data name="ConsoleConfigDesc_GameFolderShouldContain" xml:space="preserve">
+    <value>Game folder should contain</value>
+  </data>
+  <data name="ConsoleConfigDesc_GlassColor" xml:space="preserve">
+    <value>Glass color hex RGB</value>
+  </data>
 </root>

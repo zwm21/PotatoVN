@@ -51,43 +51,45 @@ public static class ConsoleConfigKeys
     private static readonly ConsoleConfigKey[] Keys =
     [
         // ---- 布尔 ----
-        new(Enums.KeyValues.SearchChildFolder, ConsoleConfigValueKind.Bool, "扫描子文件夹"),
-        new(Enums.KeyValues.IgnoreFetchResult, ConsoleConfigValueKind.Bool, "忽略搜刮结果"),
-        new(Enums.KeyValues.AutoCategory, ConsoleConfigValueKind.Bool, "自动分类"),
-        new(Enums.KeyValues.MemoryImprove, ConsoleConfigValueKind.Bool, "优化内存占用"),
-        new(Enums.KeyValues.MagpieTotalSwitch, ConsoleConfigValueKind.Bool, "Magpie 总开关"),
-        new(Enums.KeyValues.AlwaysEnableMagpie, ConsoleConfigValueKind.Bool, "无视游戏设置总是启用 Magpie"),
-        new(Enums.KeyValues.AlwaysMuteInBackground, ConsoleConfigValueKind.Bool, "后台时静音游戏"),
-        new(Enums.KeyValues.GameReMapEnabled, ConsoleConfigValueKind.Bool, "启用快捷键映射"),
-        new(Enums.KeyValues.RecordOnlyWhenForeground, ConsoleConfigValueKind.Bool, "仅前台时记录游玩时间"),
-        new(Enums.KeyValues.MinToTrayWhenAutoStart, ConsoleConfigValueKind.Bool, "开机自启时最小化到托盘"),
-        new(Enums.KeyValues.TimeAsHour, ConsoleConfigValueKind.Bool, "时间显示为 __h__m"),
-        new(Enums.KeyValues.TransparentNavigationView, ConsoleConfigValueKind.Bool, "透明导航栏背景"),
-        new(Enums.KeyValues.FixHorizontalPicture, ConsoleConfigValueKind.Bool, "裁剪横图"),
-        new(Enums.KeyValues.DisplayVirtualGame, ConsoleConfigValueKind.Bool, "显示虚拟游戏"),
-        new(Enums.KeyValues.SpecialDisplayVirtualGame, ConsoleConfigValueKind.Bool, "虚拟游戏降低透明度"),
-        new(Enums.KeyValues.ShowGameNameInControl, ConsoleConfigValueKind.Bool, "游戏控件显示名称"),
-        new(Enums.KeyValues.LibraryNavBar, ConsoleConfigValueKind.Bool, "显示库页导航栏"),
-        new(Enums.KeyValues.LibraryStatistics, ConsoleConfigValueKind.Bool, "显示库页统计信息"),
-        new(Enums.KeyValues.CustomBackgroundEnabled, ConsoleConfigValueKind.Bool, "启用自定义背景图"),
-        new(Enums.KeyValues.UseBannerAsBackground, ConsoleConfigValueKind.Bool, "用最后一次启动的游戏横幅作背景"),
-        new(Enums.KeyValues.NotifyWhenGetGalgameInFolder, ConsoleConfigValueKind.Bool, "完成扫描文件夹通知"),
-        new(Enums.KeyValues.EventGetGalgameInFolderEmpty, ConsoleConfigValueKind.Bool, "扫描文件夹空结果通知"),
-        new(Enums.KeyValues.NotifyWhenUnpackGame, ConsoleConfigValueKind.Bool, "完成解压通知"),
-        new(Enums.KeyValues.NotifyPlayTimeSummary, ConsoleConfigValueKind.Bool, "退出游戏后弹游玩小结"),
-        new(Enums.KeyValues.FingerprintPlanEnabled, ConsoleConfigValueKind.Bool, "加入指纹共享计划"),
-        new(Enums.KeyValues.DevelopmentMode, ConsoleConfigValueKind.Bool, "开发者模式"),
+        new(Enums.KeyValues.SearchChildFolder, ConsoleConfigValueKind.Bool, "ConsoleConfigDesc_SearchChildFolder"),
+        new(Enums.KeyValues.IgnoreFetchResult, ConsoleConfigValueKind.Bool, "ConsoleConfigDesc_IgnoreFetchResult"),
+        new(Enums.KeyValues.AutoCategory, ConsoleConfigValueKind.Bool, "ConsoleConfigDesc_AutoCategory"),
+        new(Enums.KeyValues.MemoryImprove, ConsoleConfigValueKind.Bool, "ConsoleConfigDesc_MemoryImprove"),
+        new(Enums.KeyValues.MagpieTotalSwitch, ConsoleConfigValueKind.Bool, "ConsoleConfigDesc_MagpieTotalSwitch"),
+        new(Enums.KeyValues.AlwaysEnableMagpie, ConsoleConfigValueKind.Bool, "ConsoleConfigDesc_AlwaysEnableMagpie"),
+        new(Enums.KeyValues.AlwaysMuteInBackground, ConsoleConfigValueKind.Bool, "ConsoleConfigDesc_AlwaysMuteInBackground"),
+        new(Enums.KeyValues.GameReMapEnabled, ConsoleConfigValueKind.Bool, "ConsoleConfigDesc_GameReMapEnabled"),
+        new(Enums.KeyValues.RecordOnlyWhenForeground, ConsoleConfigValueKind.Bool, "ConsoleConfigDesc_RecordOnlyWhenForeground"),
+        new(Enums.KeyValues.MinToTrayWhenAutoStart, ConsoleConfigValueKind.Bool, "ConsoleConfigDesc_MinToTrayWhenAutoStart"),
+        new(Enums.KeyValues.TimeAsHour, ConsoleConfigValueKind.Bool, "ConsoleConfigDesc_TimeAsHour"),
+        new(Enums.KeyValues.TransparentNavigationView, ConsoleConfigValueKind.Bool, "ConsoleConfigDesc_TransparentNavigationView"),
+        new(Enums.KeyValues.FixHorizontalPicture, ConsoleConfigValueKind.Bool, "ConsoleConfigDesc_FixHorizontalPicture"),
+        new(Enums.KeyValues.DisplayVirtualGame, ConsoleConfigValueKind.Bool, "ConsoleConfigDesc_DisplayVirtualGame"),
+        new(Enums.KeyValues.SpecialDisplayVirtualGame, ConsoleConfigValueKind.Bool, "ConsoleConfigDesc_SpecialDisplayVirtualGame"),
+        new(Enums.KeyValues.ShowGameNameInControl, ConsoleConfigValueKind.Bool, "ConsoleConfigDesc_ShowGameNameInControl"),
+        new(Enums.KeyValues.LibraryNavBar, ConsoleConfigValueKind.Bool, "ConsoleConfigDesc_LibraryNavBar"),
+        new(Enums.KeyValues.LibraryStatistics, ConsoleConfigValueKind.Bool, "ConsoleConfigDesc_LibraryStatistics"),
+        new(Enums.KeyValues.CustomBackgroundEnabled, ConsoleConfigValueKind.Bool, "ConsoleConfigDesc_CustomBackgroundEnabled"),
+        new(Enums.KeyValues.UseBannerAsBackground, ConsoleConfigValueKind.Bool, "ConsoleConfigDesc_UseBannerAsBackground"),
+        new(Enums.KeyValues.NotifyWhenGetGalgameInFolder, ConsoleConfigValueKind.Bool, "ConsoleConfigDesc_NotifyWhenGetGalgameInFolder"),
+        new(Enums.KeyValues.EventGetGalgameInFolderEmpty, ConsoleConfigValueKind.Bool, "ConsoleConfigDesc_EventGetGalgameInFolderEmpty"),
+        new(Enums.KeyValues.NotifyWhenUnpackGame, ConsoleConfigValueKind.Bool, "ConsoleConfigDesc_NotifyWhenUnpackGame"),
+        new(Enums.KeyValues.NotifyPlayTimeSummary, ConsoleConfigValueKind.Bool, "ConsoleConfigDesc_NotifyPlayTimeSummary"),
+        new(Enums.KeyValues.FingerprintPlanEnabled, ConsoleConfigValueKind.Bool, "ConsoleConfigDesc_FingerprintPlanEnabled"),
+        new(Enums.KeyValues.DevelopmentMode, ConsoleConfigValueKind.Bool, "ConsoleConfigDesc_DevelopmentMode"),
+        new(Enums.KeyValues.SyncPlayStatusWhenPhrasing, ConsoleConfigValueKind.Bool, "ConsoleConfigDesc_SyncPlayStatusWhenPhrasing"),
+        new(Enums.KeyValues.AddGameToTop, ConsoleConfigValueKind.Bool, "ConsoleConfigDesc_AddGameToTop"),
 
         // ---- 整数 ----
-        new(Enums.KeyValues.MinPlayTimeRecordThreshold, ConsoleConfigValueKind.Int, "计入游玩次数的最小时长（分钟）"),
-        new(Enums.KeyValues.BreakReminderInterval, ConsoleConfigValueKind.Int, "定时休息提醒间隔（分钟，0 关闭）"),
-        new(Enums.KeyValues.GlassAlpha, ConsoleConfigValueKind.Int, "透明玻璃透明度 0-255"),
+        new(Enums.KeyValues.MinPlayTimeRecordThreshold, ConsoleConfigValueKind.Int, "ConsoleConfigDesc_MinPlayTimeRecordThreshold"),
+        new(Enums.KeyValues.BreakReminderInterval, ConsoleConfigValueKind.Int, "ConsoleConfigDesc_BreakReminderInterval"),
+        new(Enums.KeyValues.GlassAlpha, ConsoleConfigValueKind.Int, "ConsoleConfigDesc_GlassAlpha"),
 
         // ---- 字符串 ----
-        new(Enums.KeyValues.RegexPattern, ConsoleConfigValueKind.String, "游戏名正则"),
-        new(Enums.KeyValues.GameFolderMustContain, ConsoleConfigValueKind.String, "游戏文件夹必须包含"),
-        new(Enums.KeyValues.GameFolderShouldContain, ConsoleConfigValueKind.String, "游戏文件夹应当包含"),
-        new(Enums.KeyValues.GlassColor, ConsoleConfigValueKind.String, "透明玻璃颜色 hex RGB"),
+        new(Enums.KeyValues.RegexPattern, ConsoleConfigValueKind.String, "ConsoleConfigDesc_RegexPattern"),
+        new(Enums.KeyValues.GameFolderMustContain, ConsoleConfigValueKind.String, "ConsoleConfigDesc_GameFolderMustContain"),
+        new(Enums.KeyValues.GameFolderShouldContain, ConsoleConfigValueKind.String, "ConsoleConfigDesc_GameFolderShouldContain"),
+        new(Enums.KeyValues.GlassColor, ConsoleConfigValueKind.String, "ConsoleConfigDesc_GlassColor"),
     ];
 
     /// <summary>全部白名单项，按 <see cref="ConsoleConfigKey.Key"/> 升序。</summary>
@@ -151,5 +153,5 @@ public static class ConsoleConfigKeys
 /// <summary>白名单中的一项。</summary>
 /// <param name="Key">设置键（<see cref="Enums.KeyValues"/> 中的常量值）</param>
 /// <param name="ValueKind">存储类型，决定 <c>config get</c> 用哪个泛型参数读取</param>
-/// <param name="Description">中文说明，<c>config list</c> 输出用</param>
+/// <param name="Description">说明文案的本地化资源 key，由调用方 <c>GetLocalized()</c> 渲染</param>
 public sealed record ConsoleConfigKey(string Key, ConsoleConfigValueKind ValueKind, string Description);

@@ -5562,4 +5562,247 @@
   <data name="ConsolePage_CompactToggle.Content" xml:space="preserve">
     <value>折叠重复日志</value>
   </data>
+  <data name="ConsolePage_Parse_Game_MissingArg" xml:space="preserve">
+    <value>缺少参数：游戏名或 UUID</value>
+  </data>
+  <data name="ConsolePage_Parse_Config_MissingSubcommand" xml:space="preserve">
+    <value>config 需要子命令：list 或 get</value>
+  </data>
+  <data name="ConsolePage_Parse_Config_Get_MissingKey" xml:space="preserve">
+    <value>缺少参数：配置键名</value>
+  </data>
+  <data name="ConsolePage_Parse_Config_Get_TooManyArgs" xml:space="preserve">
+    <value>参数过多：config get 只接受一个键名</value>
+  </data>
+  <data name="ConsolePage_Parse_Config_UnknownSubcommand" xml:space="preserve">
+    <value>未知子命令：config {0}</value>
+  </data>
+  <data name="ConsolePage_Parse_Tray_UnknownSubcommand" xml:space="preserve">
+    <value>未知子命令：tray {0}</value>
+  </data>
+  <data name="ConsolePage_Parse_Notify_MissingSubcommand" xml:space="preserve">
+    <value>notify 需要一个子命令：summary 或 break</value>
+  </data>
+  <data name="ConsolePage_Parse_Notify_UnknownSubcommand" xml:space="preserve">
+    <value>未知子命令：notify {0}</value>
+  </data>
+  <data name="ConsolePage_Parse_Cache_MissingSubcommand" xml:space="preserve">
+    <value>cache 需要子命令：stats 或 clear</value>
+  </data>
+  <data name="ConsolePage_Parse_Cache_UnknownSubcommand" xml:space="preserve">
+    <value>未知子命令：cache {0}</value>
+  </data>
+  <data name="ConsolePage_Parse_Task_MissingSubcommand" xml:space="preserve">
+    <value>task 需要子命令：list</value>
+  </data>
+  <data name="ConsolePage_Parse_Task_UnknownSubcommand" xml:space="preserve">
+    <value>未知子命令：task {0}</value>
+  </data>
+  <data name="ConsolePage_Parse_Plugin_MissingSubcommand" xml:space="preserve">
+    <value>plugin 需要子命令：list</value>
+  </data>
+  <data name="ConsolePage_Parse_Plugin_UnknownSubcommand" xml:space="preserve">
+    <value>未知子命令：plugin {0}</value>
+  </data>
+  <data name="ConsolePage_Parse_Staff_MissingArg" xml:space="preserve">
+    <value>缺少参数：制作人员姓名或 ID</value>
+  </data>
+  <data name="ConsolePage_Parse_Errors_TooManyArgs" xml:space="preserve">
+    <value>参数过多：errors 只接受一个条数</value>
+  </data>
+  <data name="ConsolePage_Parse_Errors_InvalidCount" xml:space="preserve">
+    <value>无效的条数：{0}</value>
+  </data>
+  <data name="ConsolePage_Parse_UnknownCommand" xml:space="preserve">
+    <value>未知命令：{0}</value>
+  </data>
+  <data name="ConsolePage_Usage_Help" xml:space="preserve">
+    <value>help - 显示全部命令与用法</value>
+  </data>
+  <data name="ConsolePage_Usage_Env" xml:space="preserve">
+    <value>env - 打印版本、部署模式、日志与数据库路径、外部缓存与插件数量</value>
+  </data>
+  <data name="ConsolePage_Usage_Game" xml:space="preserve">
+    <value>game &lt;name|uuid&gt; - 查询游戏（名字支持模糊匹配）</value>
+  </data>
+  <data name="ConsolePage_Usage_Track" xml:space="preserve">
+    <value>track - 打印当前正在追踪的游玩任务快照</value>
+  </data>
+  <data name="ConsolePage_Usage_ConfigList" xml:space="preserve">
+    <value>config list [prefix] - 列出可查询的配置键（可按前缀过滤）</value>
+  </data>
+  <data name="ConsolePage_Usage_ConfigGet" xml:space="preserve">
+    <value>config get &lt;key&gt; - 读取单个配置值（仅白名单内的安全键）</value>
+  </data>
+  <data name="ConsolePage_Usage_TrayRebuild" xml:space="preserve">
+    <value>tray rebuild - 强制重建托盘右键菜单</value>
+  </data>
+  <data name="ConsolePage_Usage_NotifySummary" xml:space="preserve">
+    <value>notify summary - 手动触发一次「本次游玩小结」气泡</value>
+  </data>
+  <data name="ConsolePage_Usage_NotifyBreak" xml:space="preserve">
+    <value>notify break - 手动触发一次「休息提醒」气泡</value>
+  </data>
+  <data name="ConsolePage_Usage_Gc" xml:space="preserve">
+    <value>gc - 强制垃圾回收并打印内存占用</value>
+  </data>
+  <data name="ConsolePage_Usage_Clear" xml:space="preserve">
+    <value>clear - 清空控制台输出</value>
+  </data>
+  <data name="ConsolePage_Usage_CacheStats" xml:space="preserve">
+    <value>cache stats - 统计外部封面与人物作品缓存的文件数与占用</value>
+  </data>
+  <data name="ConsolePage_Usage_CacheClear" xml:space="preserve">
+    <value>cache clear - 清理外部缓存并清空对应内存缓存</value>
+  </data>
+  <data name="ConsolePage_Usage_TaskList" xml:space="preserve">
+    <value>task list - 列出全部后台任务的类型、标题、进度与状态</value>
+  </data>
+  <data name="ConsolePage_Usage_PluginList" xml:space="preserve">
+    <value>plugin list - 列出已安装插件的名称、ID、版本与加载状态</value>
+  </data>
+  <data name="ConsolePage_Usage_Staff" xml:space="preserve">
+    <value>staff &lt;query&gt; - 按姓名、别名或 Bangumi/VNDB ID 查询制作人员</value>
+  </data>
+  <data name="ConsolePage_Usage_Errors" xml:space="preserve">
+    <value>errors [n] - 显示最近 n 条警告/错误日志（默认 10，范围 1-50）</value>
+  </data>
+  <data name="ConsolePage_Cache_Stats_Cover" xml:space="preserve">
+    <value>封面缓存：</value>
+  </data>
+  <data name="ConsolePage_Cache_Stats_PersonWorks" xml:space="preserve">
+    <value>人物作品缓存：</value>
+  </data>
+  <data name="ConsolePage_Cache_Stats_Total" xml:space="preserve">
+    <value>合计：</value>
+  </data>
+  <data name="ConsolePage_Cache_Clear_Done" xml:space="preserve">
+    <value>已清理外部缓存：</value>
+  </data>
+  <data name="ConsolePage_Task_None" xml:space="preserve">
+    <value>当前没有后台任务</value>
+  </data>
+  <data name="ConsolePage_Plugin_None" xml:space="preserve">
+    <value>当前没有已安装的插件</value>
+  </data>
+  <data name="ConsolePage_Staff_NoMatch" xml:space="preserve">
+    <value>未找到匹配的制作人员：</value>
+  </data>
+  <data name="ConsolePage_Errors_None" xml:space="preserve">
+    <value>当前没有警告或错误日志</value>
+  </data>
+  <data name="ConsolePage_Env_Plugins" xml:space="preserve">
+    <value>插件数量：</value>
+  </data>
+  <data name="ConsolePage_CommandBusy" xml:space="preserve">
+    <value>已有异步命令正在执行，请稍候再试</value>
+  </data>
+  <data name="ConsolePage_Completion_Candidates" xml:space="preserve">
+    <value>候选项：</value>
+  </data>
+  <data name="ConsoleConfigDesc_SearchChildFolder" xml:space="preserve">
+    <value>扫描子文件夹</value>
+  </data>
+  <data name="ConsoleConfigDesc_IgnoreFetchResult" xml:space="preserve">
+    <value>忽略搜刮结果</value>
+  </data>
+  <data name="ConsoleConfigDesc_AutoCategory" xml:space="preserve">
+    <value>自动分类</value>
+  </data>
+  <data name="ConsoleConfigDesc_MemoryImprove" xml:space="preserve">
+    <value>优化内存占用</value>
+  </data>
+  <data name="ConsoleConfigDesc_MagpieTotalSwitch" xml:space="preserve">
+    <value>Magpie 总开关</value>
+  </data>
+  <data name="ConsoleConfigDesc_AlwaysEnableMagpie" xml:space="preserve">
+    <value>无视游戏设置总是启用 Magpie</value>
+  </data>
+  <data name="ConsoleConfigDesc_AlwaysMuteInBackground" xml:space="preserve">
+    <value>后台时静音游戏</value>
+  </data>
+  <data name="ConsoleConfigDesc_GameReMapEnabled" xml:space="preserve">
+    <value>启用快捷键映射</value>
+  </data>
+  <data name="ConsoleConfigDesc_RecordOnlyWhenForeground" xml:space="preserve">
+    <value>仅前台时记录游玩时间</value>
+  </data>
+  <data name="ConsoleConfigDesc_MinToTrayWhenAutoStart" xml:space="preserve">
+    <value>开机自启时最小化到托盘</value>
+  </data>
+  <data name="ConsoleConfigDesc_TimeAsHour" xml:space="preserve">
+    <value>时间显示为 __h__m</value>
+  </data>
+  <data name="ConsoleConfigDesc_TransparentNavigationView" xml:space="preserve">
+    <value>透明导航栏背景</value>
+  </data>
+  <data name="ConsoleConfigDesc_FixHorizontalPicture" xml:space="preserve">
+    <value>裁剪横图</value>
+  </data>
+  <data name="ConsoleConfigDesc_DisplayVirtualGame" xml:space="preserve">
+    <value>显示虚拟游戏</value>
+  </data>
+  <data name="ConsoleConfigDesc_SpecialDisplayVirtualGame" xml:space="preserve">
+    <value>虚拟游戏降低透明度</value>
+  </data>
+  <data name="ConsoleConfigDesc_ShowGameNameInControl" xml:space="preserve">
+    <value>游戏控件显示名称</value>
+  </data>
+  <data name="ConsoleConfigDesc_LibraryNavBar" xml:space="preserve">
+    <value>显示库页导航栏</value>
+  </data>
+  <data name="ConsoleConfigDesc_LibraryStatistics" xml:space="preserve">
+    <value>显示库页统计信息</value>
+  </data>
+  <data name="ConsoleConfigDesc_CustomBackgroundEnabled" xml:space="preserve">
+    <value>启用自定义背景图</value>
+  </data>
+  <data name="ConsoleConfigDesc_UseBannerAsBackground" xml:space="preserve">
+    <value>用最后一次启动的游戏横幅作背景</value>
+  </data>
+  <data name="ConsoleConfigDesc_NotifyWhenGetGalgameInFolder" xml:space="preserve">
+    <value>完成扫描文件夹通知</value>
+  </data>
+  <data name="ConsoleConfigDesc_EventGetGalgameInFolderEmpty" xml:space="preserve">
+    <value>扫描文件夹空结果通知</value>
+  </data>
+  <data name="ConsoleConfigDesc_NotifyWhenUnpackGame" xml:space="preserve">
+    <value>完成解压通知</value>
+  </data>
+  <data name="ConsoleConfigDesc_NotifyPlayTimeSummary" xml:space="preserve">
+    <value>退出游戏后弹游玩小结</value>
+  </data>
+  <data name="ConsoleConfigDesc_FingerprintPlanEnabled" xml:space="preserve">
+    <value>加入指纹共享计划</value>
+  </data>
+  <data name="ConsoleConfigDesc_DevelopmentMode" xml:space="preserve">
+    <value>开发者模式</value>
+  </data>
+  <data name="ConsoleConfigDesc_SyncPlayStatusWhenPhrasing" xml:space="preserve">
+    <value>获取游戏信息时同步游玩状态</value>
+  </data>
+  <data name="ConsoleConfigDesc_AddGameToTop" xml:space="preserve">
+    <value>首页单个添加的新游戏置于手动排序最顶端</value>
+  </data>
+  <data name="ConsoleConfigDesc_MinPlayTimeRecordThreshold" xml:space="preserve">
+    <value>计入游玩次数的最小时长（分钟）</value>
+  </data>
+  <data name="ConsoleConfigDesc_BreakReminderInterval" xml:space="preserve">
+    <value>定时休息提醒间隔（分钟，0 关闭）</value>
+  </data>
+  <data name="ConsoleConfigDesc_GlassAlpha" xml:space="preserve">
+    <value>透明玻璃透明度 0-255</value>
+  </data>
+  <data name="ConsoleConfigDesc_RegexPattern" xml:space="preserve">
+    <value>游戏名正则</value>
+  </data>
+  <data name="ConsoleConfigDesc_GameFolderMustContain" xml:space="preserve">
+    <value>游戏文件夹必须包含</value>
+  </data>
+  <data name="ConsoleConfigDesc_GameFolderShouldContain" xml:space="preserve">
+    <value>游戏文件夹应当包含</value>
+  </data>
+  <data name="ConsoleConfigDesc_GlassColor" xml:space="preserve">
+    <value>透明玻璃颜色 hex RGB</value>
+  </data>
 </root>

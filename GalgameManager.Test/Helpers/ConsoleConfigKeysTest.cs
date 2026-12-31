@@ -1,3 +1,4 @@
+using System.Xml.Linq;
 using GalgameManager.Enums;
 using GalgameManager.Helpers;
 
@@ -75,6 +76,51 @@ public class ConsoleConfigKeysTest
     {
         foreach (ConsoleConfigKey key in ConsoleConfigKeys.All)
             Assert.That(string.IsNullOrWhiteSpace(key.Description), Is.False, $"{key.Key} 缺少说明");
+    }
+
+    [Test]
+    public void AllKeys_DescriptionsAreLocalizationKeysPresentInAllLanguages()
+    {
+        string repoRoot = FindRepositoryRoot();
+        string[] descriptionKeys = ConsoleConfigKeys.All.Select(key => key.Description).ToArray();
+        Assert.That(descriptionKeys, Is.All.StartWith("ConsoleConfigDesc_"));
+
+        foreach (string language in new[] { "zh-CN", "en-US", "ja-JP" })
+        {
+            XDocument resources = XDocument.Load(Path.Combine(repoRoot, "GalgameManager", "Strings", language,
+                "Resources.resw"));
+            HashSet<string> resourceKeys = resources.Descendants("data")
+                .Select(element => (string?)element.Attribute("name"))
+                .Where(key => key is not null)
+                .Select(key => key!)
+                .ToHashSet(StringComparer.Ordinal);
+            Assert.That(resourceKeys, Is.SupersetOf(descriptionKeys), language);
+        }
+    }
+
+    [Test]
+    public void NewlyAddedBoolKeys_AreWhitelistedAsBool()
+    {
+        Assert.Multiple(() =>
+        {
+            Assert.That(ConsoleConfigKeys.TryGet(KeyValues.SyncPlayStatusWhenPhrasing, out ConsoleConfigKey? sync), Is.True);
+            Assert.That(sync!.ValueKind, Is.EqualTo(ConsoleConfigValueKind.Bool));
+            Assert.That(ConsoleConfigKeys.TryGet(KeyValues.AddGameToTop, out ConsoleConfigKey? top), Is.True);
+            Assert.That(top!.ValueKind, Is.EqualTo(ConsoleConfigValueKind.Bool));
+        });
+    }
+
+    private static string FindRepositoryRoot()
+    {
+        DirectoryInfo? directory = new(AppContext.BaseDirectory);
+        while (directory is not null)
+        {
+            if (File.Exists(Path.Combine(directory.FullName, "GalgameManager", "Views", "ConsolePage.xaml")))
+                return directory.FullName;
+            directory = directory.Parent;
+        }
+
+        throw new DirectoryNotFoundException("无法定位 PotatoVN 仓库根目录");
     }
 
     [Test]

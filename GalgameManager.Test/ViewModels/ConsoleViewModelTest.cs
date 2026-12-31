@@ -1,10 +1,15 @@
 using System.Collections.ObjectModel;
 using System.Collections.Specialized;
+using GalgameManager.Contracts.Services;
 using GalgameManager.Enums;
 using GalgameManager.Helpers;
 using GalgameManager.Models;
+using GalgameManager.Models.BgTasks;
 using GalgameManager.ViewModels;
+using GalgameManager.WinApp.Base.Contracts;
+using GalgameManager.WinApp.Base.Models;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
 using Moq;
 using Serilog.Events;
 using Serilog.Parsing;
@@ -17,6 +22,8 @@ public class ConsoleViewModelTest : ServiceTestBase
     private InMemoryLogSink _sink = null!;
     private ObservableCollection<Galgame> _games = null!;
     private ConsoleViewModel _viewModel = null!;
+    private Mock<IPluginService> _pluginService = null!;
+    private Mock<IStaffService> _staffService = null!;
 
     [SetUp]
     public void SetUp()
@@ -25,8 +32,14 @@ public class ConsoleViewModelTest : ServiceTestBase
         _games = [];
         GalgameCollectionService.SetupGet(x => x.Galgames).Returns(_games);
         BgTaskService.Setup(x => x.GetBgTasks()).Returns([]);
+        _pluginService = new Mock<IPluginService>();
+        _pluginService.SetupGet(x => x.PluginCount).Returns(0);
+        _pluginService.Setup(x => x.GetAllPluginsAsync())
+            .ReturnsAsync(new ObservableCollection<PluginX>());
+        _staffService = new Mock<IStaffService>();
+        _staffService.Setup(x => x.GetStaffs()).Returns(new List<Staff>());
         _viewModel = new ConsoleViewModel(_sink, Settings, GalgameCollectionService.Object,
-            BgTaskService.Object, InfoService.Object);
+            BgTaskService.Object, InfoService.Object, _pluginService.Object, _staffService.Object);
         _viewModel.OnNavigatedTo(null!);
     }
 
@@ -34,6 +47,12 @@ public class ConsoleViewModelTest : ServiceTestBase
     {
         _viewModel.CommandInput = command;
         _viewModel.SubmitCommand();
+    }
+
+    private async Task SubmitAsync(string command)
+    {
+        _viewModel.CommandInput = command;
+        await _viewModel.SubmitCommand();
     }
 
     private string LastOutput => _viewModel.Entries[^1].Message;
@@ -318,4 +337,373 @@ public class ConsoleViewModelTest : ServiceTestBase
 
         Assert.That(item.BuildFullText(), Does.Contain("same (×3)"));
     }
+
+    #region task list
+
+    private sealed class TestBgTask : BgTaskBase
+    {
+        private readonly string _title;
+
+        public TestBgTask(string title) => _title = title;
+
+        public override string Title => _title;
+
+        public void Report(long current, long total, string message = "") =>
+            ChangeProgress(current, total, message, notifyWhenSuccess: false);
+
+        protected override Task RecoverFromJsonInternal() => Task.CompletedTask;
+
+        protected override Task RunInternal() => Task.CompletedTask;
+    }
+
+    [Test]
+    public void TaskList_ListsAllTasksWithTypeTitleProgressAndState()
+    {
+        TestBgTask running = new("Running Task");
+        running.Report(2, 5, "working");
+        TestBgTask failed = new("Failed Task");
+        failed.Report(-1, 1, "boom");
+        TestBgTask completed = new("Done Task");
+        completed.Report(5, 5, "done");
+        TestBgTask idle = new("Idle Task");
+        BgTaskService.Setup(x => x.GetBgTasks()).Returns([running, failed, completed, idle]);
+
+        Submit("task list");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(LastOutput, Does.Contain("Type: TestBgTask"));
+            Assert.That(LastOutput, Does.Contain("Title: Running Task"));
+            Assert.That(LastOutput, Does.Contain("State: Running"));
+            Assert.That(LastOutput, Does.Contain("Progress: 2/5 (working)"));
+            Assert.That(LastOutput, Does.Contain("Title: Failed Task"));
+            Assert.That(LastOutput, Does.Contain("State: Failed"));
+            Assert.That(LastOutput, Does.Contain("Title: Done Task"));
+            Assert.That(LastOutput, Does.Contain("State: Completed"));
+            Assert.That(LastOutput, Does.Contain("Title: Idle Task"));
+            Assert.That(LastOutput, Does.Contain("State: Idle"));
+        });
+    }
+
+    [Test]
+    public void TaskList_Empty_ShowsLocalizedMessage()
+    {
+        Submit("task list");
+
+        Assert.That(LastOutput, Is.EqualTo("ConsolePage_Task_None".GetLocalized()));
+    }
+
+    #endregion
+
+    #region plugin list
+
+    private static PluginX CreatePlugin(string name, Guid id)
+    {
+        Mock<IPlugin> plugin = new();
+        plugin.SetupGet(x => x.Info).Returns(new PluginInfo
+        {
+            Id = id,
+            Name = name,
+            Description = "desc",
+        });
+        return new PluginX(plugin.Object, @"C:\plugins\sample", null!);
+    }
+
+    [Test]
+    public async Task PluginList_ListsNameIdVersionAndFlags()
+    {
+        Guid id = Guid.NewGuid();
+        PluginX plugin = CreatePlugin("Sample Plugin", id);
+        plugin.Version = new Version(1, 2, 3);
+        plugin.IsLoaded = true;
+        plugin.ToDelete = false;
+        plugin.Enable = true;
+        _pluginService.Setup(x => x.GetAllPluginsAsync())
+            .ReturnsAsync(new ObservableCollection<PluginX> { plugin });
+
+        await SubmitAsync("plugin list");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(LastOutput, Does.Contain("Name: Sample Plugin"));
+            Assert.That(LastOutput, Does.Contain("Id: " + id.ToString("D")));
+            Assert.That(LastOutput, Does.Contain("Version: 1.2.3"));
+            Assert.That(LastOutput, Does.Contain("IsLoaded: True"));
+            Assert.That(LastOutput, Does.Contain("ToDelete: False"));
+            Assert.That(LastOutput, Does.Contain("Enabled: True"));
+        });
+    }
+
+    [Test]
+    public async Task PluginList_Empty_ShowsLocalizedMessage()
+    {
+        await SubmitAsync("plugin list");
+
+        Assert.That(LastOutput, Is.EqualTo("ConsolePage_Plugin_None".GetLocalized()));
+    }
+
+    [Test]
+    public async Task PluginList_Failure_IsEchoedAsCommandErrorAndReported()
+    {
+        _pluginService.Setup(x => x.GetAllPluginsAsync())
+            .ThrowsAsync(new InvalidOperationException("plugin boom"));
+
+        await SubmitAsync("plugin list");
+
+        ConsoleListItem last = _viewModel.Entries[^1];
+        Assert.Multiple(() =>
+        {
+            Assert.That(last.Entry.Kind, Is.EqualTo(ConsoleEntryKind.CommandError));
+            Assert.That(last.Message, Does.Contain("ConsolePage_CommandFailed".GetLocalized())
+                .And.Contain("InvalidOperationException").And.Contain("plugin boom"));
+        });
+        InfoService.Verify(x => x.DeveloperEvent(It.IsAny<InfoBarSeverity>(), It.IsAny<string?>(),
+            It.IsAny<Exception?>()), Times.Once);
+    }
+
+    [Test]
+    public async Task AsyncCommand_Reentry_IsRejectedWhilePreviousStillRunning()
+    {
+        TaskCompletionSource<ObservableCollection<PluginX>> tcs = new();
+        _pluginService.Setup(x => x.GetAllPluginsAsync()).Returns(tcs.Task);
+
+        _viewModel.CommandInput = "plugin list";
+        Task first = _viewModel.SubmitCommand();
+        _viewModel.CommandInput = "plugin list";
+        await _viewModel.SubmitCommand();
+
+        Assert.That(LastOutput, Is.EqualTo("ConsolePage_CommandBusy".GetLocalized()));
+
+        tcs.SetResult(new ObservableCollection<PluginX>());
+        await first;
+        Assert.That(LastOutput, Is.EqualTo("ConsolePage_Plugin_None".GetLocalized()));
+    }
+
+    #endregion
+
+    #region staff
+
+    private static Staff CreateStaff(string japaneseName, string? englishName = null, string? chineseName = null,
+        string? bangumiId = null, string? vndbId = null, List<string>? aliases = null, DateTime? birthDate = null,
+        int games = 0)
+    {
+        Staff staff = new()
+        {
+            JapaneseName = japaneseName,
+            EnglishName = englishName,
+            ChineseName = chineseName,
+            Aliases = aliases ?? [],
+            BirthDate = birthDate,
+        };
+        staff.Ids[(int)RssType.Bangumi] = bangumiId;
+        staff.Ids[(int)RssType.Vndb] = vndbId;
+        for (var i = 0; i < games; i++) staff.Games.Add(new StaffGame());
+        return staff;
+    }
+
+    [Test]
+    public void Staff_MatchesNamesAliasAndExternalIds()
+    {
+        Staff staff = CreateStaff("ゆずソフト", "Yuzusoft", "柚子社", "12345", "v678", ["ゆず"],
+            new DateTime(2000, 1, 2), 3);
+        _staffService.Setup(x => x.GetStaffs()).Returns([staff]);
+
+        string[] queries = ["柚子社", "Yuzusoft", "ゆずソフト", "ゆず", "12345", "v678"];
+        foreach (string query in queries)
+        {
+            Submit("staff " + query);
+            Assert.Multiple(() =>
+            {
+                Assert.That(LastOutput, Does.Contain("Uuid: " + staff.Id.ToString("D")), query);
+                Assert.That(LastOutput, Does.Contain("BangumiId: 12345"), query);
+                Assert.That(LastOutput, Does.Contain("VndbId: v678"), query);
+                Assert.That(LastOutput, Does.Contain("Games: 3"), query);
+                Assert.That(LastOutput, Does.Contain("Birthday: 2000-01-02"), query);
+                Assert.That(LastOutput, Does.Contain("Aliases: 1"), query);
+            });
+        }
+    }
+
+    [Test]
+    public void Staff_ExactMatchTakesPriorityOverFuzzy()
+    {
+        Staff fuzzy = CreateStaff("Exact Name Extra");
+        Staff exact = CreateStaff("Exact Name");
+        _staffService.Setup(x => x.GetStaffs()).Returns([fuzzy, exact]);
+
+        Submit("staff \"Exact Name\"");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(LastOutput, Does.Contain("Uuid: " + exact.Id.ToString("D")));
+            Assert.That(LastOutput, Does.Not.Contain("Uuid: " + fuzzy.Id.ToString("D")));
+        });
+    }
+
+    [Test]
+    public void Staff_FuzzyMatch_IsLimitedToFiveResults()
+    {
+        List<Staff> staffs = [];
+        for (var i = 0; i < 7; i++) staffs.Add(CreateStaff($"Match {i}"));
+        _staffService.Setup(x => x.GetStaffs()).Returns(staffs);
+
+        Submit("staff Match");
+
+        Assert.Multiple(() =>
+        {
+            for (var i = 0; i < 5; i++)
+                Assert.That(LastOutput, Does.Contain("Uuid: " + staffs[i].Id.ToString("D")));
+            Assert.That(LastOutput, Does.Not.Contain("Uuid: " + staffs[5].Id.ToString("D")));
+            Assert.That(LastOutput, Does.Not.Contain("Uuid: " + staffs[6].Id.ToString("D")));
+        });
+    }
+
+    [Test]
+    public void Staff_NoMatch_ShowsLocalizedErrorWithQuery()
+    {
+        Submit("staff nobody");
+
+        ConsoleListItem last = _viewModel.Entries[^1];
+        Assert.Multiple(() =>
+        {
+            Assert.That(last.Entry.Kind, Is.EqualTo(ConsoleEntryKind.CommandError));
+            Assert.That(last.Message, Is.EqualTo("ConsolePage_Staff_NoMatch".GetLocalized() + "nobody"));
+        });
+    }
+
+    #endregion
+
+    #region errors
+
+    [Test]
+    public void Errors_ShowsLatestWarningsAndErrorsNewestFirst()
+    {
+        EmitLog(LogEventLevel.Information, "info-line");
+        EmitLog(LogEventLevel.Warning, "warn-old");
+        EmitLog(LogEventLevel.Error, "error-first-line\nsecond-line");
+        EmitLog(LogEventLevel.Fatal, "fatal-newest");
+
+        Submit("errors 2");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(LastOutput, Does.Contain("fatal-newest"));
+            Assert.That(LastOutput, Does.Contain("error-first-line"));
+            Assert.That(LastOutput, Does.Not.Contain("second-line"));
+            Assert.That(LastOutput, Does.Not.Contain("warn-old"));
+            Assert.That(LastOutput.IndexOf("fatal-newest", StringComparison.Ordinal),
+                Is.LessThan(LastOutput.IndexOf("error-first-line", StringComparison.Ordinal)));
+            Assert.That(LastOutput, Does.Contain("Fatal:"));
+            Assert.That(LastOutput, Does.Contain("Error:"));
+        });
+    }
+
+    [Test]
+    public void Errors_NoWarningsOrErrors_ShowsLocalizedMessage()
+    {
+        EmitLog(LogEventLevel.Information, "info-line");
+
+        Submit("errors");
+
+        Assert.That(LastOutput, Is.EqualTo("ConsolePage_Errors_None".GetLocalized()));
+    }
+
+    #endregion
+
+    #region cache / env
+
+    [Test]
+    public async Task CacheStatsAndClear_ReuseExternalCacheManager()
+    {
+        string coverDir = ExternalCoverCache.GetDefaultCacheFolder();
+        string worksDir = ExternalPersonWorksCache.GetDefaultCacheFolder();
+        try
+        {
+            Directory.CreateDirectory(coverDir);
+            Directory.CreateDirectory(worksDir);
+            File.WriteAllBytes(Path.Combine(coverDir, "bgm_1.jpg"), new byte[5]);
+            File.WriteAllBytes(Path.Combine(coverDir, "keep.txt"), new byte[9]);
+            File.WriteAllBytes(Path.Combine(worksDir, "staff_1.json"), new byte[7]);
+
+            await SubmitAsync("cache stats");
+            Assert.Multiple(() =>
+            {
+                Assert.That(LastOutput, Does.Contain("ConsolePage_Cache_Stats_Cover".GetLocalized() + "1 files, 5 B"));
+                Assert.That(LastOutput, Does.Contain("ConsolePage_Cache_Stats_PersonWorks".GetLocalized()
+                    + "1 files, 7 B"));
+                Assert.That(LastOutput, Does.Contain("ConsolePage_Cache_Stats_Total".GetLocalized()
+                    + "2 files, 12 B"));
+            });
+
+            await SubmitAsync("cache clear");
+            Assert.Multiple(() =>
+            {
+                Assert.That(LastOutput, Does.Contain("ConsolePage_Cache_Clear_Done".GetLocalized()
+                    + "2 files, 12 B"));
+                Assert.That(File.Exists(Path.Combine(coverDir, "bgm_1.jpg")), Is.False);
+                Assert.That(File.Exists(Path.Combine(coverDir, "keep.txt")), Is.True);
+                Assert.That(File.Exists(Path.Combine(worksDir, "staff_1.json")), Is.False);
+            });
+
+            await SubmitAsync("cache stats");
+            Assert.That(LastOutput, Does.Contain("0 files, 0 B"));
+        }
+        finally
+        {
+            if (Directory.Exists(coverDir)) Directory.Delete(coverDir, recursive: true);
+            if (Directory.Exists(worksDir)) Directory.Delete(worksDir, recursive: true);
+        }
+    }
+
+    [Test]
+    public async Task Env_IncludesPluginCountAndExternalCacheStats()
+    {
+        _pluginService.SetupGet(x => x.PluginCount).Returns(3);
+
+        await SubmitAsync("env");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(LastOutput, Does.Contain("ConsolePage_Env_Plugins".GetLocalized() + "3"));
+            Assert.That(LastOutput, Does.Contain("ConsolePage_Cache_Stats_Cover".GetLocalized()));
+            Assert.That(LastOutput, Does.Contain("ConsolePage_Cache_Stats_PersonWorks".GetLocalized()));
+        });
+    }
+
+    [Test]
+    public async Task AsyncCommand_WhenPaused_OnlyAppendsToBacklog()
+    {
+        Submit("track");
+        _viewModel.TogglePauseCommand.Execute(null);
+        int baseline = _viewModel.Entries.Count;
+
+        await SubmitAsync("cache stats");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(_viewModel.Entries.Count, Is.EqualTo(baseline));
+            Assert.That(_viewModel.PausedBacklogCount, Is.GreaterThan(0));
+        });
+
+        _viewModel.TogglePauseCommand.Execute(null);
+        Assert.That(LastOutput, Does.Contain("ConsolePage_Cache_Stats_Total".GetLocalized() + "0 files, 0 B"));
+    }
+
+    [Test]
+    public void ShowCompletionCandidates_AppendsOutputWithoutClearingEntries()
+    {
+        Submit("help");
+        int baseline = _viewModel.Entries.Count;
+
+        _viewModel.ShowCompletionCandidates(["config", "cache"]);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(_viewModel.Entries.Count, Is.GreaterThan(baseline));
+            Assert.That(LastOutput, Does.Contain("ConsolePage_Completion_Candidates".GetLocalized())
+                .And.Contain("config").And.Contain("cache"));
+        });
+    }
+
+    #endregion
 }

@@ -1,15 +1,23 @@
+using GalgameManager.Helpers;
 using GalgameManager.ViewModels;
+using Microsoft.UI.Input;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Windows.System;
+using Windows.UI.Core;
 namespace GalgameManager.Views;
 
 public sealed partial class ConsolePage : Page
 {
     private ScrollViewer? _logScrollViewer;
     private double _lastVerticalOffset;
+
+    private IReadOnlyList<string> _completionCandidates = [];
+    private int _completionIndex = -1;
+    private string _completionBaseInput = string.Empty;
+    private string? _lastCompletionText;
 
     public ConsoleViewModel ViewModel
     {
@@ -67,23 +75,101 @@ public sealed partial class ConsolePage : Page
         {
             case VirtualKey.Enter:
                 e.Handled = true;
-                ViewModel.SubmitCommand();
+                ResetCompletion();
+                _ = ViewModel.SubmitCommand();
                 break;
             case VirtualKey.Up:
                 e.Handled = true;
+                ResetCompletion();
                 ViewModel.NavigateHistory(-1);
                 MoveCaretToEnd();
                 break;
             case VirtualKey.Down:
                 e.Handled = true;
+                ResetCompletion();
                 ViewModel.NavigateHistory(1);
                 MoveCaretToEnd();
                 break;
             case VirtualKey.Escape:
                 e.Handled = true;
+                ResetCompletion();
                 ViewModel.CommandInput = string.Empty;
                 break;
+            case VirtualKey.Tab:
+                e.Handled = true;
+                HandleCompletion(IsShiftDown());
+                break;
         }
+    }
+
+    private static bool IsShiftDown() =>
+        (InputKeyboardSource.GetKeyStateForCurrentThread(VirtualKey.Shift) & CoreVirtualKeyStates.Down)
+        == CoreVirtualKeyStates.Down;
+
+    /// <summary>
+    /// Tab 补全：单一命中直接补全并送光标到行尾；多命中先补公共前缀并回显候选，
+    /// 之后继续按 Tab / Shift+Tab 在候选间循环。候选来自纯托管的
+    /// <see cref="ConsoleCommandCompleter"/>，页面只负责维护循环状态与落地文本。
+    /// </summary>
+    private void HandleCompletion(bool reverse)
+    {
+        string current = CommandInputBox.Text ?? string.Empty;
+        bool continuing = _completionCandidates.Count > 1 && _lastCompletionText == current;
+        if (continuing)
+        {
+            if (_completionIndex < 0)
+                _completionIndex = reverse ? _completionCandidates.Count - 1 : 0;
+            else
+                _completionIndex = (_completionIndex + (reverse ? -1 : 1) + _completionCandidates.Count)
+                                   % _completionCandidates.Count;
+            string text = ConsoleCommandCompleter.ApplyCandidate(_completionBaseInput,
+                _completionCandidates[_completionIndex]);
+            ApplyCompletionText(text);
+            _lastCompletionText = text;
+            return;
+        }
+
+        IReadOnlyList<string> candidates = ConsoleCommandCompleter.GetCandidates(current);
+        _completionCandidates = candidates;
+        _completionBaseInput = current;
+        _completionIndex = -1;
+        _lastCompletionText = null;
+
+        if (candidates.Count == 0) return;
+        if (candidates.Count == 1)
+        {
+            string completed = ConsoleCommandCompleter.ApplyCandidate(current, candidates[0]);
+            _completionCandidates = [];
+            ApplyCompletionText(completed);
+            return;
+        }
+
+        string commonPrefix = ConsoleCommandCompleter.GetCommonPrefix(candidates);
+        string extended = ConsoleCommandCompleter.ReplaceCurrentToken(current, commonPrefix, appendSpace: false);
+        if (extended.Length > current.Length)
+        {
+            ApplyCompletionText(extended);
+            _lastCompletionText = extended;
+        }
+        else
+        {
+            _lastCompletionText = current;
+        }
+        ViewModel.ShowCompletionCandidates(candidates);
+    }
+
+    private void ApplyCompletionText(string text)
+    {
+        ViewModel.CommandInput = text;
+        CommandInputBox.SelectionStart = text.Length;
+    }
+
+    private void ResetCompletion()
+    {
+        _completionCandidates = [];
+        _completionBaseInput = string.Empty;
+        _completionIndex = -1;
+        _lastCompletionText = null;
     }
 
     /// <summary>

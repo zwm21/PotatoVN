@@ -44,6 +44,11 @@ public partial class ConsoleViewModel : ObservableObject, INavigationAware
     private readonly IGalgameCollectionService _galgameCollectionService;
     private readonly IBgTaskService _bgTaskService;
     private readonly IInfoService _infoService;
+    private readonly IPluginService _pluginService;
+    private readonly IStaffService _staffService;
+
+    /// <summary>同一时间只允许一个异步命令在跑，避免重复回车造成回显交错。</summary>
+    private bool _asyncCommandRunning;
 
     // 用全限定名而不是只 using Microsoft.UI.Dispatching：Windows.System 里也有一个
     // DispatcherQueueTimer（且 Windows.System 还得留着给 Launcher 用），两个都导入会 CS0104。
@@ -128,13 +133,15 @@ public partial class ConsoleViewModel : ObservableObject, INavigationAware
 
     public ConsoleViewModel(InMemoryLogSink logSink, ILocalSettingsService localSettingsService,
         IGalgameCollectionService galgameCollectionService, IBgTaskService bgTaskService,
-        IInfoService infoService)
+        IInfoService infoService, IPluginService pluginService, IStaffService staffService)
     {
         _logSink = logSink;
         _localSettingsService = localSettingsService;
         _galgameCollectionService = galgameCollectionService;
         _bgTaskService = bgTaskService;
         _infoService = infoService;
+        _pluginService = pluginService;
+        _staffService = staffService;
         LevelOptions =
         [
             new(null, "ConsolePage_MinLevel_All".GetLocalized(), level => MinLevel = level),
@@ -691,10 +698,6 @@ public partial class ConsoleViewModel : ObservableObject, INavigationAware
 
     #region Mini CLI
 
-    /// <summary>输入框按下回车：执行命令并回显。</summary>
-    [RelayCommand]
-    public void SubmitCommand() => ExecuteCommandLine(CommandInput);
-
     /// <summary>
     /// 历史导航：<c>step</c> 为 -1 表示 Up（更早），+1 表示 Down（更晚）。<br/>
     /// 首次按 Up 时先把正在编辑的半行存起来，翻到底再还原——这是所有 shell 的既定行为。
@@ -732,7 +735,7 @@ public partial class ConsoleViewModel : ObservableObject, INavigationAware
     }
 
     /// <summary>
-    /// 执行一行命令：先回显输入原文，再把结果写进 <see cref="ConsoleEntryKind.CommandOutput"/>
+    /// 输入框按下回车：先回显输入原文，再把结果写进 <see cref="ConsoleEntryKind.CommandOutput"/>
     /// 或 <see cref="ConsoleEntryKind.CommandError"/>，最后立刻刷新一次界面（不等 250ms 节拍，
     /// 否则用户会以为命令没反应）。<br/>
     /// <b>硬规则：除了 <c>clear</c> 自己，任何命令执行后都不允许清空 <see cref="Entries"/>
@@ -740,12 +743,13 @@ public partial class ConsoleViewModel : ObservableObject, INavigationAware
     /// 命令输入与回显被追加到末尾。刷新统一收口在 <see cref="SyncIncremental"/>，
     /// 而它只做增量追加；<see cref="RebuildAll"/> 的调用点只有
     /// <see cref="OnNavigatedTo"/>、级别/关键词变化、以及序号倒退的安全网。<br/>
-    /// 整个执行体包在 try/catch 里：控制台是排障工具，它自己绝不能把主程序带崩。
-    /// 同步放在 <c>finally</c> 而不是方法末尾——解析失败那条路是 <c>return</c>，
-    /// 放在末尾会被跳过，错误回显要再等一个 250ms 节拍才冒出来。
+    /// 异步命令与同步命令共用同一套回显路径，异常一律回显为 <see cref="ConsoleEntryKind.CommandError"/>
+    /// 并上报 <see cref="IInfoService.DeveloperEvent"/>；同一时间只允许一个异步命令在跑。
     /// </summary>
-    private void ExecuteCommandLine(string? raw)
+    [RelayCommand]
+    public async Task SubmitCommand()
     {
+        string? raw = CommandInput;
         if (string.IsNullOrWhiteSpace(raw)) return;
         string trimmed = raw.Trim();
         _logSink.AppendCommand(ConsoleEntryKind.CommandInput, "> " + trimmed);
@@ -757,14 +761,61 @@ public partial class ConsoleViewModel : ObservableObject, INavigationAware
         if (existingIndex >= 0) _commandHistory.RemoveAt(existingIndex);
         _commandHistory.Add(trimmed);
 
+        ConsoleCommandParseResult parsed;
         try
         {
-            ConsoleCommandParseResult parsed = ConsoleCommandParser.Parse(trimmed);
-            if (parsed.Error is not null)
+            parsed = ConsoleCommandParser.Parse(trimmed);
+        }
+        catch (Exception e)
+        {
+            AppendError("ConsolePage_CommandFailed".GetLocalized() + e.GetType().Name + ": " + e.Message);
+            _infoService.DeveloperEvent(e: e);
+            SyncIncremental();
+            return;
+        }
+
+        if (parsed.ErrorKey is not null)
+        {
+            AppendError(LocalizeParseError(parsed));
+            SyncIncremental();
+            return;
+        }
+
+        if (IsAsyncCommand(parsed.Command))
+        {
+            if (_asyncCommandRunning)
             {
-                AppendError(parsed.Error);
+                AppendError("ConsolePage_CommandBusy".GetLocalized());
+                SyncIncremental();
                 return;
             }
+            _asyncCommandRunning = true;
+            try
+            {
+                await DispatchAsync(parsed);
+            }
+            catch (Exception e)
+            {
+                AppendError("ConsolePage_CommandFailed".GetLocalized() + e.GetType().Name + ": " + e.Message);
+                _infoService.DeveloperEvent(e: e);
+            }
+            finally
+            {
+                _asyncCommandRunning = false;
+                try
+                {
+                    SyncIncremental();
+                }
+                catch (Exception e)
+                {
+                    _infoService.DeveloperEvent(e: e);
+                }
+            }
+            return;
+        }
+
+        try
+        {
             Dispatch(parsed);
         }
         catch (Exception e)
@@ -779,6 +830,30 @@ public partial class ConsoleViewModel : ObservableObject, INavigationAware
         }
     }
 
+    private static string LocalizeParseError(ConsoleCommandParseResult parsed)
+    {
+        if (parsed.ErrorKey is null) return string.Empty;
+        if (parsed.ErrorArgs.Count == 0) return parsed.ErrorKey.GetLocalized();
+        object[] args = new object[parsed.ErrorArgs.Count];
+        for (var i = 0; i < parsed.ErrorArgs.Count; i++) args[i] = parsed.ErrorArgs[i];
+        return parsed.ErrorKey.GetLocalized(args);
+    }
+
+    /// <summary>Tab 多候选时回显候选项列表；只追加输出，不执行命令也不清空已有日志。</summary>
+    public void ShowCompletionCandidates(IReadOnlyList<string> candidates)
+    {
+        if (candidates.Count == 0) return;
+        try
+        {
+            AppendOutput("ConsolePage_Completion_Candidates".GetLocalized() + string.Join("  ", candidates));
+            SyncIncremental();
+        }
+        catch (Exception e)
+        {
+            _infoService.DeveloperEvent(e: e);
+        }
+    }
+
     private void AppendOutput(string text) =>
         _logSink.AppendCommand(ConsoleEntryKind.CommandOutput, text);
 
@@ -790,7 +865,6 @@ public partial class ConsoleViewModel : ObservableObject, INavigationAware
         switch (parsed.Command)
         {
             case ConsoleCommand.Help: Help(); break;
-            case ConsoleCommand.Env: Env(); break;
             case ConsoleCommand.Game: Game(parsed.Args); break;
             case ConsoleCommand.Track: Track(); break;
             case ConsoleCommand.ConfigList: ConfigList(parsed.Args); break;
@@ -800,6 +874,9 @@ public partial class ConsoleViewModel : ObservableObject, INavigationAware
             case ConsoleCommand.NotifyBreak: NotifyBreak(); break;
             case ConsoleCommand.Gc: Gc(); break;
             case ConsoleCommand.Clear: Clear(); break;
+            case ConsoleCommand.TaskList: TaskList(); break;
+            case ConsoleCommand.Staff: Staff(parsed.Args); break;
+            case ConsoleCommand.Errors: Errors(parsed.Args); break;
             default: AppendError("ConsolePage_UnknownCommand".GetLocalized()); break;
         }
     }
@@ -811,32 +888,17 @@ public partial class ConsoleViewModel : ObservableObject, INavigationAware
             ConsoleCommand.Help, ConsoleCommand.Env, ConsoleCommand.Game, ConsoleCommand.Track,
             ConsoleCommand.ConfigList, ConsoleCommand.ConfigGet, ConsoleCommand.TrayRebuild,
             ConsoleCommand.NotifySummary, ConsoleCommand.NotifyBreak, ConsoleCommand.Gc,
-            ConsoleCommand.Clear,
+            ConsoleCommand.Clear, ConsoleCommand.CacheStats, ConsoleCommand.CacheClear,
+            ConsoleCommand.TaskList, ConsoleCommand.PluginList, ConsoleCommand.Staff,
+            ConsoleCommand.Errors,
         ];
         StringBuilder sb = new("ConsolePage_Help_Header".GetLocalized());
         for (var i = 0; i < commands.Length; i++)
         {
-            string? usage = ConsoleCommandParser.UsageOf(commands[i]);
-            if (usage is not null) sb.AppendLine().Append("  ").Append(usage);
+            string? usageKey = ConsoleCommandParser.UsageOf(commands[i]);
+            if (usageKey is not null) sb.AppendLine().Append("  ").Append(usageKey.GetLocalized());
         }
         AppendOutput(sb.ToString());
-    }
-
-    private void Env()
-    {
-        // 每个标签的本地化文案自带「： 」后缀，值直接拼在后面。
-        StringBuilder sb = new();
-        sb.Append("ConsolePage_Env_Version".GetLocalized()).AppendLine(AppVersion.DisplayVersion);
-        sb.Append("ConsolePage_Env_Mode".GetLocalized()).AppendLine(ResolveRunMode());
-        sb.Append("ConsolePage_Env_LogDir".GetLocalized()).AppendLine(ConsolePaths.GetLogDirectory());
-        sb.Append("ConsolePage_Env_DataDb".GetLocalized()).AppendLine(DescribeFile(ConsolePaths.GetDataDatabasePath()));
-        sb.Append("ConsolePage_Env_SettingsDb".GetLocalized()).AppendLine(DescribeFile(ConsolePaths.GetSettingsDatabasePath()));
-        // Galgames 是 ObservableCollection，Count 实时反映当前库内游戏数（含刚扫描出来的），
-        // 不需要额外缓存或事件订阅。
-        sb.Append("ConsolePage_Env_Games".GetLocalized()).AppendLine(_galgameCollectionService.Galgames.Count.ToString());
-        sb.Append("ConsolePage_Env_Memory".GetLocalized())
-            .Append(GC.GetTotalMemory(false) / (1024 * 1024)).AppendLine(" MB");
-        AppendOutput(sb.ToString().TrimEnd());
     }
 
     /// <summary>
@@ -1017,7 +1079,7 @@ public partial class ConsoleViewModel : ObservableObject, INavigationAware
         {
             ConsoleConfigKey key = keys[i];
             sb.Append(key.Key.PadRight(34)).Append(' ').Append(key.ValueKind.ToString().PadRight(7))
-                .Append(' ').AppendLine(key.Description);
+                .Append(' ').AppendLine(key.Description.GetLocalized());
         }
         AppendOutput(sb.ToString().TrimEnd());
     }
