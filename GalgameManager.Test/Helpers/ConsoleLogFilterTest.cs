@@ -203,4 +203,140 @@ public class ConsoleLogFilterTest
         Assert.That(ConsoleLogFilter.Filter(entries, LogEventLevel.Error, null).ConvertAll(e => e.Sequence),
             Is.EqualTo(new long[] { 5, 1, 9 }));
     }
+
+    #region 高级过滤语法
+
+    [Test]
+    public void MultiTerm_RequiresAllTermsAsAnd()
+    {
+        ConsoleLogEntry[] entries =
+        [
+            Log(1, LogEventLevel.Information, "alpha beta gamma"),
+            Log(2, LogEventLevel.Information, "alpha only"),
+            Log(3, LogEventLevel.Information, "beta only"),
+            Log(4, LogEventLevel.Error, "alpha", "beta in exception"),
+        ];
+
+        Assert.That(ConsoleLogFilter.Filter(entries, AnyLevel, "alpha beta").ConvertAll(e => e.Sequence),
+            Is.EqualTo(new long[] { 1, 4 }));
+    }
+
+    [Test]
+    public void QuotedPhrase_MatchesExactPhraseWithSpace()
+    {
+        ConsoleLogEntry[] entries =
+        [
+            Log(1, LogEventLevel.Error, "SSL connection failed"),
+            Log(2, LogEventLevel.Error, "SSL handshake failed; connection reset"),
+            Log(3, LogEventLevel.Error, "ssl CONNECTION ok"),
+        ];
+
+        Assert.That(ConsoleLogFilter.Filter(entries, AnyLevel, "\"SSL connection\"").ConvertAll(e => e.Sequence),
+            Is.EqualTo(new long[] { 1, 3 }));
+    }
+
+    [Test]
+    public void ExclusionTerm_AndExclusionPhrase_FilterOutMatches()
+    {
+        ConsoleLogEntry[] entries =
+        [
+            Log(1, LogEventLevel.Error, "request timeout"),
+            Log(2, LogEventLevel.Error, "request ok"),
+            Log(3, LogEventLevel.Error, "bad thing happened"),
+            Log(4, LogEventLevel.Error, "good thing happened"),
+        ];
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(ConsoleLogFilter.Filter(entries, AnyLevel, "request -timeout").ConvertAll(e => e.Sequence),
+                Is.EqualTo(new long[] { 2 }));
+            Assert.That(ConsoleLogFilter.Filter(entries, AnyLevel, "thing -\"bad thing\"")
+                    .ConvertAll(e => e.Sequence),
+                Is.EqualTo(new long[] { 4 }));
+        });
+    }
+
+    [Test]
+    public void Exclusion_MatchesExceptionTextToo()
+    {
+        ConsoleLogEntry[] entries =
+        [
+            Log(1, LogEventLevel.Error, "load", "System.TimeoutException: slow"),
+            Log(2, LogEventLevel.Error, "load", "System.NullReferenceException"),
+        ];
+
+        Assert.That(ConsoleLogFilter.Filter(entries, AnyLevel, "load -timeout").ConvertAll(e => e.Sequence),
+            Is.EqualTo(new long[] { 2 }));
+    }
+
+    [Test]
+    public void CombinedSyntax_SupportsPhraseAndExclusionAndAnd()
+    {
+        ConsoleLogEntry[] entries =
+        [
+            Log(1, LogEventLevel.Error, "SSL connection failed after retry"),
+            Log(2, LogEventLevel.Error, "SSL connection failed; timeout"),
+            Log(3, LogEventLevel.Error, "SSL connection failed"),
+        ];
+
+        Assert.That(ConsoleLogFilter.Filter(entries, AnyLevel, "\"SSL connection\" -timeout")
+                .ConvertAll(e => e.Sequence),
+            Is.EqualTo(new long[] { 1, 3 }));
+    }
+
+    [Test]
+    public void RegexMode_MatchesMessageAndExceptionCaseInsensitively()
+    {
+        ConsoleLogEntry[] entries =
+        [
+            Log(1, LogEventLevel.Error, "ERR-123 happened"),
+            Log(2, LogEventLevel.Error, "load failed", "System.ERR-456: boom"),
+            Log(3, LogEventLevel.Information, "nothing"),
+        ];
+
+        Assert.That(ConsoleLogFilter.Filter(entries, AnyLevel, @"err-\d+", useRegex: true)
+                .ConvertAll(e => e.Sequence),
+            Is.EqualTo(new long[] { 1, 2 }));
+    }
+
+    [Test]
+    public void RegexMode_AppliesToCommandEntriesToo()
+    {
+        ConsoleLogEntry[] entries =
+        [
+            Cmd(1, ConsoleEntryKind.CommandInput, "config get memoryImprove"),
+            Cmd(2, ConsoleEntryKind.CommandOutput, "true"),
+        ];
+
+        Assert.That(ConsoleLogFilter.Filter(entries, LogEventLevel.Fatal, @"^config", useRegex: true)
+                .ConvertAll(e => e.Sequence),
+            Is.EqualTo(new long[] { 1 }));
+    }
+
+    [Test]
+    public void InvalidRegex_DoesNotThrow_ReturnsInvalidQueryAndNoMatches()
+    {
+        ConsoleLogEntry[] entries = [Log(1, LogEventLevel.Error, "anything")];
+        ConsoleLogQuery query = ConsoleLogQuery.Create("[", useRegex: true);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(query.IsValid, Is.False);
+            Assert.That(query.Error, Is.Not.Null.And.Not.Empty);
+            Assert.That(query.Matches(entries[0]), Is.False);
+            Assert.That(ConsoleLogFilter.Filter(entries, AnyLevel, "[", useRegex: true), Is.Empty);
+            Assert.DoesNotThrow(() => ConsoleLogFilter.Matches(entries[0], AnyLevel, "(", useRegex: true));
+        });
+    }
+
+    [Test]
+    public void RegexTimeout_ReturnsNoMatchWithoutThrowing()
+    {
+        ConsoleLogEntry entry = Log(1, LogEventLevel.Error, new string('a', 5000) + "!");
+        ConsoleLogQuery query = ConsoleLogQuery.Create("(a+)+$", useRegex: true);
+
+        Assert.DoesNotThrow(() => Assert.That(query.Matches(entry), Is.False));
+    }
+
+    #endregion
 }

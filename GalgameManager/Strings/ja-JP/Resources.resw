@@ -5695,4 +5695,31 @@
   <data name="ConsoleConfigDesc_GlassColor" xml:space="preserve">
     <value>ガラス色 hex RGB</value>
   </data>
+  <data name="ConsolePage_LogSource_Label.Text" xml:space="preserve">
+    <value>ログソース</value>
+  </data>
+  <data name="ConsolePage_LogSource_Live" xml:space="preserve">
+    <value>リアルタイムバッファ</value>
+  </data>
+  <data name="ConsolePage_LogSource_Refresh.Content" xml:space="preserve">
+    <value>更新</value>
+  </data>
+  <data name="ConsolePage_RegexToggle.Content" xml:space="preserve">
+    <value>.*</value>
+  </data>
+  <data name="ConsolePage_RegexToggle.ToolTipService.ToolTip" xml:space="preserve">
+    <value>正規表現でフィルター</value>
+  </data>
+  <data name="ConsolePage_Keyword_InvalidRegex" xml:space="preserve">
+    <value>無効な正規表現: </value>
+  </data>
+  <data name="ConsolePage_Export.Content" xml:space="preserve">
+    <value>エクスポート</value>
+  </data>
+  <data name="ConsolePage_Export_Done" xml:space="preserve">
+    <value>ログをエクスポートしました</value>
+  </data>
+  <data name="ConsolePage_Export_Failed" xml:space="preserve">
+    <value>エクスポートに失敗しました: </value>
+  </data>
 </root>

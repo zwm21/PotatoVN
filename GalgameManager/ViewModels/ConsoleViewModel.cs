@@ -83,8 +83,15 @@ public partial class ConsoleViewModel : ObservableObject, INavigationAware
 
     [ObservableProperty] private LogEventLevel? _minLevel;
     [ObservableProperty] private string _keyword = string.Empty;
+    [ObservableProperty] private bool _useRegex;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(KeywordErrorVisibility))]
+    private bool _isKeywordInvalid;
+    [ObservableProperty] private string _keywordErrorText = string.Empty;
     [ObservableProperty] private bool _autoScroll = true;
     [ObservableProperty] private bool _compactDuplicates = true;
+
+    public Visibility KeywordErrorVisibility => IsKeywordInvalid ? Visibility.Visible : Visibility.Collapsed;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(PauseButtonText))]
@@ -152,6 +159,7 @@ public partial class ConsoleViewModel : ObservableObject, INavigationAware
         ];
         _selectedLevelOption = LevelOptions[0];
         _selectedLevelOption.IsSelected = true;
+        InitializeLogSources();
         UpdateLevelCountsUi();
         UpdateDisplayedCountText();
     }
@@ -160,6 +168,7 @@ public partial class ConsoleViewModel : ObservableObject, INavigationAware
     {
         // 首次进来或上次离开后又积累了一批日志：全量重建一次，避免只有增量造成空洞。
         RebuildAll();
+        RefreshLogFiles();
         // 追踪条不能等第一个 250ms 节拍：游戏运行中切进控制台页时，那 250ms 里
         // 用户看到的是「没有追踪条」，会以为追踪断了。首帧立刻刷一次。
         UpdateTrackingBar();
@@ -247,7 +256,30 @@ public partial class ConsoleViewModel : ObservableObject, INavigationAware
         RebuildAll();
     }
 
-    partial void OnKeywordChanged(string value) => ScheduleKeywordRebuild();
+    partial void OnKeywordChanged(string value)
+    {
+        UpdateKeywordError(ConsoleLogQuery.Create(value, UseRegex));
+        ScheduleKeywordRebuild();
+    }
+
+    partial void OnUseRegexChanged(bool value)
+    {
+        UpdateKeywordError(ConsoleLogQuery.Create(Keyword, value));
+        RebuildAll();
+    }
+
+    private void UpdateKeywordError(ConsoleLogQuery query)
+    {
+        if (query.IsValid)
+        {
+            IsKeywordInvalid = false;
+            KeywordErrorText = string.Empty;
+            return;
+        }
+
+        IsKeywordInvalid = true;
+        KeywordErrorText = "ConsolePage_Keyword_InvalidRegex".GetLocalized() + query.Error;
+    }
 
     partial void OnCompactDuplicatesChanged(bool value) => RebuildAll();
 
@@ -347,9 +379,9 @@ public partial class ConsoleViewModel : ObservableObject, INavigationAware
     /// </summary>
     private void RebuildAll()
     {
-        IReadOnlyList<ConsoleLogEntry> snapshot = _logSink.Snapshot();
+        IReadOnlyList<ConsoleLogEntry> snapshot = IsHistorySource ? _historyEntries : _logSink.Snapshot();
         ResetStatsFrom(snapshot);
-        if (IsPaused)
+        if (IsPaused && !IsHistorySource)
         {
             _pausedBacklog.Clear();
             for (var i = 0; i < snapshot.Count; i++)
@@ -359,10 +391,12 @@ public partial class ConsoleViewModel : ObservableObject, INavigationAware
             PausedBacklogCount = _pausedBacklog.Count;
         }
 
-        IReadOnlyList<ConsoleLogEntry> visible = IsPaused
+        IReadOnlyList<ConsoleLogEntry> visible = IsPaused && !IsHistorySource
             ? snapshot.Where(e => e.Sequence <= _pausedBacklogStartSequence).ToList()
             : snapshot;
-        List<ConsoleLogEntry> filtered = ConsoleLogFilter.Filter(visible, MinLevel, Keyword);
+        ConsoleLogQuery query = ConsoleLogQuery.Create(Keyword, UseRegex);
+        UpdateKeywordError(query);
+        List<ConsoleLogEntry> filtered = ConsoleLogFilter.FilterWithQuery(visible, MinLevel, query);
         List<ConsoleListItem> items = BuildListItems(filtered);
         _entries.ReplaceAll(items);
         _lastSequenceId = _logSink.LatestSequenceId;
@@ -447,6 +481,9 @@ public partial class ConsoleViewModel : ObservableObject, INavigationAware
     /// </summary>
     private void SyncIncremental()
     {
+        // 历史文件视图完全独立于实时环形缓冲：新日志只留在 sink 里，切回实时时由 RebuildAll 一次性补齐。
+        if (IsHistorySource) return;
+
         SyncStats();
         long latest = _logSink.LatestSequenceId;
         if (latest < _lastSequenceId)
@@ -466,11 +503,13 @@ public partial class ConsoleViewModel : ObservableObject, INavigationAware
             return;
         }
 
+        ConsoleLogQuery query = ConsoleLogQuery.Create(Keyword, UseRegex);
+        UpdateKeywordError(query);
         var added = 0;
         for (var i = 0; i < delta.Count; i++)
         {
             ConsoleLogEntry entry = delta[i];
-            if (!ConsoleLogFilter.Matches(entry, MinLevel, Keyword)) continue;
+            if (!ConsoleLogFilter.MatchesQuery(entry, MinLevel, query)) continue;
             if (CompactDuplicates && _entries.Count > 0 && ConsoleLogCompactor.CanFold(_entries[^1].Entry, entry))
             {
                 _entries[^1].IncrementRepeat(entry);
@@ -557,6 +596,16 @@ public partial class ConsoleViewModel : ObservableObject, INavigationAware
     private void Clear()
     {
         CancelKeywordDebounce();
+        if (IsHistorySource)
+        {
+            // 历史文件视图下「清屏」只清当前显示，不触碰实时环形缓冲，避免误删实时日志。
+            _historyEntries = [];
+            _entries.ReplaceAll([]);
+            IsUserScrolledAway = false;
+            ResetStatsFrom([]);
+            UpdateDisplayedCountText();
+            return;
+        }
         _logSink.Clear();
         _entries.ReplaceAll([]);
         // Clear 不复序号位，_lastSequenceId 保持原值即可继续增量同步。
@@ -614,39 +663,7 @@ public partial class ConsoleViewModel : ObservableObject, INavigationAware
     {
         try
         {
-            List<(ConsoleLogEntry Entry, int RepeatCount)> entries = new(Entries.Count);
-            for (var i = 0; i < Entries.Count; i++)
-                entries.Add((Entries[i].Entry, Entries[i].RepeatCount));
-            (ExternalCacheStats coverCache, ExternalCacheStats personWorksCache) = await Task.Run(() =>
-                (ExternalCacheManager.GetCoverCacheStats(), ExternalCacheManager.GetPersonWorksCacheStats()));
-
-            StringBuilder sb = new();
-            sb.Append("Version: ").AppendLine(AppVersion.DisplayVersion);
-            sb.Append("Mode: ").AppendLine(ResolveRunMode());
-            sb.Append("OS: ").AppendLine(RuntimeInformation.OSDescription);
-            sb.Append("Runtime: ").AppendLine(RuntimeInformation.FrameworkDescription);
-            sb.Append("LogDir: ").AppendLine(ConsolePaths.GetLogDirectory());
-            sb.Append("Entries: ").AppendLine(Entries.Count.ToString());
-            sb.Append("MinLevel: ").AppendLine(MinLevel?.ToString() ?? "(all)");
-            sb.Append("Keyword: ").AppendLine(Keyword);
-            sb.Append("CoverCache: ").Append(coverCache.FileCount).Append(" files, ")
-                .AppendLine(ConsoleFormatHelper.FormatFileSize(coverCache.TotalBytes));
-            sb.Append("PersonWorksCache: ").Append(personWorksCache.FileCount).Append(" files, ")
-                .AppendLine(ConsoleFormatHelper.FormatFileSize(personWorksCache.TotalBytes));
-            sb.AppendLine().AppendLine("=== Log ===");
-            for (var i = 0; i < entries.Count; i++)
-            {
-                (ConsoleLogEntry entry, int repeatCount) = entries[i];
-                sb.Append('[').Append(entry.Sequence).Append("] ").Append(entry.Level).Append(' ')
-                    .Append(entry.Kind).Append(' ').Append(entry.Message);
-                if (repeatCount > 1) sb.Append(" (×").Append(repeatCount).Append(')');
-                sb.AppendLine();
-                if (entry.Exception is not null)
-                    sb.AppendLine(entry.Exception);
-            }
-
-            string text = ConsoleFormatHelper.RedactUserPaths(sb.ToString(),
-                Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), Environment.UserName);
+            string text = await BuildDiagnosticsTextAsync();
             DataPackage package = new();
             package.SetText(text);
             Clipboard.SetContent(package);
@@ -752,6 +769,8 @@ public partial class ConsoleViewModel : ObservableObject, INavigationAware
         string? raw = CommandInput;
         if (string.IsNullOrWhiteSpace(raw)) return;
         string trimmed = raw.Trim();
+        // 历史文件视图下执行命令会先切回实时缓冲，避免命令回显写进 sink 却看不见。
+        if (IsHistorySource) SwitchToLiveSource();
         _logSink.AppendCommand(ConsoleEntryKind.CommandInput, "> " + trimmed);
         CommandInput = string.Empty;
         _historyCursor = -1;

@@ -5694,4 +5694,31 @@ Error details:
   <data name="ConsoleConfigDesc_GlassColor" xml:space="preserve">
     <value>Glass color hex RGB</value>
   </data>
+  <data name="ConsolePage_LogSource_Label.Text" xml:space="preserve">
+    <value>Log source</value>
+  </data>
+  <data name="ConsolePage_LogSource_Live" xml:space="preserve">
+    <value>Live buffer</value>
+  </data>
+  <data name="ConsolePage_LogSource_Refresh.Content" xml:space="preserve">
+    <value>Refresh</value>
+  </data>
+  <data name="ConsolePage_RegexToggle.Content" xml:space="preserve">
+    <value>.*</value>
+  </data>
+  <data name="ConsolePage_RegexToggle.ToolTipService.ToolTip" xml:space="preserve">
+    <value>Filter with regular expression</value>
+  </data>
+  <data name="ConsolePage_Keyword_InvalidRegex" xml:space="preserve">
+    <value>Invalid regular expression: </value>
+  </data>
+  <data name="ConsolePage_Export.Content" xml:space="preserve">
+    <value>Export</value>
+  </data>
+  <data name="ConsolePage_Export_Done" xml:space="preserve">
+    <value>Log exported</value>
+  </data>
+  <data name="ConsolePage_Export_Failed" xml:space="preserve">
+    <value>Export failed: </value>
+  </data>
 </root>

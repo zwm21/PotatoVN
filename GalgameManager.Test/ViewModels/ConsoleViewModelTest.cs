@@ -706,4 +706,177 @@ public class ConsoleViewModelTest : ServiceTestBase
     }
 
     #endregion
+
+    #region 第 3 期：历史日志源 / 高级过滤 / 导出
+
+    private string CreateLogFile(string fileName, params string[] lines)
+    {
+        string logDir = ConsolePaths.GetLogDirectory();
+        Directory.CreateDirectory(logDir);
+        string path = Path.Combine(logDir, fileName);
+        File.WriteAllLines(path, lines);
+        return path;
+    }
+
+    [Test]
+    public async Task LogSource_HistoryViewDoesNotMixLiveEntries_AndSwitchBackRestores()
+    {
+        string file = CreateLogFile("log20990101.txt",
+            "2026-01-01 00:00:00.000 +00:00 [INF] history-one",
+            "2026-01-01 00:00:01.000 +00:00 [ERR] history-two");
+        try
+        {
+            _viewModel.RefreshLogFiles();
+            Assert.That(_viewModel.LogSourceOptions.Any(o => o.FilePath == file), Is.True);
+
+            await _viewModel.SelectLogSourceAsync(file);
+            Assert.Multiple(() =>
+            {
+                Assert.That(_viewModel.IsHistorySource, Is.True);
+                Assert.That(_viewModel.Entries.Select(e => e.Message),
+                    Is.EqualTo(new[] { "history-one", "history-two" }));
+            });
+
+            _sink.AppendCommand(ConsoleEntryKind.CommandOutput, "live-only-line");
+            _viewModel.FlushKeywordDebounce();
+            Assert.Multiple(() =>
+            {
+                Assert.That(_viewModel.Entries.Select(e => e.Message),
+                    Is.EqualTo(new[] { "history-one", "history-two" }));
+                Assert.That(_viewModel.Entries.Select(e => e.Message), Does.Not.Contain("live-only-line"));
+            });
+
+            await _viewModel.SelectLogSourceAsync(null);
+            Assert.Multiple(() =>
+            {
+                Assert.That(_viewModel.IsHistorySource, Is.False);
+                Assert.That(_viewModel.Entries.Select(e => e.Message), Does.Contain("live-only-line"));
+            });
+        }
+        finally
+        {
+            if (File.Exists(file)) File.Delete(file);
+        }
+    }
+
+    [Test]
+    public async Task Clear_InHistoryView_DoesNotClearLiveSink()
+    {
+        string file = CreateLogFile("log20990102.txt",
+            "2026-01-01 00:00:00.000 +00:00 [INF] history-clear");
+        try
+        {
+            _sink.AppendCommand(ConsoleEntryKind.CommandOutput, "live-keep");
+            _viewModel.RefreshLogFiles();
+            await _viewModel.SelectLogSourceAsync(file);
+            long liveCount = _sink.Count;
+
+            _viewModel.ClearCommand.Execute(null);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(_viewModel.Entries, Is.Empty);
+                Assert.That(_sink.Count, Is.EqualTo(liveCount));
+                Assert.That(_sink.Snapshot().Select(e => e.Message), Does.Contain("live-keep"));
+            });
+
+            await _viewModel.SelectLogSourceAsync(null);
+            Assert.That(_viewModel.Entries.Select(e => e.Message), Does.Contain("live-keep"));
+        }
+        finally
+        {
+            if (File.Exists(file)) File.Delete(file);
+        }
+    }
+
+    [Test]
+    public async Task SubmitCommand_InHistoryView_SwitchesBackToLive()
+    {
+        string file = CreateLogFile("log20990103.txt",
+            "2026-01-01 00:00:00.000 +00:00 [INF] history-only");
+        try
+        {
+            _viewModel.RefreshLogFiles();
+            await _viewModel.SelectLogSourceAsync(file);
+            Assert.That(_viewModel.IsHistorySource, Is.True);
+
+            Submit("help");
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(_viewModel.IsHistorySource, Is.False);
+                Assert.That(_viewModel.SelectedLogSource.IsLive, Is.True);
+                Assert.That(_viewModel.Entries.Select(e => e.Message), Does.Contain("> help"));
+            });
+        }
+        finally
+        {
+            if (File.Exists(file)) File.Delete(file);
+        }
+    }
+
+    [Test]
+    public void RegexFilter_InvalidPattern_ShowsErrorAndNoEntries()
+    {
+        _sink.AppendCommand(ConsoleEntryKind.CommandOutput, "alpha");
+        _viewModel.UseRegex = true;
+        _viewModel.Keyword = "[";
+        _viewModel.FlushKeywordDebounce();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(_viewModel.IsKeywordInvalid, Is.True);
+            Assert.That(_viewModel.KeywordErrorVisibility, Is.EqualTo(Visibility.Visible));
+            Assert.That(_viewModel.KeywordErrorText, Does.Contain("ConsolePage_Keyword_InvalidRegex".GetLocalized()));
+            Assert.That(_viewModel.Entries, Is.Empty);
+        });
+
+        _viewModel.Keyword = "alpha";
+        _viewModel.FlushKeywordDebounce();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(_viewModel.IsKeywordInvalid, Is.False);
+            Assert.That(_viewModel.KeywordErrorVisibility, Is.EqualTo(Visibility.Collapsed));
+            Assert.That(_viewModel.KeywordErrorText, Is.Empty);
+            Assert.That(_viewModel.Entries.Select(e => e.Message), Is.EqualTo(new[] { "alpha" }));
+        });
+    }
+
+    [Test]
+    public void RegexFilter_MatchesEntriesInViewModel()
+    {
+        _sink.AppendCommand(ConsoleEntryKind.CommandOutput, "ERR-123");
+        _sink.AppendCommand(ConsoleEntryKind.CommandOutput, "ok");
+        _viewModel.UseRegex = true;
+        _viewModel.Keyword = @"err-\d+";
+        _viewModel.FlushKeywordDebounce();
+
+        Assert.That(_viewModel.Entries.Select(e => e.Message), Is.EqualTo(new[] { "ERR-123" }));
+    }
+
+    [Test]
+    public async Task BuildDiagnosticsText_IncludesFoldedCountExceptionRedactionAndHeader()
+    {
+        string userProfile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        InvalidOperationException exception = new("boom");
+        EmitLog(LogEventLevel.Error, "repeat-line " + userProfile, exception);
+        EmitLog(LogEventLevel.Error, "repeat-line " + userProfile, exception);
+        _viewModel.FlushKeywordDebounce();
+
+        string text = await _viewModel.BuildDiagnosticsTextAsync();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(text, Does.Contain("LogSource: live"));
+            Assert.That(text, Does.Contain("Regex: False"));
+            Assert.That(text, Does.Contain("MinLevel: (all)"));
+            Assert.That(text, Does.Contain("(×2)"));
+            Assert.That(text, Does.Contain("System.InvalidOperationException: boom"));
+            if (!string.IsNullOrWhiteSpace(userProfile))
+                Assert.That(text, Does.Not.Contain(userProfile));
+        });
+    }
+
+    #endregion
 }

@@ -20,10 +20,33 @@
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
+
+        <!-- 日志源：实时缓冲 + 历史滚动日志文件 -->
+        <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+            <TextBlock VerticalAlignment="Center" x:Uid="ConsolePage_LogSource_Label" />
+            <ComboBox
+                Height="32"
+                MinWidth="220"
+                VerticalAlignment="Center"
+                ItemsSource="{x:Bind ViewModel.LogSourceOptions, Mode=OneWay}"
+                SelectedItem="{x:Bind ViewModel.SelectedLogSource, Mode=TwoWay}">
+                <ComboBox.ItemTemplate>
+                    <DataTemplate x:DataType="viewmodels:ConsoleLogSourceOption">
+                        <TextBlock Text="{x:Bind DisplayText}" />
+                    </DataTemplate>
+                </ComboBox.ItemTemplate>
+            </ComboBox>
+            <Button
+                Height="32"
+                VerticalAlignment="Center"
+                x:Uid="ConsolePage_LogSource_Refresh"
+                Command="{x:Bind ViewModel.RefreshLogFilesCommand}" />
+        </StackPanel>
 
         <!--
             顶部工具栏。全部控件压在一条 32px 基准线上（显式 Height="32" + VerticalAlignment="Center"）：
@@ -31,11 +54,12 @@
             同一行里 Height 未固定的 TextBox 会被 Grid 单元格拉成两行高，输入框看起来是扁的长方体。
             所以标签用独立的 TextBlock，不用 ComboBox.Header。
         -->
-        <Grid Grid.Row="0" Height="32" ColumnSpacing="8">
+        <Grid Grid.Row="1" Height="32" ColumnSpacing="8">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
@@ -79,11 +103,19 @@
                 Grid.Column="3"
                 Height="32"
                 VerticalAlignment="Center"
+                x:Uid="ConsolePage_RegexToggle"
+                IsChecked="{x:Bind ViewModel.UseRegex, Mode=TwoWay}" />
+
+            <ToggleButton
+                Grid.Column="4"
+                Height="32"
+                VerticalAlignment="Center"
                 x:Uid="ConsolePage_AutoScroll"
                 IsChecked="{x:Bind ViewModel.AutoScroll, Mode=TwoWay}" />
 
-            <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+            <StackPanel Grid.Column="5" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                 <Button Height="32" x:Uid="ConsolePage_CopyDiagnostics" Command="{x:Bind ViewModel.CopyDiagnosticsCommand}" />
+                <Button Height="32" x:Uid="ConsolePage_Export" Command="{x:Bind ViewModel.ExportLogCommand}" />
                 <Button Height="32" x:Uid="ConsolePage_OpenLogDirectory" Command="{x:Bind ViewModel.OpenLogDirectoryCommand}" />
                 <Button Height="32" x:Uid="ConsolePage_Clear" Command="{x:Bind ViewModel.ClearCommand}" />
                 <Button Height="32"
@@ -98,7 +130,7 @@
             RecordPlayTimeTask 并存（去重键只是游戏 UUID），只显示第一个会漏掉另一款。
         -->
         <Border
-            Grid.Row="1"
+            Grid.Row="2"
             Padding="10,6"
             Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
             BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
@@ -125,7 +157,7 @@
         -->
         <ListView
             x:Name="LogList"
-            Grid.Row="2"
+            Grid.Row="3"
             ItemsSource="{x:Bind ViewModel.Entries, Mode=OneWay}"
             SelectionMode="Single">
             <!--
@@ -235,7 +267,7 @@
         </ListView>
 
         <Button
-            Grid.Row="2"
+            Grid.Row="3"
             HorizontalAlignment="Right"
             VerticalAlignment="Bottom"
             Margin="0,0,16,8"
@@ -244,7 +276,7 @@
             Visibility="{x:Bind ViewModel.ScrollToBottomVisibility, Mode=OneWay}" />
 
         <!--  底部 Mini CLI  -->
-        <Grid Grid.Row="3" Height="32" ColumnSpacing="8">
+        <Grid Grid.Row="4" Height="32" ColumnSpacing="8">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" />
@@ -274,7 +306,7 @@
         </Grid>
 
         <!-- 状态栏：级别计数 + 可点击级别筛选 + 暂停积压 + 重复折叠开关 -->
-        <StackPanel Grid.Row="4" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+        <StackPanel Grid.Row="5" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
             <ItemsControl ItemsSource="{x:Bind ViewModel.LevelOptions, Mode=OneWay}">
                 <ItemsControl.ItemsPanel>
                     <ItemsPanelTemplate>
@@ -308,6 +340,12 @@
                 Height="26"
                 x:Uid="ConsolePage_CompactToggle"
                 IsChecked="{x:Bind ViewModel.CompactDuplicates, Mode=TwoWay}" />
+            <TextBlock
+                VerticalAlignment="Center"
+                FontSize="12"
+                Foreground="{ThemeResource SystemFillColorCriticalBrush}"
+                Text="{x:Bind ViewModel.KeywordErrorText, Mode=OneWay}"
+                Visibility="{x:Bind ViewModel.KeywordErrorVisibility, Mode=OneWay}" />
         </StackPanel>
     </Grid>
 </Page>

@@ -5805,4 +5805,31 @@
   <data name="ConsoleConfigDesc_GlassColor" xml:space="preserve">
     <value>透明玻璃颜色 hex RGB</value>
   </data>
+  <data name="ConsolePage_LogSource_Label.Text" xml:space="preserve">
+    <value>日志源</value>
+  </data>
+  <data name="ConsolePage_LogSource_Live" xml:space="preserve">
+    <value>实时缓冲</value>
+  </data>
+  <data name="ConsolePage_LogSource_Refresh.Content" xml:space="preserve">
+    <value>刷新</value>
+  </data>
+  <data name="ConsolePage_RegexToggle.Content" xml:space="preserve">
+    <value>.*</value>
+  </data>
+  <data name="ConsolePage_RegexToggle.ToolTipService.ToolTip" xml:space="preserve">
+    <value>使用正则表达式过滤</value>
+  </data>
+  <data name="ConsolePage_Keyword_InvalidRegex" xml:space="preserve">
+    <value>正则表达式无效：</value>
+  </data>
+  <data name="ConsolePage_Export.Content" xml:space="preserve">
+    <value>导出</value>
+  </data>
+  <data name="ConsolePage_Export_Done" xml:space="preserve">
+    <value>日志已导出</value>
+  </data>
+  <data name="ConsolePage_Export_Failed" xml:space="preserve">
+    <value>导出失败：</value>
+  </data>
 </root>
