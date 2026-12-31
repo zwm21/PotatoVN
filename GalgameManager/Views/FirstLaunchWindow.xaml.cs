@@ -164,7 +164,7 @@ public sealed partial class FirstLaunchWindow
             [
                 new PvnFilePicker.Filter
                 {
-                    Name = "SettingsPage_Other_FullRestore.Title".GetLocalized(),
+                    Name = "SettingsPage_Other_FullRestore/Title".GetLocalized(),
                     Pattern = $"*{FullBackupService.BackupFileExtension}"
                 }
             ]

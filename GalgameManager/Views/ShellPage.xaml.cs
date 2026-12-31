@@ -95,7 +95,7 @@ public sealed partial class ShellPage : Page
         App.MainWindow.AppWindow.Closing += MainWindowOnClosed;
         App.MainWindow.AppWindow.Changed += MainWindowOnChanged;
         AppTitleBarText.Text = "AppDisplayName".GetLocalized();
-        ToolTipService.SetToolTip(BackButton, "Back.Label".GetLocalized());
+        ToolTipService.SetToolTip(BackButton, "Back/Label".GetLocalized());
         ToolTipService.SetToolTip(ThemeToggleButton, "Shell_ThemeToggle_ToolTip".GetLocalized());
         ToolTipService.SetToolTip(PluginOverflowButton, "Shell_More_ToolTip".GetLocalized());
         ToolTipService.SetToolTip(PlayingStatusButton, "Shell_PlayingStatus_ToolTip".GetLocalized());

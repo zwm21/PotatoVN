@@ -188,7 +188,7 @@
 
         <Grid Grid.Row="0" x:Name="ColumnsGrid">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="220" />
+                <ColumnDefinition Width="240" />
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition x:Name="RightColumnDefinition" Width="270" />
             </Grid.ColumnDefinitions>
@@ -268,7 +268,7 @@
                                         TextTrimming="CharacterEllipsis" />
                                     <TextBlock
                                         Grid.Column="2"
-                                        MaxWidth="88"
+                                        MaxWidth="112"
                                         VerticalAlignment="Center"
                                         FontSize="{StaticResource TaiFontSizeXs}"
                                         Foreground="{ThemeResource TaiMutedTextBrush}"
@@ -298,7 +298,7 @@
                                         TextTrimming="CharacterEllipsis" />
                                     <TextBlock
                                         Grid.Column="2"
-                                        MaxWidth="88"
+                                        MaxWidth="112"
                                         VerticalAlignment="Center"
                                         FontSize="{StaticResource TaiFontSizeXs}"
                                         Foreground="{ThemeResource TaiMutedTextBrush}"
@@ -328,7 +328,7 @@
                                         TextTrimming="CharacterEllipsis" />
                                     <TextBlock
                                         Grid.Column="2"
-                                        MaxWidth="88"
+                                        MaxWidth="112"
                                         VerticalAlignment="Center"
                                         FontSize="{StaticResource TaiFontSizeXs}"
                                         Foreground="{ThemeResource TaiMutedTextBrush}"
@@ -358,7 +358,7 @@
                                         TextTrimming="CharacterEllipsis" />
                                     <TextBlock
                                         Grid.Column="2"
-                                        MaxWidth="88"
+                                        MaxWidth="112"
                                         VerticalAlignment="Center"
                                         FontSize="{StaticResource TaiFontSizeXs}"
                                         Foreground="{ThemeResource TaiMutedTextBrush}"
@@ -388,7 +388,7 @@
                                         TextTrimming="CharacterEllipsis" />
                                     <TextBlock
                                         Grid.Column="2"
-                                        MaxWidth="88"
+                                        MaxWidth="112"
                                         VerticalAlignment="Center"
                                         FontSize="{StaticResource TaiFontSizeXs}"
                                         Foreground="{ThemeResource TaiMutedTextBrush}"
@@ -418,7 +418,7 @@
                                         TextTrimming="CharacterEllipsis" />
                                     <TextBlock
                                         Grid.Column="2"
-                                        MaxWidth="88"
+                                        MaxWidth="112"
                                         VerticalAlignment="Center"
                                         FontSize="{StaticResource TaiFontSizeXs}"
                                         Foreground="{ThemeResource TaiMutedTextBrush}"
@@ -448,7 +448,7 @@
                                         TextTrimming="CharacterEllipsis" />
                                     <TextBlock
                                         Grid.Column="2"
-                                        MaxWidth="88"
+                                        MaxWidth="112"
                                         VerticalAlignment="Center"
                                         FontSize="{StaticResource TaiFontSizeXs}"
                                         Foreground="{ThemeResource TaiMutedTextBrush}"
@@ -478,7 +478,7 @@
                                         TextTrimming="CharacterEllipsis" />
                                     <TextBlock
                                         Grid.Column="2"
-                                        MaxWidth="88"
+                                        MaxWidth="112"
                                         VerticalAlignment="Center"
                                         FontSize="{StaticResource TaiFontSizeXs}"
                                         Foreground="{ThemeResource TaiMutedTextBrush}"
