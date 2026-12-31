@@ -27,6 +27,26 @@ internal static class ExternalPersonWorksCache
     public static string GetDefaultCacheFolder() =>
         Path.Combine(AppStoragePaths.LocalDataPath, "Cache", "BgmPersonWorks");
 
+    public static ExternalCacheStats GetCacheStats(string cacheFolder) =>
+        ExternalCacheManager.GetCacheStats(cacheFolder, IsCacheFileName);
+
+    public static ExternalCacheStats ClearCache(string cacheFolder)
+    {
+        ExternalCacheStats cleared = ExternalCacheManager.ClearCache(cacheFolder, IsCacheFileName);
+        ClearMemoryCache(cacheFolder);
+        return cleared;
+    }
+
+    private static bool IsCacheFileName(string fileName)
+    {
+        bool hasPersonWorksPrefix =
+            fileName.StartsWith("staff_", StringComparison.OrdinalIgnoreCase) ||
+            fileName.StartsWith("company_", StringComparison.OrdinalIgnoreCase);
+        if (!hasPersonWorksPrefix) return false;
+        return fileName.EndsWith(".json", StringComparison.OrdinalIgnoreCase) ||
+               fileName.EndsWith(".tmp", StringComparison.OrdinalIgnoreCase);
+    }
+
     public static bool IsFresh(CachedPersonWorks entry, TimeSpan? ttl = null, DateTimeOffset? nowUtc = null)
     {
         if (entry.UpdatedAtUtc == default) return false;

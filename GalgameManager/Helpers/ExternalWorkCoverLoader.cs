@@ -10,6 +10,8 @@ internal static class ExternalWorkCoverLoader
     private static readonly ConcurrentDictionary<int, byte> ActiveCoverDownloads = new();
     private static readonly SemaphoreSlim CoverFetchLimiter = new(4, 4);
 
+    public static void ClearMemoryCache() => SubjectCoverCache.Clear();
+
     public static void ApplyCachedPath(StaffExternalGameWork work, string cacheFolder)
     {
         if (!work.IsInLibrary &&

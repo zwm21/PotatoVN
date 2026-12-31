@@ -4832,4 +4832,49 @@
   <data name="ExternalWorks_Retry.Content" xml:space="preserve">
     <value>再試行</value>
   </data>
+  <data name="SettingsPage_Other_ExternalCache_Title.Text" xml:space="preserve">
+    <value>外部作品キャッシュ</value>
+  </data>
+  <data name="SettingsPage_Other_ExternalCache_Description.Text" xml:space="preserve">
+    <value>Bangumi のカバー画像と参加作品情報をキャッシュします。削除してもゲームのカバー画像には影響しません。</value>
+  </data>
+  <data name="SettingsPage_Other_ExternalCache_Covers.Title" xml:space="preserve">
+    <value>Bangumi カバーキャッシュ</value>
+  </data>
+  <data name="SettingsPage_Other_ExternalCache_Covers.Description" xml:space="preserve">
+    <value>外部作品カード用のカバー画像キャッシュ</value>
+  </data>
+  <data name="SettingsPage_Other_ExternalCache_PersonWorks.Title" xml:space="preserve">
+    <value>参加作品キャッシュ</value>
+  </data>
+  <data name="SettingsPage_Other_ExternalCache_PersonWorks.Description" xml:space="preserve">
+    <value>声優・スタッフ・会社の参加作品リストキャッシュ</value>
+  </data>
+  <data name="SettingsPage_Other_ExternalCache_Clear.Title" xml:space="preserve">
+    <value>外部キャッシュを削除</value>
+  </data>
+  <data name="SettingsPage_Other_ExternalCache_Clear.Description" xml:space="preserve">
+    <value>上記2つのキャッシュフォルダーのファイルを削除し、メモリキャッシュもクリアします</value>
+  </data>
+  <data name="SettingsPage_Other_ExternalCache_Clear_Button.Content" xml:space="preserve">
+    <value>削除</value>
+  </data>
+  <data name="SettingsPage_Other_ExternalCache_StatsFormat" xml:space="preserve">
+    <value>{0} ファイル · {1}</value>
+  </data>
+  <data name="SettingsPage_Other_ExternalCache_ClearConfirm_Title" xml:space="preserve">
+    <value>外部キャッシュを削除</value>
+  </data>
+  <data name="SettingsPage_Other_ExternalCache_ClearConfirm_Message" xml:space="preserve">
+    <value>Bangumi カバーキャッシュと参加作品キャッシュ内のすべてのファイルを削除します。ゲームのカバー画像には影響しません。この操作は元に戻せません。続行しますか？</value>
+  </data>
+  <data name="SettingsPage_Other_ExternalCache_ClearConfirm_Confirm" xml:space="preserve">
+    <value>削除</value>
+  </data>
+  <data name="SettingsPage_Other_ExternalCache_Cleared" xml:space="preserve">
+    <value>{0} ファイルを削除し、{1} を解放しました</value>
+  </data>
+  <data name="SettingsPage_Other_ExternalCache_ClearFail" xml:space="preserve">
+    <value>外部キャッシュの削除に失敗しました：{0}</value>
+  </data>
 </root>

@@ -9,6 +9,19 @@ public static class ExternalCoverCache
     public static string GetDefaultCacheFolder() =>
         Path.Combine(AppStoragePaths.LocalDataPath, "Cache", "BgmSubjectCovers");
 
+    public static ExternalCacheStats GetCacheStats(string cacheFolder) =>
+        ExternalCacheManager.GetCacheStats(cacheFolder, IsCacheFileName);
+
+    public static ExternalCacheStats ClearCache(string cacheFolder) =>
+        ExternalCacheManager.ClearCache(cacheFolder, IsCacheFileName);
+
+    private static bool IsCacheFileName(string fileName)
+    {
+        if (!fileName.StartsWith("bgm_", StringComparison.OrdinalIgnoreCase)) return false;
+        if (fileName.EndsWith(".tmp", StringComparison.OrdinalIgnoreCase)) return true;
+        return SupportedExtensions.Any(ext => fileName.EndsWith(ext, StringComparison.OrdinalIgnoreCase));
+    }
+
     public static string? TryGetCachedPath(string cacheFolder, int subjectId)
     {
         if (subjectId <= 0 || string.IsNullOrWhiteSpace(cacheFolder)) return null;

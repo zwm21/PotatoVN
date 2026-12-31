@@ -110,6 +110,7 @@ public partial class SettingsViewModel : ObservableObject, INavigationAware
         // 设置页会被 Frame 缓存；外部入口（例如单游戏按键映射对话框）修改总开关后，
         // 每次返回设置页都重新读取，避免界面状态与真实启动配置不一致。
         GameReMapEnabled = await _localSettingsService.ReadSettingAsync<bool>(KeyValues.GameReMapEnabled);
+        _ = RefreshExternalCacheStatsAsync();
     }
 
     public void OnNavigatedFrom()
@@ -1183,6 +1184,74 @@ public partial class SettingsViewModel : ObservableObject, INavigationAware
         {
             _infoService.Info(InfoBarSeverity.Error, "SettingsPage_Other_FullRestore_Fail".GetLocalized(),
                 $"{e.Message}\n{e.StackTrace}");
+        }
+    }
+
+    #endregion
+
+    #region EXTERNAL_CACHE
+
+    [ObservableProperty] private string _externalCoverCacheSummary = Empty;
+    [ObservableProperty] private string _externalPersonWorksCacheSummary = Empty;
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(ClearExternalCacheCommand))]
+    private bool _isExternalCacheBusy;
+
+    private async Task RefreshExternalCacheStatsAsync()
+    {
+        try
+        {
+            (ExternalCacheStats cover, ExternalCacheStats personWorks) = await Task.Run(() =>
+                (ExternalCacheManager.GetCoverCacheStats(), ExternalCacheManager.GetPersonWorksCacheStats()));
+            await UiThreadInvokeHelper.RunOnUiThreadAsync(() =>
+            {
+                ExternalCoverCacheSummary = FormatExternalCacheStats(cover);
+                ExternalPersonWorksCacheSummary = FormatExternalCacheStats(personWorks);
+            });
+        }
+        catch (Exception e)
+        {
+            _infoService.DeveloperEvent(e: e);
+        }
+    }
+
+    private static string FormatExternalCacheStats(ExternalCacheStats stats) =>
+        "SettingsPage_Other_ExternalCache_StatsFormat".GetLocalized(stats.FileCount,
+            ConsoleFormatHelper.FormatFileSize(stats.TotalBytes));
+
+    private bool CanClearExternalCache() => !IsExternalCacheBusy;
+
+    [RelayCommand(CanExecute = nameof(CanClearExternalCache))]
+    private async Task ClearExternalCache()
+    {
+        BasicDialog dialog = new(
+            "SettingsPage_Other_ExternalCache_ClearConfirm_Title".GetLocalized(),
+            "SettingsPage_Other_ExternalCache_ClearConfirm_Message".GetLocalized(),
+            "SettingsPage_Other_ExternalCache_ClearConfirm_Confirm".GetLocalized(),
+            "Cancel".GetLocalized());
+        dialog.DefaultButton = ContentDialogButton.Close;
+        if (await dialog.ShowAsync() != ContentDialogResult.Primary) return;
+
+        IsExternalCacheBusy = true;
+        try
+        {
+            ExternalCacheStats cleared = await Task.Run(ExternalCacheManager.ClearAll);
+            await RefreshExternalCacheStatsAsync();
+            _infoService.Info(InfoBarSeverity.Success,
+                msg: "SettingsPage_Other_ExternalCache_Cleared".GetLocalized(
+                    cleared.FileCount, ConsoleFormatHelper.FormatFileSize(cleared.TotalBytes)),
+                displayTimeMs: 4000);
+        }
+        catch (Exception e)
+        {
+            _infoService.DeveloperEvent(e: e);
+            _infoService.Info(InfoBarSeverity.Error,
+                msg: "SettingsPage_Other_ExternalCache_ClearFail".GetLocalized(e.Message));
+        }
+        finally
+        {
+            IsExternalCacheBusy = false;
         }
     }
 

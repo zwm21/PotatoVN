@@ -33,6 +33,8 @@ public partial class GalgameCollectionService : IGalgameCollectionService
     // tombstone so those tasks cannot upsert the deleted row again. The instance check also prevents an old task
     // from overwriting a newly-added game that happens to reuse the same UUID.
     private readonly ConditionalWeakTable<Galgame, RemovedGameMarker> _removedGameInstances = new();
+    private static readonly object ErrorForwarderMarker = new();
+    private readonly ConditionalWeakTable<Galgame, object> _errorForwarders = new();
     private readonly object _gamePersistenceLock = new();
     private Task _gameWriteTail = Task.CompletedTask;
     private readonly Dictionary<Guid, List<Galgame>> _gamesByUuid = new();
@@ -136,8 +138,7 @@ public partial class GalgameCollectionService : IGalgameCollectionService
         }); //用Task.Run运行，防止阻塞UI线程
         foreach (Galgame g in galgames)
         {
-            g.ErrorOccurred += e =>
-                _infoService.Event(EventType.GalgameEvent, InfoBarSeverity.Warning, "GalgameEvent", e);
+            AttachErrorForwarder(g);
             // 在加入集合触发索引构建前补齐 Ids 槽位，避免索引短暂退化为线性扫描。
             if (g.Ids.Length < Galgame.PhraserNumber)
                 g.Ids = g.Ids.ResizeArray(Galgame.PhraserNumber);
@@ -148,6 +149,15 @@ public partial class GalgameCollectionService : IGalgameCollectionService
         }
         GalgameLoadedEvent?.Invoke();
     }
+
+    private void AttachErrorForwarder(Galgame game)
+    {
+        if (!_errorForwarders.TryAdd(game, ErrorForwarderMarker)) return;
+        game.ErrorOccurred += OnGalgameErrorOccurred;
+    }
+
+    private void OnGalgameErrorOccurred(Exception e) =>
+        _infoService.Event(EventType.GalgameEvent, InfoBarSeverity.Warning, "GalgameEvent", e);
 
     /// <summary>
     /// 可能不同版本行为不同，需要对已存储的galgame进行升级

@@ -91,8 +91,7 @@ public partial class GalgameCollectionService
         if (!IsCurrentGameInstance(meta))
             throw new PvnException("Canceled".GetLocalized());
         
-        meta.ErrorOccurred += e =>
-            _infoService.Event(EventType.GalgameEvent, InfoBarSeverity.Warning, "GalgameEvent", e);
+        AttachErrorForwarder(meta);
         GalgameSourceBase source = await GetOrAddSourceAsync(sourceType, path);
         LocalInstallationConfig? localConfig =
             source is ILocalGalgameSource
@@ -124,6 +123,7 @@ public partial class GalgameCollectionService
     public async Task AddVirtualGalgameAsync(Galgame game,
         GalgameChangeOrigin origin = GalgameChangeOrigin.LocalOperation)
     {
+        AttachErrorForwarder(game);
         await UiThreadInvokeHelper.InvokeAsync(() =>
         {
             try

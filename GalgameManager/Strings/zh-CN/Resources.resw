@@ -5484,4 +5484,49 @@
   <data name="ExternalWorks_Retry.Content" xml:space="preserve">
     <value>重试</value>
   </data>
+  <data name="SettingsPage_Other_ExternalCache_Title.Text" xml:space="preserve">
+    <value>外部作品缓存</value>
+  </data>
+  <data name="SettingsPage_Other_ExternalCache_Description.Text" xml:space="preserve">
+    <value>缓存 Bangumi 封面图片与参与作品信息，清理不会影响正式游戏封面。</value>
+  </data>
+  <data name="SettingsPage_Other_ExternalCache_Covers.Title" xml:space="preserve">
+    <value>Bangumi 封面缓存</value>
+  </data>
+  <data name="SettingsPage_Other_ExternalCache_Covers.Description" xml:space="preserve">
+    <value>外部作品卡片使用的封面图片缓存</value>
+  </data>
+  <data name="SettingsPage_Other_ExternalCache_PersonWorks.Title" xml:space="preserve">
+    <value>参与作品缓存</value>
+  </data>
+  <data name="SettingsPage_Other_ExternalCache_PersonWorks.Description" xml:space="preserve">
+    <value>声优、制作人员与社团的参与作品列表缓存</value>
+  </data>
+  <data name="SettingsPage_Other_ExternalCache_Clear.Title" xml:space="preserve">
+    <value>清理外部缓存</value>
+  </data>
+  <data name="SettingsPage_Other_ExternalCache_Clear.Description" xml:space="preserve">
+    <value>删除上述两个缓存目录中的文件并清空内存缓存</value>
+  </data>
+  <data name="SettingsPage_Other_ExternalCache_Clear_Button.Content" xml:space="preserve">
+    <value>清理</value>
+  </data>
+  <data name="SettingsPage_Other_ExternalCache_StatsFormat" xml:space="preserve">
+    <value>{0} 个文件 · {1}</value>
+  </data>
+  <data name="SettingsPage_Other_ExternalCache_ClearConfirm_Title" xml:space="preserve">
+    <value>清理外部缓存</value>
+  </data>
+  <data name="SettingsPage_Other_ExternalCache_ClearConfirm_Message" xml:space="preserve">
+    <value>将删除 Bangumi 封面缓存与参与作品缓存中的所有文件，且不会影响正式游戏封面。此操作不可撤销，是否继续？</value>
+  </data>
+  <data name="SettingsPage_Other_ExternalCache_ClearConfirm_Confirm" xml:space="preserve">
+    <value>清理</value>
+  </data>
+  <data name="SettingsPage_Other_ExternalCache_Cleared" xml:space="preserve">
+    <value>已清理 {0} 个文件，释放 {1}</value>
+  </data>
+  <data name="SettingsPage_Other_ExternalCache_ClearFail" xml:space="preserve">
+    <value>清理外部缓存失败：{0}</value>
+  </data>
 </root>

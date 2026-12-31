@@ -241,6 +241,41 @@ public class GalgameCollectionServiceTest : ServiceTestBase
     }
 
     [Test]
+    public async Task AddVirtualGalgame_ForwardsErrorOccurredToInfoServiceOnce()
+    {
+        GalgameCollectionService service = await CreateInitializedServiceAsync();
+        Galgame game = CreateGame("虚拟游戏");
+        await service.AddVirtualGalgameAsync(game);
+        await service.AddVirtualGalgameAsync(game);
+        InvalidOperationException error = new("模拟内部错误");
+
+        game.ErrorOccurred?.Invoke(error);
+
+        InfoService.Verify(x => x.Event(EventType.GalgameEvent, InfoBarSeverity.Warning, "GalgameEvent",
+            error, It.IsAny<string?>(), It.IsAny<Action?>(), It.IsAny<string?>()), Times.Once);
+    }
+
+    [Test]
+    public async Task InitAsync_LoadedGameForwardsErrorOccurredToInfoService()
+    {
+        await Settings.SaveSettingAsync(KeyValues.DataStatus, new LocalSettingStatus { GameLiteDbUpgrade = true }, true);
+        await Settings.SaveSettingAsync(KeyValues.IdFromMixedUpgraded, true);
+        await Settings.SaveSettingAsync(KeyValues.SavePathUpgraded, true);
+        Galgame stored = CreateGame("已保存游戏");
+        DbSet.Upsert(stored);
+
+        GalgameCollectionService service = CreateService();
+        await service.InitAsync();
+        Galgame loaded = service.Galgames.Single(g => g.Name.Value == "已保存游戏");
+        InvalidOperationException error = new("模拟内部错误");
+
+        loaded.ErrorOccurred?.Invoke(error);
+
+        InfoService.Verify(x => x.Event(EventType.GalgameEvent, InfoBarSeverity.Warning, "GalgameEvent",
+            error, It.IsAny<string?>(), It.IsAny<Action?>(), It.IsAny<string?>()), Times.Once);
+    }
+
+    [Test]
     public async Task FinalizeUserAddedVirtualGameAsync_MountsVirtualSourceAndMovesGameToTop()
     {
         GalgameCollectionService service = await CreateInitializedServiceAsync();

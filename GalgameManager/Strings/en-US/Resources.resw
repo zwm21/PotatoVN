@@ -4897,4 +4897,49 @@ Open the log folder now?</value>
   <data name="ExternalWorks_Retry.Content" xml:space="preserve">
     <value>Retry</value>
   </data>
+  <data name="SettingsPage_Other_ExternalCache_Title.Text" xml:space="preserve">
+    <value>External work cache</value>
+  </data>
+  <data name="SettingsPage_Other_ExternalCache_Description.Text" xml:space="preserve">
+    <value>Caches Bangumi cover images and person works. Clearing does not affect official game covers.</value>
+  </data>
+  <data name="SettingsPage_Other_ExternalCache_Covers.Title" xml:space="preserve">
+    <value>Bangumi cover cache</value>
+  </data>
+  <data name="SettingsPage_Other_ExternalCache_Covers.Description" xml:space="preserve">
+    <value>Cover images cached for external work cards</value>
+  </data>
+  <data name="SettingsPage_Other_ExternalCache_PersonWorks.Title" xml:space="preserve">
+    <value>Person works cache</value>
+  </data>
+  <data name="SettingsPage_Other_ExternalCache_PersonWorks.Description" xml:space="preserve">
+    <value>Cached works list for staff and companies</value>
+  </data>
+  <data name="SettingsPage_Other_ExternalCache_Clear.Title" xml:space="preserve">
+    <value>Clear external cache</value>
+  </data>
+  <data name="SettingsPage_Other_ExternalCache_Clear.Description" xml:space="preserve">
+    <value>Delete files in both cache folders and clear in-memory caches</value>
+  </data>
+  <data name="SettingsPage_Other_ExternalCache_Clear_Button.Content" xml:space="preserve">
+    <value>Clear</value>
+  </data>
+  <data name="SettingsPage_Other_ExternalCache_StatsFormat" xml:space="preserve">
+    <value>{0} files · {1}</value>
+  </data>
+  <data name="SettingsPage_Other_ExternalCache_ClearConfirm_Title" xml:space="preserve">
+    <value>Clear external cache</value>
+  </data>
+  <data name="SettingsPage_Other_ExternalCache_ClearConfirm_Message" xml:space="preserve">
+    <value>This will delete all files in the Bangumi cover cache and person works cache. Official game covers will not be affected. This cannot be undone. Continue?</value>
+  </data>
+  <data name="SettingsPage_Other_ExternalCache_ClearConfirm_Confirm" xml:space="preserve">
+    <value>Clear</value>
+  </data>
+  <data name="SettingsPage_Other_ExternalCache_Cleared" xml:space="preserve">
+    <value>Cleared {0} files, freed {1}</value>
+  </data>
+  <data name="SettingsPage_Other_ExternalCache_ClearFail" xml:space="preserve">
+    <value>Failed to clear external cache: {0}</value>
+  </data>
 </root>

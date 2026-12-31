@@ -687,6 +687,30 @@
                                     </control:Setting>
                                 </StackPanel>
                             </control:Panel>
+                            <!-- 外部作品缓存 -->
+                            <control:Panel>
+                                <StackPanel Style="{StaticResource SettingStackPanelStyle}">
+                                    <StackPanel Orientation="Vertical">
+                                        <TextBlock x:Uid="SettingsPage_Other_ExternalCache_Title"
+                                                   Style="{ThemeResource BodyTextBlockStyle}" />
+                                        <TextBlock x:Uid="SettingsPage_Other_ExternalCache_Description"
+                                                   Style="{StaticResource DescriptionTextStyle}" />
+                                    </StackPanel>
+                                    <control:Setting x:Uid="SettingsPage_Other_ExternalCache_Covers">
+                                        <TextBlock Text="{x:Bind ViewModel.ExternalCoverCacheSummary, Mode=OneWay}"
+                                                   Style="{ThemeResource BodyTextBlockStyle}" />
+                                    </control:Setting>
+                                    <control:Setting x:Uid="SettingsPage_Other_ExternalCache_PersonWorks">
+                                        <TextBlock Text="{x:Bind ViewModel.ExternalPersonWorksCacheSummary, Mode=OneWay}"
+                                                   Style="{ThemeResource BodyTextBlockStyle}" />
+                                    </control:Setting>
+                                    <control:Setting x:Uid="SettingsPage_Other_ExternalCache_Clear">
+                                        <Button x:Uid="SettingsPage_Other_ExternalCache_Clear_Button"
+                                                MinWidth="{StaticResource ButtonMinWidth}"
+                                                Command="{x:Bind ViewModel.ClearExternalCacheCommand}" />
+                                    </control:Setting>
+                                </StackPanel>
+                            </control:Panel>
                             <!-- 优化内存占用 -->
                             <control:Panel>
                                 <local:SettingToggleSwitch x:Uid="SettingsPage_Other_Memory"
