@@ -103,5 +103,15 @@
                 </DataTemplate>
             </ItemsControl.ItemTemplate>
         </ItemsControl>
+
+        <!-- 主题/配色画刷探针：0 尺寸且不折叠，保证 ThemeResource 实时刷新 -->
+        <StackPanel Height="0" Orientation="Horizontal" Opacity="0">
+            <Rectangle x:Name="PrimarySoftBrushProbe" Width="0" Height="0" Fill="{ThemeResource TaiPrimarySoftBrush}" />
+            <Rectangle x:Name="PrimaryBrushProbe" Width="0" Height="0" Fill="{ThemeResource TaiPrimaryBrush}" />
+            <Rectangle x:Name="PrimaryTextBrushProbe" Width="0" Height="0" Fill="{ThemeResource TaiPrimaryTextBrush}" />
+            <Rectangle x:Name="MutedBrushProbe" Width="0" Height="0" Fill="{ThemeResource TaiMutedBrush}" />
+            <Rectangle x:Name="TextBrushProbe" Width="0" Height="0" Fill="{ThemeResource TaiTextBrush}" />
+            <Rectangle x:Name="SubtleBorderBrushProbe" Width="0" Height="0" Fill="{ThemeResource TaiSubtleBorderBrush}" />
+        </StackPanel>
     </StackPanel>
 </local:GamePanelBase>

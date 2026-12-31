@@ -245,7 +245,11 @@
                             Orientation="Horizontal"
                             Spacing="4" />
                     </Grid>
-                    <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+                    <ScrollViewer
+                        x:Name="HeatmapScrollViewer"
+                        HorizontalContentAlignment="Center"
+                        HorizontalScrollBarVisibility="Auto"
+                        VerticalScrollBarVisibility="Disabled">
                         <Grid x:Name="HeatmapHost" />
                     </ScrollViewer>
                     <TextBlock

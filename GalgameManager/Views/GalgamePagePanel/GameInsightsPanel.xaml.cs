@@ -69,7 +69,7 @@ public partial class GameInsightsPanel
     private void UpdateResponsiveLayout(double width)
     {
         if (width <= 0) return;
-        bool wide = width >= 760;
+        bool wide = width >= 920;
         if (_layoutInitialized && wide == _isWideLayout) return;
         _isWideLayout = wide;
         _layoutInitialized = true;
@@ -77,8 +77,8 @@ public partial class GameInsightsPanel
         {
             SetCardLayout(OverviewCard, 0, 0, 1);
             SetCardLayout(Recent14Card, 0, 1, 1);
-            SetCardLayout(HeatmapCard, 1, 0, 1);
-            SetCardLayout(CumulativeCard, 1, 1, 1);
+            SetCardLayout(HeatmapCard, 1, 0, 2);
+            SetCardLayout(CumulativeCard, 2, 0, 2);
         }
         else
         {
@@ -294,6 +294,13 @@ public partial class GameInsightsPanel
             grid.Children.Add(box);
         }
         HeatmapHost.Children.Add(grid);
+        DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
+        {
+            if (HeatmapScrollViewer is null) return;
+            HeatmapScrollViewer.UpdateLayout();
+            if (HeatmapScrollViewer.ScrollableWidth > 0.5)
+                HeatmapScrollViewer.ChangeView(HeatmapScrollViewer.ScrollableWidth, null, null, true);
+        });
 
         HeatmapSummaryText.Text = heatmap.PlayDays > 0 && heatmap.PeakDay is DailyPlayRecord peak
             ? "GameInsights_Heatmap_Summary".GetLocalized(

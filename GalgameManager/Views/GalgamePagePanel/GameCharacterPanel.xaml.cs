@@ -77,23 +77,12 @@ public partial class GameCharacterPanel
             return;
         }
 
-        bool isLight = ActualTheme == ElementTheme.Light;
-        Brush primaryBg = new SolidColorBrush(isLight
-            ? Windows.UI.Color.FromArgb(0x14, 0x00, 0x00, 0x00)
-            : Windows.UI.Color.FromArgb(0x26, 0xFF, 0xFF, 0xFF));
-        Brush primaryBorder = new SolidColorBrush(isLight
-            ? Windows.UI.Color.FromArgb(0x33, 0x00, 0x00, 0x00)
-            : Windows.UI.Color.FromArgb(0x4D, 0xFF, 0xFF, 0xFF));
-        Brush primaryFg = new SolidColorBrush(isLight
-            ? Windows.UI.Color.FromArgb(0xFF, 0x1A, 0x1A, 0x1A)
-            : Windows.UI.Color.FromArgb(0xFF, 0xF5, 0xF5, 0xF5));
-        Brush? secondaryBg = Application.Current.Resources.TryGetValue("ControlFillColorSecondaryBrush", out object? sb)
-            ? sb as Brush
-            : null;
-        Brush? secondaryFg = Application.Current.Resources.TryGetValue("TextFillColorSecondaryBrush", out object? sf)
-            ? sf as Brush
-            : null;
-        Brush transparent = new SolidColorBrush(Microsoft.UI.Colors.Transparent);
+        Brush primaryBg = PrimarySoftBrushProbe.Fill;
+        Brush primaryBorder = PrimaryBrushProbe.Fill;
+        Brush primaryFg = PrimaryTextBrushProbe.Fill;
+        Brush secondaryBg = MutedBrushProbe.Fill;
+        Brush secondaryBorder = SubtleBorderBrushProbe.Fill;
+        Brush secondaryFg = TextBrushProbe.Fill;
 
         foreach (GalgameCharacter character in MetadataLinkHelper.SortCharacters(Game.Characters))
         {
@@ -101,7 +90,7 @@ public partial class GameCharacterPanel
             CharacterItems.Add(new GameCharacterCardItem(
                 character,
                 isPrimary ? primaryBg : secondaryBg,
-                isPrimary ? primaryBorder : transparent,
+                isPrimary ? primaryBorder : secondaryBorder,
                 isPrimary ? primaryFg : secondaryFg));
         }
 
