@@ -449,6 +449,10 @@
                             <galgamePagePanel:GameRelationPanel
                                 Game="{x:Bind ViewModel.Item, Mode=OneWay}"
                                 Visibility="{x:Bind ViewModel.ShowRelationPanel, Mode=OneWay}"/>
+                            <galgamePagePanel:GameInsightsPanel
+                                Game="{x:Bind ViewModel.Item, Mode=OneWay}"
+                                Insights="{x:Bind ViewModel.Insights, Mode=OneWay}"
+                                Visibility="{x:Bind ViewModel.ShowInsightsPanel, Mode=OneWay}"/>
                             <interactivity:Interaction.Behaviors>
                                 <behaviors:ResponsivePaddingBehavior OrinWidth="1000" OrinPadding="100 0 100 0"/>
                             </interactivity:Interaction.Behaviors>

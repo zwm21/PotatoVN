@@ -273,6 +273,21 @@
                                       IsOn="{x:Bind GalgamePageNewLayout_ShowRelations, Mode=TwoWay}"
                                       HorizontalAlignment="Right"/>
                     </Grid>
+
+                    <!-- 单独选项：显示数据洞察面板 -->
+                    <Grid ColumnSpacing="12" HorizontalAlignment="Stretch">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Grid.Column="0"
+                                   x:Uid="ManageGalgamePageLayoutDialog_ShowInsights"
+                                   VerticalAlignment="Center"
+                                   HorizontalAlignment="Left"/>
+                        <ToggleSwitch Grid.Column="1"
+                                      IsOn="{x:Bind GalgamePageNewLayout_ShowInsightsPanel, Mode=TwoWay}"
+                                      HorizontalAlignment="Right"/>
+                    </Grid>
                 </StackPanel>
             </ListView.Items>
         </ListView>

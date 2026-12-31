@@ -210,7 +210,11 @@ public sealed partial class SettingsPage : Page
             SettingsSearchBox.Text = string.Empty;
         SetSelectedSection("other");
         if (clearedSearch)
-            DispatcherQueue.TryEnqueue(() => ScrollToSection("other"));
+            DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
+            {
+                MiddleContentPanel.UpdateLayout();
+                ScrollToSection("other");
+            });
         else
             ScrollToSection("other");
     }

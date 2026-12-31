@@ -99,6 +99,7 @@ public static class KeyValues
     public const string GalgamePageNewLayout_ShowTags = "galgamePageNewLayout_showTags"; //bool, 游戏页是否显示标签
     public const string GalgamePageNewLayout_ShowCharacters = "galgamePageNewLayout_showCharacters"; //bool, 游戏页是否显示角色
     public const string GalgamePageNewLayout_ShowRelations = "galgamePageNewLayout_showRelations"; //bool, 游戏页是否显示关联条目
+    public const string GalgamePageNewLayout_ShowInsightsPanel = "galgamePageNewLayout_showInsightsPanel"; //bool, 游戏页是否显示数据洞察面板
     public const string ShowGameNameInControl = "showGameNameInControl"; //bool, 游戏控件是否显示游戏名称
     public const string CustomSortOrder = "customSortOrder"; //List<string>, 记录自定义排序
     public const string AddGameToTop = "addGameToTop"; //bool, 首页单个添加的新游戏是否默认置于手动排序最顶端

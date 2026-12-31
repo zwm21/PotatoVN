@@ -1,0 +1,309 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<local:GamePanelBase
+    x:Class="GalgameManager.Views.GalgamePagePanel.GameInsightsPanel"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:GalgameManager.Views.GalgamePagePanel"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    mc:Ignorable="d">
+
+    <local:GamePanelBase.Resources>
+        <Style x:Key="GameInsightsCardStyle" TargetType="Border">
+            <Setter Property="Background" Value="{ThemeResource TaiCardBrush}" />
+            <Setter Property="BorderBrush" Value="{ThemeResource TaiCardBorderBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="10" />
+            <Setter Property="Padding" Value="12,10" />
+        </Style>
+
+        <Style x:Key="GameInsightsYearButtonStyle" TargetType="ToggleButton">
+            <Setter Property="Foreground" Value="{ThemeResource TaiMutedTextBrush}" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Padding" Value="10,3" />
+            <Setter Property="MinWidth" Value="44" />
+            <Setter Property="CornerRadius" Value="999" />
+            <Setter Property="FontSize" Value="{StaticResource TaiFontSizeXs}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ToggleButton">
+                        <Border
+                            x:Name="RootBorder"
+                            Padding="{TemplateBinding Padding}"
+                            Background="{TemplateBinding Background}"
+                            CornerRadius="{TemplateBinding CornerRadius}">
+                            <VisualStateManager.VisualStateGroups>
+                                <VisualStateGroup x:Name="CommonStates">
+                                    <VisualState x:Name="Normal" />
+                                    <VisualState x:Name="PointerOver">
+                                        <VisualState.Setters>
+                                            <Setter Target="RootBorder.Background" Value="{ThemeResource TaiHoverBrush}" />
+                                        </VisualState.Setters>
+                                    </VisualState>
+                                    <VisualState x:Name="Pressed">
+                                        <VisualState.Setters>
+                                            <Setter Target="RootBorder.Background" Value="{ThemeResource TaiHoverStrongBrush}" />
+                                        </VisualState.Setters>
+                                    </VisualState>
+                                    <VisualState x:Name="Disabled" />
+                                    <VisualState x:Name="Checked">
+                                        <VisualState.Setters>
+                                            <Setter Target="RootBorder.Background" Value="{ThemeResource TaiPrimaryBrush}" />
+                                            <Setter Target="ContentPresenter.Foreground" Value="{ThemeResource TaiPrimaryForegroundBrush}" />
+                                        </VisualState.Setters>
+                                    </VisualState>
+                                    <VisualState x:Name="CheckedPointerOver">
+                                        <VisualState.Setters>
+                                            <Setter Target="RootBorder.Background" Value="{ThemeResource TaiPrimaryBrush}" />
+                                            <Setter Target="RootBorder.Opacity" Value="0.9" />
+                                            <Setter Target="ContentPresenter.Foreground" Value="{ThemeResource TaiPrimaryForegroundBrush}" />
+                                        </VisualState.Setters>
+                                    </VisualState>
+                                    <VisualState x:Name="CheckedPressed">
+                                        <VisualState.Setters>
+                                            <Setter Target="RootBorder.Background" Value="{ThemeResource TaiPrimaryBrush}" />
+                                            <Setter Target="RootBorder.Opacity" Value="0.8" />
+                                            <Setter Target="ContentPresenter.Foreground" Value="{ThemeResource TaiPrimaryForegroundBrush}" />
+                                        </VisualState.Setters>
+                                    </VisualState>
+                                    <VisualState x:Name="CheckedDisabled" />
+                                    <VisualState x:Name="Indeterminate" />
+                                    <VisualState x:Name="IndeterminatePointerOver" />
+                                    <VisualState x:Name="IndeterminatePressed" />
+                                    <VisualState x:Name="IndeterminateDisabled" />
+                                </VisualStateGroup>
+                            </VisualStateManager.VisualStateGroups>
+                            <ContentPresenter
+                                x:Name="ContentPresenter"
+                                HorizontalAlignment="Center"
+                                VerticalAlignment="Center"
+                                Content="{TemplateBinding Content}"
+                                ContentTemplate="{TemplateBinding ContentTemplate}"
+                                Foreground="{TemplateBinding Foreground}" />
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </local:GamePanelBase.Resources>
+
+    <StackPanel x:Name="Panel" Spacing="12" Margin="0,12,0,12">
+        <!-- 空态 -->
+        <Border
+            x:Name="EmptyStateCard"
+            Padding="16,18"
+            Style="{StaticResource GameInsightsCardStyle}"
+            Visibility="Collapsed">
+            <StackPanel HorizontalAlignment="Center" Spacing="6">
+                <FontIcon
+                    HorizontalAlignment="Center"
+                    FontSize="20"
+                    Foreground="{ThemeResource TaiMutedTextBrush}"
+                    Glyph="&#xE9D9;" />
+                <TextBlock
+                    x:Uid="GameInsights_Empty_Title"
+                    HorizontalAlignment="Center"
+                    FontSize="{StaticResource TaiFontSizeMd}"
+                    FontWeight="SemiBold"
+                    Foreground="{ThemeResource TaiTextBrush}" />
+                <TextBlock
+                    x:Uid="GameInsights_Empty_Description"
+                    HorizontalAlignment="Center"
+                    FontSize="{StaticResource TaiFontSizeSm}"
+                    Foreground="{ThemeResource TaiMutedTextBrush}"
+                    TextAlignment="Center"
+                    TextWrapping="Wrap" />
+            </StackPanel>
+        </Border>
+
+        <Grid
+            x:Name="BentoGrid"
+            ColumnSpacing="12"
+            RowSpacing="12"
+            SizeChanged="BentoGrid_OnSizeChanged"
+            Visibility="Collapsed">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <!-- 概览 KPI -->
+            <Border x:Name="OverviewCard" Grid.Row="0" Grid.Column="0" Style="{StaticResource GameInsightsCardStyle}">
+                <StackPanel Spacing="8">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <Border Width="4" Height="18" VerticalAlignment="Center" Background="{ThemeResource TaiPrimaryBrush}" CornerRadius="2" />
+                            <TextBlock
+                                x:Uid="GameInsights_Overview_Title"
+                                FontSize="{StaticResource TaiFontSizeLg}"
+                                FontWeight="SemiBold"
+                                Foreground="{ThemeResource TaiTextBrush}" />
+                        </StackPanel>
+                        <TextBlock
+                            x:Name="OverviewTotalText"
+                            Grid.Column="1"
+                            VerticalAlignment="Center"
+                            FontSize="{StaticResource TaiFontSizeSm}"
+                            Foreground="{ThemeResource TaiMutedTextBrush}" />
+                    </Grid>
+
+                    <Grid ColumnSpacing="10" RowSpacing="6">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+
+                        <TextBlock Grid.Row="0" Grid.Column="0" x:Uid="GameInsights_FirstPlay" FontSize="{StaticResource TaiFontSizeSm}" Foreground="{ThemeResource TaiMutedTextBrush}" />
+                        <TextBlock x:Name="FirstPlayText" Grid.Row="0" Grid.Column="1" FontSize="{StaticResource TaiFontSizeSm}" Foreground="{ThemeResource TaiTextBrush}" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Grid.Row="0" Grid.Column="2" x:Uid="GameInsights_LastPlay" FontSize="{StaticResource TaiFontSizeSm}" Foreground="{ThemeResource TaiMutedTextBrush}" />
+                        <TextBlock x:Name="LastPlayText" Grid.Row="0" Grid.Column="3" FontSize="{StaticResource TaiFontSizeSm}" Foreground="{ThemeResource TaiTextBrush}" TextTrimming="CharacterEllipsis" />
+
+                        <TextBlock Grid.Row="1" Grid.Column="0" x:Uid="GameInsights_TotalPlay" FontSize="{StaticResource TaiFontSizeSm}" Foreground="{ThemeResource TaiMutedTextBrush}" />
+                        <TextBlock x:Name="TotalPlayText" Grid.Row="1" Grid.Column="1" FontSize="{StaticResource TaiFontSizeSm}" Foreground="{ThemeResource TaiTextBrush}" />
+                        <TextBlock Grid.Row="1" Grid.Column="2" x:Uid="GameInsights_ValidDays" FontSize="{StaticResource TaiFontSizeSm}" Foreground="{ThemeResource TaiMutedTextBrush}" />
+                        <TextBlock x:Name="ValidDaysText" Grid.Row="1" Grid.Column="3" FontSize="{StaticResource TaiFontSizeSm}" Foreground="{ThemeResource TaiTextBrush}" />
+
+                        <TextBlock Grid.Row="2" Grid.Column="0" x:Uid="GameInsights_AverageDay" FontSize="{StaticResource TaiFontSizeSm}" Foreground="{ThemeResource TaiMutedTextBrush}" />
+                        <TextBlock x:Name="AverageText" Grid.Row="2" Grid.Column="1" FontSize="{StaticResource TaiFontSizeSm}" Foreground="{ThemeResource TaiTextBrush}" />
+                        <TextBlock Grid.Row="2" Grid.Column="2" x:Uid="GameInsights_BusiestDay" FontSize="{StaticResource TaiFontSizeSm}" Foreground="{ThemeResource TaiMutedTextBrush}" />
+                        <TextBlock x:Name="BusiestDayText" Grid.Row="2" Grid.Column="3" FontSize="{StaticResource TaiFontSizeSm}" Foreground="{ThemeResource TaiTextBrush}" TextTrimming="CharacterEllipsis" />
+
+                        <TextBlock Grid.Row="3" Grid.Column="0" x:Uid="GameInsights_LongestStreak" FontSize="{StaticResource TaiFontSizeSm}" Foreground="{ThemeResource TaiMutedTextBrush}" />
+                        <TextBlock x:Name="LongestStreakText" Grid.Row="3" Grid.Column="1" FontSize="{StaticResource TaiFontSizeSm}" Foreground="{ThemeResource TaiTextBrush}" />
+                        <TextBlock Grid.Row="3" Grid.Column="2" x:Uid="GameInsights_LongestGap" FontSize="{StaticResource TaiFontSizeSm}" Foreground="{ThemeResource TaiMutedTextBrush}" />
+                        <TextBlock x:Name="LongestGapText" Grid.Row="3" Grid.Column="3" FontSize="{StaticResource TaiFontSizeSm}" Foreground="{ThemeResource TaiTextBrush}" TextTrimming="CharacterEllipsis" />
+
+                        <TextBlock Grid.Row="4" Grid.Column="0" x:Uid="GameInsights_LibraryRank" FontSize="{StaticResource TaiFontSizeSm}" Foreground="{ThemeResource TaiMutedTextBrush}" />
+                        <TextBlock x:Name="LibraryRankText" Grid.Row="4" Grid.Column="1" FontSize="{StaticResource TaiFontSizeSm}" Foreground="{ThemeResource TaiTextBrush}" />
+                        <TextBlock Grid.Row="4" Grid.Column="2" x:Uid="GameInsights_LibraryShare" FontSize="{StaticResource TaiFontSizeSm}" Foreground="{ThemeResource TaiMutedTextBrush}" />
+                        <TextBlock x:Name="LibraryShareText" Grid.Row="4" Grid.Column="3" FontSize="{StaticResource TaiFontSizeSm}" Foreground="{ThemeResource TaiTextBrush}" />
+
+                        <TextBlock Grid.Row="5" Grid.Column="0" x:Uid="GameInsights_Recent30" FontSize="{StaticResource TaiFontSizeSm}" Foreground="{ThemeResource TaiMutedTextBrush}" />
+                        <TextBlock x:Name="Recent30Text" Grid.Row="5" Grid.Column="1" FontSize="{StaticResource TaiFontSizeSm}" Foreground="{ThemeResource TaiTextBrush}" />
+                        <TextBlock Grid.Row="5" Grid.Column="2" x:Uid="GameInsights_Change30" FontSize="{StaticResource TaiFontSizeSm}" Foreground="{ThemeResource TaiMutedTextBrush}" />
+                        <TextBlock x:Name="ChangeText" Grid.Row="5" Grid.Column="3" FontSize="{StaticResource TaiFontSizeSm}" Foreground="{ThemeResource TaiTextBrush}" />
+                    </Grid>
+                </StackPanel>
+            </Border>
+
+            <!-- 近 14 天柱状图 -->
+            <Border x:Name="Recent14Card" Grid.Row="0" Grid.Column="1" Style="{StaticResource GameInsightsCardStyle}">
+                <StackPanel Spacing="8">
+                    <TextBlock
+                        x:Uid="GameInsights_Recent14_Title"
+                        FontSize="{StaticResource TaiFontSizeLg}"
+                        FontWeight="SemiBold"
+                        Foreground="{ThemeResource TaiTextBrush}" />
+                    <Grid x:Name="Recent14ChartHost" Height="170" />
+                    <TextBlock
+                        x:Name="Recent14SummaryText"
+                        FontSize="{StaticResource TaiFontSizeXs}"
+                        Foreground="{ThemeResource TaiMutedTextBrush}"
+                        TextWrapping="Wrap" />
+                </StackPanel>
+            </Border>
+
+            <!-- 年度热力图 -->
+            <Border x:Name="HeatmapCard" Grid.Row="1" Grid.Column="0" Style="{StaticResource GameInsightsCardStyle}">
+                <StackPanel Spacing="8">
+                    <Grid ColumnSpacing="8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock
+                            x:Uid="GameInsights_Heatmap_Title"
+                            VerticalAlignment="Center"
+                            FontSize="{StaticResource TaiFontSizeLg}"
+                            FontWeight="SemiBold"
+                            Foreground="{ThemeResource TaiTextBrush}" />
+                        <StackPanel
+                            x:Name="YearButtonsPanel"
+                            Grid.Column="1"
+                            Orientation="Horizontal"
+                            Spacing="4" />
+                    </Grid>
+                    <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+                        <Grid x:Name="HeatmapHost" />
+                    </ScrollViewer>
+                    <TextBlock
+                        x:Name="HeatmapSummaryText"
+                        FontSize="{StaticResource TaiFontSizeXs}"
+                        Foreground="{ThemeResource TaiMutedTextBrush}"
+                        TextWrapping="Wrap" />
+                </StackPanel>
+            </Border>
+
+            <!-- 年度累计对比 -->
+            <Border x:Name="CumulativeCard" Grid.Row="1" Grid.Column="1" Style="{StaticResource GameInsightsCardStyle}">
+                <StackPanel Spacing="8">
+                    <Grid ColumnSpacing="8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock
+                            x:Uid="GameInsights_Cumulative_Title"
+                            VerticalAlignment="Center"
+                            FontSize="{StaticResource TaiFontSizeLg}"
+                            FontWeight="SemiBold"
+                            Foreground="{ThemeResource TaiTextBrush}" />
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10">
+                            <StackPanel Orientation="Horizontal" Spacing="4">
+                                <Border Width="10" Height="3" VerticalAlignment="Center" Background="{ThemeResource TaiPrimaryBrush}" CornerRadius="1.5" />
+                                <TextBlock x:Uid="GameInsights_Cumulative_Current" FontSize="{StaticResource TaiFontSizeXs}" Foreground="{ThemeResource TaiMutedTextBrush}" />
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal" Spacing="4">
+                                <Border Width="10" Height="3" VerticalAlignment="Center" Background="{ThemeResource TaiMutedTextBrush}" CornerRadius="1.5" />
+                                <TextBlock x:Uid="GameInsights_Cumulative_Previous" FontSize="{StaticResource TaiFontSizeXs}" Foreground="{ThemeResource TaiMutedTextBrush}" />
+                            </StackPanel>
+                        </StackPanel>
+                    </Grid>
+                    <Grid x:Name="CumulativeChartHost" Height="160" SizeChanged="CumulativeChartHost_OnSizeChanged" />
+                    <TextBlock
+                        x:Name="CumulativeSummaryText"
+                        FontSize="{StaticResource TaiFontSizeXs}"
+                        Foreground="{ThemeResource TaiMutedTextBrush}"
+                        TextWrapping="Wrap" />
+                </StackPanel>
+            </Border>
+        </Grid>
+
+        <!-- 主题/配色画刷探针：0 尺寸且不折叠，保证 ThemeResource 实时刷新 -->
+        <StackPanel Height="0" Orientation="Horizontal" Opacity="0">
+            <Rectangle x:Name="PrimaryBrushProbe" Width="0" Height="0" Fill="{ThemeResource TaiPrimaryBrush}" />
+            <Rectangle x:Name="PrimarySoftBrushProbe" Width="0" Height="0" Fill="{ThemeResource TaiPrimarySoftBrush}" />
+            <Rectangle x:Name="MutedBrushProbe" Width="0" Height="0" Fill="{ThemeResource TaiMutedBrush}" />
+            <Rectangle x:Name="CardBorderBrushProbe" Width="0" Height="0" Fill="{ThemeResource TaiCardBorderBrush}" />
+            <Rectangle x:Name="MutedTextBrushProbe" Width="0" Height="0" Fill="{ThemeResource TaiMutedTextBrush}" />
+            <Rectangle x:Name="SubtleTextBrushProbe" Width="0" Height="0" Fill="{ThemeResource TaiSubtleTextBrush}" />
+            <Rectangle x:Name="Heat0BrushProbe" Width="0" Height="0" Fill="{ThemeResource TaiHeat0Brush}" />
+            <Rectangle x:Name="Heat1BrushProbe" Width="0" Height="0" Fill="{ThemeResource TaiHeat1Brush}" />
+            <Rectangle x:Name="Heat2BrushProbe" Width="0" Height="0" Fill="{ThemeResource TaiHeat2Brush}" />
+            <Rectangle x:Name="Heat3BrushProbe" Width="0" Height="0" Fill="{ThemeResource TaiHeat3Brush}" />
+            <Rectangle x:Name="Heat4BrushProbe" Width="0" Height="0" Fill="{ThemeResource TaiHeat4Brush}" />
+        </StackPanel>
+    </StackPanel>
+</local:GamePanelBase>

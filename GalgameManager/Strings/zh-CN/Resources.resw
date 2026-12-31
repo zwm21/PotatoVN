@@ -5934,4 +5934,100 @@
   <data name="SettingsPage_Weekday_Sunday" xml:space="preserve">
     <value>周日</value>
   </data>
+  <data name="ManageGalgamePageLayoutDialog_ShowInsights.Text" xml:space="preserve">
+    <value>显示数据洞察面板</value>
+  </data>
+  <data name="GameInsights_Empty_Title.Text" xml:space="preserve">
+    <value>暂无游玩记录</value>
+  </data>
+  <data name="GameInsights_Empty_Description.Text" xml:space="preserve">
+    <value>开始游玩后，这里会汇总游玩时长、节律与年度热力图。</value>
+  </data>
+  <data name="GameInsights_Overview_Title.Text" xml:space="preserve">
+    <value>游玩概览</value>
+  </data>
+  <data name="GameInsights_FirstPlay.Text" xml:space="preserve">
+    <value>首次游玩</value>
+  </data>
+  <data name="GameInsights_LastPlay.Text" xml:space="preserve">
+    <value>最近游玩</value>
+  </data>
+  <data name="GameInsights_TotalPlay.Text" xml:space="preserve">
+    <value>累计时长</value>
+  </data>
+  <data name="GameInsights_ValidDays.Text" xml:space="preserve">
+    <value>有效天数</value>
+  </data>
+  <data name="GameInsights_AverageDay.Text" xml:space="preserve">
+    <value>有效日均</value>
+  </data>
+  <data name="GameInsights_BusiestDay.Text" xml:space="preserve">
+    <value>最多一天</value>
+  </data>
+  <data name="GameInsights_LongestStreak.Text" xml:space="preserve">
+    <value>最长连玩</value>
+  </data>
+  <data name="GameInsights_LongestGap.Text" xml:space="preserve">
+    <value>最长中断</value>
+  </data>
+  <data name="GameInsights_LibraryRank.Text" xml:space="preserve">
+    <value>库内排名</value>
+  </data>
+  <data name="GameInsights_LibraryShare.Text" xml:space="preserve">
+    <value>库内占比</value>
+  </data>
+  <data name="GameInsights_Recent30.Text" xml:space="preserve">
+    <value>近 30 天</value>
+  </data>
+  <data name="GameInsights_Change30.Text" xml:space="preserve">
+    <value>较前 30 天</value>
+  </data>
+  <data name="GameInsights_Recent14_Title.Text" xml:space="preserve">
+    <value>近 14 天游玩</value>
+  </data>
+  <data name="GameInsights_Heatmap_Title.Text" xml:space="preserve">
+    <value>年度每日热力图</value>
+  </data>
+  <data name="GameInsights_Cumulative_Title.Text" xml:space="preserve">
+    <value>年度累计对比</value>
+  </data>
+  <data name="GameInsights_Cumulative_Current.Text" xml:space="preserve">
+    <value>今年</value>
+  </data>
+  <data name="GameInsights_Cumulative_Previous.Text" xml:space="preserve">
+    <value>去年同期</value>
+  </data>
+  <data name="GameInsights_Value_Days" xml:space="preserve">
+    <value>{0} 天</value>
+  </data>
+  <data name="GameInsights_Value_Gap" xml:space="preserve">
+    <value>{0} 天（{1} – {2}）</value>
+  </data>
+  <data name="GameInsights_Value_Rank" xml:space="preserve">
+    <value>#{0} / {1}</value>
+  </data>
+  <data name="GameInsights_Value_Share" xml:space="preserve">
+    <value>{0}%</value>
+  </data>
+  <data name="GameInsights_Recent14_Summary" xml:space="preserve">
+    <value>{0} 天高于平时，{1} 天低于平时；峰值 {2}（{3}）</value>
+  </data>
+  <data name="GameInsights_Recent14_NoPlay" xml:space="preserve">
+    <value>近 14 天没有游玩记录</value>
+  </data>
+  <data name="GameInsights_Heatmap_Summary" xml:space="preserve">
+    <value>{0} 年游玩 {1} 天，累计 {2}，最长连玩 {3} 天，峰值 {4}（{5}）</value>
+  </data>
+  <data name="GameInsights_Heatmap_Empty" xml:space="preserve">
+    <value>{0} 年暂无游玩记录</value>
+  </data>
+  <data name="GameInsights_Cumulative_More" xml:space="preserve">
+    <value>今年累计 {0}，比去年同期多 {1}</value>
+  </data>
+  <data name="GameInsights_Cumulative_Less" xml:space="preserve">
+    <value>今年累计 {0}，比去年同期少 {1}</value>
+  </data>
+  <data name="GameInsights_Cumulative_Same" xml:space="preserve">
+    <value>今年累计 {0}，与去年同期持平</value>
+  </data>
 </root>

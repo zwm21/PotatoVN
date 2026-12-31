@@ -30,6 +30,7 @@ public sealed partial class ManageGalgamePageLayoutDialog : ContentDialog
     public bool GalgamePageNewLayout_ShowTags { get; set; }
     public bool GalgamePageNewLayout_ShowCharacters { get; set; }
     public bool GalgamePageNewLayout_ShowRelations { get; set; }
+    public bool GalgamePageNewLayout_ShowInsightsPanel { get; set; }
 
     public ManageGalgamePageLayoutDialog()
     {
@@ -116,6 +117,7 @@ public sealed partial class ManageGalgamePageLayoutDialog : ContentDialog
         GalgamePageNewLayout_ShowTags = await _localSettingsService.ReadSettingAsync<bool>(KeyValues.GalgamePageNewLayout_ShowTags);
         GalgamePageNewLayout_ShowCharacters = await _localSettingsService.ReadSettingAsync<bool>(KeyValues.GalgamePageNewLayout_ShowCharacters);
         GalgamePageNewLayout_ShowRelations = await _localSettingsService.ReadSettingAsync<bool>(KeyValues.GalgamePageNewLayout_ShowRelations);
+        GalgamePageNewLayout_ShowInsightsPanel = await _localSettingsService.ReadSettingAsync<bool>(KeyValues.GalgamePageNewLayout_ShowInsightsPanel);
     }
 
     private async void ManageGalgamePageLayoutDialog_PrimaryButtonClick(ContentDialog sender, ContentDialogButtonClickEventArgs args)
@@ -137,6 +139,7 @@ public sealed partial class ManageGalgamePageLayoutDialog : ContentDialog
         await _localSettingsService.SaveSettingAsync(KeyValues.GalgamePageNewLayout_ShowTags, GalgamePageNewLayout_ShowTags);
         await _localSettingsService.SaveSettingAsync(KeyValues.GalgamePageNewLayout_ShowCharacters, GalgamePageNewLayout_ShowCharacters);
         await _localSettingsService.SaveSettingAsync(KeyValues.GalgamePageNewLayout_ShowRelations, GalgamePageNewLayout_ShowRelations);
+        await _localSettingsService.SaveSettingAsync(KeyValues.GalgamePageNewLayout_ShowInsightsPanel, GalgamePageNewLayout_ShowInsightsPanel);
 
         deferral.Complete();
     }

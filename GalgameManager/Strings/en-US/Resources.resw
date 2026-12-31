@@ -5823,4 +5823,100 @@ Error details:
   <data name="SettingsPage_Weekday_Sunday" xml:space="preserve">
     <value>Sun</value>
   </data>
+  <data name="ManageGalgamePageLayoutDialog_ShowInsights.Text" xml:space="preserve">
+    <value>Show insights panel</value>
+  </data>
+  <data name="GameInsights_Empty_Title.Text" xml:space="preserve">
+    <value>No play records yet</value>
+  </data>
+  <data name="GameInsights_Empty_Description.Text" xml:space="preserve">
+    <value>Start playing this game to see playtime insights, rhythm, and a yearly heatmap here.</value>
+  </data>
+  <data name="GameInsights_Overview_Title.Text" xml:space="preserve">
+    <value>Play overview</value>
+  </data>
+  <data name="GameInsights_FirstPlay.Text" xml:space="preserve">
+    <value>First played</value>
+  </data>
+  <data name="GameInsights_LastPlay.Text" xml:space="preserve">
+    <value>Last played</value>
+  </data>
+  <data name="GameInsights_TotalPlay.Text" xml:space="preserve">
+    <value>Total time</value>
+  </data>
+  <data name="GameInsights_ValidDays.Text" xml:space="preserve">
+    <value>Active days</value>
+  </data>
+  <data name="GameInsights_AverageDay.Text" xml:space="preserve">
+    <value>Daily average</value>
+  </data>
+  <data name="GameInsights_BusiestDay.Text" xml:space="preserve">
+    <value>Busiest day</value>
+  </data>
+  <data name="GameInsights_LongestStreak.Text" xml:space="preserve">
+    <value>Longest streak</value>
+  </data>
+  <data name="GameInsights_LongestGap.Text" xml:space="preserve">
+    <value>Longest gap</value>
+  </data>
+  <data name="GameInsights_LibraryRank.Text" xml:space="preserve">
+    <value>Library rank</value>
+  </data>
+  <data name="GameInsights_LibraryShare.Text" xml:space="preserve">
+    <value>Library share</value>
+  </data>
+  <data name="GameInsights_Recent30.Text" xml:space="preserve">
+    <value>Last 30 days</value>
+  </data>
+  <data name="GameInsights_Change30.Text" xml:space="preserve">
+    <value>vs previous 30 days</value>
+  </data>
+  <data name="GameInsights_Recent14_Title.Text" xml:space="preserve">
+    <value>Last 14 days</value>
+  </data>
+  <data name="GameInsights_Heatmap_Title.Text" xml:space="preserve">
+    <value>Yearly heatmap</value>
+  </data>
+  <data name="GameInsights_Cumulative_Title.Text" xml:space="preserve">
+    <value>Yearly cumulative</value>
+  </data>
+  <data name="GameInsights_Cumulative_Current.Text" xml:space="preserve">
+    <value>This year</value>
+  </data>
+  <data name="GameInsights_Cumulative_Previous.Text" xml:space="preserve">
+    <value>Same period last year</value>
+  </data>
+  <data name="GameInsights_Value_Days" xml:space="preserve">
+    <value>{0} days</value>
+  </data>
+  <data name="GameInsights_Value_Gap" xml:space="preserve">
+    <value>{0} days ({1} – {2})</value>
+  </data>
+  <data name="GameInsights_Value_Rank" xml:space="preserve">
+    <value>#{0} / {1}</value>
+  </data>
+  <data name="GameInsights_Value_Share" xml:space="preserve">
+    <value>{0}%</value>
+  </data>
+  <data name="GameInsights_Recent14_Summary" xml:space="preserve">
+    <value>{0} days above average, {1} below; peak {2} ({3})</value>
+  </data>
+  <data name="GameInsights_Recent14_NoPlay" xml:space="preserve">
+    <value>No play in the last 14 days</value>
+  </data>
+  <data name="GameInsights_Heatmap_Summary" xml:space="preserve">
+    <value>{0}: {1} active days, {2} total, longest streak {3} days, peak {4} ({5})</value>
+  </data>
+  <data name="GameInsights_Heatmap_Empty" xml:space="preserve">
+    <value>No play records in {0}</value>
+  </data>
+  <data name="GameInsights_Cumulative_More" xml:space="preserve">
+    <value>This year {0}, {1} more than last year</value>
+  </data>
+  <data name="GameInsights_Cumulative_Less" xml:space="preserve">
+    <value>This year {0}, {1} less than last year</value>
+  </data>
+  <data name="GameInsights_Cumulative_Same" xml:space="preserve">
+    <value>This year {0}, same as last year</value>
+  </data>
 </root>

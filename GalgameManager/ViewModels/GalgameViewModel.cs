@@ -77,6 +77,8 @@ public partial class GalgameViewModel : ObservableObject, INavigationAware
     [ObservableProperty] private Visibility _showTagPanel = Visibility.Collapsed;
     [ObservableProperty] private Visibility _showCharacterPanel = Visibility.Collapsed;
     [ObservableProperty] private Visibility _showRelationPanel = Visibility.Collapsed;
+    [ObservableProperty] private Visibility _showInsightsPanel = Visibility.Collapsed;
+    [ObservableProperty] private GameInsightsResult? _insights;
     [ObservableProperty] private Visibility _showDescriptionPanel = Visibility.Visible;
     private bool IsNotLocalGame => !IsLocalGame;
     [ObservableProperty][NotifyPropertyChangedFor(nameof(SettingAvailable))] private IGalgamePage? _plugin; //第三方游戏详情页插件
@@ -158,6 +160,10 @@ public partial class GalgameViewModel : ObservableObject, INavigationAware
                 await _localSettingsService.ReadSettingAsync<bool>(KeyValues.GalgamePageNewLayout_ShowRelations)
                     ? Visibility.Visible
                     : Visibility.Collapsed;
+            ShowInsightsPanel =
+                await _localSettingsService.ReadSettingAsync<bool>(KeyValues.GalgamePageNewLayout_ShowInsightsPanel)
+                    ? Visibility.Visible
+                    : Visibility.Collapsed;
 
             Item = param.Galgame;
             IsLocalGame = Item.IsLocalGame;
@@ -165,6 +171,7 @@ public partial class GalgameViewModel : ObservableObject, INavigationAware
             _staffService.OnGameStaffChanged += Update;
             // 初始化面板
             Update(Item);
+            _ = RefreshInsightsAsync(Item);
 
             Plugin = null;
             _pluginInfo = null;
@@ -304,6 +311,41 @@ public partial class GalgameViewModel : ObservableObject, INavigationAware
     }
 
     private void OnGalgameMutated(object? sender, GalgameMutationEventArgs args) => Update(args.Game);
+
+    private async Task RefreshInsightsAsync(Galgame game)
+    {
+        if (ShowInsightsPanel != Visibility.Visible)
+        {
+            Insights = null;
+            return;
+        }
+        try
+        {
+            Insights = null;
+            Dictionary<string, int> gameRecords = game.PlayedTime is null
+                ? []
+                : new Dictionary<string, int>(game.PlayedTime);
+            List<IReadOnlyDictionary<string, int>?> libraryRecords = [];
+            foreach (Galgame libraryGame in _galgameService.Galgames)
+            {
+                libraryRecords.Add(libraryGame?.PlayedTime is { } playedTime
+                    ? new Dictionary<string, int>(playedTime)
+                    : null);
+            }
+            DateTime today = DateTime.Today;
+            GameInsightsResult result = await Task.Run(() =>
+                GameInsightsHelper.Compute(gameRecords, today, libraryRecords));
+            await UiThreadInvokeHelper.RunOnUiThreadAsync(() =>
+            {
+                if (ReferenceEquals(Item, game))
+                    Insights = result;
+            });
+        }
+        catch (Exception e)
+        {
+            _infoService.DeveloperEvent(e: e);
+        }
+    }
 
     #region INFOBAR_CTRL
 

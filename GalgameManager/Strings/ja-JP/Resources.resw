@@ -5824,4 +5824,100 @@
   <data name="SettingsPage_Weekday_Sunday" xml:space="preserve">
     <value>日</value>
   </data>
+  <data name="ManageGalgamePageLayoutDialog_ShowInsights.Text" xml:space="preserve">
+    <value>インサイトパネルを表示</value>
+  </data>
+  <data name="GameInsights_Empty_Title.Text" xml:space="preserve">
+    <value>プレイ記録はまだありません</value>
+  </data>
+  <data name="GameInsights_Empty_Description.Text" xml:space="preserve">
+    <value>このゲームをプレイすると、プレイ時間やリズム、年間ヒートマップがここに表示されます。</value>
+  </data>
+  <data name="GameInsights_Overview_Title.Text" xml:space="preserve">
+    <value>プレイ概要</value>
+  </data>
+  <data name="GameInsights_FirstPlay.Text" xml:space="preserve">
+    <value>初回プレイ</value>
+  </data>
+  <data name="GameInsights_LastPlay.Text" xml:space="preserve">
+    <value>最近のプレイ</value>
+  </data>
+  <data name="GameInsights_TotalPlay.Text" xml:space="preserve">
+    <value>累計時間</value>
+  </data>
+  <data name="GameInsights_ValidDays.Text" xml:space="preserve">
+    <value>有効日数</value>
+  </data>
+  <data name="GameInsights_AverageDay.Text" xml:space="preserve">
+    <value>1 日平均</value>
+  </data>
+  <data name="GameInsights_BusiestDay.Text" xml:space="preserve">
+    <value>最も多い日</value>
+  </data>
+  <data name="GameInsights_LongestStreak.Text" xml:space="preserve">
+    <value>最長連続</value>
+  </data>
+  <data name="GameInsights_LongestGap.Text" xml:space="preserve">
+    <value>最長ブランク</value>
+  </data>
+  <data name="GameInsights_LibraryRank.Text" xml:space="preserve">
+    <value>ライブラリ内順位</value>
+  </data>
+  <data name="GameInsights_LibraryShare.Text" xml:space="preserve">
+    <value>ライブラリ内シェア</value>
+  </data>
+  <data name="GameInsights_Recent30.Text" xml:space="preserve">
+    <value>直近 30 日</value>
+  </data>
+  <data name="GameInsights_Change30.Text" xml:space="preserve">
+    <value>前の 30 日比</value>
+  </data>
+  <data name="GameInsights_Recent14_Title.Text" xml:space="preserve">
+    <value>直近 14 日のプレイ</value>
+  </data>
+  <data name="GameInsights_Heatmap_Title.Text" xml:space="preserve">
+    <value>年間ヒートマップ</value>
+  </data>
+  <data name="GameInsights_Cumulative_Title.Text" xml:space="preserve">
+    <value>年間累計比較</value>
+  </data>
+  <data name="GameInsights_Cumulative_Current.Text" xml:space="preserve">
+    <value>今年</value>
+  </data>
+  <data name="GameInsights_Cumulative_Previous.Text" xml:space="preserve">
+    <value>昨年同期</value>
+  </data>
+  <data name="GameInsights_Value_Days" xml:space="preserve">
+    <value>{0} 日</value>
+  </data>
+  <data name="GameInsights_Value_Gap" xml:space="preserve">
+    <value>{0} 日（{1} – {2}）</value>
+  </data>
+  <data name="GameInsights_Value_Rank" xml:space="preserve">
+    <value>#{0} / {1}</value>
+  </data>
+  <data name="GameInsights_Value_Share" xml:space="preserve">
+    <value>{0}%</value>
+  </data>
+  <data name="GameInsights_Recent14_Summary" xml:space="preserve">
+    <value>{0} 日が平均以上、{1} 日が平均未満。ピーク {2}（{3}）</value>
+  </data>
+  <data name="GameInsights_Recent14_NoPlay" xml:space="preserve">
+    <value>直近 14 日のプレイ記録なし</value>
+  </data>
+  <data name="GameInsights_Heatmap_Summary" xml:space="preserve">
+    <value>{0} 年は {1} 日プレイ、累計 {2}、最長連続 {3} 日、ピーク {4}（{5}）</value>
+  </data>
+  <data name="GameInsights_Heatmap_Empty" xml:space="preserve">
+    <value>{0} 年のプレイ記録なし</value>
+  </data>
+  <data name="GameInsights_Cumulative_More" xml:space="preserve">
+    <value>今年累計 {0}、昨年同期より {1} 多い</value>
+  </data>
+  <data name="GameInsights_Cumulative_Less" xml:space="preserve">
+    <value>今年累計 {0}、昨年同期より {1} 少ない</value>
+  </data>
+  <data name="GameInsights_Cumulative_Same" xml:space="preserve">
+    <value>今年累計 {0}、昨年同期と同じ</value>
+  </data>
 </root>
