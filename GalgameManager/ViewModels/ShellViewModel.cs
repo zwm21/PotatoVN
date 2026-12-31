@@ -6,6 +6,7 @@ using GalgameManager.Enums;
 using GalgameManager.Helpers;
 using GalgameManager.Models;
 using GalgameManager.Models.BgTasks;
+using GalgameManager.Views;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Navigation;
@@ -26,6 +27,25 @@ public partial class ShellViewModel : ObservableObject
     [ObservableProperty] private int _infoPageBadgeCount;
     [ObservableProperty] private string _playingStatusText = string.Empty;
     [ObservableProperty] private Visibility _playingStatusVisibility = Visibility.Collapsed;
+    [ObservableProperty] private bool _showPageSubtitle = true;
+
+    private static readonly HashSet<Type> TopLevelPages =
+    [
+        typeof(GalgameManager.Views.MultiStreamPage),
+        typeof(HomePage),
+        typeof(LibraryPage),
+        typeof(CategoryPage),
+        typeof(CharactersPage),
+        typeof(AnnualReportPage),
+        typeof(InfoPage),
+        typeof(AccountPage),
+        typeof(PluginPage),
+        typeof(ConsolePage),
+        typeof(SettingsPage),
+    ];
+
+    internal static bool ShouldShowPageSubtitle(Type? pageType) =>
+        pageType is null || !TopLevelPages.Contains(pageType);
 
     private Microsoft.UI.Dispatching.DispatcherQueueTimer? _playingStatusTimer;
     private Galgame? _playingGame;
@@ -200,6 +220,7 @@ public partial class ShellViewModel : ObservableObject
         _forcedTitle = NavigationService.Title;
         var selectedItem = NavigationViewService.GetSelectedItem(e.SourcePageType);
         if (selectedItem != null) Selected = selectedItem;
+        ShowPageSubtitle = ShouldShowPageSubtitle(e.SourcePageType);
         OnPropertyChanged(nameof(SelectedPageTitle));
 
         IsInfoBarOpen = false;
