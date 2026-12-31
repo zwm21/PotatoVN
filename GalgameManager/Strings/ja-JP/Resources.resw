@@ -4877,4 +4877,546 @@
   <data name="SettingsPage_Other_ExternalCache_ClearFail" xml:space="preserve">
     <value>外部キャッシュの削除に失敗しました：{0}</value>
   </data>
+  <data name="AccountText" xml:space="preserve">
+    <value>アカウント</value>
+  </data>
+  <data name="AddSourceDialog_ManualSelectFolder.Content" xml:space="preserve">
+    <value>追加するゲームを手動で選択（未選択の場合はすべて追加）</value>
+  </data>
+  <data name="AddSourceDialog_SelectSource.Text" xml:space="preserve">
+    <value>ゲームライブラリの種類</value>
+  </data>
+  <data name="AddSourceDialog_SteamInfo" xml:space="preserve">
+    <value>Steamゲームライブラリ内の「steamapps」フォルダーを選択してください</value>
+  </data>
+  <data name="CategoryPage_AddCategory.ToolTipService.ToolTip" xml:space="preserve">
+    <value>現在のカテゴリグループに新しいタグを作成</value>
+  </data>
+  <data name="CategoryPage_AddCategoryGroup.ToolTipService.ToolTip" xml:space="preserve">
+    <value>新しいカテゴリグループを作成</value>
+  </data>
+  <data name="CategoryPage_DeleteCategoryGroup.ToolTipService.ToolTip" xml:space="preserve">
+    <value>現在のカテゴリグループをすべてのタグごと削除</value>
+  </data>
+  <data name="CategoryText" xml:space="preserve">
+    <value>カテゴリ</value>
+  </data>
+  <data name="Choose" xml:space="preserve">
+    <value>選択</value>
+  </data>
+  <data name="DownloadImageFailed" xml:space="preserve">
+    <value>画像のダウンロードに失敗しました</value>
+  </data>
+  <data name="GalgameCollectionService_ParseAsync_GettingImg" xml:space="preserve">
+    <value>カバー画像をダウンロード中</value>
+  </data>
+  <data name="GalgameCollectionService_ParseAsync_WaitingParser" xml:space="preserve">
+    <value>スクレイパーが情報源からゲーム情報を取得中</value>
+  </data>
+  <data name="GalgameFolderPage_AddFromZip.ToolTipService.ToolTip" xml:space="preserve">
+    <value>圧縮ファイルからゲームを追加</value>
+  </data>
+  <data name="GalgameFolderPage_Delete.ToolTipService.ToolTip" xml:space="preserve">
+    <value>選択したゲームをライブラリから削除</value>
+  </data>
+  <data name="GalgameFolderPage_DownloadSelectedInfoFromId.ToolTipService.ToolTip" xml:space="preserve">
+    <value>選択したゲームのデータをネットワークから更新</value>
+  </data>
+  <data name="GalgameFolderPage_DownloadSelectedInfoFromName.ToolTipService.ToolTip" xml:space="preserve">
+    <value>ゲーム名でネットワークを検索</value>
+  </data>
+  <data name="GalgameFolderPage_Refresh.ToolTipService.ToolTip" xml:space="preserve">
+    <value>現在のゲームライブラリ内のすべてのゲームをスキャン</value>
+  </data>
+  <data name="GalgameFolder_GetGalInFolder_GettingPaths" xml:space="preserve">
+    <value>ゲームライブラリに接続中...</value>
+  </data>
+  <data name="GalgameFolder_GetGalInFolder_SkippedByDontScanPaths" xml:space="preserve">
+    <value>このパスはスキャン対象外です</value>
+  </data>
+  <data name="GalgamePage_AddVirtualGame" xml:space="preserve">
+    <value>非ローカルゲームを追加</value>
+  </data>
+  <data name="GalgamePage_AddVirtualGame_PlaceHolder" xml:space="preserve">
+    <value>ゲーム名（原名を使用すると認識精度が上がります）</value>
+  </data>
+  <data name="GalgamePage_Delete.ToolTipService.ToolTip" xml:space="preserve">
+    <value>ローカルディスクからゲームを完全に削除</value>
+  </data>
+  <data name="GalgamePage_Edit.ToolTipService.ToolTip" xml:space="preserve">
+    <value>現在のゲーム情報を編集</value>
+  </data>
+  <data name="GalgamePage_EnableMagpie.ToolTipService.ToolTip" xml:space="preserve">
+    <value>Magpieによる超解像でゲームを起動する</value>
+  </data>
+  <data name="GalgamePage_HighDpi.ToolTipService.ToolTip" xml:space="preserve">
+    <value>Magpieと併用するためにシステムのスケーリングを無効化</value>
+  </data>
+  <data name="GalgamePage_ManageLayout.ToolTipService.ToolTip" xml:space="preserve">
+    <value>ページレイアウトをカスタマイズし、ページ内の各要素を非表示にできます</value>
+  </data>
+  <data name="GalgamePage_MoveToAnotherSource.ToolTipService.ToolTip" xml:space="preserve">
+    <value>ゲームファイルを別のゲームライブラリへ移動</value>
+  </data>
+  <data name="GalgamePage_OpenInBgm.ToolTipService.ToolTip" xml:space="preserve">
+    <value>Bangumiで現在のゲームを開く</value>
+  </data>
+  <data name="GalgamePage_OpenInExplorer.ToolTipService.ToolTip" xml:space="preserve">
+    <value>ファイルエクスプローラーでゲームフォルダーを開く</value>
+  </data>
+  <data name="GalgamePage_OpenInVndb.ToolTipService.ToolTip" xml:space="preserve">
+    <value>VNDBで現在のゲームを開く</value>
+  </data>
+  <data name="GalgamePage_OpenText.ToolTipService.ToolTip" xml:space="preserve">
+    <value>ゲームフォルダー内のテキストファイル（攻略など）を開く</value>
+  </data>
+  <data name="GalgamePage_Play.ToolTipService.ToolTip" xml:space="preserve">
+    <value>ゲームを起動</value>
+  </data>
+  <data name="GalgamePage_PlayStatus.ToolTipService.ToolTip" xml:space="preserve">
+    <value>現在のゲームのプレイ状況を設定</value>
+  </data>
+  <data name="GalgamePage_Play_CancelledByUser" xml:space="preserve">
+    <value>ゲームを起動するには管理者権限が必要です</value>
+  </data>
+  <data name="GalgamePage_Play_Error" xml:space="preserve">
+    <value>ゲームの起動に失敗しました。管理者として起動を試してください：</value>
+  </data>
+  <data name="GalgamePage_Play_GettingSteamId" xml:space="preserve">
+    <value>Steam IDを取得中です。しばらくお待ちください</value>
+  </data>
+  <data name="GalgamePage_Play_NoSteamId" xml:space="preserve">
+    <value>Steam IDの自動取得に失敗しました。Steamライブラリ内のゲームでは、設定でSteam IDを手動入力してSteamから起動することを強くおすすめします。そうしないと起動に失敗する可能性があります~</value>
+  </data>
+  <data name="GalgamePage_Play_StartingSteam" xml:space="preserve">
+    <value>Steamゲームの起動には少し時間がかかります。しばらくお待ちください</value>
+  </data>
+  <data name="GalgamePage_Play_SteamDialog_CheckBox" xml:space="preserve">
+    <value>わかりました、今後表示しない</value>
+  </data>
+  <data name="GalgamePage_Play_SteamDialog_Message" xml:space="preserve">
+    <value>Steamゲームのプレイ回数とプレイ時間を正しく記録するには、右上の折りたたみメニューの「ゲームプロセスを手動で指定」を使用してください。手順は以下の通りです：
+1. 確定をクリックすると、ソフトがSteam経由でゲームを起動します
+2. ゲームプロセスを手動で選択するダイアログが表示されますが、まずはそのままにしてください
+3. ゲームが起動したら、そのダイアログ内で該当するゲームを探して選択します
+4. ゲームを閉じます。以降はPotatoVNから通常通り起動するだけで正しく計測できます。</value>
+  </data>
+  <data name="GalgamePage_Play_SteamDialog_Title" xml:space="preserve">
+    <value>Steamゲーム起動時の注意事項</value>
+  </data>
+  <data name="GalgamePage_Play_SteamLaunchError" xml:space="preserve">
+    <value>Steam経由でのゲーム起動に失敗しました</value>
+  </data>
+  <data name="GalgamePage_ResetPath.ToolTipService.ToolTip" xml:space="preserve">
+    <value>選択したゲームの実行ファイルとテキストファイルのパスをリセット</value>
+  </data>
+  <data name="GalgamePage_RunAsAdmin.ToolTipService.ToolTip" xml:space="preserve">
+    <value>管理者としてゲームを実行（管理者権限が必要）</value>
+  </data>
+  <data name="GalgamePage_RunInLocaleEmulator.ToolTipService.ToolTip" xml:space="preserve">
+    <value>LocaleEmulatorでロケールを切り替えてゲームを実行</value>
+  </data>
+  <data name="GalgamePage_SelectThread.ToolTipService.ToolTip" xml:space="preserve">
+    <value>PotatoVNがゲームプロセスを自動検出できない場合、手動でプロセスを指定できます</value>
+  </data>
+  <data name="GalgamePage_SetLocalPath.ToolTipService.ToolTip" xml:space="preserve">
+    <value>ゲームのローカルパスを設定</value>
+  </data>
+  <data name="GalgamePage_SyncFromBgm.ToolTipService.ToolTip" xml:space="preserve">
+    <value>Bangumiから現在のゲームのプレイ状況をダウンロード</value>
+  </data>
+  <data name="GalgamePage_SyncFromVndb.ToolTipService.ToolTip" xml:space="preserve">
+    <value>VNDBから現在のゲームのプレイ状況をダウンロード</value>
+  </data>
+  <data name="GalgameSettingViewModel_ShowStandardFolderPicker_Title" xml:space="preserve">
+    <value>フォルダーを選択</value>
+  </data>
+  <data name="GalgameSourcePage_DontScanPath_Exists" xml:space="preserve">
+    <value>このパスはすでに追加されています</value>
+  </data>
+  <data name="GalgameSourcePage_RemoveMetaSuccess" xml:space="preserve">
+    <value>このライブラリ内の各ゲームの情報バックアップを削除しました。今後は自動保存されません</value>
+  </data>
+  <data name="GalgameSourcePage_RemovingMeta" xml:space="preserve">
+    <value>{0}の情報バックアップを削除中</value>
+  </data>
+  <data name="GalgameSourcePage_SaveMetaSuccess" xml:space="preserve">
+    <value>各ゲームの情報を保存しました。今後は自動的に保存されます</value>
+  </data>
+  <data name="GalgameSourcePage_SavingMeta" xml:space="preserve">
+    <value>{0}のMeta情報を保存中</value>
+  </data>
+  <data name="GalgameSourcePage_Setting_DontScanPaths.Description" xml:space="preserve">
+    <value>このライブラリをスキャンする際、以下のパス（およびサブフォルダー）は無視されます</value>
+  </data>
+  <data name="GalgameSourcePage_Setting_DontScanPaths.Title" xml:space="preserve">
+    <value>スキャン除外パス</value>
+  </data>
+  <data name="GalgameSourcePage_Setting_DontScanPaths_Add.Content" xml:space="preserve">
+    <value>編集</value>
+  </data>
+  <data name="GalgameSourceType_LocalFolder_Net" xml:space="preserve">
+    <value>ネットワークストレージ</value>
+  </data>
+  <data name="GalgameSourceType_LocalFolder_Removeable" xml:space="preserve">
+    <value>リムーバブルメディア</value>
+  </data>
+  <data name="GameMuteTask_MonitorError" xml:space="preserve">
+    <value>ゲームの音量を調整できませんでした。理由：
+{0}</value>
+  </data>
+  <data name="GameMuteTask_Muted" xml:space="preserve">
+    <value>ゲームをミュートしました：{0}</value>
+  </data>
+  <data name="GameMuteTask_Starting" xml:space="preserve">
+    <value>ゲーム {0} の状態を確認中。いつでもミュート/ミュート解除できる準備ができています</value>
+  </data>
+  <data name="GameMuteTask_Title" xml:space="preserve">
+    <value>ゲームのバックグラウンドミュートタスク</value>
+  </data>
+  <data name="GameMuteTask_Unmuted" xml:space="preserve">
+    <value>ゲーム {0} のミュートを解除しました</value>
+  </data>
+  <data name="GamePage_MuteInBackground.ToolTipService.ToolTip" xml:space="preserve">
+    <value>ゲームがバックグラウンドで実行中はミュートする</value>
+  </data>
+  <data name="GetGalgameInFolderTask_CheckResult" xml:space="preserve">
+    <value>スキャン結果を表示</value>
+  </data>
+  <data name="HomePage_AddNewGame_Local.Text" xml:space="preserve">
+    <value>ローカルゲーム</value>
+  </data>
+  <data name="HomePage_AddNewGame_Virtual.Text" xml:space="preserve">
+    <value>非ローカルゲーム</value>
+  </data>
+  <data name="HomePage_DeveloperFilter.Text" xml:space="preserve">
+    <value>開発会社</value>
+  </data>
+  <data name="HomePage_DisplayPlayType.ToolTipService.ToolTip" xml:space="preserve">
+    <value>ゲームのカバー画像の右上にプレイ状況を表示</value>
+  </data>
+  <data name="HomePage_Filter_DisplayVirtualGames.ToolTipService.ToolTip" xml:space="preserve">
+    <value>非ローカルゲームを含むすべてのゲームを表示</value>
+  </data>
+  <data name="HomePage_FixHorizontalPicture.ToolTipService.ToolTip" xml:space="preserve">
+    <value>元の画像をゲームのカバーとして使用</value>
+  </data>
+  <data name="HomePage_KeepFilters.Text" xml:space="preserve">
+    <value>ページ切り替えやアプリ終了時にフィルターを保持</value>
+  </data>
+  <data name="HomePage_LibraryFilter.Text" xml:space="preserve">
+    <value>ゲームライブラリ</value>
+  </data>
+  <data name="HomePage_PlayStatusFilter.Text" xml:space="preserve">
+    <value>プレイ状況</value>
+  </data>
+  <data name="HomePage_SpecialDisplayVirtualGame.ToolTipService.ToolTip" xml:space="preserve">
+    <value>非ローカルゲームのカバー画像を暗く表示</value>
+  </data>
+  <data name="HomePage_TagFilter.Text" xml:space="preserve">
+    <value>タグ</value>
+  </data>
+  <data name="Home_Text" xml:space="preserve">
+    <value>ゲーム</value>
+  </data>
+  <data name="HotkeyInputBox_ClickToSet" xml:space="preserve">
+    <value>クリックしてショートカットを設定</value>
+  </data>
+  <data name="HotkeyInputBox_PlaceholderText" xml:space="preserve">
+    <value>クリックしてショートカットを設定</value>
+  </data>
+  <data name="HotkeyInputBox_StartCapturing" xml:space="preserve">
+    <value>ショートカットキーを押してください...</value>
+  </data>
+  <data name="InfoText" xml:space="preserve">
+    <value>ステータス</value>
+  </data>
+  <data name="LibraryPage_AddGalgameFolder.ToolTipService.ToolTip" xml:space="preserve">
+    <value>ゲームライブラリを追加します。ライブラリには複数のゲームを含めることができます</value>
+  </data>
+  <data name="LibraryPage_DeleteFolder.ToolTipService.ToolTip" xml:space="preserve">
+    <value>ゲームライブラリを削除</value>
+  </data>
+  <data name="LibraryPage_Download.Text" xml:space="preserve">
+    <value>ゲーム情報をダウンロード</value>
+  </data>
+  <data name="LibraryPage_Download.ToolTipService.ToolTip" xml:space="preserve">
+    <value>ネットワークデータソースからゲーム情報をダウンロード</value>
+  </data>
+  <data name="LibraryPage_DownloadAllData.ToolTipService.ToolTip" xml:space="preserve">
+    <value>現在のライブラリ内のすべてのゲームデータをネットワークから更新</value>
+  </data>
+  <data name="LibraryPage_DownloadGameInfo.ToolTipService.ToolTip" xml:space="preserve">
+    <value>ネットワークデータソースからゲーム情報をダウンロード</value>
+  </data>
+  <data name="LibraryPage_Edit.Text" xml:space="preserve">
+    <value>ゲーム情報を変更</value>
+  </data>
+  <data name="LibraryPage_Edit.ToolTipService.ToolTip" xml:space="preserve">
+    <value>ゲーム情報を変更</value>
+  </data>
+  <data name="LibraryPage_EditCurrentFolder.ToolTipService.ToolTip" xml:space="preserve">
+    <value>現在のライブラリの設定を変更し、ゲーム情報を一括編集できます</value>
+  </data>
+  <data name="LibraryPage_EditCurrentFolder_AppBarButton.ToolTipService.ToolTip" xml:space="preserve">
+    <value>現在のライブラリの設定を変更し、ゲーム情報を一括編集できます</value>
+  </data>
+  <data name="LibraryPage_EditFolder.ToolTipService.ToolTip" xml:space="preserve">
+    <value>ゲームライブラリを管理し、ゲーム情報を一括編集できます</value>
+  </data>
+  <data name="LibraryPage_EditGameInfo.ToolTipService.ToolTip" xml:space="preserve">
+    <value>ゲーム情報を変更</value>
+  </data>
+  <data name="LibraryPage_NavVisible.ToolTipService.ToolTip" xml:space="preserve">
+    <value>ページ上部に現在のディレクトリのナビゲーションバーを表示</value>
+  </data>
+  <data name="LibraryPage_NoPath" xml:space="preserve">
+    <value>このライブラリはローカルにないため、ファイルエクスプローラーで開けません</value>
+  </data>
+  <data name="LibraryPage_OpenFolderInExplorer.Text" xml:space="preserve">
+    <value>ファイルエクスプローラーで開く</value>
+  </data>
+  <data name="LibraryPage_OpenFolderInExplorer.ToolTipService.ToolTip" xml:space="preserve">
+    <value>ファイルエクスプローラーでゲームライブラリを開く</value>
+  </data>
+  <data name="LibraryPage_OpenGameInExplorer.Text" xml:space="preserve">
+    <value>ファイルエクスプローラーで開く</value>
+  </data>
+  <data name="LibraryPage_OpenGameInExplorer.ToolTipService.ToolTip" xml:space="preserve">
+    <value>ファイルエクスプローラーでゲームを開く</value>
+  </data>
+  <data name="LibraryPage_PlayStatusMoreSettings.ToolTipService.ToolTip" xml:space="preserve">
+    <value>詳細なプレイ状況設定ダイアログを開く</value>
+  </data>
+  <data name="LibraryPage_PlayStatusSubMenu.ToolTipService.ToolTip" xml:space="preserve">
+    <value>ゲームのプレイ状況を設定</value>
+  </data>
+  <data name="LibraryPage_Remove.Text" xml:space="preserve">
+    <value>ライブラリからゲームを削除</value>
+  </data>
+  <data name="LibraryPage_Remove.ToolTipService.ToolTip" xml:space="preserve">
+    <value>ライブラリからゲームを削除</value>
+  </data>
+  <data name="LibraryPage_RemoveGame.ToolTipService.ToolTip" xml:space="preserve">
+    <value>ライブラリからゲームを削除</value>
+  </data>
+  <data name="LibraryPage_ScanAll.ToolTipService.ToolTip" xml:space="preserve">
+    <value>現在のライブラリ内のすべてのゲームをスキャン</value>
+  </data>
+  <data name="LibraryPage_ScanAll_ManualSelect" xml:space="preserve">
+    <value>追加するゲームを手動で選択（未選択の場合はスキャンされたすべてのゲームを追加）</value>
+  </data>
+  <data name="LibraryPage_StatisticsVisible.ToolTipService.ToolTip" xml:space="preserve">
+    <value>ページ下部に現在のライブラリの統計データを表示</value>
+  </data>
+  <data name="LibraryText" xml:space="preserve">
+    <value>ゲームライブラリ</value>
+  </data>
+  <data name="LoadPluginTask_ErrorDeleting" xml:space="preserve">
+    <value>プラグイン{0}のアンインストールに失敗しました</value>
+  </data>
+  <data name="LoadPluginTask_ErrorDeleting_Msg" xml:space="preserve">
+    <value>プラグインのアンインストールに失敗しました。次のパスのすべてのファイル（フォルダー自体を含む）を手動で削除し、ソフトを再起動してください：{0}</value>
+  </data>
+  <data name="LoadPluginTask_ErrorLoading" xml:space="preserve">
+    <value>プラグイン{0}の読み込みに失敗しました</value>
+  </data>
+  <data name="LoadPluginTask_ErrorLoading_Msg" xml:space="preserve">
+    <value>プラグインの読み込みに失敗しました。開発者に連絡することをおすすめします~
+
+失敗の原因は以下の通りです：
+{0}</value>
+  </data>
+  <data name="LoadPluginTask_Loading" xml:space="preserve">
+    <value>プラグインを読み込み中：{0}</value>
+  </data>
+  <data name="LoadPluginTask_Title" xml:space="preserve">
+    <value>プラグイン読み込みタスク</value>
+  </data>
+  <data name="LocalFolderSourceService_PathNotInSource" xml:space="preserve">
+    <value>このパスはこのゲームライブラリに属していません</value>
+  </data>
+  <data name="LockSwitchButton.OffContent" xml:space="preserve">
+    <value>ロック解除済み</value>
+  </data>
+  <data name="LockSwitchButton.OnContent" xml:space="preserve">
+    <value>ロック済み</value>
+  </data>
+  <data name="MultiStreamPage_Cmd_AllowScroll.ToolTipService.ToolTip" xml:space="preserve">
+    <value>マウスホイールでリストを横スクロールできるようにします。スクロールが滑らかでなくなる場合があります</value>
+  </data>
+  <data name="MultiStreamPage_Cmd_Setting.ToolTipService.ToolTip" xml:space="preserve">
+    <value>ページレイアウト設定をカスタマイズ</value>
+  </data>
+  <data name="MultiStreamText" xml:space="preserve">
+    <value>ホーム</value>
+  </data>
+  <data name="Plugin" xml:space="preserve">
+    <value>プラグイン</value>
+  </data>
+  <data name="PluginService_ApiHost_PageTypeFault" xml:space="preserve">
+    <value>ナビゲートするページは Page クラスを継承している必要があります</value>
+  </data>
+  <data name="PluginService_PluginError" xml:space="preserve">
+    <value>プラグイン{0}でエラーが発生しました！</value>
+  </data>
+  <data name="PluginService_PluginError_Msg" xml:space="preserve">
+    <value>解決方法についてはプラグインの開発者に連絡することをおすすめします~
+
+エラーの詳細は以下の通りです：
+{0}</value>
+  </data>
+  <data name="PluginService_PluginOffloadInProgress" xml:space="preserve">
+    <value>プラグインを無効化/アンインストール中です。ソフトを再起動してからプラグインを追加してください</value>
+  </data>
+  <data name="PluginService_PluginStatusChangedFailed" xml:space="preserve">
+    <value>プラグインの有効化/無効化に失敗しました</value>
+  </data>
+  <data name="PluginService_PluginUnloaded" xml:space="preserve">
+    <value>設定を保存しました。このプラグインは次回起動時に読み込まれません</value>
+  </data>
+  <data name="PluginService_UpgradePluginFailed" xml:space="preserve">
+    <value>プラグインのアップグレードに失敗しました</value>
+  </data>
+  <data name="PluginSettingViewModel_CreateUiFailed" xml:space="preserve">
+    <value>プラグイン設定画面の作成に失敗しました、</value>
+  </data>
+  <data name="PluginX_UiSlow_Msg" xml:space="preserve">
+    <value>プラグイン {0} のUI生成が遅く、ソフトの動作が遅くなる可能性があります。プラグイン作者にこの問題を報告することをおすすめします~</value>
+  </data>
+  <data name="PluginX_UiSlow_Title" xml:space="preserve">
+    <value>プラグインの読み込みが遅い</value>
+  </data>
+  <data name="RestartRequired" xml:space="preserve">
+    <value>この設定は再起動後に有効になります~</value>
+  </data>
+  <data name="RssType_Bangumi" xml:space="preserve">
+    <value>Bangumi</value>
+  </data>
+  <data name="RssType_None" xml:space="preserve">
+    <value>未設定</value>
+  </data>
+  <data name="RssType_PotatoVn" xml:space="preserve">
+    <value>PotatoVN</value>
+  </data>
+  <data name="RssType_Vndb" xml:space="preserve">
+    <value>VNDB</value>
+  </data>
+  <data name="ScanResultPage_ScanTime.Text" xml:space="preserve">
+    <value>スキャン日時</value>
+  </data>
+  <data name="ScanResultPage_Search.PlaceholderText" xml:space="preserve">
+    <value>パスまたはゲーム名で検索</value>
+  </data>
+  <data name="ScanResultPage_SeeRelatedGame.Content" xml:space="preserve">
+    <value>関連ゲームを表示</value>
+  </data>
+  <data name="ScanResultPage_SourceName.Text" xml:space="preserve">
+    <value>ゲームライブラリ名</value>
+  </data>
+  <data name="ScanResultPage_SourcePath.Text" xml:space="preserve">
+    <value>スキャンパス</value>
+  </data>
+  <data name="ScanResultType_AlreadyExists" xml:space="preserve">
+    <value>重複したゲーム（同じゲームがすでに存在します）</value>
+  </data>
+  <data name="ScanResultType_Failed" xml:space="preserve">
+    <value>追加中にエラーが発生しました</value>
+  </data>
+  <data name="ScanResultType_Information" xml:space="preserve">
+    <value></value>
+  </data>
+  <data name="ScanResultType_Success" xml:space="preserve">
+    <value>追加に成功しました</value>
+  </data>
+  <data name="SelectToScanFolderDialog.Title" xml:space="preserve">
+    <value>スキャンするフォルダーを選択</value>
+  </data>
+  <data name="SelectToScanFolderDialog_GettingFolders.Text" xml:space="preserve">
+    <value>フォルダー一覧を取得中です。しばらくお待ちください</value>
+  </data>
+  <data name="SettingsPage_Game_MagpieHotkeys_HotkeyInputBox.PlaceholderText" xml:space="preserve">
+    <value>クリックしてMagpieのショートカットキーを設定</value>
+  </data>
+  <data name="SettingsPage_Notification_GetGalgameFolder_Empty.Description" xml:space="preserve">
+    <value>ゲームライブラリのスキャンで新しいゲームが見つからなかった場合に通知するかどうか</value>
+  </data>
+  <data name="SettingsPage_Notification_GetGalgameFolder_Empty.Title" xml:space="preserve">
+    <value>ゲームスキャン結果なし通知</value>
+  </data>
+  <data name="SettingsPage_Other_AutoExport.Description" xml:space="preserve">
+    <value>定期的にデータバックアップパッケージを自動エクスポート</value>
+  </data>
+  <data name="SettingsPage_Other_AutoExport.Title" xml:space="preserve">
+    <value>データの自動エクスポート</value>
+  </data>
+  <data name="SettingsPage_Other_AutoExport_Interval.Title" xml:space="preserve">
+    <value>エクスポート間隔</value>
+  </data>
+  <data name="SettingsPage_Other_AutoExport_Interval_Description" xml:space="preserve">
+    <value>2回の自動エクスポート間隔（時間）。前回のエクスポート時間：{0}</value>
+  </data>
+  <data name="SettingsPage_Other_AutoExport_MaxBackupNumber.Description" xml:space="preserve">
+    <value>上限に達した場合、ソフトは最も古いバックアップを削除してから新しいバックアップを作成します</value>
+  </data>
+  <data name="SettingsPage_Other_AutoExport_MaxBackupNumber.Title" xml:space="preserve">
+    <value>最大バックアップ数</value>
+  </data>
+  <data name="SettingsPage_Other_AutoExport_Path.Title" xml:space="preserve">
+    <value>エクスポート先</value>
+  </data>
+  <data name="SettingsPage_Other_AutoExport_PathInvalid" xml:space="preserve">
+    <value>エクスポート先が無効です。もう一度設定してください</value>
+  </data>
+  <data name="SettingsPage_Other_AutoExport_Path_Button.Content" xml:space="preserve">
+    <value>エクスポート先を選択</value>
+  </data>
+  <data name="SettingsPage_Other_AutoExport_Path_Description" xml:space="preserve">
+    <value>エクスポート先: {0}</value>
+  </data>
+  <data name="SettingsPage_Other_AutoExport_Path_NotSet" xml:space="preserve">
+    <value>自動エクスポート先が設定されていません</value>
+  </data>
+  <data name="SettingsPage_Rss_VNDB_TranslateTags.Description" xml:space="preserve">
+    <value>英語のVNDBタグを中国語に翻訳するかどうか</value>
+  </data>
+  <data name="SettingsText" xml:space="preserve">
+    <value>設定</value>
+  </data>
+  <data name="Shell_SourceScanResultText.Text" xml:space="preserve">
+    <value>スキャン履歴</value>
+  </data>
+  <data name="SteamSource_ScanAllGalgames_InvalidPath" xml:space="preserve">
+    <value>ディレクトリ{0}に「common」という名前のフォルダーが含まれていないか、ディレクトリが存在しません</value>
+  </data>
+  <data name="UploadAllPlayStatusDialog_Bangumi.Content" xml:space="preserve">
+    <value>Bangumi にアップロード</value>
+  </data>
+  <data name="UploadAllPlayStatusDialog_Description.Text" xml:space="preserve">
+    <value>プレイ状況をアップロードするサービスを選択してください。</value>
+  </data>
+  <data name="UploadAllPlayStatusDialog_NoTargetSelected" xml:space="preserve">
+    <value>少なくとも1つの対象サービスを選択してください。</value>
+  </data>
+  <data name="UploadAllPlayStatusDialog_Title" xml:space="preserve">
+    <value>すべてのゲームのプレイ状況をアップロード</value>
+  </data>
+  <data name="UploadAllPlayStatusDialog_Vndb.Content" xml:space="preserve">
+    <value>VNDB にアップロード</value>
+  </data>
+  <data name="UploadAllPlayStatusTask_AlreadyRunning" xml:space="preserve">
+    <value>アップロードタスクはすでに実行中です。</value>
+  </data>
+  <data name="UploadAllPlayStatusTask_Progress_Title" xml:space="preserve">
+    <value>プレイ状況をアップロード中 ({0})</value>
+  </data>
+  <data name="UploadAllPlayStatusTask_Progress_Waiting" xml:space="preserve">
+    <value>アップロード待ち {0} 件</value>
+  </data>
+  <data name="UploadAllPlayStatusTask_Started" xml:space="preserve">
+    <value>すべてのゲームのプレイ状況をアップロードするタスクを開始しました</value>
+  </data>
+  <data name="UploadAllPlayStatusTask_Title" xml:space="preserve">
+    <value>すべてのプレイ状況をアップロードするタスク</value>
+  </data>
 </root>

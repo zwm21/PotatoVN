@@ -4942,4 +4942,480 @@ Open the log folder now?</value>
   <data name="SettingsPage_Other_ExternalCache_ClearFail" xml:space="preserve">
     <value>Failed to clear external cache: {0}</value>
   </data>
+  <data name="AccountText" xml:space="preserve">
+    <value>Account</value>
+  </data>
+  <data name="AddSourceDialog_ManualSelectFolder.Content" xml:space="preserve">
+    <value>Manually select games to add (otherwise add all games)</value>
+  </data>
+  <data name="AddSourceDialog_SelectSource.Text" xml:space="preserve">
+    <value>Library type</value>
+  </data>
+  <data name="AddSourceDialog_SteamInfo" xml:space="preserve">
+    <value>Please select the "steamapps" folder inside the Steam library</value>
+  </data>
+  <data name="CategoryPage_AddCategory.ToolTipService.ToolTip" xml:space="preserve">
+    <value>Create a new tag in the current category group</value>
+  </data>
+  <data name="CategoryPage_AddCategoryGroup.ToolTipService.ToolTip" xml:space="preserve">
+    <value>Create a new category group</value>
+  </data>
+  <data name="CategoryPage_DeleteCategoryGroup.ToolTipService.ToolTip" xml:space="preserve">
+    <value>Delete the current category group, including all its tags</value>
+  </data>
+  <data name="CategoryText" xml:space="preserve">
+    <value>Category</value>
+  </data>
+  <data name="Choose" xml:space="preserve">
+    <value>Select</value>
+  </data>
+  <data name="DownloadImageFailed" xml:space="preserve">
+    <value>Failed to download image</value>
+  </data>
+  <data name="GalgameCollectionService_ParseAsync_GettingImg" xml:space="preserve">
+    <value>Downloading cover image</value>
+  </data>
+  <data name="GalgameCollectionService_ParseAsync_WaitingParser" xml:space="preserve">
+    <value>Scraper is fetching game info from the source</value>
+  </data>
+  <data name="GalgameFolderPage_AddFromZip.ToolTipService.ToolTip" xml:space="preserve">
+    <value>Add game from archive</value>
+  </data>
+  <data name="GalgameFolderPage_Delete.ToolTipService.ToolTip" xml:space="preserve">
+    <value>Remove selected games from library</value>
+  </data>
+  <data name="GalgameFolderPage_DownloadSelectedInfoFromId.ToolTipService.ToolTip" xml:space="preserve">
+    <value>Update selected games data from the internet</value>
+  </data>
+  <data name="GalgameFolderPage_DownloadSelectedInfoFromName.ToolTipService.ToolTip" xml:space="preserve">
+    <value>Search online by game name</value>
+  </data>
+  <data name="GalgameFolderPage_Refresh.ToolTipService.ToolTip" xml:space="preserve">
+    <value>Scan all games in the current library</value>
+  </data>
+  <data name="GalgameFolder_GetGalInFolder_GettingPaths" xml:space="preserve">
+    <value>Connecting to game library...</value>
+  </data>
+  <data name="GalgameFolder_GetGalInFolder_SkippedByDontScanPaths" xml:space="preserve">
+    <value>This path is excluded from scanning</value>
+  </data>
+  <data name="GalgamePage_AddVirtualGame" xml:space="preserve">
+    <value>Add non-installed game</value>
+  </data>
+  <data name="GalgamePage_AddVirtualGame_PlaceHolder" xml:space="preserve">
+    <value>Game name (original title improves matching accuracy)</value>
+  </data>
+  <data name="GalgamePage_Delete.ToolTipService.ToolTip" xml:space="preserve">
+    <value>Permanently delete the game from local disk</value>
+  </data>
+  <data name="GalgamePage_Edit.ToolTipService.ToolTip" xml:space="preserve">
+    <value>Edit current game info</value>
+  </data>
+  <data name="GalgamePage_EnableMagpie.ToolTipService.ToolTip" xml:space="preserve">
+    <value>Enable Magpie upscaling when launching the game</value>
+  </data>
+  <data name="GalgamePage_HighDpi.ToolTipService.ToolTip" xml:space="preserve">
+    <value>Disable system scaling for use with Magpie</value>
+  </data>
+  <data name="GalgamePage_ManageLayout.ToolTipService.ToolTip" xml:space="preserve">
+    <value>Customize page layout and hide elements on the page</value>
+  </data>
+  <data name="GalgamePage_MoveToAnotherSource.ToolTipService.ToolTip" xml:space="preserve">
+    <value>Move game files to another library</value>
+  </data>
+  <data name="GalgamePage_OpenInBgm.ToolTipService.ToolTip" xml:space="preserve">
+    <value>Open the current game in Bangumi</value>
+  </data>
+  <data name="GalgamePage_OpenInExplorer.ToolTipService.ToolTip" xml:space="preserve">
+    <value>Open the game folder in File Explorer</value>
+  </data>
+  <data name="GalgamePage_OpenInVndb.ToolTipService.ToolTip" xml:space="preserve">
+    <value>Open the current game in VNDB</value>
+  </data>
+  <data name="GalgamePage_OpenText.ToolTipService.ToolTip" xml:space="preserve">
+    <value>Open text files in the game folder, such as walkthroughs</value>
+  </data>
+  <data name="GalgamePage_Play.ToolTipService.ToolTip" xml:space="preserve">
+    <value>Launch game</value>
+  </data>
+  <data name="GalgamePage_PlayStatus.ToolTipService.ToolTip" xml:space="preserve">
+    <value>Set the play status of the current game</value>
+  </data>
+  <data name="GalgamePage_Play_CancelledByUser" xml:space="preserve">
+    <value>Administrator privileges are required to launch the game</value>
+  </data>
+  <data name="GalgamePage_Play_Error" xml:space="preserve">
+    <value>Failed to launch game. Please try launching it as administrator:</value>
+  </data>
+  <data name="GalgamePage_Play_GettingSteamId" xml:space="preserve">
+    <value>Getting Steam ID, please wait...</value>
+  </data>
+  <data name="GalgamePage_Play_NoSteamId" xml:space="preserve">
+    <value>Failed to get the Steam ID automatically. For games in the Steam library, it is strongly recommended to enter the Steam ID manually in the settings to launch via Steam. Otherwise launch may fail~</value>
+  </data>
+  <data name="GalgamePage_Play_StartingSteam" xml:space="preserve">
+    <value>Launching a Steam game takes a moment, please wait</value>
+  </data>
+  <data name="GalgamePage_Play_SteamDialog_CheckBox" xml:space="preserve">
+    <value>Got it, do not show this again</value>
+  </data>
+  <data name="GalgamePage_Play_SteamDialog_Message" xml:space="preserve">
+    <value>To correctly record play count and play time for Steam games, use "Manually specify game process" in the top-right overflow menu. Steps:
+1. After clicking OK, PotatoVN will launch the game via Steam
+2. A dialog for manually selecting the game process will appear; leave it alone for now
+3. Once the game has started, find the game in that dialog and select it
+4. Close the game. From then on, launching it normally through PotatoVN will record play time correctly.</value>
+  </data>
+  <data name="GalgamePage_Play_SteamDialog_Title" xml:space="preserve">
+    <value>Notes on launching Steam games</value>
+  </data>
+  <data name="GalgamePage_Play_SteamLaunchError" xml:space="preserve">
+    <value>Failed to launch the game via Steam</value>
+  </data>
+  <data name="GalgamePage_ResetPath.ToolTipService.ToolTip" xml:space="preserve">
+    <value>Reset the selected game executable and text file paths</value>
+  </data>
+  <data name="GalgamePage_RunAsAdmin.ToolTipService.ToolTip" xml:space="preserve">
+    <value>Run the game as administrator (requires administrator privileges)</value>
+  </data>
+  <data name="GalgamePage_RunInLocaleEmulator.ToolTipService.ToolTip" xml:space="preserve">
+    <value>Run the game in Locale Emulator</value>
+  </data>
+  <data name="GalgamePage_SelectThread.ToolTipService.ToolTip" xml:space="preserve">
+    <value>If PotatoVN cannot detect the game process automatically, you can specify it manually</value>
+  </data>
+  <data name="GalgamePage_SetLocalPath.ToolTipService.ToolTip" xml:space="preserve">
+    <value>Set the local path of the game</value>
+  </data>
+  <data name="GalgamePage_SyncFromBgm.ToolTipService.ToolTip" xml:space="preserve">
+    <value>Download the current game's play status from Bangumi</value>
+  </data>
+  <data name="GalgamePage_SyncFromVndb.ToolTipService.ToolTip" xml:space="preserve">
+    <value>Download the current game's play status from VNDB</value>
+  </data>
+  <data name="GalgameSettingViewModel_ShowStandardFolderPicker_Title" xml:space="preserve">
+    <value>Select a folder</value>
+  </data>
+  <data name="GalgameSourcePage_DontScanPath_Exists" xml:space="preserve">
+    <value>This path has already been added</value>
+  </data>
+  <data name="GalgameSourcePage_RemoveMetaSuccess" xml:space="preserve">
+    <value>Successfully deleted metadata backups for all games in this library; they will no longer be saved automatically</value>
+  </data>
+  <data name="GalgameSourcePage_RemovingMeta" xml:space="preserve">
+    <value>Deleting metadata backup for {0}</value>
+  </data>
+  <data name="GalgameSourcePage_SaveMetaSuccess" xml:space="preserve">
+    <value>Successfully saved metadata for all games; it will be saved automatically from now on</value>
+  </data>
+  <data name="GalgameSourcePage_SavingMeta" xml:space="preserve">
+    <value>Saving metadata for {0}</value>
+  </data>
+  <data name="GalgameSourcePage_Setting_DontScanPaths.Description" xml:space="preserve">
+    <value>The following paths (and their subfolders) will be ignored when scanning this library</value>
+  </data>
+  <data name="GalgameSourcePage_Setting_DontScanPaths.Title" xml:space="preserve">
+    <value>Ignored scan paths</value>
+  </data>
+  <data name="GalgameSourcePage_Setting_DontScanPaths_Add.Content" xml:space="preserve">
+    <value>Edit</value>
+  </data>
+  <data name="GalgameSourceType_LocalFolder_Net" xml:space="preserve">
+    <value>Network storage</value>
+  </data>
+  <data name="GalgameSourceType_LocalFolder_Removeable" xml:space="preserve">
+    <value>Removable media</value>
+  </data>
+  <data name="GameMuteTask_MonitorError" xml:space="preserve">
+    <value>Failed to adjust game audio. Reason:
+{0}</value>
+  </data>
+  <data name="GameMuteTask_Muted" xml:space="preserve">
+    <value>Muted game: {0}</value>
+  </data>
+  <data name="GameMuteTask_Starting" xml:space="preserve">
+    <value>Checking game {0} status, ready to mute/unmute it at any time</value>
+  </data>
+  <data name="GameMuteTask_Title" xml:space="preserve">
+    <value>Game background mute task</value>
+  </data>
+  <data name="GameMuteTask_Unmuted" xml:space="preserve">
+    <value>Unmuted game {0}</value>
+  </data>
+  <data name="GamePage_MuteInBackground.ToolTipService.ToolTip" xml:space="preserve">
+    <value>Mute the game while it is running in the background</value>
+  </data>
+  <data name="GetGalgameInFolderTask_CheckResult" xml:space="preserve">
+    <value>View scan results</value>
+  </data>
+  <data name="HomePage_AddNewGame_Local.Text" xml:space="preserve">
+    <value>Local game</value>
+  </data>
+  <data name="HomePage_AddNewGame_Virtual.Text" xml:space="preserve">
+    <value>Non-installed game</value>
+  </data>
+  <data name="HomePage_DeveloperFilter.Text" xml:space="preserve">
+    <value>Developer</value>
+  </data>
+  <data name="HomePage_DisplayPlayType.ToolTipService.ToolTip" xml:space="preserve">
+    <value>Show the play status in the top-right corner of the game cover</value>
+  </data>
+  <data name="HomePage_Filter_DisplayVirtualGames.ToolTipService.ToolTip" xml:space="preserve">
+    <value>Show all games, including non-installed games</value>
+  </data>
+  <data name="HomePage_FixHorizontalPicture.ToolTipService.ToolTip" xml:space="preserve">
+    <value>Use the original image as the game cover</value>
+  </data>
+  <data name="HomePage_KeepFilters.Text" xml:space="preserve">
+    <value>Keep filters when switching pages or closing the app</value>
+  </data>
+  <data name="HomePage_LibraryFilter.Text" xml:space="preserve">
+    <value>Library</value>
+  </data>
+  <data name="HomePage_PlayStatusFilter.Text" xml:space="preserve">
+    <value>Play status</value>
+  </data>
+  <data name="HomePage_SpecialDisplayVirtualGame.ToolTipService.ToolTip" xml:space="preserve">
+    <value>Dim the cover images of non-installed games</value>
+  </data>
+  <data name="HomePage_TagFilter.Text" xml:space="preserve">
+    <value>Tag</value>
+  </data>
+  <data name="Home_Text" xml:space="preserve">
+    <value>Games</value>
+  </data>
+  <data name="HotkeyInputBox_ClickToSet" xml:space="preserve">
+    <value>Click to set shortcut</value>
+  </data>
+  <data name="HotkeyInputBox_PlaceholderText" xml:space="preserve">
+    <value>Click to set shortcut</value>
+  </data>
+  <data name="HotkeyInputBox_StartCapturing" xml:space="preserve">
+    <value>Press the shortcut keys...</value>
+  </data>
+  <data name="InfoText" xml:space="preserve">
+    <value>Status</value>
+  </data>
+  <data name="LibraryPage_AddGalgameFolder.ToolTipService.ToolTip" xml:space="preserve">
+    <value>Add a library; a library can contain multiple games</value>
+  </data>
+  <data name="LibraryPage_DeleteFolder.ToolTipService.ToolTip" xml:space="preserve">
+    <value>Delete library</value>
+  </data>
+  <data name="LibraryPage_Download.Text" xml:space="preserve">
+    <value>Download Game Info</value>
+  </data>
+  <data name="LibraryPage_Download.ToolTipService.ToolTip" xml:space="preserve">
+    <value>Download game info from online sources</value>
+  </data>
+  <data name="LibraryPage_DownloadAllData.ToolTipService.ToolTip" xml:space="preserve">
+    <value>Update all game data in the current library from the internet</value>
+  </data>
+  <data name="LibraryPage_DownloadGameInfo.ToolTipService.ToolTip" xml:space="preserve">
+    <value>Download game info from online sources</value>
+  </data>
+  <data name="LibraryPage_Edit.Text" xml:space="preserve">
+    <value>Edit Game Info</value>
+  </data>
+  <data name="LibraryPage_Edit.ToolTipService.ToolTip" xml:space="preserve">
+    <value>Edit game info</value>
+  </data>
+  <data name="LibraryPage_EditCurrentFolder.ToolTipService.ToolTip" xml:space="preserve">
+    <value>Change current library settings; batch edit game info</value>
+  </data>
+  <data name="LibraryPage_EditCurrentFolder_AppBarButton.ToolTipService.ToolTip" xml:space="preserve">
+    <value>Change current library settings; batch edit game info</value>
+  </data>
+  <data name="LibraryPage_EditFolder.ToolTipService.ToolTip" xml:space="preserve">
+    <value>Manage libraries and batch edit game info</value>
+  </data>
+  <data name="LibraryPage_EditGameInfo.ToolTipService.ToolTip" xml:space="preserve">
+    <value>Edit game info</value>
+  </data>
+  <data name="LibraryPage_NavVisible.ToolTipService.ToolTip" xml:space="preserve">
+    <value>Show the current directory navigation bar at the top of the page</value>
+  </data>
+  <data name="LibraryPage_NoPath" xml:space="preserve">
+    <value>This library is not local and cannot be opened in File Explorer</value>
+  </data>
+  <data name="LibraryPage_OpenFolderInExplorer.Text" xml:space="preserve">
+    <value>Open in File Explorer</value>
+  </data>
+  <data name="LibraryPage_OpenFolderInExplorer.ToolTipService.ToolTip" xml:space="preserve">
+    <value>Open the library in File Explorer</value>
+  </data>
+  <data name="LibraryPage_OpenGameInExplorer.Text" xml:space="preserve">
+    <value>Open in File Explorer</value>
+  </data>
+  <data name="LibraryPage_OpenGameInExplorer.ToolTipService.ToolTip" xml:space="preserve">
+    <value>Open the game in File Explorer</value>
+  </data>
+  <data name="LibraryPage_PlayStatusMoreSettings.ToolTipService.ToolTip" xml:space="preserve">
+    <value>Open the detailed play status settings dialog</value>
+  </data>
+  <data name="LibraryPage_PlayStatusSubMenu.ToolTipService.ToolTip" xml:space="preserve">
+    <value>Set the game's play status</value>
+  </data>
+  <data name="LibraryPage_Remove.Text" xml:space="preserve">
+    <value>Remove Game from Library</value>
+  </data>
+  <data name="LibraryPage_Remove.ToolTipService.ToolTip" xml:space="preserve">
+    <value>Remove Game from Library</value>
+  </data>
+  <data name="LibraryPage_RemoveGame.ToolTipService.ToolTip" xml:space="preserve">
+    <value>Remove Game from Library</value>
+  </data>
+  <data name="LibraryPage_ScanAll.ToolTipService.ToolTip" xml:space="preserve">
+    <value>Scan all games in the current library</value>
+  </data>
+  <data name="LibraryPage_ScanAll_ManualSelect" xml:space="preserve">
+    <value>Manually select games to add (otherwise add all scanned games)</value>
+  </data>
+  <data name="LibraryPage_StatisticsVisible.ToolTipService.ToolTip" xml:space="preserve">
+    <value>Show statistics for the current library at the bottom of the page</value>
+  </data>
+  <data name="LibraryText" xml:space="preserve">
+    <value>Library</value>
+  </data>
+  <data name="LoadPluginTask_ErrorDeleting" xml:space="preserve">
+    <value>Failed to uninstall plugin {0}</value>
+  </data>
+  <data name="LoadPluginTask_ErrorDeleting_Msg" xml:space="preserve">
+    <value>Plugin uninstall failed. Please manually delete all files at the following path (including the folder itself), then restart the app: {0}</value>
+  </data>
+  <data name="LoadPluginTask_ErrorLoading" xml:space="preserve">
+    <value>Failed to load plugin {0}</value>
+  </data>
+  <data name="LoadPluginTask_ErrorLoading_Msg" xml:space="preserve">
+    <value>Failed to load plugin. We recommend contacting the developer~
+
+Reason:
+{0}</value>
+  </data>
+  <data name="LoadPluginTask_Loading" xml:space="preserve">
+    <value>Loading plugin: {0}</value>
+  </data>
+  <data name="LoadPluginTask_Title" xml:space="preserve">
+    <value>Load plugin task</value>
+  </data>
+  <data name="LocalFolderSourceService_PathNotInSource" xml:space="preserve">
+    <value>This path does not belong to this library</value>
+  </data>
+  <data name="LockSwitchButton.OffContent" xml:space="preserve">
+    <value>Unlocked</value>
+  </data>
+  <data name="LockSwitchButton.OnContent" xml:space="preserve">
+    <value>Locked</value>
+  </data>
+  <data name="MultiStreamPage_Cmd_AllowScroll.ToolTipService.ToolTip" xml:space="preserve">
+    <value>Allow horizontal scrolling with the mouse wheel; may make scrolling less smooth</value>
+  </data>
+  <data name="MultiStreamPage_Cmd_Setting.ToolTipService.ToolTip" xml:space="preserve">
+    <value>Customize page layout settings</value>
+  </data>
+  <data name="MultiStreamText" xml:space="preserve">
+    <value>Home</value>
+  </data>
+  <data name="Plugin" xml:space="preserve">
+    <value>Plugin</value>
+  </data>
+  <data name="PluginService_ApiHost_PageTypeFault" xml:space="preserve">
+    <value>The page to navigate to must inherit from the Page class</value>
+  </data>
+  <data name="PluginService_PluginError" xml:space="preserve">
+    <value>An error occurred in plugin {0}!</value>
+  </data>
+  <data name="PluginService_PluginError_Msg" xml:space="preserve">
+    <value>We recommend contacting the plugin developer for a solution~
+
+Error details:
+{0}</value>
+  </data>
+  <data name="PluginService_PluginOffloadInProgress" xml:space="preserve">
+    <value>A plugin is being disabled/uninstalled. Please restart the app before adding plugins</value>
+  </data>
+  <data name="PluginService_PluginStatusChangedFailed" xml:space="preserve">
+    <value>Failed to enable/disable plugin</value>
+  </data>
+  <data name="PluginService_PluginUnloaded" xml:space="preserve">
+    <value>Settings saved. This plugin will not be loaded on next launch</value>
+  </data>
+  <data name="PluginService_UpgradePluginFailed" xml:space="preserve">
+    <value>Failed to upgrade plugin</value>
+  </data>
+  <data name="PluginSettingViewModel_CreateUiFailed" xml:space="preserve">
+    <value>Failed to create plugin settings UI, </value>
+  </data>
+  <data name="PluginX_UiSlow_Msg" xml:space="preserve">
+    <value>Plugin {0} is slow to build its UI and may slow down the app. We recommend reporting this to the plugin author~</value>
+  </data>
+  <data name="PluginX_UiSlow_Title" xml:space="preserve">
+    <value>Plugin loading is slow</value>
+  </data>
+  <data name="RestartRequired" xml:space="preserve">
+    <value>This setting takes effect after restarting~</value>
+  </data>
+  <data name="RssType_Bangumi" xml:space="preserve">
+    <value>Bangumi</value>
+  </data>
+  <data name="RssType_None" xml:space="preserve">
+    <value>Not set</value>
+  </data>
+  <data name="RssType_PotatoVn" xml:space="preserve">
+    <value>PotatoVN</value>
+  </data>
+  <data name="RssType_Vndb" xml:space="preserve">
+    <value>VNDB</value>
+  </data>
+  <data name="ScanResultPage_ScanTime.Text" xml:space="preserve">
+    <value>Scan time</value>
+  </data>
+  <data name="ScanResultPage_Search.PlaceholderText" xml:space="preserve">
+    <value>Search path or game name</value>
+  </data>
+  <data name="ScanResultPage_SeeRelatedGame.Content" xml:space="preserve">
+    <value>View related game</value>
+  </data>
+  <data name="ScanResultPage_SourceName.Text" xml:space="preserve">
+    <value>Library name</value>
+  </data>
+  <data name="ScanResultPage_SourcePath.Text" xml:space="preserve">
+    <value>Scan path</value>
+  </data>
+  <data name="ScanResultType_AlreadyExists" xml:space="preserve">
+    <value>Duplicate game (the same game already exists)</value>
+  </data>
+  <data name="ScanResultType_Failed" xml:space="preserve">
+    <value>An error occurred while adding</value>
+  </data>
+  <data name="ScanResultType_Information" xml:space="preserve">
+    <value></value>
+  </data>
+  <data name="ScanResultType_Success" xml:space="preserve">
+    <value>Added successfully</value>
+  </data>
+  <data name="SelectToScanFolderDialog.Title" xml:space="preserve">
+    <value>Select folder to scan</value>
+  </data>
+  <data name="SelectToScanFolderDialog_GettingFolders.Text" xml:space="preserve">
+    <value>Getting folder list, please wait...</value>
+  </data>
+  <data name="SettingsPage_Game_MagpieHotkeys_HotkeyInputBox.PlaceholderText" xml:space="preserve">
+    <value>Click to set Magpie hotkey</value>
+  </data>
+  <data name="SettingsPage_Notification_GetGalgameFolder_Empty.Description" xml:space="preserve">
+    <value>Whether to notify when scanning a library finds no new games</value>
+  </data>
+  <data name="SettingsPage_Notification_GetGalgameFolder_Empty.Title" xml:space="preserve">
+    <value>Empty game scan notification</value>
+  </data>
+  <data name="SettingsPage_Rss_VNDB_TranslateTags.Description" xml:space="preserve">
+    <value>Whether to translate English VNDB tags into Chinese</value>
+  </data>
+  <data name="SettingsText" xml:space="preserve">
+    <value>Settings</value>
+  </data>
+  <data name="Shell_SourceScanResultText.Text" xml:space="preserve">
+    <value>Scan history</value>
+  </data>
 </root>
