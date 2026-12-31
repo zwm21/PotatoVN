@@ -24,32 +24,51 @@
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <!-- 日志源：实时缓冲 + 历史滚动日志文件 -->
-        <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-            <TextBlock VerticalAlignment="Center" x:Uid="ConsolePage_LogSource_Label" />
-            <ComboBox
-                Height="32"
-                MinWidth="220"
-                VerticalAlignment="Center"
-                ItemsSource="{x:Bind ViewModel.LogSourceOptions, Mode=OneWay}"
-                SelectedItem="{x:Bind ViewModel.SelectedLogSource, Mode=TwoWay}">
-                <ComboBox.ItemTemplate>
-                    <DataTemplate x:DataType="viewmodels:ConsoleLogSourceOption">
-                        <TextBlock Text="{x:Bind DisplayText}" />
-                    </DataTemplate>
-                </ComboBox.ItemTemplate>
-            </ComboBox>
-            <Button
-                Height="32"
-                VerticalAlignment="Center"
-                x:Uid="ConsolePage_LogSource_Refresh"
-                Command="{x:Bind ViewModel.RefreshLogFilesCommand}" />
-        </StackPanel>
+        <!-- 第一行：左侧日志源（实时缓冲 + 历史滚动日志文件），右侧全局操作按钮 -->
+        <Grid Grid.Row="0" ColumnSpacing="8">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+
+            <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                <TextBlock VerticalAlignment="Center" x:Uid="ConsolePage_LogSource_Label" />
+                <ComboBox
+                    Height="32"
+                    MinWidth="220"
+                    VerticalAlignment="Center"
+                    ItemsSource="{x:Bind ViewModel.LogSourceOptions, Mode=OneWay}"
+                    SelectedItem="{x:Bind ViewModel.SelectedLogSource, Mode=TwoWay}">
+                    <ComboBox.ItemTemplate>
+                        <DataTemplate x:DataType="viewmodels:ConsoleLogSourceOption">
+                            <TextBlock Text="{x:Bind DisplayText}" />
+                        </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                </ComboBox>
+                <Button
+                    Height="32"
+                    VerticalAlignment="Center"
+                    x:Uid="ConsolePage_LogSource_Refresh"
+                    Command="{x:Bind ViewModel.RefreshLogFilesCommand}" />
+            </StackPanel>
+
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                <Button Height="32" x:Uid="ConsolePage_CopyDiagnostics" Command="{x:Bind ViewModel.CopyDiagnosticsCommand}" />
+                <Button Height="32" x:Uid="ConsolePage_Export" Command="{x:Bind ViewModel.ExportLogCommand}" />
+                <Button Height="32" x:Uid="ConsolePage_OpenLogDirectory" Command="{x:Bind ViewModel.OpenLogDirectoryCommand}" />
+                <Button Height="32" x:Uid="ConsolePage_Clear" Command="{x:Bind ViewModel.ClearCommand}" />
+                <Button Height="32"
+                        Content="{x:Bind ViewModel.PauseButtonText, Mode=OneWay}"
+                        Command="{x:Bind ViewModel.TogglePauseCommand}" />
+            </StackPanel>
+        </Grid>
 
         <!--
-            顶部工具栏。全部控件压在一条 32px 基准线上（显式 Height="32" + VerticalAlignment="Center"）：
+            第二行筛选工具栏：最小级别 + 关键词过滤框（占满剩余宽度）+ 正则开关 + 自动滚底。
+            全部控件压在一条 32px 基准线上（显式 Height="32" + VerticalAlignment="Center"）：
             ComboBox 一旦用 Header 属性，模板会在上方插入一个标题区把整行撑高，
             同一行里 Height 未固定的 TextBox 会被 Grid 单元格拉成两行高，输入框看起来是扁的长方体。
             所以标签用独立的 TextBlock，不用 ComboBox.Header。
@@ -59,7 +78,6 @@
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
@@ -112,16 +130,6 @@
                 VerticalAlignment="Center"
                 x:Uid="ConsolePage_AutoScroll"
                 IsChecked="{x:Bind ViewModel.AutoScroll, Mode=TwoWay}" />
-
-            <StackPanel Grid.Column="5" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                <Button Height="32" x:Uid="ConsolePage_CopyDiagnostics" Command="{x:Bind ViewModel.CopyDiagnosticsCommand}" />
-                <Button Height="32" x:Uid="ConsolePage_Export" Command="{x:Bind ViewModel.ExportLogCommand}" />
-                <Button Height="32" x:Uid="ConsolePage_OpenLogDirectory" Command="{x:Bind ViewModel.OpenLogDirectoryCommand}" />
-                <Button Height="32" x:Uid="ConsolePage_Clear" Command="{x:Bind ViewModel.ClearCommand}" />
-                <Button Height="32"
-                        Content="{x:Bind ViewModel.PauseButtonText, Mode=OneWay}"
-                        Command="{x:Bind ViewModel.TogglePauseCommand}" />
-            </StackPanel>
         </Grid>
 
         <!--
@@ -268,9 +276,9 @@
 
         <Button
             Grid.Row="3"
-            HorizontalAlignment="Right"
+            HorizontalAlignment="Left"
             VerticalAlignment="Bottom"
-            Margin="0,0,16,8"
+            Margin="16,0,0,8"
             x:Uid="ConsolePage_ScrollToBottom"
             Command="{x:Bind ViewModel.ScrollToBottomCommand}"
             Visibility="{x:Bind ViewModel.ScrollToBottomVisibility, Mode=OneWay}" />
@@ -337,15 +345,21 @@
                 Text="{x:Bind ViewModel.PausedBacklogText, Mode=OneWay}"
                 Visibility="{x:Bind ViewModel.PausedStatusVisibility, Mode=OneWay}" />
             <ToggleButton
-                Height="26"
+                VerticalAlignment="Center"
+                Padding="6,1"
+                MinHeight="0"
+                FontSize="12"
                 x:Uid="ConsolePage_CompactToggle"
                 IsChecked="{x:Bind ViewModel.CompactDuplicates, Mode=TwoWay}" />
-            <TextBlock
-                VerticalAlignment="Center"
-                FontSize="12"
-                Foreground="{ThemeResource SystemFillColorCriticalBrush}"
-                Text="{x:Bind ViewModel.KeywordErrorText, Mode=OneWay}"
-                Visibility="{x:Bind ViewModel.KeywordErrorVisibility, Mode=OneWay}" />
         </StackPanel>
+
+        <TextBlock
+            Grid.Row="6"
+            Margin="0,0,0,2"
+            FontSize="12"
+            Foreground="{ThemeResource SystemFillColorCriticalBrush}"
+            Text="{x:Bind ViewModel.KeywordErrorText, Mode=OneWay}"
+            TextWrapping="Wrap"
+            Visibility="{x:Bind ViewModel.KeywordErrorVisibility, Mode=OneWay}" />
     </Grid>
 </Page>

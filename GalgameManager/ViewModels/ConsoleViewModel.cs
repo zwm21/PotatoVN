@@ -647,6 +647,7 @@ public partial class ConsoleViewModel : ObservableObject, INavigationAware
     {
         IsUserScrolledAway = false;
         if (_logList is null || Entries.Count == 0) return;
+        ProgrammaticScrollRequested?.Invoke();
         _logList.ScrollIntoView(Entries[^1]);
     }
 
@@ -1201,6 +1202,9 @@ public partial class ConsoleViewModel : ObservableObject, INavigationAware
     /// </summary>
     private ListView? _logList;
 
+    /// <summary>即将执行程序性滚动（ScrollIntoView）；页面据此短暂抑制「用户滚离底部」判定。</summary>
+    public event Action? ProgrammaticScrollRequested;
+
     public void AttachLogList(ListView list) => _logList = list;
 
     public void DetachLogList() => _logList = null;
@@ -1210,6 +1214,7 @@ public partial class ConsoleViewModel : ObservableObject, INavigationAware
         if (!AutoScroll || IsUserScrolledAway) return;
         if (_logList is null) return;
         if (Entries.Count == 0) return;
+        ProgrammaticScrollRequested?.Invoke();
         _logList.ScrollIntoView(Entries[^1]);
     }
 

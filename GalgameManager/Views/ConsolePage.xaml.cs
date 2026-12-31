@@ -1,3 +1,4 @@
+using System.Collections.Specialized;
 using GalgameManager.Helpers;
 using GalgameManager.ViewModels;
 using Microsoft.UI.Input;
@@ -11,8 +12,19 @@ namespace GalgameManager.Views;
 
 public sealed partial class ConsolePage : Page
 {
+    private const double ScrollBottomThreshold = 2;
+    private const double UserScrollAwayThreshold = 4;
+    private static readonly TimeSpan UserScrollInputWindow = TimeSpan.FromMilliseconds(400);
+    private static readonly TimeSpan ProgrammaticScrollSuppression = TimeSpan.FromMilliseconds(350);
+
     private ScrollViewer? _logScrollViewer;
     private double _lastVerticalOffset;
+    private double _lastScrollableHeight;
+    private DateTime _lastUserScrollInputUtc = DateTime.MinValue;
+    private DateTime _suppressAwayUntilUtc = DateTime.MinValue;
+    private PointerEventHandler? _logWheelHandler;
+    private PointerEventHandler? _logPointerPressedHandler;
+    private PointerEventHandler? _logPointerMovedHandler;
 
     private IReadOnlyList<string> _completionCandidates = [];
     private int _completionIndex = -1;
@@ -38,6 +50,8 @@ public sealed partial class ConsolePage : Page
     /// </summary>
     private void OnLoaded(object sender, RoutedEventArgs e)
     {
+        ViewModel.ProgrammaticScrollRequested -= OnProgrammaticScrollRequested;
+        ViewModel.ProgrammaticScrollRequested += OnProgrammaticScrollRequested;
         ViewModel.AttachLogList(LogList);
         AttachLogScrollViewer();
         ConsoleListItem.ApplyTheme(ActualTheme);
@@ -59,6 +73,7 @@ public sealed partial class ConsolePage : Page
     /// </summary>
     private void OnUnloaded(object sender, RoutedEventArgs e)
     {
+        ViewModel.ProgrammaticScrollRequested -= OnProgrammaticScrollRequested;
         DetachLogScrollViewer();
         ViewModel.DetachLogList();
         ViewModel.StopTimer();
@@ -215,26 +230,105 @@ public sealed partial class ConsolePage : Page
         _logScrollViewer = FindDescendantScrollViewer(LogList);
         if (_logScrollViewer is null) return;
         _lastVerticalOffset = _logScrollViewer.VerticalOffset;
+        _lastScrollableHeight = _logScrollViewer.ScrollableHeight;
         _logScrollViewer.ViewChanged += LogScrollViewer_OnViewChanged;
-        if (_logScrollViewer.VerticalOffset >= _logScrollViewer.ScrollableHeight - 2)
+        _logScrollViewer.DirectManipulationStarted += LogScrollViewer_OnDirectManipulationStarted;
+        _logScrollViewer.DirectManipulationCompleted += LogScrollViewer_OnDirectManipulationCompleted;
+        _logWheelHandler = LogScrollViewer_OnPointerWheelChanged;
+        _logPointerPressedHandler = LogScrollViewer_OnPointerPressed;
+        _logPointerMovedHandler = LogScrollViewer_OnPointerMoved;
+        _logScrollViewer.AddHandler(UIElement.PointerWheelChangedEvent, _logWheelHandler, handledEventsToo: true);
+        _logScrollViewer.AddHandler(UIElement.PointerPressedEvent, _logPointerPressedHandler, handledEventsToo: true);
+        _logScrollViewer.AddHandler(UIElement.PointerMovedEvent, _logPointerMovedHandler, handledEventsToo: true);
+        LogList.KeyDown += LogList_OnKeyDown;
+        LogList.SizeChanged += LogList_OnSizeChanged;
+        ViewModel.Entries.CollectionChanged += Entries_OnCollectionChanged;
+        if (_logScrollViewer.VerticalOffset >= _logScrollViewer.ScrollableHeight - ScrollBottomThreshold)
             ViewModel.NotifyScrolledToBottom();
     }
 
     private void DetachLogScrollViewer()
     {
         if (_logScrollViewer is not null)
+        {
             _logScrollViewer.ViewChanged -= LogScrollViewer_OnViewChanged;
+            _logScrollViewer.DirectManipulationStarted -= LogScrollViewer_OnDirectManipulationStarted;
+            _logScrollViewer.DirectManipulationCompleted -= LogScrollViewer_OnDirectManipulationCompleted;
+            if (_logWheelHandler is not null)
+                _logScrollViewer.RemoveHandler(UIElement.PointerWheelChangedEvent, _logWheelHandler);
+            if (_logPointerPressedHandler is not null)
+                _logScrollViewer.RemoveHandler(UIElement.PointerPressedEvent, _logPointerPressedHandler);
+            if (_logPointerMovedHandler is not null)
+                _logScrollViewer.RemoveHandler(UIElement.PointerMovedEvent, _logPointerMovedHandler);
+        }
+        _logWheelHandler = null;
+        _logPointerPressedHandler = null;
+        _logPointerMovedHandler = null;
+        LogList.KeyDown -= LogList_OnKeyDown;
+        LogList.SizeChanged -= LogList_OnSizeChanged;
+        ViewModel.Entries.CollectionChanged -= Entries_OnCollectionChanged;
         _logScrollViewer = null;
     }
 
+    private void OnProgrammaticScrollRequested() => MarkProgrammaticScroll();
+
+    private void LogList_OnSizeChanged(object sender, SizeChangedEventArgs e) => MarkProgrammaticScroll();
+
+    private void Entries_OnCollectionChanged(object? sender, NotifyCollectionChangedEventArgs e) =>
+        MarkProgrammaticScroll();
+
+    private void LogList_OnKeyDown(object sender, KeyRoutedEventArgs e) => MarkUserScrollInput();
+
+    private void LogScrollViewer_OnPointerWheelChanged(object sender, PointerRoutedEventArgs e) =>
+        MarkUserScrollInput();
+
+    private void LogScrollViewer_OnPointerPressed(object sender, PointerRoutedEventArgs e) =>
+        MarkUserScrollInput();
+
+    private void LogScrollViewer_OnPointerMoved(object sender, PointerRoutedEventArgs e)
+    {
+        if (e.Pointer.IsInContact) MarkUserScrollInput();
+    }
+
+    private void LogScrollViewer_OnDirectManipulationStarted(object? sender, object e) =>
+        MarkUserScrollInput();
+
+    private void LogScrollViewer_OnDirectManipulationCompleted(object? sender, object e) =>
+        MarkUserScrollInput();
+
+    private void MarkUserScrollInput() => _lastUserScrollInputUtc = DateTime.UtcNow;
+
+    private void MarkProgrammaticScroll() => _suppressAwayUntilUtc = DateTime.UtcNow + ProgrammaticScrollSuppression;
+
+    /// <summary>
+    /// 区分程序性滚动与用户滚动：集合/尺寸/ScrollIntoView 引发的布局变化只更新偏移量，
+    /// 不把「离开底部」状态置真；只有近期存在真实用户输入（滚轮/拖拽/触摸/键盘）
+    /// 且向上滚动超过阈值时才调用 <see cref="ConsoleViewModel.NotifyUserScrolledAway"/>。
+    /// </summary>
     private void LogScrollViewer_OnViewChanged(object? sender, ScrollViewerViewChangedEventArgs e)
     {
         if (_logScrollViewer is null) return;
         double offset = _logScrollViewer.VerticalOffset;
-        if (offset >= _logScrollViewer.ScrollableHeight - 2)
+        double scrollableHeight = _logScrollViewer.ScrollableHeight;
+        if (Math.Abs(scrollableHeight - _lastScrollableHeight) > 0.5)
+        {
+            _lastScrollableHeight = scrollableHeight;
+            MarkProgrammaticScroll();
+        }
+
+        if (scrollableHeight <= 0 || offset >= scrollableHeight - ScrollBottomThreshold)
+        {
             ViewModel.NotifyScrolledToBottom();
-        else if (offset < _lastVerticalOffset - 1)
+            _lastVerticalOffset = offset;
+            return;
+        }
+
+        DateTime now = DateTime.UtcNow;
+        bool userInputRecent = now - _lastUserScrollInputUtc <= UserScrollInputWindow;
+        bool suppressed = now < _suppressAwayUntilUtc;
+        if (userInputRecent && !suppressed && offset < _lastVerticalOffset - UserScrollAwayThreshold)
             ViewModel.NotifyUserScrolledAway();
+
         _lastVerticalOffset = offset;
     }
 
