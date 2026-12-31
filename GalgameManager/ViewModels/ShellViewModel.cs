@@ -1,9 +1,12 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using CommunityToolkit.WinUI;
 using GalgameManager.Contracts.Services;
 using GalgameManager.Enums;
+using GalgameManager.Helpers;
+using GalgameManager.Models;
+using GalgameManager.Models.BgTasks;
+using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Navigation;
 
@@ -16,10 +19,16 @@ public partial class ShellViewModel : ObservableObject
     [ObservableProperty] private bool _isDeveloperMode;
     private int _unreadInfos;
     private readonly IBgTaskService _bgTaskService;
+    private readonly IInfoService _infoService;
     private string? _forcedTitle;
     [ObservableProperty] private string? _title;
     [ObservableProperty] private bool _infoPageBadgeVisibility;
     [ObservableProperty] private int _infoPageBadgeCount;
+    [ObservableProperty] private string _playingStatusText = string.Empty;
+    [ObservableProperty] private Visibility _playingStatusVisibility = Visibility.Collapsed;
+
+    private Microsoft.UI.Dispatching.DispatcherQueueTimer? _playingStatusTimer;
+    private Galgame? _playingGame;
 
     public string? SelectedPageTitle
     {
@@ -68,6 +77,7 @@ public partial class ShellViewModel : ObservableObject
         NavigationService = navigationService;
         NavigationViewService = navigationViewService;
         _bgTaskService = bgTaskService;
+        _infoService = infoService;
 
         _isDeveloperMode = localSettingsService.ReadSettingAsync<bool>(KeyValues.DevelopmentMode).Result;
 
@@ -92,6 +102,92 @@ public partial class ShellViewModel : ObservableObject
     }
 
     public bool GoBack() => NavigationViewService.GoBack();
+
+    public void StartPlayingStatusTimer()
+    {
+        RefreshPlayingStatus();
+        if (_playingStatusTimer is not null) return;
+        Microsoft.UI.Dispatching.DispatcherQueue? queue;
+        try
+        {
+            queue = Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread();
+        }
+        catch (Exception)
+        {
+            return;
+        }
+        if (queue is null) return;
+
+        Microsoft.UI.Dispatching.DispatcherQueueTimer timer = queue.CreateTimer();
+        timer.Interval = TimeSpan.FromSeconds(1);
+        timer.IsRepeating = true;
+        timer.Tick += OnPlayingStatusTick;
+        timer.Start();
+        _playingStatusTimer = timer;
+    }
+
+    public void StopPlayingStatusTimer()
+    {
+        if (_playingStatusTimer is null) return;
+        _playingStatusTimer.Tick -= OnPlayingStatusTick;
+        _playingStatusTimer.Stop();
+        _playingStatusTimer = null;
+    }
+
+    private void OnPlayingStatusTick(Microsoft.UI.Dispatching.DispatcherQueueTimer sender, object args)
+    {
+        try
+        {
+            RefreshPlayingStatus();
+        }
+        catch (Exception e)
+        {
+            _infoService.DeveloperEvent(e: e);
+        }
+    }
+
+    private void RefreshPlayingStatus()
+    {
+        Galgame? game = null;
+        TrackingSnapshot? snapshot = null;
+        foreach (BgTaskBase task in _bgTaskService.GetBgTasks())
+        {
+            if (task is not RecordPlayTimeTask { IsTracking: true } playTimeTask) continue;
+            if (playTimeTask.Galgame is null) continue;
+            game = playTimeTask.Galgame;
+            snapshot = playTimeTask.GetTrackingSnapshot();
+            break;
+        }
+
+        if (game is null || snapshot is null)
+        {
+            _playingGame = null;
+            PlayingStatusText = string.Empty;
+            PlayingStatusVisibility = Visibility.Collapsed;
+            return;
+        }
+
+        _playingGame = game;
+        string name = string.IsNullOrWhiteSpace(snapshot.GameName)
+            ? game.Name.Value ?? string.Empty
+            : snapshot.GameName;
+        string wallClock = FormatWallClock(snapshot.WallClock);
+        PlayingStatusText = string.IsNullOrWhiteSpace(name) ? wallClock : name + " " + wallClock;
+        PlayingStatusVisibility = Visibility.Visible;
+    }
+
+    private static string FormatWallClock(TimeSpan wallClock) =>
+        wallClock.TotalHours >= 1
+            ? $"{(int)wallClock.TotalHours:00}:{wallClock.Minutes:00}:{wallClock.Seconds:00}"
+            : $"{wallClock.Minutes:00}:{wallClock.Seconds:00}";
+
+    [RelayCommand]
+    private void OpenPlayingGame()
+    {
+        if (_playingGame is null) return;
+        NavigationHelper.NavigateToGalgamePage(NavigationService,
+            new GalgamePageParameter { Galgame = _playingGame });
+    }
 
     private void OnCanGoBackChanged(object? sender, EventArgs e)
     {

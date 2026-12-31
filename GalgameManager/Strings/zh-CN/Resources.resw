@@ -5838,4 +5838,13 @@
   <data name="SettingsPage_Theme_ColorPalette_Description.Text" xml:space="preserve">
     <value>切换全局强调色与界面配色（实时生效）</value>
   </data>
+  <data name="Shell_ThemeToggle_ToolTip" xml:space="preserve">
+    <value>切换明暗主题</value>
+  </data>
+  <data name="Shell_More_ToolTip" xml:space="preserve">
+    <value>更多插件按钮</value>
+  </data>
+  <data name="Shell_PlayingStatus_ToolTip" xml:space="preserve">
+    <value>打开当前游戏详情</value>
+  </data>
 </root>

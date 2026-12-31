@@ -5727,4 +5727,13 @@ Error details:
   <data name="SettingsPage_Theme_ColorPalette_Description.Text" xml:space="preserve">
     <value>Switch the global accent and UI palette (applies immediately)</value>
   </data>
+  <data name="Shell_ThemeToggle_ToolTip" xml:space="preserve">
+    <value>Toggle light/dark theme</value>
+  </data>
+  <data name="Shell_More_ToolTip" xml:space="preserve">
+    <value>More plugin buttons</value>
+  </data>
+  <data name="Shell_PlayingStatus_ToolTip" xml:space="preserve">
+    <value>Open current game details</value>
+  </data>
 </root>

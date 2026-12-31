@@ -18,9 +18,11 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Hosting;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Media.Animation;
 using Microsoft.UI.Xaml.Navigation;
 using Microsoft.VisualBasic;
 using Windows.Foundation;
+using Windows.Graphics;
 using Windows.Graphics.Imaging;
 using Windows.Storage;
 using Windows.Storage.Streams;
@@ -39,23 +41,24 @@ public sealed partial class ShellPage : Page
     private readonly ILocalSettingsService _localSettingsService;
     private readonly ISidebarService _sidebarService;
     private readonly Dictionary<string, NavigationViewItem> _builtInNavItems = new();
-    private readonly List<NavigationViewItem> _pluginMenuItems = []; //所有放在menu的插件按钮
-    private readonly List<NavigationViewItem> _pluginFooterItems = []; //所有放在footer的插件按钮
+    private readonly Dictionary<string, Button> _builtInNavButtons = new();
     private readonly bool _isSegoeFluentIconsInstalled = Utils.IsFontInstalled("Segoe Fluent Icons");
-    private const double SelectionIndicatorHeight = 16;
-    private const double SelectionIndicatorLeftInset = 4;
-    private const int SelectionIndicatorMaxLayoutSyncAttempts = 16;
     private const int MaxBackgroundDecodeWidth = 2560;
     private const int MaxBackgroundDecodeHeight = 1440;
-    private static readonly TimeSpan SelectionIndicatorDuration = TimeSpan.FromMilliseconds(160);
+    private static readonly TimeSpan CapsuleIndicatorDuration = TimeSpan.FromMilliseconds(160);
     private readonly UISettings _uiSettings = new();
-    private Visual? _indicatorVisual;
-    private CubicBezierEasingFunction? _indicatorEasing;
-    private NavigationViewItem? _indicatorTargetItem;
-    private Vector3 _indicatorTargetTranslation;
-    private bool _indicatorHasPositioned;
-    private bool _indicatorLayoutSyncSubscribed;
-    private int _indicatorLayoutSyncAttempts;
+    private Visual? _capsuleIndicatorVisual;
+    private CubicBezierEasingFunction? _capsuleEasing;
+    private Button? _capsuleTargetButton;
+    private Vector3 _capsuleTranslation;
+    private double _capsuleWidth;
+    private double _capsuleHeight;
+    private bool _capsuleHasPositioned;
+    private bool _oneTimeLoadedInitialized;
+    private bool _rootGridPointerHandlerAttached;
+    private PointerEventHandler? _rootGridPointerPressedHandler;
+    private bool _xamlRootChangedSubscribed;
+    private XamlRoot? _subscribedXamlRoot;
 
     public ShellPage(ShellViewModel viewModel, ILocalSettingsService localSettingsService, ISidebarService sidebarService)
     {
@@ -63,33 +66,31 @@ public sealed partial class ShellPage : Page
         _localSettingsService = localSettingsService;
         _sidebarService = sidebarService;
         InitializeComponent();
-        InitializeSelectionIndicator();
-        RegisterPropertyChangedCallback(VisibilityProperty, OnVisibilityChangedForSelectionIndicator);
-        AutomationProperties.SetAutomationId(NavigationViewControl, "AppNavigation");
-        AutomationProperties.SetAutomationId(HomeNavItem, "HomeNavItem");
-        AutomationProperties.SetAutomationId(LibraryNavItem, "LibraryNavItem");
-        AutomationProperties.SetAutomationId(CategoryNavItem, "CategoryNavItem");
-        AutomationProperties.SetAutomationId(CharactersNavItem, "CharactersNavItem");
+        InitializeCapsuleIndicator();
+        AutomationProperties.SetAutomationId(this, "AppNavigation");
 
         ViewModel.NavigationService.Frame = NavigationFrame;
-        // 先于 NavigationViewService 订阅，确保在 Frame 导航与页面布局前启动指示条动画。
-        NavigationViewControl.ItemInvoked += NavigationViewControl_OnItemInvokedBeforeNavigate;
         ViewModel.NavigationViewService.Initialize(NavigationViewControl);
-        NavigationViewControl.ItemInvoked += NavigationViewControl_OnItemInvoked;
+        ViewModel.PropertyChanged += ViewModel_OnPropertyChanged;
         InitializeSidebarButtonMap();
         _sidebarService.ButtonsChanged += RefreshSidebarButtons;
         _localSettingsService.OnSettingChanged += BackgroundSettingChangedHandle;
         ViewModel.NavigationService.Navigated += OnNavigated;
         RefreshSidebarButtons();
 
-        // A custom title bar is required for full window theme and Mica support.
-        // https://docs.microsoft.com/windows/apps/develop/title-bar?tabs=winui3#full-customization
+        // SetTitleBar 仍指向背景拖放层；交互控件通过 InputNonClientPointerSource 的
+        // Passthrough 区域显式放行点击，否则非客户区命中测试仍会把点击当成拖窗口。
         App.MainWindow!.ExtendsContentIntoTitleBar = true;
-        App.MainWindow.SetTitleBar(AppTitleBar);
+        App.MainWindow.SetTitleBar(TitleBarDragRegion);
         App.MainWindow.Activated += MainWindow_Activated;
         App.MainWindow.AppWindow.Closing += MainWindowOnClosed;
         App.MainWindow.AppWindow.Changed += MainWindowOnChanged;
         AppTitleBarText.Text = "AppDisplayName".GetLocalized();
+        ToolTipService.SetToolTip(BackButton, "Back.Label".GetLocalized());
+        ToolTipService.SetToolTip(ThemeToggleButton, "Shell_ThemeToggle_ToolTip".GetLocalized());
+        ToolTipService.SetToolTip(PluginOverflowButton, "Shell_More_ToolTip".GetLocalized());
+        ToolTipService.SetToolTip(PlayingStatusButton, "Shell_PlayingStatus_ToolTip".GetLocalized());
+        UpdateThemeToggleGlyph();
         return;
 
         void InitializeSidebarButtonMap()
@@ -105,6 +106,30 @@ public sealed partial class ShellPage : Page
             _builtInNavItems[SidebarButtonIds.Plugin] = PluginNavItem;
             _builtInNavItems[SidebarButtonIds.Console] = ConsoleNavItem;
             _builtInNavItems[SidebarButtonIds.Settings] = SettingsNavItem;
+
+            _builtInNavButtons[SidebarButtonIds.MultiStream] = MultiStreamNavButton;
+            _builtInNavButtons[SidebarButtonIds.Home] = HomeNavButton;
+            _builtInNavButtons[SidebarButtonIds.Library] = LibraryNavButton;
+            _builtInNavButtons[SidebarButtonIds.Category] = CategoryNavButton;
+            _builtInNavButtons[SidebarButtonIds.Characters] = CharactersNavButton;
+            _builtInNavButtons[SidebarButtonIds.AnnualReport] = AnnualReportNavButton;
+            _builtInNavButtons[SidebarButtonIds.Info] = InfoNavButton;
+            _builtInNavButtons[SidebarButtonIds.Account] = AccountNavButton;
+            _builtInNavButtons[SidebarButtonIds.Plugin] = PluginNavButton;
+            _builtInNavButtons[SidebarButtonIds.Console] = ConsoleNavButton;
+            _builtInNavButtons[SidebarButtonIds.Settings] = SettingsNavButton;
+
+            AutomationProperties.SetAutomationId(MultiStreamNavButton, "MultiStreamNavItem");
+            AutomationProperties.SetAutomationId(HomeNavButton, "HomeNavItem");
+            AutomationProperties.SetAutomationId(LibraryNavButton, "LibraryNavItem");
+            AutomationProperties.SetAutomationId(CategoryNavButton, "CategoryNavItem");
+            AutomationProperties.SetAutomationId(CharactersNavButton, "CharactersNavItem");
+            AutomationProperties.SetAutomationId(AnnualReportNavButton, "AnnualReportNavItem");
+            AutomationProperties.SetAutomationId(InfoNavButton, "InfoNavItem");
+            AutomationProperties.SetAutomationId(AccountNavButton, "AccountNavItem");
+            AutomationProperties.SetAutomationId(PluginNavButton, "PluginNavItem");
+            AutomationProperties.SetAutomationId(ConsoleNavButton, "ConsoleNavItem");
+            AutomationProperties.SetAutomationId(SettingsNavButton, "SettingsNavItem");
         }
     }
 
@@ -160,23 +185,58 @@ public sealed partial class ShellPage : Page
     {
         TitleBarHelper.UpdateTitleBar(RequestedTheme);
 
-        KeyboardAccelerators.Add(BuildKeyboardAccelerator(VirtualKey.Left, VirtualKeyModifiers.Menu));
-        KeyboardAccelerators.Add(BuildKeyboardAccelerator(VirtualKey.GoBack));
+        if (!_oneTimeLoadedInitialized)
+        {
+            _oneTimeLoadedInitialized = true;
+            KeyboardAccelerators.Add(BuildKeyboardAccelerator(VirtualKey.Left, VirtualKeyModifiers.Menu));
+            KeyboardAccelerators.Add(BuildKeyboardAccelerator(VirtualKey.GoBack));
 
-        NavigationViewControl.AddHandler(PointerPressedEvent,
-            new PointerEventHandler(NavigationViewControl_OnPointerPressed), false);
+            //横幅图真，刷新加载横幅图
+            WeakReferenceMessenger.Default.Register<GalgamePlayedMessage>
+                (
+                this, async (sender, e) =>
+                {
+                    var isCustom = await _localSettingsService.ReadSettingAsync<bool>(KeyValues.CustomBackgroundEnabled);
+                    if (!isCustom) { await RefreshBackgroundAsync(); }
+                }
+                );
+        }
 
-        RequestSelectionIndicatorSync();
+        if (!_rootGridPointerHandlerAttached)
+        {
+            _rootGridPointerPressedHandler ??= new PointerEventHandler(RootGrid_OnPointerPressed);
+            RootGrid.AddHandler(PointerPressedEvent, _rootGridPointerPressedHandler, true);
+            _rootGridPointerHandlerAttached = true;
+        }
+
+        if (!_xamlRootChangedSubscribed && XamlRoot is not null)
+        {
+            _subscribedXamlRoot = XamlRoot;
+            _subscribedXamlRoot.Changed += XamlRoot_OnChanged;
+            _xamlRootChangedSubscribed = true;
+        }
+
+        UpdateThemeToggleGlyph();
+        ViewModel.StartPlayingStatusTimer();
+        RequestCapsuleIndicatorSync(animate: false);
+        RequestTopBarLayoutUpdate();
         await RefreshBackgroundAsync();
-        //横幅图真，刷新加载横幅图
-        WeakReferenceMessenger.Default.Register<GalgamePlayedMessage>
-            (
-            this, async (sender, e) =>
-            {
-                var isCustom = await _localSettingsService.ReadSettingAsync<bool>(KeyValues.CustomBackgroundEnabled);
-                if (!isCustom) { await RefreshBackgroundAsync(); }
-            }
-            );
+    }
+
+    private void OnUnloaded(object sender, RoutedEventArgs e)
+    {
+        ViewModel.StopPlayingStatusTimer();
+        if (_rootGridPointerHandlerAttached && _rootGridPointerPressedHandler is not null)
+        {
+            RootGrid.RemoveHandler(PointerPressedEvent, _rootGridPointerPressedHandler);
+            _rootGridPointerHandlerAttached = false;
+        }
+        if (_xamlRootChangedSubscribed && _subscribedXamlRoot is not null)
+        {
+            _subscribedXamlRoot.Changed -= XamlRoot_OnChanged;
+            _subscribedXamlRoot = null;
+            _xamlRootChangedSubscribed = false;
+        }
     }
 
     //图片模式选择
@@ -202,11 +262,7 @@ public sealed partial class ShellPage : Page
 
     private async void OnNavigated(object sender, NavigationEventArgs e)
     {
-        NavigationViewItem? selectedItem = ViewModel.NavigationViewService.GetSelectedItem(e.SourcePageType);
-        if (MoveSelectionIndicatorTo(selectedItem, animate: _indicatorHasPositioned) == IndicatorSyncResult.Retry)
-            RequestSelectionIndicatorSync();
-        else
-            StopSelectionIndicatorLayoutSync();
+        RequestCapsuleIndicatorSync(animate: true);
         var isHome = ViewModel.NavigationService.Frame?.Content is HomeDetailPage;
         if (isHome == _wasHomeDetailPage) return;
         _wasHomeDetailPage = isHome;
@@ -459,6 +515,8 @@ public sealed partial class ShellPage : Page
         TitleBarHelper.UpdateTitleBar(RequestedTheme);
         string? paletteId = _localSettingsService.ReadSettingAsync<string>(KeyValues.ColorPalette).Result;
         ThemePaletteHelper.Apply(RequestedTheme, ThemePaletteCatalog.NormalizeId(paletteId));
+        UpdateThemeToggleGlyph();
+        RequestCapsuleIndicatorSync(animate: false);
     }
 
     private void MainWindow_Activated(object sender, WindowActivatedEventArgs args)
@@ -476,221 +534,278 @@ public sealed partial class ShellPage : Page
         App.OnMainWindowActivated(args.WindowActivationState != WindowActivationState.Deactivated);
     }
 
-    private void NavigationViewControl_DisplayModeChanged(NavigationView sender, NavigationViewDisplayModeChangedEventArgs args)
-    {
-        AppTitleBar.Margin = new Thickness()
-        {
-            Left = sender.CompactPaneLength * (sender.DisplayMode == NavigationViewDisplayMode.Minimal ? 2 : 1),
-            Top = AppTitleBar.Margin.Top,
-            Right = AppTitleBar.Margin.Right,
-            Bottom = AppTitleBar.Margin.Bottom
-        };
-        RequestSelectionIndicatorSync();
-    }
-
-    private void NavigationViewControl_SizeChanged(object sender, SizeChangedEventArgs e)
-    {
-        RequestSelectionIndicatorSync();
-    }
-
-    private void NavigationViewControl_OnItemInvokedBeforeNavigate(NavigationView sender,
-        NavigationViewItemInvokedEventArgs args)
-    {
-        NavigationViewItem? target = args.IsSettingsInvoked
-            ? SettingsNavItem
-            : args.InvokedItemContainer as NavigationViewItem;
-        if (target is null) return;
-        if (!args.IsSettingsInvoked && target.GetValue(NavigationHelper.NavigateToProperty) is not string) return;
-        if (MoveSelectionIndicatorTo(target, animate: true) == IndicatorSyncResult.Retry)
-            RequestSelectionIndicatorSync();
-        else
-            StopSelectionIndicatorLayoutSync();
-    }
-
-    private void InitializeSelectionIndicator()
+    private void InitializeCapsuleIndicator()
     {
         // 使用 Composition Translation 而非 Visual.Offset，避免 XAML 布局阶段覆盖动画坐标。
-        ElementCompositionPreview.SetIsTranslationEnabled(SelectionIndicatorOverlay, true);
-        _indicatorVisual = ElementCompositionPreview.GetElementVisual(SelectionIndicatorOverlay);
-        _indicatorEasing = _indicatorVisual.Compositor.CreateCubicBezierEasingFunction(
+        ElementCompositionPreview.SetIsTranslationEnabled(PrimaryCapsuleIndicator, true);
+        _capsuleIndicatorVisual = ElementCompositionPreview.GetElementVisual(PrimaryCapsuleIndicator);
+        _capsuleEasing = _capsuleIndicatorVisual.Compositor.CreateCubicBezierEasingFunction(
             new Vector2(0.1f, 0.9f), new Vector2(0.2f, 1.0f));
     }
 
-    private enum IndicatorSyncResult
+    private void ViewModel_OnPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
-        Settled,
-        Retry,
+        if (e.PropertyName == nameof(ShellViewModel.Selected))
+            RequestCapsuleIndicatorSync(animate: true);
+        if (e.PropertyName == nameof(ShellViewModel.PlayingStatusVisibility))
+            RequestTopBarLayoutUpdate();
     }
 
-    private void OnVisibilityChangedForSelectionIndicator(DependencyObject sender, DependencyProperty dp)
+    private void RequestCapsuleIndicatorSync(bool animate)
     {
-        if (Visibility != Visibility.Visible)
+        UpdateNavSelectionVisuals(animate);
+        DispatcherQueue.TryEnqueue(() => UpdateNavSelectionVisuals(animate));
+    }
+
+    private void CapsuleContentHost_OnSizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        UpdateNavSelectionVisuals(animate: false);
+        RequestTopBarLayoutUpdate();
+    }
+
+    private void TopBar_OnSizeChanged(object sender, SizeChangedEventArgs e) => RequestTopBarLayoutUpdate();
+
+    private void PlayingStatusButton_OnSizeChanged(object sender, SizeChangedEventArgs e) =>
+        RequestTopBarLayoutUpdate();
+
+    private void XamlRoot_OnChanged(XamlRoot sender, XamlRootChangedEventArgs args) => RequestTopBarLayoutUpdate();
+
+    private void RequestTopBarLayoutUpdate()
+    {
+        UpdateTopBarCompactLayout();
+        UpdateTitleBarPassthroughRegions();
+        DispatcherQueue.TryEnqueue(() =>
         {
-            StopSelectionIndicatorLayoutSync();
-            HideSelectionIndicator();
-            return;
-        }
-        RequestSelectionIndicatorSync();
+            UpdateTopBarCompactLayout();
+            UpdateTitleBarPassthroughRegions();
+        });
     }
 
     /// <summary>
-    /// 仅在需要校正时订阅 LayoutUpdated，布局稳定拿到结果后立即退订，避免常驻每帧空转。
+    /// 窄屏（960 / 1149px）或游玩态胶囊出现时收起主胶囊文字，只保留图标与 ToolTip，
+    /// 同时随宽度收敛游玩状态标题宽度，避免胶囊被左右区域裁切。
     /// </summary>
-    private void RequestSelectionIndicatorSync()
+    private void UpdateTopBarCompactLayout()
     {
-        if (Visibility != Visibility.Visible)
+        double width = TopBar.ActualWidth;
+        if (width <= 0) return;
+
+        bool playingVisible = PlayingStatusButton.Visibility == Visibility.Visible;
+        bool compact = width < 1040 || (playingVisible && width < 1200);
+        Visibility textVisibility = compact ? Visibility.Collapsed : Visibility.Visible;
+        TextBlock[] texts =
+        [
+            MultiStreamNavText, HomeNavText, LibraryNavText, CategoryNavText, CharactersNavText,
+        ];
+        var changed = false;
+        foreach (TextBlock text in texts)
         {
-            StopSelectionIndicatorLayoutSync();
-            HideSelectionIndicator();
+            if (text.Visibility == textVisibility) continue;
+            text.Visibility = textVisibility;
+            changed = true;
+        }
+
+        double maxTextWidth = width < 1200 ? 96 : 140;
+        if (Math.Abs(PlayingStatusTextBlock.MaxWidth - maxTextWidth) > 0.5)
+            PlayingStatusTextBlock.MaxWidth = maxTextWidth;
+
+        if (changed) RequestCapsuleIndicatorSync(animate: false);
+    }
+
+    /// <summary>
+    /// 非客户区点击穿透：把顶栏所有可见交互区域按物理像素写进
+    /// <see cref="NonClientRegionKind.Passthrough"/>，同时按系统标题栏 RightInset 更新右侧留白。
+    /// </summary>
+    private void UpdateTitleBarPassthroughRegions()
+    {
+        if (App.MainWindow?.AppWindow is not { } appWindow) return;
+        double scale = XamlRoot?.RasterizationScale ?? 1.0;
+        if (scale <= 0) scale = 1.0;
+
+        try
+        {
+            double rightInset = appWindow.TitleBar.RightInset;
+            double rightMargin = rightInset > 0 && scale > 0
+                ? Math.Ceiling(rightInset / scale)
+                : 138;
+            Thickness target = new(0, 0, rightMargin, 0);
+            if (RightContentPanel.Margin != target)
+                RightContentPanel.Margin = target;
+        }
+        catch
+        {
+            // 标题栏按钮尚未就绪时保持默认右侧留白。
+        }
+
+        try
+        {
+            InputNonClientPointerSource source = InputNonClientPointerSource.GetForWindowId(appWindow.Id);
+            List<RectInt32> rects = [];
+            FrameworkElement[] elements =
+            [
+                BackButton, PrimaryCapsuleTrack, PlayingStatusButton, ThemeToggleButton, SettingsNavButton,
+            ];
+            foreach (FrameworkElement element in elements)
+            {
+                if (element.Visibility != Visibility.Visible || !element.IsLoaded) continue;
+                if (element.ActualWidth <= 0 || element.ActualHeight <= 0) continue;
+
+                Rect bounds;
+                try
+                {
+                    bounds = element.TransformToVisual(null)
+                        .TransformBounds(new Rect(0, 0, element.ActualWidth, element.ActualHeight));
+                }
+                catch (ArgumentException)
+                {
+                    continue;
+                }
+                if (double.IsNaN(bounds.X) || double.IsNaN(bounds.Y) ||
+                    bounds.Width <= 0 || bounds.Height <= 0)
+                    continue;
+
+                int left = (int)Math.Floor(bounds.X * scale) - 1;
+                int top = (int)Math.Floor(bounds.Y * scale) - 1;
+                int right = (int)Math.Ceiling((bounds.X + bounds.Width) * scale) + 1;
+                int bottom = (int)Math.Ceiling((bounds.Y + bounds.Height) * scale) + 1;
+                if (right <= left || bottom <= top) continue;
+                rects.Add(new RectInt32(left, top, right - left, bottom - top));
+            }
+            source.SetRegionRects(NonClientRegionKind.Passthrough, rects.ToArray());
+        }
+        catch
+        {
+            // 窗口关闭或非客户区源不可用时忽略，避免影响壳层生命周期。
+        }
+    }
+
+    private void UpdateNavSelectionVisuals(bool animate)
+    {
+        Button? selectedButton = GetSelectedNavButton();
+        bool settingsSelected = ReferenceEquals(selectedButton, SettingsNavButton);
+        SettingsSelectedBackdrop.Visibility = settingsSelected ? Visibility.Visible : Visibility.Collapsed;
+
+        foreach ((string _, Button button) in _builtInNavButtons)
+            button.Opacity = ReferenceEquals(button, selectedButton) ? 1.0 : 0.68;
+
+        MoveCapsuleIndicator(settingsSelected ? null : selectedButton, animate);
+    }
+
+    private Button? GetSelectedNavButton()
+    {
+        if (ViewModel.Selected is not NavigationViewItem selected) return null;
+        foreach ((string uniqueId, NavigationViewItem navItem) in _builtInNavItems)
+        {
+            if (ReferenceEquals(navItem, selected))
+                return _builtInNavButtons.GetValueOrDefault(uniqueId);
+        }
+        return null;
+    }
+
+    private void MoveCapsuleIndicator(Button? target, bool animate)
+    {
+        if (_capsuleIndicatorVisual is null || _capsuleEasing is null)
             return;
-        }
-
-        if (_indicatorLayoutSyncSubscribed) return;
-        _indicatorLayoutSyncSubscribed = true;
-        _indicatorLayoutSyncAttempts = 0;
-        LayoutUpdated += ShellPage_LayoutUpdated;
-        // Loaded 时可能已经错过本轮布局，补一次排队校正；若 LayoutUpdated 先完成会自动跳过。
-        DispatcherQueue.TryEnqueue(ConsumeSelectionIndicatorSyncAttempt);
-    }
-
-    private void StopSelectionIndicatorLayoutSync()
-    {
-        if (!_indicatorLayoutSyncSubscribed) return;
-        _indicatorLayoutSyncSubscribed = false;
-        _indicatorLayoutSyncAttempts = 0;
-        LayoutUpdated -= ShellPage_LayoutUpdated;
-    }
-
-    private void ShellPage_LayoutUpdated(object? sender, object e)
-    {
-        ConsumeSelectionIndicatorSyncAttempt();
-    }
-
-    private void ConsumeSelectionIndicatorSyncAttempt()
-    {
-        if (!_indicatorLayoutSyncSubscribed) return;
-        if (TrySyncSelectionIndicatorToCurrentSelection())
+        if (target is null || target.Visibility != Visibility.Visible || !target.IsLoaded ||
+            target.ActualWidth <= 0 || target.ActualHeight <= 0)
         {
-            StopSelectionIndicatorLayoutSync();
+            HideCapsuleIndicator();
             return;
-        }
-        if (++_indicatorLayoutSyncAttempts < SelectionIndicatorMaxLayoutSyncAttempts) return;
-        HideSelectionIndicator();
-        StopSelectionIndicatorLayoutSync();
-    }
-
-    private bool TrySyncSelectionIndicatorToCurrentSelection()
-    {
-        NavigationViewItem? target = NavigationViewControl.SelectedItem as NavigationViewItem;
-        if (target is null && NavigationFrame.Content is { } content)
-            target = ViewModel.NavigationViewService.GetSelectedItem(content.GetType());
-        return MoveSelectionIndicatorTo(target, animate: false) == IndicatorSyncResult.Settled;
-    }
-
-    private IndicatorSyncResult MoveSelectionIndicatorTo(NavigationViewItem? target, bool animate)
-    {
-        if (_indicatorVisual is null || _indicatorEasing is null) return IndicatorSyncResult.Settled;
-        if (Visibility != Visibility.Visible)
-        {
-            HideSelectionIndicator();
-            return IndicatorSyncResult.Settled;
-        }
-
-        bool paneHidden = NavigationViewControl.DisplayMode == NavigationViewDisplayMode.Minimal &&
-                          !NavigationViewControl.IsPaneOpen;
-        if (paneHidden || target is null || target.Visibility != Visibility.Visible)
-        {
-            HideSelectionIndicator();
-            return IndicatorSyncResult.Settled;
-        }
-        if (!target.IsLoaded || !RootGrid.IsLoaded || target.ActualWidth <= 0 || target.ActualHeight <= 0)
-        {
-            HideSelectionIndicator();
-            return IndicatorSyncResult.Retry;
         }
 
         Rect bounds;
         try
         {
-            bounds = target.TransformToVisual(RootGrid)
+            bounds = target.TransformToVisual(CapsuleContentHost)
                 .TransformBounds(new Rect(0, 0, target.ActualWidth, target.ActualHeight));
         }
         catch (ArgumentException)
         {
-            HideSelectionIndicator();
-            return IndicatorSyncResult.Retry;
+            HideCapsuleIndicator();
+            return;
+        }
+        if (double.IsNaN(bounds.X) || double.IsNaN(bounds.Y) || bounds.Width <= 0 || bounds.Height <= 0)
+        {
+            HideCapsuleIndicator();
+            return;
         }
 
-        if (!IsSelectionIndicatorBoundsValid(bounds))
+        Vector3 translation = new((float)bounds.X, (float)bounds.Y, 0f);
+        bool sizeChanged = Math.Abs(_capsuleWidth - bounds.Width) > 0.25 ||
+                           Math.Abs(_capsuleHeight - bounds.Height) > 0.25;
+        if (sizeChanged)
         {
-            // 布局尚未稳定（如 SplitView 仍为默认 320 宽度），保持隐藏，等后续布局重试。
-            HideSelectionIndicator();
-            return IndicatorSyncResult.Retry;
+            PrimaryCapsuleIndicator.Width = bounds.Width;
+            PrimaryCapsuleIndicator.Height = bounds.Height;
+            _capsuleWidth = bounds.Width;
+            _capsuleHeight = bounds.Height;
         }
 
-        Vector3 translation = new(
-            (float)(bounds.X + SelectionIndicatorLeftInset),
-            (float)(bounds.Y + (bounds.Height - SelectionIndicatorHeight) / 2.0),
-            0f);
+        if (_capsuleHasPositioned && ReferenceEquals(_capsuleTargetButton, target) &&
+            !sizeChanged && Vector3.DistanceSquared(_capsuleTranslation, translation) < 0.25f)
+            return;
 
-        if (_indicatorHasPositioned && ReferenceEquals(_indicatorTargetItem, target) &&
-            Vector3.DistanceSquared(_indicatorTargetTranslation, translation) < 0.25f)
-            return IndicatorSyncResult.Settled;
+        _capsuleTargetButton = target;
+        _capsuleTranslation = translation;
 
-        SetIndicatorTargetItem(target);
-        _indicatorTargetTranslation = translation;
-
-        if (!_indicatorHasPositioned || !animate || !_uiSettings.AnimationsEnabled)
+        if (!_capsuleHasPositioned || !animate || !_uiSettings.AnimationsEnabled)
         {
-            _indicatorVisual.StopAnimation("Translation");
-            _indicatorVisual.Properties.InsertVector3("Translation", translation);
-            SelectionIndicatorOverlay.Opacity = 1;
-            _indicatorHasPositioned = true;
-            return IndicatorSyncResult.Settled;
+            _capsuleIndicatorVisual.StopAnimation("Translation");
+            _capsuleIndicatorVisual.Properties.InsertVector3("Translation", translation);
+            PrimaryCapsuleIndicator.Opacity = 1;
+            _capsuleHasPositioned = true;
+            return;
         }
 
         // 仅设置终点关键帧，Composition 会自动从当前在途值接续，连点不会跳回或瞬切。
-        Vector3KeyFrameAnimation animation = _indicatorVisual.Compositor.CreateVector3KeyFrameAnimation();
-        animation.Duration = SelectionIndicatorDuration;
-        animation.InsertKeyFrame(1.0f, translation, _indicatorEasing);
-        _indicatorVisual.StartAnimation("Translation", animation);
-        SelectionIndicatorOverlay.Opacity = 1;
-        return IndicatorSyncResult.Settled;
+        Vector3KeyFrameAnimation animation = _capsuleIndicatorVisual.Compositor.CreateVector3KeyFrameAnimation();
+        animation.Duration = CapsuleIndicatorDuration;
+        animation.InsertKeyFrame(1.0f, translation, _capsuleEasing);
+        _capsuleIndicatorVisual.StartAnimation("Translation", animation);
+        PrimaryCapsuleIndicator.Opacity = 1;
     }
 
-    private bool IsSelectionIndicatorBoundsValid(Rect bounds)
+    private void HideCapsuleIndicator()
     {
-        if (NavigationViewControl.PaneDisplayMode != NavigationViewPaneDisplayMode.Left) return true;
-        double paneWidth = NavigationViewControl.DisplayMode == NavigationViewDisplayMode.Compact
-            ? NavigationViewControl.CompactPaneLength
-            : NavigationViewControl.OpenPaneLength;
-        return SelectionIndicatorLayoutHelper.IsBoundsWithinPane(bounds.X, bounds.Right, paneWidth, bounds.Width);
+        if (_capsuleIndicatorVisual is not null)
+            _capsuleIndicatorVisual.StopAnimation("Translation");
+        _capsuleTargetButton = null;
+        _capsuleHasPositioned = false;
+        _capsuleWidth = 0;
+        _capsuleHeight = 0;
+        PrimaryCapsuleIndicator.Opacity = 0;
     }
 
-    private void SetIndicatorTargetItem(NavigationViewItem? target)
+    private void UpdateThemeToggleGlyph()
     {
-        if (ReferenceEquals(_indicatorTargetItem, target)) return;
-        if (_indicatorTargetItem is not null)
-            _indicatorTargetItem.EffectiveViewportChanged -= IndicatorTargetItem_EffectiveViewportChanged;
-        _indicatorTargetItem = target;
-        if (_indicatorTargetItem is not null)
-            _indicatorTargetItem.EffectiveViewportChanged += IndicatorTargetItem_EffectiveViewportChanged;
+        ThemeToggleIcon.Glyph = ActualTheme == ElementTheme.Dark ? "\uE706" : "\uE708";
     }
 
-    private void IndicatorTargetItem_EffectiveViewportChanged(FrameworkElement sender, EffectiveViewportChangedEventArgs args)
+    private void BackButton_OnClick(object sender, RoutedEventArgs e)
     {
-        if (!ReferenceEquals(sender, _indicatorTargetItem) || _indicatorTargetItem is null) return;
-        if (MoveSelectionIndicatorTo(_indicatorTargetItem, animate: false) == IndicatorSyncResult.Retry)
-            RequestSelectionIndicatorSync();
+        ViewModel.GoBack();
     }
 
-    private void HideSelectionIndicator()
+    private async void ThemeToggleButton_OnClick(object sender, RoutedEventArgs e)
     {
-        if (_indicatorVisual is not null)
-            _indicatorVisual.StopAnimation("Translation");
-        SetIndicatorTargetItem(null);
-        _indicatorHasPositioned = false;
-        SelectionIndicatorOverlay.Opacity = 0;
+        ElementTheme next = ActualTheme == ElementTheme.Dark ? ElementTheme.Light : ElementTheme.Dark;
+        await App.GetService<IThemeSelectorService>().SetThemeAsync(next);
+    }
+
+    private void NavButton_OnClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { Tag: string uniqueId }) return;
+        if (!_builtInNavItems.TryGetValue(uniqueId, out NavigationViewItem? navItem)) return;
+        if (navItem.GetValue(NavigationHelper.NavigateToProperty) is not string pageKey) return;
+        NavigateTopLevel(pageKey);
+    }
+
+    private void NavigateTopLevel(string pageKey)
+    {
+        if (ViewModel.NavigationService is NavigationService navigationService)
+            navigationService.NavigateTo(pageKey, null, false, string.Empty, new SuppressNavigationTransitionInfo());
+        else
+            ViewModel.NavigationService.NavigateTo(pageKey);
     }
 
     private KeyboardAccelerator BuildKeyboardAccelerator(VirtualKey key, VirtualKeyModifiers? modifiers = null)
@@ -712,18 +827,11 @@ public sealed partial class ShellPage : Page
         args.Handled = ViewModel.GoBack();
     }
 
-    private void NavigationViewControl_OnPointerPressed(object sender, PointerRoutedEventArgs e)
+    private void RootGrid_OnPointerPressed(object sender, PointerRoutedEventArgs e)
     {
         PointerPointProperties? properties = e.GetCurrentPoint(sender as UIElement).Properties;
         if (properties.IsXButton1Pressed && ViewModel.GoBack())
             e.Handled = true;
-    }
-
-    private async void NavigationViewControl_OnItemInvoked(NavigationView sender, NavigationViewItemInvokedEventArgs args)
-    {
-        if (args.InvokedItemContainer?.Tag is not string uniqueId) return; //对于内置按钮没有设置tag，这个tag是插件按钮用的
-        if (_sidebarService.IsPluginButton(uniqueId) == false) return;
-        await _sidebarService.InvokeButtonAsync(uniqueId);
     }
 
     private void RefreshSidebarButtons()
@@ -731,114 +839,73 @@ public sealed partial class ShellPage : Page
         Dictionary<string, SidebarButton> buttonMap =
             _sidebarService.GetButtons().ToDictionary(button => button.UniqueId);
 
-        // 先把「即将被隐藏的内置项」收集出来：若当前选中项就在其中（例如停在插件页卸载了
-        // 最后一个插件），必须先真正跳回主页再置 Collapsed。
-        // 只改 NavigationViewControl.SelectedItem 是不够的——它只影响导航视图的选中态，
-        // 不会导航 Frame，结果是左侧高亮在主页、右侧内容还留在插件页的撕裂状态。
-        List<NavigationViewItem> collapsing = [];
-        foreach ((var uniqueId, NavigationViewItem navItem) in _builtInNavItems)
+        // 若当前选中项被隐藏（例如停在插件页卸载了最后一个插件），先真正跳回主页再隐藏按钮，
+        // 避免出现「高亮已消失、内容还留在原页面」的撕裂状态。
+        NavigationViewItem? selectedNavItem = ViewModel.Selected as NavigationViewItem;
+        bool selectedHidden = false;
+        if (selectedNavItem is not null)
         {
-            var visible = buttonMap.GetValueOrDefault(uniqueId)?.IsVisible ?? true;
-            if (!visible) collapsing.Add(navItem);
-        }
-        if (collapsing.Count > 0 && NavigationViewControl.SelectedItem is NavigationViewItem selected &&
-            collapsing.Contains(selected))
-        {
-            ViewModel.NavigationService.NavigateTo(typeof(HomeViewModel).FullName!);
-        }
-
-        foreach ((var uniqueId, NavigationViewItem navItem) in _builtInNavItems)
-        {
-            var visible = buttonMap.GetValueOrDefault(uniqueId)?.IsVisible ?? true;
-            navItem.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
-        }
-
-        ClearPluginItems();
-        foreach (SidebarButton button in _sidebarService.GetButtons()
-                     .Where(button => button is { IsPlugin: true, IsVisible: true, Placement: WinApp.Base.Models.Plugin.SidebarButtonPlacement.Menu })
-                     .OrderBy(button => button.Order))
-            AddPluginButton(button, NavigationViewControl.MenuItems, 5 + _pluginMenuItems.Count, _pluginMenuItems);
-
-        foreach (SidebarButton button in _sidebarService.GetButtons()
-                     .Where(button => button is { IsPlugin: true, IsVisible: true, Placement: WinApp.Base.Models.Plugin.SidebarButtonPlacement.Footer })
-                     .OrderBy(button => button.Order))
-            AddPluginButton(button, NavigationViewControl.FooterMenuItems,
-                NavigationViewControl.FooterMenuItems.IndexOf(SettingsNavItem), _pluginFooterItems);
-
-        RequestSelectionIndicatorSync();
-    }
-
-    private void ClearPluginItems()
-    {
-        foreach (NavigationViewItem item in _pluginMenuItems)
-            NavigationViewControl.MenuItems.Remove(item);
-        foreach (NavigationViewItem item in _pluginFooterItems)
-            NavigationViewControl.FooterMenuItems.Remove(item);
-        _pluginMenuItems.Clear();
-        _pluginFooterItems.Clear();
-    }
-
-    private void AddPluginButton(SidebarButton button, IList<object> collection, int index,
-        ICollection<NavigationViewItem> trackingCollection)
-    {
-        NavigationViewItem item = new()
-        {
-            Width = 70,
-            Tag = button.UniqueId,
-            Content = BuildSidebarButtonContent(),
-        };
-        collection.Insert(index, item);
-        trackingCollection.Add(item);
-        return;
-
-        Grid BuildSidebarButtonContent()
-        {
-            Grid grid = new()
+            foreach ((string uniqueId, NavigationViewItem navItem) in _builtInNavItems)
             {
-                Width = 60,
-                Height = 65,
-                Margin = new Thickness(-12, 0, -20, 0),
-            };
-
-            grid.Children.Add(new FontIcon
-            {
-                FontFamily = new FontFamily(_isSegoeFluentIconsInstalled && string.IsNullOrWhiteSpace(button.FluentGlyph) == false
-                    ? "Segoe Fluent Icons"
-                    : "Segoe MDL2 Assets"),
-                Glyph = NormalizeGlyph(_isSegoeFluentIconsInstalled && string.IsNullOrWhiteSpace(button.FluentGlyph) == false
-                    ? button.FluentGlyph
-                    : button.FallbackGlyph),
-                FontSize = 16,
-                VerticalAlignment = VerticalAlignment.Top,
-                HorizontalAlignment = HorizontalAlignment.Center,
-                Margin = new Thickness(0, 18, 0, 0),
-            });
-
-            grid.Children.Add(new TextBlock
-            {
-                Text = button.Title,
-                HorizontalAlignment = HorizontalAlignment.Center,
-                VerticalAlignment = VerticalAlignment.Bottom,
-                FontSize = 12,
-                TextAlignment = TextAlignment.Center,
-                TextWrapping = TextWrapping.NoWrap,
-                Margin = new Thickness(0, 0, 0, 16),
-            });
-
-            return grid;
-        }
-
-        static string NormalizeGlyph(string? glyph)
-        {
-            if (string.IsNullOrWhiteSpace(glyph))
-                return "\uE10F";
-            if (glyph.StartsWith("&#x", StringComparison.OrdinalIgnoreCase) && glyph.EndsWith(';'))
-            {
-                var hex = glyph[3..^1];
-                if (int.TryParse(hex, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out var codePoint))
-                    return char.ConvertFromUtf32(codePoint);
+                if (!ReferenceEquals(navItem, selectedNavItem)) continue;
+                selectedHidden = !(buttonMap.GetValueOrDefault(uniqueId)?.IsVisible ?? true);
+                break;
             }
-            return glyph;
         }
+        if (selectedHidden)
+            ViewModel.NavigationService.NavigateTo(typeof(HomeViewModel).FullName!);
+
+        foreach ((string uniqueId, NavigationViewItem navItem) in _builtInNavItems)
+        {
+            bool visible = buttonMap.GetValueOrDefault(uniqueId)?.IsVisible ?? true;
+            navItem.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
+            if (!_builtInNavButtons.TryGetValue(uniqueId, out Button? button)) continue;
+            button.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
+            if (buttonMap.GetValueOrDefault(uniqueId)?.Title is { Length: > 0 } title)
+                ToolTipService.SetToolTip(button, title);
+        }
+
+        RefreshPluginOverflow(buttonMap.Values);
+        RequestCapsuleIndicatorSync(animate: false);
+        RequestTopBarLayoutUpdate();
+    }
+
+    private void RefreshPluginOverflow(IEnumerable<SidebarButton> buttons)
+    {
+        PluginOverflowFlyout.Items.Clear();
+        List<SidebarButton> pluginButtons = buttons
+            .Where(button => button is { IsPlugin: true, IsVisible: true })
+            .OrderBy(button => button.Placement)
+            .ThenBy(button => button.Order)
+            .ThenBy(button => button.Title, StringComparer.CurrentCulture)
+            .ToList();
+
+        foreach (SidebarButton button in pluginButtons)
+        {
+            MenuFlyoutItem item = new() { Text = button.Title };
+            bool useFluent = _isSegoeFluentIconsInstalled && !string.IsNullOrWhiteSpace(button.FluentGlyph);
+            item.Icon = new FontIcon
+            {
+                FontFamily = new FontFamily(useFluent ? "Segoe Fluent Icons" : "Segoe MDL2 Assets"),
+                Glyph = NormalizeGlyph(useFluent ? button.FluentGlyph : button.FallbackGlyph),
+            };
+            item.Click += async (_, _) => await _sidebarService.InvokeButtonAsync(button.UniqueId);
+            PluginOverflowFlyout.Items.Add(item);
+        }
+
+        PluginOverflowButton.Visibility = pluginButtons.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private static string NormalizeGlyph(string? glyph)
+    {
+        if (string.IsNullOrWhiteSpace(glyph))
+            return "\uE10F";
+        if (glyph.StartsWith("&#x", StringComparison.OrdinalIgnoreCase) && glyph.EndsWith(';'))
+        {
+            var hex = glyph[3..^1];
+            if (int.TryParse(hex, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out var codePoint))
+                return char.ConvertFromUtf32(codePoint);
+        }
+        return glyph;
     }
 }

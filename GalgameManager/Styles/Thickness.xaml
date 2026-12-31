@@ -29,7 +29,7 @@
     <CornerRadius x:Key="NavigationViewContentGridCornerRadius">8,0,0,0</CornerRadius>
     <Thickness x:Key="NavigationViewContentMargin">0,48,0,0</Thickness>
     <Thickness x:Key="NavigationViewHeaderMargin">56,34,0,0</Thickness>
-    <Thickness x:Key="NavigationViewPageContentMargin">56,24,56,0</Thickness>
+    <Thickness x:Key="NavigationViewPageContentMargin">20,10,20,0</Thickness>
 
     <Thickness x:Key="MenuBarContentMargin">36,24,36,0</Thickness>
 
@@ -38,6 +38,6 @@
 
     <Thickness x:Key="PageButtonMargin">0,0,0,40</Thickness>
 
-    <Thickness x:Key="CommandBarMargin">0,-67,0,0</Thickness>
+    <Thickness x:Key="CommandBarMargin">0</Thickness>
 
 </ResourceDictionary>

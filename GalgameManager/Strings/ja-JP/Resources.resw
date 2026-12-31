@@ -5728,4 +5728,13 @@
   <data name="SettingsPage_Theme_ColorPalette_Description.Text" xml:space="preserve">
     <value>グローバルなアクセントカラーと配色を切り替えます（即時反映）</value>
   </data>
+  <data name="Shell_ThemeToggle_ToolTip" xml:space="preserve">
+    <value>ライト/ダークテーマを切り替える</value>
+  </data>
+  <data name="Shell_More_ToolTip" xml:space="preserve">
+    <value>その他のプラグインボタン</value>
+  </data>
+  <data name="Shell_PlayingStatus_ToolTip" xml:space="preserve">
+    <value>現在のゲームの詳細を開く</value>
+  </data>
 </root>

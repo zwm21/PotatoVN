@@ -9,466 +9,547 @@
     xmlns:viewmodels="using:GalgameManager.ViewModels"
     ActualThemeChanged="{x:Bind OnActualThemeChanged}"
     Loaded="OnLoaded"
+    Unloaded="OnUnloaded"
     mc:Ignorable="d">
 
     <Page.Resources>
-        <x:String x:Key="SidebarButtonDefaultGlyph">&#xE10F;</x:String>
+        <Style x:Key="TaiIconButtonStyle" TargetType="Button">
+            <Setter Property="Width" Value="28" />
+            <Setter Property="Height" Value="28" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="CornerRadius" Value="6" />
+            <Setter Property="Foreground" Value="{ThemeResource TaiTextBrush}" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+        </Style>
+        <Style x:Key="TaiCapsuleButtonStyle" TargetType="Button">
+            <Setter Property="Height" Value="30" />
+            <Setter Property="Padding" Value="10,0" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="CornerRadius" Value="999" />
+            <Setter Property="Foreground" Value="{ThemeResource TaiTextBrush}" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+        </Style>
+        <Style x:Key="TaiCompactNavButtonStyle" TargetType="Button">
+            <Setter Property="Width" Value="30" />
+            <Setter Property="Height" Value="30" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="CornerRadius" Value="999" />
+            <Setter Property="Foreground" Value="{ThemeResource TaiTextBrush}" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+        </Style>
     </Page.Resources>
 
     <Grid x:Name="RootGrid">
         <Grid.Background>
             <ImageBrush x:Name="CustomBackgroundBrush" Stretch="Uniform" />
         </Grid.Background>
-        <Grid
-            x:Name="AppTitleBar"
-            Height="{Binding ElementName=NavigationViewControl, Path=CompactPaneLength}"
-            VerticalAlignment="Top"
-            Canvas.ZIndex="1"
-            IsHitTestVisible="True">
-            <Image
-                x:Name="AppTitleBarIcon"
-                Width="16"
-                Height="16"
-                HorizontalAlignment="Left"
-                Source="/Assets/WindowIcon.ico" />
-            <TextBlock
-                x:Name="AppTitleBarText"
-                Margin="28,0,0,0"
-                VerticalAlignment="Center"
-                Style="{StaticResource CaptionTextBlockStyle}"
-                TextWrapping="NoWrap" />
-        </Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="44" />
+            <RowDefinition Height="36" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
 
-        <NavigationView
-            x:Name="NavigationViewControl"
-            Canvas.ZIndex="0"
-            DisplayModeChanged="NavigationViewControl_DisplayModeChanged"
-            Header="{x:Bind ViewModel.SelectedPageTitle, Mode=OneWay, FallbackValue=''}"
-            IsBackButtonVisible="Visible"
-            IsBackEnabled="{x:Bind ViewModel.IsBackEnabled, Mode=OneWay}"
-            IsPaneToggleButtonVisible="False"
-            IsSettingsVisible="False"
-            OpenPaneLength="72"
-            PaneDisplayMode="Left"
-            SelectedItem="{x:Bind ViewModel.Selected, Mode=OneWay}"
-            SizeChanged="NavigationViewControl_SizeChanged">
-            <NavigationView.Resources>
-                <!-- 隐藏原生指示条（固定时长且快速连点易瞬切/溢出），改由 SelectionIndicatorOverlay 驱动 -->
-                <x:Double x:Key="NavigationViewSelectionIndicatorWidth">0</x:Double>
-                <x:Double x:Key="NavigationViewSelectionIndicatorHeight">0</x:Double>
-            </NavigationView.Resources>
-            <NavigationView.MenuItems>
-                <NavigationViewItem
-                    x:Name="MultiStreamNavItem"
-                    Width="70"
-                    helpers:NavigationHelper.NavigateTo="GalgameManager.ViewModels.MultiStreamViewModel">
-                    <NavigationViewItem.Content>
-                        <Grid
-                            Width="60"
-                            Height="65"
-                            Margin="-12,0,-20,0">
+        <!-- 单一 44px 顶栏：左侧标题/返回，中间胶囊导航，右侧状态/主题/设置 -->
+        <Border
+            x:Name="TopBar"
+            Grid.Row="0"
+            Background="{ThemeResource TaiBackgroundBrush}"
+            BorderBrush="{ThemeResource TaiSubtleBorderBrush}"
+            BorderThickness="0,0,0,1"
+            SizeChanged="TopBar_OnSizeChanged">
+            <Grid>
+                <!-- 拖放背景层：SetTitleBar 指向它；交互控件的点击由代码侧 InputNonClientPointerSource.Passthrough 区域显式放行 -->
+                <Border x:Name="TitleBarDragRegion" Background="Transparent" />
+
+                <Grid ColumnSpacing="8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+
+                    <!-- 左侧：图标 + 返回 + 精简标题 -->
+                    <StackPanel
+                        Grid.Column="0"
+                        Margin="12,0,0,0"
+                        VerticalAlignment="Center"
+                        Orientation="Horizontal"
+                        Spacing="6">
+                        <Image
+                            x:Name="AppTitleBarIcon"
+                            Width="16"
+                            Height="16"
+                            VerticalAlignment="Center"
+                            Source="/Assets/WindowIcon.ico" />
+                        <Button
+                            x:Name="BackButton"
+                            Click="BackButton_OnClick"
+                            IsEnabled="{x:Bind ViewModel.IsBackEnabled, Mode=OneWay}"
+                            Style="{StaticResource TaiIconButtonStyle}">
                             <FontIcon
-                                Margin="0,18,0,0"
-                                HorizontalAlignment="Center"
-                                VerticalAlignment="Top"
                                 FontFamily="{StaticResource SymbolThemeFontFamily}"
-                                FontSize="16"
-                                Glyph="&#xe80f;" />
-                            <TextBlock
-                                x:Uid="Shell_MultiStreamText"
-                                Margin="0,0,0,16"
-                                HorizontalAlignment="Center"
-                                VerticalAlignment="Bottom"
-                                FontSize="12"
-                                TextAlignment="Center"
-                                TextWrapping="NoWrap" />
-                        </Grid>
-                    </NavigationViewItem.Content>
-                </NavigationViewItem>
+                                FontSize="14"
+                                Glyph="&#xE72B;" />
+                        </Button>
+                        <TextBlock
+                            x:Name="AppTitleBarText"
+                            VerticalAlignment="Center"
+                            FontSize="{StaticResource TaiFontSizeMd}"
+                            FontWeight="SemiBold"
+                            Foreground="{ThemeResource TaiTextBrush}"
+                            TextWrapping="NoWrap" />
+                    </StackPanel>
 
-                <NavigationViewItem
-                    x:Name="HomeNavItem"
-                    Width="70"
-                    helpers:NavigationHelper.NavigateTo="GalgameManager.ViewModels.HomeViewModel">
-                    <NavigationViewItem.Content>
-                        <Grid
-                            Width="60"
-                            Height="65"
-                            Margin="-12,0,-20,0">
-                            <FontIcon
-                                Margin="0,18,0,0"
-                                HorizontalAlignment="Center"
+                    <!-- 中间：胶囊导航 -->
+                    <Border
+                        x:Name="PrimaryCapsuleTrack"
+                        Grid.Column="1"
+                        Height="34"
+                        Padding="2"
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Center"
+                        Background="{ThemeResource TaiMutedBrush}"
+                        BorderBrush="{ThemeResource TaiCardBorderBrush}"
+                        BorderThickness="1"
+                        CornerRadius="999">
+                        <Grid x:Name="CapsuleContentHost" SizeChanged="CapsuleContentHost_OnSizeChanged">
+                            <Border
+                                x:Name="PrimaryCapsuleIndicator"
+                                Width="0"
+                                Height="0"
+                                HorizontalAlignment="Left"
                                 VerticalAlignment="Top"
+                                Background="{ThemeResource TaiPillActiveBrush}"
+                                CornerRadius="999"
+                                IsHitTestVisible="False"
+                                Opacity="0" />
+                            <StackPanel
+                                VerticalAlignment="Center"
+                                Orientation="Horizontal"
+                                Spacing="2">
+                                <Button
+                                    x:Name="MultiStreamNavButton"
+                                    Tag="builtin:multi-stream"
+                                    Click="NavButton_OnClick"
+                                    Style="{StaticResource TaiCapsuleButtonStyle}">
+                                    <StackPanel Orientation="Horizontal" Spacing="5">
+                                        <FontIcon
+                                            FontFamily="{StaticResource SymbolThemeFontFamily}"
+                                            FontSize="14"
+                                            Foreground="{ThemeResource TaiTextBrush}"
+                                            Glyph="&#xE80F;" />
+                                        <TextBlock
+                                            x:Name="MultiStreamNavText"
+                                            x:Uid="Shell_MultiStreamText"
+                                            VerticalAlignment="Center"
+                                            FontSize="{StaticResource TaiFontSizeBase}"
+                                            Foreground="{ThemeResource TaiTextBrush}"
+                                            TextWrapping="NoWrap" />
+                                    </StackPanel>
+                                </Button>
+                                <Button
+                                    x:Name="HomeNavButton"
+                                    Tag="builtin:home"
+                                    Click="NavButton_OnClick"
+                                    Style="{StaticResource TaiCapsuleButtonStyle}">
+                                    <StackPanel Orientation="Horizontal" Spacing="5">
+                                        <FontIcon
+                                            FontFamily="{StaticResource SymbolThemeFontFamily}"
+                                            FontSize="14"
+                                            Foreground="{ThemeResource TaiTextBrush}"
+                                            Glyph="&#xF0E2;" />
+                                        <TextBlock
+                                            x:Name="HomeNavText"
+                                            x:Uid="Shell_Home_Text"
+                                            VerticalAlignment="Center"
+                                            FontSize="{StaticResource TaiFontSizeBase}"
+                                            Foreground="{ThemeResource TaiTextBrush}"
+                                            TextWrapping="NoWrap" />
+                                    </StackPanel>
+                                </Button>
+                                <Button
+                                    x:Name="LibraryNavButton"
+                                    Tag="builtin:library"
+                                    Click="NavButton_OnClick"
+                                    Style="{StaticResource TaiCapsuleButtonStyle}">
+                                    <StackPanel Orientation="Horizontal" Spacing="5">
+                                        <FontIcon
+                                            FontFamily="{StaticResource SymbolThemeFontFamily}"
+                                            FontSize="14"
+                                            Foreground="{ThemeResource TaiTextBrush}"
+                                            Glyph="&#xE8B7;" />
+                                        <TextBlock
+                                            x:Name="LibraryNavText"
+                                            x:Uid="Shell_LibraryText"
+                                            VerticalAlignment="Center"
+                                            FontSize="{StaticResource TaiFontSizeBase}"
+                                            Foreground="{ThemeResource TaiTextBrush}"
+                                            TextWrapping="NoWrap" />
+                                    </StackPanel>
+                                </Button>
+                                <Button
+                                    x:Name="CategoryNavButton"
+                                    Tag="builtin:category"
+                                    Click="NavButton_OnClick"
+                                    Style="{StaticResource TaiCapsuleButtonStyle}">
+                                    <StackPanel Orientation="Horizontal" Spacing="5">
+                                        <FontIcon
+                                            FontFamily="{StaticResource SymbolThemeFontFamily}"
+                                            FontSize="14"
+                                            Foreground="{ThemeResource TaiTextBrush}"
+                                            Glyph="&#xE7C1;" />
+                                        <TextBlock
+                                            x:Name="CategoryNavText"
+                                            x:Uid="Shell_CategoryText"
+                                            VerticalAlignment="Center"
+                                            FontSize="{StaticResource TaiFontSizeBase}"
+                                            Foreground="{ThemeResource TaiTextBrush}"
+                                            TextWrapping="NoWrap" />
+                                    </StackPanel>
+                                </Button>
+                                <Button
+                                    x:Name="CharactersNavButton"
+                                    Tag="builtin:characters"
+                                    Click="NavButton_OnClick"
+                                    Style="{StaticResource TaiCapsuleButtonStyle}">
+                                    <StackPanel Orientation="Horizontal" Spacing="5">
+                                        <FontIcon
+                                            FontFamily="{StaticResource SymbolThemeFontFamily}"
+                                            FontSize="14"
+                                            Foreground="{ThemeResource TaiTextBrush}"
+                                            Glyph="&#xE716;" />
+                                        <TextBlock
+                                            x:Name="CharactersNavText"
+                                            x:Uid="Shell_CharactersText"
+                                            VerticalAlignment="Center"
+                                            FontSize="{StaticResource TaiFontSizeBase}"
+                                            Foreground="{ThemeResource TaiTextBrush}"
+                                            TextWrapping="NoWrap" />
+                                    </StackPanel>
+                                </Button>
+
+                                <Border
+                                    Width="1"
+                                    Height="16"
+                                    Margin="4,0"
+                                    VerticalAlignment="Center"
+                                    Background="{ThemeResource TaiSubtleBorderBrush}" />
+
+                                <Button
+                                    x:Name="AnnualReportNavButton"
+                                    Tag="builtin:annual-report"
+                                    Click="NavButton_OnClick"
+                                    Style="{StaticResource TaiCompactNavButtonStyle}">
+                                    <FontIcon
+                                        FontFamily="{StaticResource SymbolThemeFontFamily}"
+                                        FontSize="14"
+                                        Foreground="{ThemeResource TaiTextBrush}"
+                                        Glyph="&#xE734;" />
+                                </Button>
+                                <Button
+                                    x:Name="InfoNavButton"
+                                    Tag="builtin:info"
+                                    Click="NavButton_OnClick"
+                                    Style="{StaticResource TaiCompactNavButtonStyle}">
+                                    <Grid Width="20" Height="20">
+                                        <FontIcon
+                                            HorizontalAlignment="Center"
+                                            VerticalAlignment="Center"
+                                            FontFamily="{StaticResource SymbolThemeFontFamily}"
+                                            FontSize="14"
+                                            Foreground="{ThemeResource TaiTextBrush}"
+                                            Glyph="&#xE770;" />
+                                        <InfoBadge
+                                            Margin="0,-2,-4,0"
+                                            HorizontalAlignment="Right"
+                                            VerticalAlignment="Top"
+                                            Value="{x:Bind ViewModel.InfoPageBadgeCount, Mode=OneWay}"
+                                            Visibility="{x:Bind ViewModel.InfoPageBadgeVisibility, Mode=OneWay}" />
+                                    </Grid>
+                                </Button>
+                                <Button
+                                    x:Name="AccountNavButton"
+                                    Tag="builtin:account"
+                                    Click="NavButton_OnClick"
+                                    Style="{StaticResource TaiCompactNavButtonStyle}">
+                                    <FontIcon
+                                        FontFamily="{StaticResource SymbolThemeFontFamily}"
+                                        FontSize="14"
+                                        Foreground="{ThemeResource TaiTextBrush}"
+                                        Glyph="&#xE77B;" />
+                                </Button>
+                                <Button
+                                    x:Name="PluginNavButton"
+                                    Tag="builtin:plugin"
+                                    Click="NavButton_OnClick"
+                                    Style="{StaticResource TaiCompactNavButtonStyle}">
+                                    <FontIcon
+                                        FontFamily="{StaticResource SymbolThemeFontFamily}"
+                                        FontSize="14"
+                                        Foreground="{ThemeResource TaiTextBrush}"
+                                        Glyph="&#xE74C;" />
+                                </Button>
+                                <Button
+                                    x:Name="ConsoleNavButton"
+                                    Tag="builtin:console"
+                                    Click="NavButton_OnClick"
+                                    Style="{StaticResource TaiCompactNavButtonStyle}">
+                                    <FontIcon
+                                        FontFamily="{StaticResource SymbolThemeFontFamily}"
+                                        FontSize="14"
+                                        Foreground="{ThemeResource TaiTextBrush}"
+                                        Glyph="&#xE756;" />
+                                </Button>
+                                <Button
+                                    x:Name="PluginOverflowButton"
+                                    Visibility="Collapsed"
+                                    Style="{StaticResource TaiCompactNavButtonStyle}">
+                                    <Button.Flyout>
+                                        <MenuFlyout x:Name="PluginOverflowFlyout" Placement="Bottom" />
+                                    </Button.Flyout>
+                                    <FontIcon
+                                        FontFamily="{StaticResource SymbolThemeFontFamily}"
+                                        FontSize="14"
+                                        Foreground="{ThemeResource TaiTextBrush}"
+                                        Glyph="&#xE712;" />
+                                </Button>
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+
+                    <!-- 右侧：游玩状态胶囊 + 主题快切 + 设置；右侧预留系统窗口控制钮空间 -->
+                    <StackPanel
+                        x:Name="RightContentPanel"
+                        Grid.Column="2"
+                        Margin="0,0,138,0"
+                        VerticalAlignment="Center"
+                        Orientation="Horizontal"
+                        Spacing="6">
+                        <Button
+                            x:Name="PlayingStatusButton"
+                            Height="26"
+                            Padding="10,0"
+                            VerticalAlignment="Center"
+                            Background="{ThemeResource TaiMutedBrush}"
+                            BorderBrush="{ThemeResource TaiCardBorderBrush}"
+                            BorderThickness="1"
+                            Command="{x:Bind ViewModel.OpenPlayingGameCommand}"
+                            CornerRadius="999"
+                            SizeChanged="PlayingStatusButton_OnSizeChanged"
+                            Visibility="{x:Bind ViewModel.PlayingStatusVisibility, Mode=OneWay}">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <TextBlock
+                                    VerticalAlignment="Center"
+                                    FontSize="9"
+                                    Foreground="{ThemeResource TaiSuccessBrush}"
+                                    Text="●" />
+                                <TextBlock
+                                    x:Name="PlayingStatusTextBlock"
+                                    MaxWidth="140"
+                                    VerticalAlignment="Center"
+                                    FontSize="{StaticResource TaiFontSizeSm}"
+                                    Foreground="{ThemeResource TaiTextBrush}"
+                                    Text="{x:Bind ViewModel.PlayingStatusText, Mode=OneWay}"
+                                    TextTrimming="CharacterEllipsis" />
+                            </StackPanel>
+                        </Button>
+
+                        <Button
+                            x:Name="ThemeToggleButton"
+                            Click="ThemeToggleButton_OnClick"
+                            Style="{StaticResource TaiIconButtonStyle}">
+                            <FontIcon
+                                x:Name="ThemeToggleIcon"
                                 FontFamily="{StaticResource SymbolThemeFontFamily}"
-                                FontSize="16"
-                                Glyph="&#xf0e2;" />
-                            <TextBlock
-                                x:Uid="Shell_Home_Text"
-                                Margin="0,0,0,16"
-                                HorizontalAlignment="Center"
-                                VerticalAlignment="Bottom"
-                                FontSize="12"
-                                TextAlignment="Center"
-                                TextWrapping="NoWrap" />
+                                FontSize="14"
+                                Glyph="&#xE706;" />
+                        </Button>
+
+                        <Grid Width="30" Height="30" VerticalAlignment="Center">
+                            <Border
+                                x:Name="SettingsSelectedBackdrop"
+                                Background="{ThemeResource TaiPillActiveBrush}"
+                                CornerRadius="999"
+                                Visibility="Collapsed" />
+                            <Button
+                                x:Name="SettingsNavButton"
+                                Width="30"
+                                Height="30"
+                                Tag="builtin:settings"
+                                Click="NavButton_OnClick"
+                                Style="{StaticResource TaiCompactNavButtonStyle}">
+                                <FontIcon
+                                    FontFamily="{StaticResource SymbolThemeFontFamily}"
+                                    FontSize="14"
+                                    Foreground="{ThemeResource TaiTextBrush}"
+                                    Glyph="&#xE713;" />
+                            </Button>
                         </Grid>
-                    </NavigationViewItem.Content>
-                </NavigationViewItem>
-
-                <NavigationViewItem
-                    x:Name="LibraryNavItem"
-                    Width="70"
-                    helpers:NavigationHelper.NavigateTo="GalgameManager.ViewModels.LibraryViewModel">
-                    <NavigationViewItem.Content>
-                        <Grid
-                            Width="60"
-                            Height="65"
-                            Margin="-12,0,-20,0">
-                            <FontIcon
-                                Margin="0,18,0,0"
-                                HorizontalAlignment="Center"
-                                VerticalAlignment="Top"
-                                FontFamily="{StaticResource SymbolThemeFontFamily}"
-                                FontSize="16"
-                                Glyph="&#xE8B7;" />
-                            <TextBlock
-                                x:Uid="Shell_LibraryText"
-                                Margin="0,0,0,16"
-                                HorizontalAlignment="Center"
-                                VerticalAlignment="Bottom"
-                                FontSize="12"
-                                TextAlignment="Center"
-                                TextWrapping="NoWrap" />
-                        </Grid>
-                    </NavigationViewItem.Content>
-                </NavigationViewItem>
-
-                <NavigationViewItem
-                    x:Name="CategoryNavItem"
-                    Width="70"
-                    helpers:NavigationHelper.NavigateTo="GalgameManager.ViewModels.CategoryViewModel">
-                    <NavigationViewItem.Content>
-                        <Grid
-                            Width="60"
-                            Height="65"
-                            Margin="-12,0,-20,0">
-                            <FontIcon
-                                Margin="0,18,0,0"
-                                HorizontalAlignment="Center"
-                                VerticalAlignment="Top"
-                                FontFamily="{StaticResource SymbolThemeFontFamily}"
-                                FontSize="16"
-                                Glyph="&#xE7C1;" />
-                            <TextBlock
-                                x:Uid="Shell_CategoryText"
-                                Margin="0,0,0,16"
-                                HorizontalAlignment="Center"
-                                VerticalAlignment="Bottom"
-                                FontSize="12"
-                                TextAlignment="Center"
-                                TextWrapping="NoWrap" />
-                        </Grid>
-                    </NavigationViewItem.Content>
-                </NavigationViewItem>
-
-                <NavigationViewItem
-                    x:Name="CharactersNavItem"
-                    Width="70"
-                    helpers:NavigationHelper.NavigateTo="GalgameManager.ViewModels.CharactersViewModel">
-                    <NavigationViewItem.Content>
-                        <Grid
-                            Width="60"
-                            Height="65"
-                            Margin="-12,0,-20,0">
-                            <FontIcon
-                                Margin="0,18,0,0"
-                                HorizontalAlignment="Center"
-                                VerticalAlignment="Top"
-                                FontFamily="{StaticResource SymbolThemeFontFamily}"
-                                FontSize="16"
-                                Glyph="&#xE716;" />
-                            <TextBlock
-                                x:Uid="Shell_CharactersText"
-                                Margin="0,0,0,16"
-                                HorizontalAlignment="Center"
-                                VerticalAlignment="Bottom"
-                                FontSize="12"
-                                TextAlignment="Center"
-                                TextWrapping="NoWrap" />
-                        </Grid>
-                    </NavigationViewItem.Content>
-                </NavigationViewItem>
-
-                <!--  这里的导航项是隐藏的，只是为了让导航项的命令能够被触发  -->
-                <NavigationViewItem
-                    x:Uid="Shell_GalgamePage"
-                    helpers:NavigationHelper.NavigateTo="GalgameManager.ViewModels.GalgameViewModel"
-                    Visibility="Collapsed" />
-                <NavigationViewItem
-                    x:Uid="Shell_GalgameSetting"
-                    helpers:NavigationHelper.NavigateTo="GalgameManager.ViewModels.GalgameSettingViewModel"
-                    Visibility="Collapsed" />
-                <NavigationViewItem
-                    x:Uid="Shell_Staff"
-                    helpers:NavigationHelper.NavigateTo="GalgameManager.ViewModels.StaffViewModel"
-                    Visibility="Collapsed" />
-                <NavigationViewItem
-                    x:Uid="Shell_GalgameCharacter"
-                    helpers:NavigationHelper.NavigateTo="GalgameManager.ViewModels.GalgameCharacterViewModel"
-                    Visibility="Collapsed" />
-                <NavigationViewItem
-                    x:Uid="Shell_SourceScanResult"
-                    helpers:NavigationHelper.NavigateTo="GalgameManager.ViewModels.ScanResultViewModel"
-                    Visibility="Collapsed" />
-                <NavigationViewItem
-                    x:Uid="Shell_PluginStore"
-                    helpers:NavigationHelper.NavigateTo="GalgameManager.ViewModels.PluginStoreViewModel"
-                    Visibility="Collapsed" />
-            </NavigationView.MenuItems>
-
-            <!--  年度报告  -->
-            <NavigationView.FooterMenuItems>
-                <NavigationViewItem
-                    x:Name="AnnualReportNavItem"
-                    Width="70"
-                    helpers:NavigationHelper.NavigateTo="GalgameManager.ViewModels.AnnualReportViewModel"
-                    Visibility="Visible">
-                    <NavigationViewItem.Content>
-                        <Grid
-                            Width="60"
-                            Height="65"
-                            Margin="-12,0,-20,0">
-                            <FontIcon
-                                Margin="0,18,0,0"
-                                HorizontalAlignment="Center"
-                                VerticalAlignment="Top"
-                                FontFamily="{StaticResource SymbolThemeFontFamily}"
-                                FontSize="16"
-                                Glyph="&#xE734;" />
-                            <TextBlock
-                                x:Uid="Shell_AnnualReportText"
-                                Margin="0,0,0,16"
-                                HorizontalAlignment="Center"
-                                VerticalAlignment="Bottom"
-                                FontSize="12"
-                                TextAlignment="Center"
-                                TextWrapping="NoWrap" />
-                        </Grid>
-                    </NavigationViewItem.Content>
-                </NavigationViewItem>
-
-                <NavigationViewItem
-                    x:Name="InfoNavItem"
-                    Width="70"
-                    helpers:NavigationHelper.NavigateTo="GalgameManager.ViewModels.InfoViewModel">
-                    <NavigationViewItem.Content>
-                        <Grid
-                            Width="60"
-                            Height="65"
-                            Margin="-12,0,-20,0">
-                            <FontIcon
-                                Margin="0,18,0,0"
-                                HorizontalAlignment="Center"
-                                VerticalAlignment="Top"
-                                FontFamily="{StaticResource SymbolThemeFontFamily}"
-                                FontSize="16"
-                                Glyph="&#xE770;" />
-                            <TextBlock
-                                x:Uid="Shell_InfoText"
-                                Margin="0,0,0,16"
-                                HorizontalAlignment="Center"
-                                VerticalAlignment="Bottom"
-                                FontSize="12"
-                                TextAlignment="Center"
-                                TextWrapping="NoWrap" />
-
-                            <!--  InfoBadge 放置在Grid内，使用定位确保在右上角  -->
-                            <InfoBadge
-                                Margin="0,4,4,0"
-                                HorizontalAlignment="Right"
-                                VerticalAlignment="Top"
-                                Visibility="{x:Bind ViewModel.InfoPageBadgeVisibility, Mode=OneWay}"
-                                Value="{x:Bind ViewModel.InfoPageBadgeCount, Mode=OneWay}" />
-                        </Grid>
-                    </NavigationViewItem.Content>
-                </NavigationViewItem>
-
-                <NavigationViewItem
-                    x:Name="AccountNavItem"
-                    Width="70"
-                    helpers:NavigationHelper.NavigateTo="GalgameManager.ViewModels.AccountViewModel">
-                    <NavigationViewItem.Content>
-                        <Grid
-                            Width="60"
-                            Height="65"
-                            Margin="-12,0,-20,0">
-                            <FontIcon
-                                Margin="0,18,0,0"
-                                HorizontalAlignment="Center"
-                                VerticalAlignment="Top"
-                                FontFamily="{StaticResource SymbolThemeFontFamily}"
-                                FontSize="16"
-                                Glyph="&#xE77B;" />
-                            <TextBlock
-                                x:Uid="Shell_AccountText"
-                                Margin="0,0,0,16"
-                                HorizontalAlignment="Center"
-                                VerticalAlignment="Bottom"
-                                FontSize="12"
-                                TextAlignment="Center"
-                                TextWrapping="NoWrap" />
-                        </Grid>
-                    </NavigationViewItem.Content>
-                </NavigationViewItem>
-
-                <NavigationViewItem
-                    x:Name="PluginNavItem"
-                    Width="70"
-                    helpers:NavigationHelper.NavigateTo="GalgameManager.ViewModels.PluginViewModel">
-                    <NavigationViewItem.Content>
-                        <Grid
-                            Width="60"
-                            Height="65"
-                            Margin="-12,0,-20,0">
-                            <FontIcon
-                                Margin="0,18,0,0"
-                                HorizontalAlignment="Center"
-                                VerticalAlignment="Top"
-                                Glyph="&#xE74C;"
-                                FontSize="16"/>
-                            <TextBlock
-                                x:Uid="Shell_Plugin"
-                                Margin="0,0,0,16"
-                                HorizontalAlignment="Center"
-                                VerticalAlignment="Bottom"
-                                FontSize="12"
-                                TextAlignment="Center"
-                                TextWrapping="NoWrap" />
-                        </Grid>
-                    </NavigationViewItem.Content>
-                </NavigationViewItem>
-
-                <NavigationViewItem
-                    x:Name="ConsoleNavItem"
-                    Width="70"
-                    helpers:NavigationHelper.NavigateTo="GalgameManager.ViewModels.ConsoleViewModel"
-                    Visibility="Collapsed">
-                    <NavigationViewItem.Content>
-                        <Grid
-                            Width="60"
-                            Height="65"
-                            Margin="-12,0,-20,0">
-                            <FontIcon
-                                Margin="0,18,0,0"
-                                HorizontalAlignment="Center"
-                                VerticalAlignment="Top"
-                                FontFamily="{StaticResource SymbolThemeFontFamily}"
-                                FontSize="16"
-                                Glyph="&#xE756;" />
-                            <TextBlock
-                                x:Uid="Shell_Console"
-                                Margin="0,0,0,16"
-                                HorizontalAlignment="Center"
-                                VerticalAlignment="Bottom"
-                                FontSize="12"
-                                TextAlignment="Center"
-                                TextWrapping="NoWrap" />
-                        </Grid>
-                    </NavigationViewItem.Content>
-                </NavigationViewItem>
-
-                <NavigationViewItem
-                    x:Name="SettingsNavItem"
-                    Width="70"
-                    helpers:NavigationHelper.NavigateTo="GalgameManager.ViewModels.SettingsViewModel">
-                    <NavigationViewItem.Content>
-                        <Grid
-                            Width="60"
-                            Height="65"
-                            Margin="-12,0,-20,0">
-                            <FontIcon
-                                Margin="0,18,0,0"
-                                HorizontalAlignment="Center"
-                                VerticalAlignment="Top"
-                                FontFamily="{StaticResource SymbolThemeFontFamily}"
-                                FontSize="16"
-                                Glyph="&#xE713;" />
-                            <TextBlock
-                                x:Uid="Shell_SettingsText"
-                                Margin="0,0,0,16"
-                                HorizontalAlignment="Center"
-                                VerticalAlignment="Bottom"
-                                FontSize="12"
-                                TextAlignment="Center"
-                                TextWrapping="NoWrap" />
-                        </Grid>
-                    </NavigationViewItem.Content>
-                </NavigationViewItem>
-            </NavigationView.FooterMenuItems>
-
-            <NavigationView.HeaderTemplate>
-                <DataTemplate>
-                    <Grid>
-                        <TextBlock Style="{ThemeResource TitleTextBlockStyle}" Text="{Binding}" />
-                    </Grid>
-                </DataTemplate>
-            </NavigationView.HeaderTemplate>
-
-            <Grid Margin="{StaticResource NavigationViewPageContentMargin}">
-                <Frame x:Name="NavigationFrame" Grid.Row="0" CacheSize="16" />
-
-                <Grid
-                    Grid.Row="0"
-                    Margin="0,12,16,0"
-                    HorizontalAlignment="Right"
-                    VerticalAlignment="Top"
-                    Canvas.ZIndex="10"
-                    MaxWidth="420">
-                    <StackPanel Spacing="7">
-                        <InfoBar
-                            Title="{x:Bind ViewModel.InfoBarTitle, Mode=OneWay}"
-                            IsOpen="{x:Bind ViewModel.IsInfoBarOpen, Mode=OneWay}"
-                            Message="{x:Bind ViewModel.InfoBarMessage, Mode=OneWay}"
-                            Severity="{x:Bind ViewModel.InfoBarSeverity, Mode=OneWay}" />
-
-                        <!--  Event  -->
-                        <ItemsRepeater VerticalAlignment="Top" ItemsSource="{x:Bind ViewModel.ShellEvents}">
-                            <ItemsRepeater.Layout>
-                                <StackLayout Orientation="Vertical" Spacing="7" />
-                            </ItemsRepeater.Layout>
-                            <ItemsRepeater.ItemTemplate>
-                                <DataTemplate x:DataType="viewmodels:ShellEventViewModel">
-                                    <InfoBar
-                                        Title="{x:Bind Title}"
-                                        IsClosable="False"
-                                        IsOpen="True"
-                                        Message="{x:Bind Message}"
-                                        Severity="{x:Bind Severity}">
-                                        <InfoBar.ActionButton>
-                                            <HyperlinkButton
-                                                Margin="0"
-                                                Command="{x:Bind ExecuteCallbackCommand}"
-                                                Content="{x:Bind CallbackButtonText}" />
-                                        </InfoBar.ActionButton>
-                                    </InfoBar>
-                                </DataTemplate>
-                            </ItemsRepeater.ItemTemplate>
-                        </ItemsRepeater>
                     </StackPanel>
                 </Grid>
             </Grid>
-        </NavigationView>
+        </Border>
 
-        <Rectangle
-            x:Name="SelectionIndicatorOverlay"
-            Width="3"
-            Height="16"
-            HorizontalAlignment="Left"
+        <!-- 36px 轻量副标题条 -->
+        <Grid Grid.Row="1" Height="36">
+            <TextBlock
+                x:Name="PageSubtitleText"
+                Margin="20,0,20,0"
+                VerticalAlignment="Center"
+                FontSize="{StaticResource TaiFontSizeLg}"
+                FontWeight="SemiBold"
+                Foreground="{ThemeResource TaiTextBrush}"
+                Text="{x:Bind ViewModel.SelectedPageTitle, Mode=OneWay, FallbackValue=''}"
+                TextTrimming="CharacterEllipsis" />
+        </Grid>
+
+        <!-- 页面内容区 -->
+        <Grid Grid.Row="2" Margin="{StaticResource NavigationViewPageContentMargin}">
+            <Frame x:Name="NavigationFrame" CacheSize="16" />
+        </Grid>
+
+        <!-- 全局 Toast：从顶栏下方起算，右上角浮层，不遮挡底部输入框 -->
+        <Grid
+            Grid.Row="2"
+            Margin="0,12,16,0"
+            HorizontalAlignment="Right"
             VerticalAlignment="Top"
-            Canvas.ZIndex="2"
-            Fill="{ThemeResource NavigationViewSelectionIndicatorForeground}"
-            IsHitTestVisible="False"
-            Opacity="0"
-            RadiusX="2"
-            RadiusY="2" />
+            Canvas.ZIndex="10"
+            MaxWidth="420">
+            <StackPanel Spacing="7">
+                <InfoBar
+                    Title="{x:Bind ViewModel.InfoBarTitle, Mode=OneWay}"
+                    IsOpen="{x:Bind ViewModel.IsInfoBarOpen, Mode=OneWay}"
+                    Message="{x:Bind ViewModel.InfoBarMessage, Mode=OneWay}"
+                    Severity="{x:Bind ViewModel.InfoBarSeverity, Mode=OneWay}" />
+
+                <!--  Event  -->
+                <ItemsRepeater VerticalAlignment="Top" ItemsSource="{x:Bind ViewModel.ShellEvents}">
+                    <ItemsRepeater.Layout>
+                        <StackLayout Orientation="Vertical" Spacing="7" />
+                    </ItemsRepeater.Layout>
+                    <ItemsRepeater.ItemTemplate>
+                        <DataTemplate x:DataType="viewmodels:ShellEventViewModel">
+                            <InfoBar
+                                Title="{x:Bind Title}"
+                                IsClosable="False"
+                                IsOpen="True"
+                                Message="{x:Bind Message}"
+                                Severity="{x:Bind Severity}">
+                                <InfoBar.ActionButton>
+                                    <HyperlinkButton
+                                        Margin="0"
+                                        Command="{x:Bind ExecuteCallbackCommand}"
+                                        Content="{x:Bind CallbackButtonText}" />
+                                </InfoBar.ActionButton>
+                            </InfoBar>
+                        </DataTemplate>
+                    </ItemsRepeater.ItemTemplate>
+                </ItemsRepeater>
+            </StackPanel>
+        </Grid>
+
+        <!--
+            隐藏的 NavigationView 仅作为导航项注册表保留：
+            NavigationViewService.GetSelectedItem / ShellViewModel.SelectedPageTitle 与
+            游戏详情、角色、声优、插件商店、扫描记录等隐藏页面跳转仍依赖这些 NavigationViewItem。
+            可见顶栏由上面的胶囊按钮驱动。
+        -->
+        <NavigationView
+            x:Name="NavigationViewControl"
+            Grid.RowSpan="3"
+            Visibility="Collapsed"
+            IsHitTestVisible="False">
+            <NavigationView.MenuItems>
+                <NavigationViewItem
+                    x:Name="MultiStreamNavItem"
+                    helpers:NavigationHelper.NavigateTo="GalgameManager.ViewModels.MultiStreamViewModel">
+                    <Grid><TextBlock x:Uid="Shell_MultiStreamText" /></Grid>
+                </NavigationViewItem>
+                <NavigationViewItem
+                    x:Name="HomeNavItem"
+                    helpers:NavigationHelper.NavigateTo="GalgameManager.ViewModels.HomeViewModel">
+                    <Grid><TextBlock x:Uid="Shell_Home_Text" /></Grid>
+                </NavigationViewItem>
+                <NavigationViewItem
+                    x:Name="LibraryNavItem"
+                    helpers:NavigationHelper.NavigateTo="GalgameManager.ViewModels.LibraryViewModel">
+                    <Grid><TextBlock x:Uid="Shell_LibraryText" /></Grid>
+                </NavigationViewItem>
+                <NavigationViewItem
+                    x:Name="CategoryNavItem"
+                    helpers:NavigationHelper.NavigateTo="GalgameManager.ViewModels.CategoryViewModel">
+                    <Grid><TextBlock x:Uid="Shell_CategoryText" /></Grid>
+                </NavigationViewItem>
+                <NavigationViewItem
+                    x:Name="CharactersNavItem"
+                    helpers:NavigationHelper.NavigateTo="GalgameManager.ViewModels.CharactersViewModel">
+                    <Grid><TextBlock x:Uid="Shell_CharactersText" /></Grid>
+                </NavigationViewItem>
+
+                <NavigationViewItem
+                    x:Uid="Shell_GalgamePage"
+                    helpers:NavigationHelper.NavigateTo="GalgameManager.ViewModels.GalgameViewModel" />
+                <NavigationViewItem
+                    x:Uid="Shell_GalgameSetting"
+                    helpers:NavigationHelper.NavigateTo="GalgameManager.ViewModels.GalgameSettingViewModel" />
+                <NavigationViewItem
+                    x:Uid="Shell_Staff"
+                    helpers:NavigationHelper.NavigateTo="GalgameManager.ViewModels.StaffViewModel" />
+                <NavigationViewItem
+                    x:Uid="Shell_GalgameCharacter"
+                    helpers:NavigationHelper.NavigateTo="GalgameManager.ViewModels.GalgameCharacterViewModel" />
+                <NavigationViewItem
+                    x:Uid="Shell_SourceScanResult"
+                    helpers:NavigationHelper.NavigateTo="GalgameManager.ViewModels.ScanResultViewModel" />
+                <NavigationViewItem
+                    x:Uid="Shell_PluginStore"
+                    helpers:NavigationHelper.NavigateTo="GalgameManager.ViewModels.PluginStoreViewModel" />
+            </NavigationView.MenuItems>
+
+            <NavigationView.FooterMenuItems>
+                <NavigationViewItem
+                    x:Name="AnnualReportNavItem"
+                    helpers:NavigationHelper.NavigateTo="GalgameManager.ViewModels.AnnualReportViewModel">
+                    <Grid><TextBlock x:Uid="Shell_AnnualReportText" /></Grid>
+                </NavigationViewItem>
+                <NavigationViewItem
+                    x:Name="InfoNavItem"
+                    helpers:NavigationHelper.NavigateTo="GalgameManager.ViewModels.InfoViewModel">
+                    <Grid><TextBlock x:Uid="Shell_InfoText" /></Grid>
+                </NavigationViewItem>
+                <NavigationViewItem
+                    x:Name="AccountNavItem"
+                    helpers:NavigationHelper.NavigateTo="GalgameManager.ViewModels.AccountViewModel">
+                    <Grid><TextBlock x:Uid="Shell_AccountText" /></Grid>
+                </NavigationViewItem>
+                <NavigationViewItem
+                    x:Name="PluginNavItem"
+                    helpers:NavigationHelper.NavigateTo="GalgameManager.ViewModels.PluginViewModel">
+                    <Grid><TextBlock x:Uid="Shell_Plugin" /></Grid>
+                </NavigationViewItem>
+                <NavigationViewItem
+                    x:Name="ConsoleNavItem"
+                    helpers:NavigationHelper.NavigateTo="GalgameManager.ViewModels.ConsoleViewModel">
+                    <Grid><TextBlock x:Uid="Shell_Console" /></Grid>
+                </NavigationViewItem>
+                <NavigationViewItem
+                    x:Name="SettingsNavItem"
+                    helpers:NavigationHelper.NavigateTo="GalgameManager.ViewModels.SettingsViewModel">
+                    <Grid><TextBlock x:Uid="Shell_SettingsText" /></Grid>
+                </NavigationViewItem>
+            </NavigationView.FooterMenuItems>
+        </NavigationView>
     </Grid>
 </Page>
