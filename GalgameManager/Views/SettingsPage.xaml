@@ -43,11 +43,12 @@
         </Style>
 
         <Style x:Key="TaiSegmentButtonStyle" TargetType="ToggleButton">
+            <Setter Property="Height" Value="28" />
             <Setter Property="Foreground" Value="{ThemeResource TaiTextBrush}" />
             <Setter Property="Background" Value="{ThemeResource TaiMutedBrush}" />
             <Setter Property="BorderThickness" Value="0" />
-            <Setter Property="Padding" Value="14,5" />
-            <Setter Property="CornerRadius" Value="999" />
+            <Setter Property="Padding" Value="14,0" />
+            <Setter Property="CornerRadius" Value="14" />
             <Setter Property="FontSize" Value="{StaticResource TaiFontSizeBase}" />
             <Setter Property="Template">
                 <Setter.Value>
@@ -1434,10 +1435,12 @@
                                         Text="{x:Bind ViewModel.UiInsightsDailyAverageTitle}" />
                                     <Border
                                         Grid.Column="1"
-                                        Padding="6,2"
+                                        Height="20"
+                                        Padding="8,0"
                                         Background="{ThemeResource TaiPrimarySoftBrush}"
-                                        CornerRadius="999">
+                                        CornerRadius="10">
                                         <TextBlock
+                                            VerticalAlignment="Center"
                                             FontSize="{StaticResource TaiFontSizeXs}"
                                             FontWeight="SemiBold"
                                             Foreground="{ThemeResource TaiPrimaryTextBrush}"

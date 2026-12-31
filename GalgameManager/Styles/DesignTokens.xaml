@@ -121,7 +121,7 @@
     <x:Double x:Key="TaiRadiusMd">6</x:Double>
     <x:Double x:Key="TaiRadiusLg">8</x:Double>
     <x:Double x:Key="TaiRadiusXl">10</x:Double>
-    <x:Double x:Key="TaiRadiusFull">999</x:Double>
+    <!-- WinUI 3 禁止用 999 画横向胶囊：圆角必须按 Height / 2 精确取值，否则会椭圆畸变 -->
     <x:Double x:Key="TaiControlHeightSm">22</x:Double>
     <x:Double x:Key="TaiControlHeightMd">26</x:Double>
     <x:Double x:Key="TaiControlHeightLg">30</x:Double>

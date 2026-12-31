@@ -14,35 +14,35 @@
 
     <Page.Resources>
         <Style x:Key="TaiIconButtonStyle" TargetType="Button">
-            <Setter Property="Width" Value="28" />
-            <Setter Property="Height" Value="28" />
+            <Setter Property="Width" Value="30" />
+            <Setter Property="Height" Value="30" />
             <Setter Property="Padding" Value="0" />
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="BorderThickness" Value="0" />
-            <Setter Property="CornerRadius" Value="6" />
+            <Setter Property="CornerRadius" Value="15" />
             <Setter Property="Foreground" Value="{ThemeResource TaiTextBrush}" />
             <Setter Property="VerticalAlignment" Value="Center" />
             <Setter Property="HorizontalContentAlignment" Value="Center" />
             <Setter Property="VerticalContentAlignment" Value="Center" />
         </Style>
         <Style x:Key="TaiCapsuleButtonStyle" TargetType="Button">
-            <Setter Property="Height" Value="30" />
-            <Setter Property="Padding" Value="10,0" />
+            <Setter Property="Height" Value="28" />
+            <Setter Property="Padding" Value="12,0" />
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="BorderThickness" Value="0" />
-            <Setter Property="CornerRadius" Value="999" />
+            <Setter Property="CornerRadius" Value="14" />
             <Setter Property="Foreground" Value="{ThemeResource TaiTextBrush}" />
             <Setter Property="VerticalAlignment" Value="Center" />
             <Setter Property="HorizontalContentAlignment" Value="Center" />
             <Setter Property="VerticalContentAlignment" Value="Center" />
         </Style>
         <Style x:Key="TaiCompactNavButtonStyle" TargetType="Button">
-            <Setter Property="Width" Value="30" />
-            <Setter Property="Height" Value="30" />
+            <Setter Property="Width" Value="28" />
+            <Setter Property="Height" Value="28" />
             <Setter Property="Padding" Value="0" />
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="BorderThickness" Value="0" />
-            <Setter Property="CornerRadius" Value="999" />
+            <Setter Property="CornerRadius" Value="14" />
             <Setter Property="Foreground" Value="{ThemeResource TaiTextBrush}" />
             <Setter Property="VerticalAlignment" Value="Center" />
             <Setter Property="HorizontalContentAlignment" Value="Center" />
@@ -64,7 +64,7 @@
         <Border
             x:Name="TopBar"
             Grid.Row="0"
-            Background="{ThemeResource TaiBackgroundBrush}"
+            Background="Transparent"
             BorderBrush="{ThemeResource TaiSubtleBorderBrush}"
             BorderThickness="0,0,0,1"
             SizeChanged="TopBar_OnSizeChanged">
@@ -122,7 +122,7 @@
                         Background="{ThemeResource TaiMutedBrush}"
                         BorderBrush="{ThemeResource TaiCardBorderBrush}"
                         BorderThickness="1"
-                        CornerRadius="999">
+                        CornerRadius="17">
                         <Grid x:Name="CapsuleContentHost" SizeChanged="CapsuleContentHost_OnSizeChanged">
                             <Border
                                 x:Name="PrimaryCapsuleIndicator"
@@ -131,10 +131,11 @@
                                 HorizontalAlignment="Left"
                                 VerticalAlignment="Top"
                                 Background="{ThemeResource TaiPillActiveBrush}"
-                                CornerRadius="999"
+                                CornerRadius="14"
                                 IsHitTestVisible="False"
                                 Opacity="0" />
                             <StackPanel
+                                Margin="2,0"
                                 VerticalAlignment="Center"
                                 Orientation="Horizontal"
                                 Spacing="2">
@@ -345,7 +346,7 @@
                             BorderBrush="{ThemeResource TaiCardBorderBrush}"
                             BorderThickness="1"
                             Command="{x:Bind ViewModel.OpenPlayingGameCommand}"
-                            CornerRadius="999"
+                            CornerRadius="13"
                             SizeChanged="PlayingStatusButton_OnSizeChanged"
                             Visibility="{x:Bind ViewModel.PlayingStatusVisibility, Mode=OneWay}">
                             <StackPanel Orientation="Horizontal" Spacing="6">
@@ -380,7 +381,7 @@
                             <Border
                                 x:Name="SettingsSelectedBackdrop"
                                 Background="{ThemeResource TaiPillActiveBrush}"
-                                CornerRadius="999"
+                                CornerRadius="15"
                                 Visibility="Collapsed" />
                             <Button
                                 x:Name="SettingsNavButton"
@@ -388,6 +389,7 @@
                                 Height="30"
                                 Tag="builtin:settings"
                                 Click="NavButton_OnClick"
+                                CornerRadius="15"
                                 Style="{StaticResource TaiCompactNavButtonStyle}">
                                 <FontIcon
                                     FontFamily="{StaticResource SymbolThemeFontFamily}"
