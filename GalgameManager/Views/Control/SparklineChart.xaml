@@ -1,0 +1,24 @@
+<UserControl
+    x:Class="GalgameManager.Views.Control.SparklineChart"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    Height="44"
+    MinHeight="44"
+    mc:Ignorable="d">
+
+    <Grid x:Name="Root" SizeChanged="Root_OnSizeChanged">
+        <Polygon
+            x:Name="AreaPolygon"
+            Fill="{ThemeResource TaiPrimarySoftBrush}"
+            StrokeThickness="0" />
+        <Polyline
+            x:Name="LinePolyline"
+            Stroke="{ThemeResource TaiPrimaryBrush}"
+            StrokeEndLineCap="Round"
+            StrokeLineJoin="Round"
+            StrokeStartLineCap="Round"
+            StrokeThickness="1.5" />
+    </Grid>
+</UserControl>

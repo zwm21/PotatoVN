@@ -5736,4 +5736,91 @@ Error details:
   <data name="Shell_PlayingStatus_ToolTip" xml:space="preserve">
     <value>Open current game details</value>
   </data>
+  <data name="SettingsPage_Search_Placeholder" xml:space="preserve">
+    <value>Search settings</value>
+  </data>
+  <data name="SettingsPage_Search_Empty" xml:space="preserve">
+    <value>No matching settings</value>
+  </data>
+  <data name="SettingsPage_Status_On" xml:space="preserve">
+    <value>On</value>
+  </data>
+  <data name="SettingsPage_Status_Off" xml:space="preserve">
+    <value>Off</value>
+  </data>
+  <data name="SettingsPage_Status_GameCount" xml:space="preserve">
+    <value>{0} games</value>
+  </data>
+  <data name="SettingsPage_Status_Games" xml:space="preserve">
+    <value>Games</value>
+  </data>
+  <data name="SettingsPage_Status_TotalPlayTime" xml:space="preserve">
+    <value>Total play time</value>
+  </data>
+  <data name="SettingsPage_Status_ExternalCache" xml:space="preserve">
+    <value>External cache</value>
+  </data>
+  <data name="SettingsPage_Status_Theme" xml:space="preserve">
+    <value>Theme</value>
+  </data>
+  <data name="SettingsPage_Status_Palette" xml:space="preserve">
+    <value>Color palette</value>
+  </data>
+  <data name="SettingsPage_Status_BackgroundTasks" xml:space="preserve">
+    <value>Background tasks</value>
+  </data>
+  <data name="SettingsPage_Status_Version" xml:space="preserve">
+    <value>Version</value>
+  </data>
+  <data name="SettingsPage_Status_Title" xml:space="preserve">
+    <value>Overview</value>
+  </data>
+  <data name="SettingsPage_Insights_DailyAverage_Title" xml:space="preserve">
+    <value>30-day daily average</value>
+  </data>
+  <data name="SettingsPage_Insights_Total30_Title" xml:space="preserve">
+    <value>30-day total</value>
+  </data>
+  <data name="SettingsPage_Insights_ChangeDetail" xml:space="preserve">
+    <value>{0} vs previous 30 days</value>
+  </data>
+  <data name="SettingsPage_Insights_NoPrevious" xml:space="preserve">
+    <value>No records in previous 30 days</value>
+  </data>
+  <data name="SettingsPage_Insights_TotalAll" xml:space="preserve">
+    <value>All-time {0}</value>
+  </data>
+  <data name="SettingsPage_Insights_Weekday_Title" xml:space="preserve">
+    <value>Weekly rhythm</value>
+  </data>
+  <data name="SettingsPage_Insights_Weekday_Description" xml:space="preserve">
+    <value>Last 12 weeks · daily average by weekday</value>
+  </data>
+  <data name="SettingsPage_Insights_Weekday_Summary" xml:space="preserve">
+    <value>Busiest on {0}, avg {1}</value>
+  </data>
+  <data name="SettingsPage_Insights_Empty" xml:space="preserve">
+    <value>No play records yet</value>
+  </data>
+  <data name="SettingsPage_Weekday_Monday" xml:space="preserve">
+    <value>Mon</value>
+  </data>
+  <data name="SettingsPage_Weekday_Tuesday" xml:space="preserve">
+    <value>Tue</value>
+  </data>
+  <data name="SettingsPage_Weekday_Wednesday" xml:space="preserve">
+    <value>Wed</value>
+  </data>
+  <data name="SettingsPage_Weekday_Thursday" xml:space="preserve">
+    <value>Thu</value>
+  </data>
+  <data name="SettingsPage_Weekday_Friday" xml:space="preserve">
+    <value>Fri</value>
+  </data>
+  <data name="SettingsPage_Weekday_Saturday" xml:space="preserve">
+    <value>Sat</value>
+  </data>
+  <data name="SettingsPage_Weekday_Sunday" xml:space="preserve">
+    <value>Sun</value>
+  </data>
 </root>

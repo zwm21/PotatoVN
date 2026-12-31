@@ -2,6 +2,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using System.Collections.ObjectModel;
 using System.Diagnostics;
+using System.Globalization;
 using GalgameManager.Contracts.Services;
 using GalgameManager.Contracts.ViewModels;
 using GalgameManager.Core.Helpers;
@@ -96,6 +97,210 @@ public partial class SettingsViewModel : ObservableObject, INavigationAware
     public readonly string UiLibraryGameSearchRuleDescription = "SettingsPage_Library_GameSearchRuleDescription".GetLocalized();
     public readonly string UiLibraryGameSearchRuleMustContain = "SettingsPage_Library_GameSearchRuleMustContain".GetLocalized();
     public readonly string UiLibraryGameSearchRuleShouldContain = "SettingsPage_Library_GameSearchRuleShouldContain".GetLocalized();
+    public readonly string UiGameTitle = "SettingsPage_Game.SettingTitle".GetLocalized();
+    public readonly string UiGameDescription = "SettingsPage_Game.SettingDescription".GetLocalized();
+    public readonly string UiStartTitle = "SettingsPage_Start.SettingTitle".GetLocalized();
+    public readonly string UiStartDescription = "SettingsPage_Start.SettingDescription".GetLocalized();
+    public readonly string UiNotificationTitle = "SettingsPage_Notification.SettingTitle".GetLocalized();
+    public readonly string UiNotificationDescription = "SettingsPage_Notification.SettingDescription".GetLocalized();
+    public readonly string UiOtherTitle = "SettingsPage_Other.SettingTitle".GetLocalized();
+    public readonly string UiOtherDescription = "SettingsPage_Other.SettingDescription".GetLocalized();
+    public readonly string UiAboutTitle = "Settings_About.Text".GetLocalized();
+    public readonly string UiAboutDescription = "Settings_AboutDescription".GetLocalized();
+    public readonly string UiSearchPlaceholder = "SettingsPage_Search_Placeholder".GetLocalized();
+    public readonly string UiNoSearchResults = "SettingsPage_Search_Empty".GetLocalized();
+    public readonly string UiThemeLight = "ElementTheme_Light".GetLocalized();
+    public readonly string UiThemeDark = "ElementTheme_Dark".GetLocalized();
+    public readonly string UiThemeSystem = "ElementTheme_Default".GetLocalized();
+    public readonly string UiInsightsDailyAverageTitle = "SettingsPage_Insights_DailyAverage_Title".GetLocalized();
+    public readonly string UiInsightsTotal30Title = "SettingsPage_Insights_Total30_Title".GetLocalized();
+    public readonly string UiInsightsWeekdayTitle = "SettingsPage_Insights_Weekday_Title".GetLocalized();
+    public readonly string UiInsightsWeekdayDescription = "SettingsPage_Insights_Weekday_Description".GetLocalized();
+    public readonly string InsightsEmptyText = "SettingsPage_Insights_Empty".GetLocalized();
+    public readonly string UiStatusTitle = "SettingsPage_Status_Title".GetLocalized();
+    public readonly string UiStatusGames = "SettingsPage_Status_Games".GetLocalized();
+    public readonly string UiStatusTotalPlayTime = "SettingsPage_Status_TotalPlayTime".GetLocalized();
+    public readonly string UiStatusExternalCache = "SettingsPage_Status_ExternalCache".GetLocalized();
+    public readonly string UiStatusTheme = "SettingsPage_Status_Theme".GetLocalized();
+    public readonly string UiStatusPalette = "SettingsPage_Status_Palette".GetLocalized();
+    public readonly string UiStatusBackgroundTasks = "SettingsPage_Status_BackgroundTasks".GetLocalized();
+    public readonly string UiStatusVersion = "SettingsPage_Status_Version".GetLocalized();
+    public readonly string AppDisplayNameText = "AppDisplayName".GetLocalized();
+    public string VersionNumber => AppVersion.DisplayVersion;
+    public IReadOnlyList<string> WeekdayLabels { get; } =
+    [
+        "SettingsPage_Weekday_Monday".GetLocalized(),
+        "SettingsPage_Weekday_Tuesday".GetLocalized(),
+        "SettingsPage_Weekday_Wednesday".GetLocalized(),
+        "SettingsPage_Weekday_Thursday".GetLocalized(),
+        "SettingsPage_Weekday_Friday".GetLocalized(),
+        "SettingsPage_Weekday_Saturday".GetLocalized(),
+        "SettingsPage_Weekday_Sunday".GetLocalized(),
+    ];
+
+    #endregion
+
+    #region INSIGHTS_AND_SUMMARIES
+
+    public ObservableCollection<PaletteOption> PaletteOptions { get; }
+
+    [ObservableProperty] private string _gameCountText = "0";
+    [ObservableProperty] private string _gameCountSummary = Empty;
+    [ObservableProperty] private string _backgroundTaskCountText = "0";
+    [ObservableProperty] private string _externalCacheTotalText = Empty;
+    [ObservableProperty] private string _totalPlayTimeText = Empty;
+    [ObservableProperty] private string _recent30DayAverageText = Empty;
+    [ObservableProperty] private string _recent30DayTotalText = Empty;
+    [ObservableProperty] private string _recent30DayChangeText = "—";
+    [ObservableProperty] private string _recent30DayChangeDetailText = Empty;
+    [ObservableProperty] private string _totalPlayTimeDetailText = Empty;
+    [ObservableProperty] private string _weekdayRhythmSummaryText = Empty;
+    [ObservableProperty] private IReadOnlyList<double> _insightsDailySeries = [];
+    [ObservableProperty] private IReadOnlyList<double> _insightsCumulativeSeries = [];
+    [ObservableProperty] private IReadOnlyList<double> _weekdayAverages = [];
+    [ObservableProperty] private bool _hasInsightsData;
+
+    public Visibility InsightsContentVisibility => HasInsightsData ? Visibility.Visible : Visibility.Collapsed;
+    public Visibility InsightsEmptyVisibility => HasInsightsData ? Visibility.Collapsed : Visibility.Visible;
+
+    partial void OnHasInsightsDataChanged(bool value)
+    {
+        OnPropertyChanged(nameof(InsightsContentVisibility));
+        OnPropertyChanged(nameof(InsightsEmptyVisibility));
+    }
+
+    public string ThemeSummaryText => ElementTheme.GetLocalized();
+    public string PaletteSummaryText => SelectedColorPalette?.DisplayName ?? ThemePaletteCatalog.Get(null).DisplayName;
+    public string AppearanceSummary => $"{ThemeSummaryText} · {PaletteSummaryText}";
+    public string DownloadSummaryText => $"{RssType.GetLocalized()} · {FormatOnOff(AutoCategory)}";
+    public string GameSummaryText => FormatOnOff(RecordOnlyForeground);
+    public string LibrarySummaryText => FormatOnOff(SearchSubFolder);
+    public string StartSummaryText => StartPage.GetLocalized();
+    public string NotificationSummaryText => $"{CountEnabledNotifications()}/{NotificationToggleCount}";
+    public string OtherSummaryText => CloseMode.GetLocalized();
+    public string AboutSummaryText => VersionNumber;
+
+    public bool IsLightThemeSelected => ElementTheme == ElementTheme.Light;
+    public bool IsDarkThemeSelected => ElementTheme == ElementTheme.Dark;
+    public bool IsSystemThemeSelected => ElementTheme == ElementTheme.Default;
+
+    private const int NotificationToggleCount = 4;
+
+    private int CountEnabledNotifications()
+    {
+        int count = 0;
+        if (NotifyPlayTimeSummary) count++;
+        if (NotifyWhenGetGalgameInFolder) count++;
+        if (EventWhenGetGalgameInFolderEmpty) count++;
+        if (NotifyWhenUnpackGame) count++;
+        return count;
+    }
+
+    private static string FormatOnOff(bool value) =>
+        (value ? "SettingsPage_Status_On" : "SettingsPage_Status_Off").GetLocalized();
+
+    private static string FormatMinutes(double minutes)
+    {
+        int total = (int)Math.Round(Math.Max(0, minutes), MidpointRounding.AwayFromZero);
+        if (total <= 0) return "AnnualReportPage_Heatmap_ZeroMinutes".GetLocalized();
+        if (total >= 60)
+            return "AnnualReportPage_Heatmap_HoursMinutes".GetLocalized(total / 60, total % 60);
+        return "AnnualReportPage_Heatmap_MinutesOnly".GetLocalized(total);
+    }
+
+    private void UpdatePaletteSelection()
+    {
+        string? selectedId = SelectedColorPalette?.Id;
+        foreach (PaletteOption option in PaletteOptions)
+            option.IsSelected = string.Equals(option.Id, selectedId, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private void RefreshHeaderSummaries()
+    {
+        int gameCount = _galgameCollectionService.Galgames.Count;
+        GameCountText = gameCount.ToString();
+        GameCountSummary = "SettingsPage_Status_GameCount".GetLocalized(gameCount);
+        BackgroundTaskCountText = _bgTaskService.GetBgTasks().Count().ToString();
+    }
+
+    private async Task RefreshInsightsAsync()
+    {
+        try
+        {
+            List<KeyValuePair<string, int>> records = [];
+            foreach (Galgame game in _galgameCollectionService.Galgames)
+            {
+                if (game?.PlayedTime is { } playedTime)
+                    records.AddRange(playedTime);
+            }
+            DateTime today = DateTime.Today;
+            SettingsInsightsResult result = await Task.Run(() => SettingsInsightsHelper.Compute(records, today));
+            await UiThreadInvokeHelper.RunOnUiThreadAsync(() => ApplyInsights(result));
+        }
+        catch (Exception e)
+        {
+            _infoService.DeveloperEvent(e: e);
+        }
+    }
+
+    private void ApplyInsights(SettingsInsightsResult result)
+    {
+        InsightsDailySeries = result.DailySeries;
+        InsightsCumulativeSeries = result.CumulativeDailySeries;
+        WeekdayAverages = result.WeekdayAverageMinutes;
+        HasInsightsData = result.HasData;
+        Recent30DayAverageText = FormatMinutes(result.Recent30DayAverageMinutes);
+        Recent30DayTotalText = FormatMinutes(result.Recent30DayTotalMinutes);
+        TotalPlayTimeText = FormatMinutes(result.TotalMinutes);
+        TotalPlayTimeDetailText = "SettingsPage_Insights_TotalAll".GetLocalized(TotalPlayTimeText);
+        if (result.ChangePercent is double percent)
+        {
+            string sign = percent >= 0 ? "+" : Empty;
+            Recent30DayChangeText = $"{sign}{percent.ToString("0.#", CultureInfo.InvariantCulture)}%";
+            Recent30DayChangeDetailText = "SettingsPage_Insights_ChangeDetail".GetLocalized(Recent30DayChangeText);
+        }
+        else
+        {
+            Recent30DayChangeText = "—";
+            Recent30DayChangeDetailText = "SettingsPage_Insights_NoPrevious".GetLocalized();
+        }
+        WeekdayRhythmSummaryText = result.HasData && result.BusiestWeekdayIndex >= 0
+            ? "SettingsPage_Insights_Weekday_Summary".GetLocalized(
+                WeekdayLabels[result.BusiestWeekdayIndex], FormatMinutes(result.BusiestWeekdayAverageMinutes))
+            : "SettingsPage_Insights_Empty".GetLocalized();
+    }
+
+    [RelayCommand]
+    private void SetLightTheme() => ApplyThemeSelection(ElementTheme.Light);
+
+    [RelayCommand]
+    private void SetDarkTheme() => ApplyThemeSelection(ElementTheme.Dark);
+
+    [RelayCommand]
+    private void SetSystemTheme() => ApplyThemeSelection(ElementTheme.Default);
+
+    private void ApplyThemeSelection(ElementTheme theme)
+    {
+        if (ElementTheme == theme)
+        {
+            // 再次点击已选中的分段按钮时，ToggleButton 已自行取消勾选；重新通知一次把它勾回来。
+            NotifyThemeSelectionChanged();
+            return;
+        }
+        ElementTheme = theme;
+    }
+
+    private void NotifyThemeSelectionChanged()
+    {
+        OnPropertyChanged(nameof(IsLightThemeSelected));
+        OnPropertyChanged(nameof(IsDarkThemeSelected));
+        OnPropertyChanged(nameof(IsSystemThemeSelected));
+        OnPropertyChanged(nameof(ThemeSummaryText));
+        OnPropertyChanged(nameof(AppearanceSummary));
+    }
+
+    [RelayCommand]
+    private void OpenInfoPage() => _navigationService.NavigateTo(typeof(InfoViewModel).FullName!);
 
     #endregion
 
@@ -110,7 +315,9 @@ public partial class SettingsViewModel : ObservableObject, INavigationAware
         // 设置页会被 Frame 缓存；外部入口（例如单游戏按键映射对话框）修改总开关后，
         // 每次返回设置页都重新读取，避免界面状态与真实启动配置不一致。
         GameReMapEnabled = await _localSettingsService.ReadSettingAsync<bool>(KeyValues.GameReMapEnabled);
+        RefreshHeaderSummaries();
         _ = RefreshExternalCacheStatsAsync();
+        _ = RefreshInsightsAsync();
     }
 
     public void OnNavigatedFrom()
@@ -136,8 +343,11 @@ public partial class SettingsViewModel : ObservableObject, INavigationAware
 
         //THEME
         _elementTheme = themeSelectorService.Theme;
+        PaletteOptions = new ObservableCollection<PaletteOption>(
+            ThemePaletteCatalog.All.Select(palette => new PaletteOption(palette)));
         _selectedColorPalette = ThemePaletteCatalog.Get(
             _localSettingsService.ReadSettingAsync<string>(KeyValues.ColorPalette).Result);
+        UpdatePaletteSelection();
         _language = _localSettingsService.ReadSettingAsync<LanguageEnum>(KeyValues.Language).Result;
         _backgroundMaterial = _localSettingsService.ReadSettingAsync<BackgroundMaterialEnum>(KeyValues.BackgroundMaterial).Result;
         _fixHorizontalPicture = _localSettingsService.ReadSettingAsync<bool>(KeyValues.FixHorizontalPicture).Result;
@@ -338,6 +548,7 @@ public partial class SettingsViewModel : ObservableObject, INavigationAware
     partial void OnElementThemeChanged(ElementTheme value)
     {
         _themeSelectorService.SetThemeAsync(value);
+        NotifyThemeSelectionChanged();
     }
 
     partial void OnSelectedColorPaletteChanged(ThemePaletteDefinition value)
@@ -345,6 +556,9 @@ public partial class SettingsViewModel : ObservableObject, INavigationAware
         if (value is null) return;
         _localSettingsService.SaveSettingAsync(KeyValues.ColorPalette, value.Id);
         ThemePaletteHelper.Apply(_themeSelectorService.Theme, value.Id);
+        UpdatePaletteSelection();
+        OnPropertyChanged(nameof(PaletteSummaryText));
+        OnPropertyChanged(nameof(AppearanceSummary));
     }
 
     partial void OnLanguageChanged(LanguageEnum value)
@@ -473,7 +687,11 @@ public partial class SettingsViewModel : ObservableObject, INavigationAware
     private List<int> _magpieHotkeys;
     public WindowMode[] PlayingWindowModes;
 
-    partial void OnRecordOnlyForegroundChanged(bool value) => _localSettingsService.SaveSettingAsync(KeyValues.RecordOnlyWhenForeground, value);
+    partial void OnRecordOnlyForegroundChanged(bool value)
+    {
+        _localSettingsService.SaveSettingAsync(KeyValues.RecordOnlyWhenForeground, value);
+        OnPropertyChanged(nameof(GameSummaryText));
+    }
 
     partial void OnPlayingWindowModeChanged(WindowMode value) => _localSettingsService.SaveSettingAsync(KeyValues.PlayingWindowMode, value);
 
@@ -716,6 +934,7 @@ public partial class SettingsViewModel : ObservableObject, INavigationAware
     partial void OnRssTypeChanged(RssType value)
     {
         _localSettingsService.SaveSettingAsync(KeyValues.RssType, value);
+        OnPropertyChanged(nameof(DownloadSummaryText));
     }
 
 
@@ -727,7 +946,11 @@ public partial class SettingsViewModel : ObservableObject, INavigationAware
     [ObservableProperty] private bool _downloadPlayStatusWhenPhrasing;
     [ObservableProperty] private bool _usePvnBanner;
 
-    partial void OnAutoCategoryChanged(bool value) => _localSettingsService.SaveSettingAsync(KeyValues.AutoCategory, value);
+    partial void OnAutoCategoryChanged(bool value)
+    {
+        _localSettingsService.SaveSettingAsync(KeyValues.AutoCategory, value);
+        OnPropertyChanged(nameof(DownloadSummaryText));
+    }
 
     partial void OnDownloadPlayStatusWhenPhrasingChanged(bool value) => _localSettingsService.SaveSettingAsync(KeyValues.SyncPlayStatusWhenPhrasing, value);
 
@@ -832,7 +1055,11 @@ public partial class SettingsViewModel : ObservableObject, INavigationAware
             sourceCollectionService.Save(source);
         }
     }
-    partial void OnSearchSubFolderChanged(bool value) => _localSettingsService.SaveSettingAsync(KeyValues.SearchChildFolder, value);
+    partial void OnSearchSubFolderChanged(bool value)
+    {
+        _localSettingsService.SaveSettingAsync(KeyValues.SearchChildFolder, value);
+        OnPropertyChanged(nameof(LibrarySummaryText));
+    }
     partial void OnAddGameToTopChanged(bool value) => _localSettingsService.SaveSettingAsync(KeyValues.AddGameToTop, value);
     partial void OnIgnoreFetchResultChanged(bool value) => _localSettingsService.SaveSettingAsync(KeyValues.IgnoreFetchResult, value);
 
@@ -889,7 +1116,11 @@ public partial class SettingsViewModel : ObservableObject, INavigationAware
 
     partial void OnQuitStartChanged(bool value) => _localSettingsService.SaveSettingAsync(KeyValues.QuitStart, value);
 
-    partial void OnStartPageChanged(PageEnum value) => _localSettingsService.SaveSettingAsync(KeyValues.StartPage, value);
+    partial void OnStartPageChanged(PageEnum value)
+    {
+        _localSettingsService.SaveSettingAsync(KeyValues.StartPage, value);
+        OnPropertyChanged(nameof(StartSummaryText));
+    }
 
     async partial void OnAuthenticationTypeChanged(AuthenticationType value)
     {
@@ -1054,7 +1285,11 @@ public partial class SettingsViewModel : ObservableObject, INavigationAware
 
     partial void OnMemoryImproveChanged(bool value) => _localSettingsService.SaveSettingAsync(KeyValues.MemoryImprove, value);
 
-    partial void OnCloseModeChanged(WindowMode value) => _localSettingsService.SaveSettingAsync(KeyValues.CloseMode, value);
+    partial void OnCloseModeChanged(WindowMode value)
+    {
+        _localSettingsService.SaveSettingAsync(KeyValues.CloseMode, value);
+        OnPropertyChanged(nameof(OtherSummaryText));
+    }
 
     partial void OnDevelopmentModeChanged(bool value) => _localSettingsService.SaveSettingAsync(KeyValues.DevelopmentMode, value);
 
@@ -1219,6 +1454,7 @@ public partial class SettingsViewModel : ObservableObject, INavigationAware
             {
                 ExternalCoverCacheSummary = FormatExternalCacheStats(cover);
                 ExternalPersonWorksCacheSummary = FormatExternalCacheStats(personWorks);
+                ExternalCacheTotalText = ConsoleFormatHelper.FormatFileSize(cover.TotalBytes + personWorks.TotalBytes);
             });
         }
         catch (Exception e)
@@ -1276,11 +1512,23 @@ public partial class SettingsViewModel : ObservableObject, INavigationAware
     [ObservableProperty] private bool _notifyPlayTimeSummary;
     [ObservableProperty] private int _breakReminderInterval;
 
-    partial void OnNotifyWhenGetGalgameInFolderChanged(bool value) => _localSettingsService.SaveSettingAsync(KeyValues.NotifyWhenGetGalgameInFolder, value);
+    partial void OnNotifyWhenGetGalgameInFolderChanged(bool value)
+    {
+        _localSettingsService.SaveSettingAsync(KeyValues.NotifyWhenGetGalgameInFolder, value);
+        OnPropertyChanged(nameof(NotificationSummaryText));
+    }
 
-    partial void OnNotifyWhenUnpackGameChanged(bool value) => _localSettingsService.SaveSettingAsync(KeyValues.NotifyWhenUnpackGame, value);
+    partial void OnNotifyWhenUnpackGameChanged(bool value)
+    {
+        _localSettingsService.SaveSettingAsync(KeyValues.NotifyWhenUnpackGame, value);
+        OnPropertyChanged(nameof(NotificationSummaryText));
+    }
 
-    partial void OnNotifyPlayTimeSummaryChanged(bool value) => _localSettingsService.SaveSettingAsync(KeyValues.NotifyPlayTimeSummary, value);
+    partial void OnNotifyPlayTimeSummaryChanged(bool value)
+    {
+        _localSettingsService.SaveSettingAsync(KeyValues.NotifyPlayTimeSummary, value);
+        OnPropertyChanged(nameof(NotificationSummaryText));
+    }
 
     /// <summary>
     /// 定时休息提醒间隔（分钟）。NumberBox 清空或输入越界时会先把值钳回 [0, 1440] 再落盘，
@@ -1294,8 +1542,11 @@ public partial class SettingsViewModel : ObservableObject, INavigationAware
         if (clamped != value) BreakReminderInterval = clamped;
     }
 
-    partial void OnEventWhenGetGalgameInFolderEmptyChanged(bool value) =>
+    partial void OnEventWhenGetGalgameInFolderEmptyChanged(bool value)
+    {
         _localSettingsService.SaveSettingAsync(KeyValues.EventGetGalgameInFolderEmpty, value);
+        OnPropertyChanged(nameof(NotificationSummaryText));
+    }
 
     #endregion
 

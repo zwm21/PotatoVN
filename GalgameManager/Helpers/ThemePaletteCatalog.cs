@@ -41,6 +41,12 @@ public sealed record ThemePaletteColors
     public required string Chart7 { get; init; }
     public required string Chart8 { get; init; }
 
+    /// <summary>Accent 色别名（与主色一致）。</summary>
+    public string Accent => Primary;
+
+    /// <summary>8 色图表色板，供预览卡片与图表使用。</summary>
+    public IReadOnlyList<string> ChartColors => [Chart1, Chart2, Chart3, Chart4, Chart5, Chart6, Chart7, Chart8];
+
     public string Hover => ThemePaletteCatalog.WithAlpha(Text, 0.045);
     public string HoverStrong => ThemePaletteCatalog.WithAlpha(Text, 0.08);
     public string PrimarySoft => ThemePaletteCatalog.WithAlpha(Primary, 0.12);
@@ -478,6 +484,17 @@ public static class ThemePaletteCatalog
     }
 
     public static string NormalizeId(string? id) => Get(id).Id;
+
+    /// <summary>配色预设卡片副标：Catppuccin 用 Latte/Mocha，Tokyo Night 用 Day/Night，其余用 Light/Dark。</summary>
+    public static string GetSubtitle(string? id, bool isDark)
+    {
+        return Get(id).Id switch
+        {
+            "Catppuccin" => isDark ? "Mocha" : "Latte",
+            "TokyoNight" => isDark ? "Night" : "Day",
+            _ => isDark ? "Dark" : "Light",
+        };
+    }
 
     public static ThemePaletteColors Resolve(string? id, bool isDark) =>
         isDark ? Get(id).Dark : Get(id).Light;

@@ -55,12 +55,12 @@
             <ImageBrush x:Name="CustomBackgroundBrush" Stretch="Uniform" />
         </Grid.Background>
         <Grid.RowDefinitions>
-            <RowDefinition Height="44" />
+            <RowDefinition Height="48" />
             <RowDefinition Height="36" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <!-- 单一 44px 顶栏：左侧标题/返回，中间胶囊导航，右侧状态/主题/设置 -->
+        <!-- 单一 48px 顶栏（与 Tall 系统标题栏等高）：左侧标题/返回，中间胶囊导航，右侧状态/主题/设置 -->
         <Border
             x:Name="TopBar"
             Grid.Row="0"
@@ -419,16 +419,18 @@
             <Frame x:Name="NavigationFrame" CacheSize="16" />
         </Grid>
 
-        <!-- 全局 Toast：从顶栏下方起算，右上角浮层，不遮挡底部输入框 -->
+        <!-- 全局 Toast：位于副标题条右侧，不遮挡页面工具栏；多条事件向下展开 -->
         <Grid
-            Grid.Row="2"
-            Margin="0,12,16,0"
+            Grid.Row="1"
+            Margin="0,0,20,0"
             HorizontalAlignment="Right"
-            VerticalAlignment="Top"
+            VerticalAlignment="Center"
             Canvas.ZIndex="10"
             MaxWidth="420">
             <StackPanel Spacing="7">
                 <InfoBar
+                    MinHeight="0"
+                    Padding="12,4"
                     Title="{x:Bind ViewModel.InfoBarTitle, Mode=OneWay}"
                     IsOpen="{x:Bind ViewModel.IsInfoBarOpen, Mode=OneWay}"
                     Message="{x:Bind ViewModel.InfoBarMessage, Mode=OneWay}"

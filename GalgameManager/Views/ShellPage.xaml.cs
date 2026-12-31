@@ -81,6 +81,15 @@ public sealed partial class ShellPage : Page
         // SetTitleBar 仍指向背景拖放层；交互控件通过 InputNonClientPointerSource 的
         // Passthrough 区域显式放行点击，否则非客户区命中测试仍会把点击当成拖窗口。
         App.MainWindow!.ExtendsContentIntoTitleBar = true;
+        try
+        {
+            // Tall 标题栏高 48px，与 TopBar 行高一致，系统控制钮垂直居中。
+            App.MainWindow.AppWindow.TitleBar.PreferredHeightOption = TitleBarHeightOption.Tall;
+        }
+        catch
+        {
+            // 旧系统或标题栏尚未就绪时保持默认高度。
+        }
         App.MainWindow.SetTitleBar(TitleBarDragRegion);
         App.MainWindow.Activated += MainWindow_Activated;
         App.MainWindow.AppWindow.Closing += MainWindowOnClosed;

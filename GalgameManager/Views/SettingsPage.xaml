@@ -10,9 +10,15 @@
     xmlns:enums="using:GalgameManager.Enums"
     xmlns:helpers="using:GalgameManager.Helpers"
     xmlns:models="using:GalgameManager.Models"
+    xmlns:viewmodels="using:GalgameManager.ViewModels"
+    xmlns:cmtk="using:CommunityToolkit.WinUI.Controls"
     xmlns:cmtkConverters="using:CommunityToolkit.WinUI.Converters"
     mc:Ignorable="d"
     NavigationCacheMode="Enabled">
+
+    <Page.KeyboardAccelerators>
+        <KeyboardAccelerator Key="F" Modifiers="Control" Invoked="FocusSearchAccelerator_OnInvoked" />
+    </Page.KeyboardAccelerators>
 
     <Page.Resources>
         <converter:RssTypeToVisibilityConverter x:Key="RssTypeToVisibilityConverter"/>
@@ -27,777 +33,1620 @@
         </Style>
         <x:Double x:Key="ToggleSwitchWidth">20</x:Double>
         <x:Double x:Key="ButtonMinWidth">75</x:Double>
+
+        <Style x:Key="TaiSectionCardStyle" TargetType="Border">
+            <Setter Property="Background" Value="{ThemeResource TaiCardBrush}" />
+            <Setter Property="BorderBrush" Value="{ThemeResource TaiCardBorderBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="10" />
+            <Setter Property="Padding" Value="12,10" />
+        </Style>
+
+        <Style x:Key="TaiSegmentButtonStyle" TargetType="ToggleButton">
+            <Setter Property="Foreground" Value="{ThemeResource TaiTextBrush}" />
+            <Setter Property="Background" Value="{ThemeResource TaiMutedBrush}" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Padding" Value="14,5" />
+            <Setter Property="CornerRadius" Value="999" />
+            <Setter Property="FontSize" Value="{StaticResource TaiFontSizeBase}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ToggleButton">
+                        <Border
+                            x:Name="RootBorder"
+                            Padding="{TemplateBinding Padding}"
+                            Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}"
+                            CornerRadius="{TemplateBinding CornerRadius}">
+                            <VisualStateManager.VisualStateGroups>
+                                <VisualStateGroup x:Name="CommonStates">
+                                    <VisualState x:Name="Normal" />
+                                    <VisualState x:Name="PointerOver">
+                                        <VisualState.Setters>
+                                            <Setter Target="RootBorder.Opacity" Value="0.9" />
+                                        </VisualState.Setters>
+                                    </VisualState>
+                                    <VisualState x:Name="Pressed">
+                                        <VisualState.Setters>
+                                            <Setter Target="RootBorder.Opacity" Value="0.8" />
+                                        </VisualState.Setters>
+                                    </VisualState>
+                                    <VisualState x:Name="Disabled" />
+                                    <VisualState x:Name="Checked">
+                                        <VisualState.Setters>
+                                            <Setter Target="RootBorder.Background" Value="{ThemeResource TaiPrimaryBrush}" />
+                                            <Setter Target="ContentPresenter.Foreground" Value="{ThemeResource TaiPrimaryForegroundBrush}" />
+                                        </VisualState.Setters>
+                                    </VisualState>
+                                    <VisualState x:Name="CheckedPointerOver">
+                                        <VisualState.Setters>
+                                            <Setter Target="RootBorder.Background" Value="{ThemeResource TaiPrimaryBrush}" />
+                                            <Setter Target="RootBorder.Opacity" Value="0.9" />
+                                            <Setter Target="ContentPresenter.Foreground" Value="{ThemeResource TaiPrimaryForegroundBrush}" />
+                                        </VisualState.Setters>
+                                    </VisualState>
+                                    <VisualState x:Name="CheckedPressed">
+                                        <VisualState.Setters>
+                                            <Setter Target="RootBorder.Background" Value="{ThemeResource TaiPrimaryBrush}" />
+                                            <Setter Target="RootBorder.Opacity" Value="0.8" />
+                                            <Setter Target="ContentPresenter.Foreground" Value="{ThemeResource TaiPrimaryForegroundBrush}" />
+                                        </VisualState.Setters>
+                                    </VisualState>
+                                    <VisualState x:Name="CheckedDisabled" />
+                                    <VisualState x:Name="Indeterminate" />
+                                    <VisualState x:Name="IndeterminatePointerOver" />
+                                    <VisualState x:Name="IndeterminatePressed" />
+                                    <VisualState x:Name="IndeterminateDisabled" />
+                                </VisualStateGroup>
+                            </VisualStateManager.VisualStateGroups>
+                            <ContentPresenter
+                                x:Name="ContentPresenter"
+                                HorizontalAlignment="Center"
+                                VerticalAlignment="Center"
+                                Content="{TemplateBinding Content}"
+                                ContentTemplate="{TemplateBinding ContentTemplate}"
+                                Foreground="{TemplateBinding Foreground}" />
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="TaiSectionNavButtonStyle" TargetType="ToggleButton">
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="Padding" Value="10,8" />
+            <Setter Property="MinHeight" Value="38" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="Foreground" Value="{ThemeResource TaiTextBrush}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ToggleButton">
+                        <Border
+                            x:Name="RootBorder"
+                            Padding="{TemplateBinding Padding}"
+                            Background="{TemplateBinding Background}"
+                            CornerRadius="{TemplateBinding CornerRadius}">
+                            <VisualStateManager.VisualStateGroups>
+                                <VisualStateGroup x:Name="CommonStates">
+                                    <VisualState x:Name="Normal" />
+                                    <VisualState x:Name="PointerOver">
+                                        <VisualState.Setters>
+                                            <Setter Target="RootBorder.Background" Value="{ThemeResource TaiHoverBrush}" />
+                                        </VisualState.Setters>
+                                    </VisualState>
+                                    <VisualState x:Name="Pressed">
+                                        <VisualState.Setters>
+                                            <Setter Target="RootBorder.Background" Value="{ThemeResource TaiHoverStrongBrush}" />
+                                        </VisualState.Setters>
+                                    </VisualState>
+                                    <VisualState x:Name="Disabled" />
+                                    <VisualState x:Name="Checked">
+                                        <VisualState.Setters>
+                                            <Setter Target="RootBorder.Background" Value="{ThemeResource TaiHoverStrongBrush}" />
+                                        </VisualState.Setters>
+                                    </VisualState>
+                                    <VisualState x:Name="CheckedPointerOver">
+                                        <VisualState.Setters>
+                                            <Setter Target="RootBorder.Background" Value="{ThemeResource TaiHoverStrongBrush}" />
+                                        </VisualState.Setters>
+                                    </VisualState>
+                                    <VisualState x:Name="CheckedPressed">
+                                        <VisualState.Setters>
+                                            <Setter Target="RootBorder.Background" Value="{ThemeResource TaiHoverStrongBrush}" />
+                                        </VisualState.Setters>
+                                    </VisualState>
+                                    <VisualState x:Name="CheckedDisabled" />
+                                    <VisualState x:Name="Indeterminate" />
+                                    <VisualState x:Name="IndeterminatePointerOver" />
+                                    <VisualState x:Name="IndeterminatePressed" />
+                                    <VisualState x:Name="IndeterminateDisabled" />
+                                </VisualStateGroup>
+                            </VisualStateManager.VisualStateGroups>
+                            <ContentPresenter
+                                x:Name="ContentPresenter"
+                                HorizontalAlignment="Stretch"
+                                VerticalAlignment="Center"
+                                Content="{TemplateBinding Content}"
+                                ContentTemplate="{TemplateBinding ContentTemplate}"
+                                Foreground="{TemplateBinding Foreground}" />
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
     </Page.Resources>
 
-
-    <Grid Margin="0 0 0 40">
+    <Grid x:Name="PageRoot" Margin="0,0,0,10" SizeChanged="PageRoot_OnSizeChanged">
         <Grid.RowDefinitions>
-            <RowDefinition Height="*"/>
-            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <ScrollViewer Grid.Row="0" HorizontalScrollMode="Disabled" VerticalScrollBarVisibility="Auto">
-            <StackPanel Margin="0 10 25 0">
+        <Grid Grid.Row="0" x:Name="ColumnsGrid">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="220" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition x:Name="RightColumnDefinition" Width="270" />
+            </Grid.ColumnDefinitions>
 
-                <!-- 外观 -->
-                <control:SettingExpander SettingTitle="{x:Bind ViewModel.UiThemeTitle}"
-                                         SettingDescription="{x:Bind ViewModel.UiThemeDescription}"
-                                         SettingIcon="&#xE790;">
-                    <control:SettingExpander.SettingContent>
-                        <StackPanel Style="{StaticResource SettingStackPanelStyle}">
-                            <!-- 主题颜色 -->
-                            <control:Panel>
-                                <RelativePanel>
-                                    <StackPanel Orientation="Vertical">
-                                        <TextBlock x:Uid="SettingsPage_Theme_Color"
-                                                   Style="{ThemeResource BodyTextBlockStyle}" />
-                                        <TextBlock x:Uid="SettingsPage_Theme_Color_Description"
-                                                   Style="{StaticResource DescriptionTextStyle}" />
+            <!-- 左栏：应用身份 + 搜索 + 分区导航 -->
+            <Grid Grid.Column="0" Margin="0,0,12,0">
+                <ScrollViewer HorizontalScrollMode="Disabled" VerticalScrollBarVisibility="Auto">
+                    <StackPanel Spacing="10">
+                        <Border Style="{StaticResource TaiSectionCardStyle}" Padding="12">
+                            <StackPanel Spacing="8">
+                                <StackPanel Orientation="Horizontal" Spacing="10">
+                                    <Image Width="36" Height="36" Source="/Assets/WindowIcon.ico" />
+                                    <StackPanel VerticalAlignment="Center" Spacing="1">
+                                        <TextBlock
+                                            Text="{x:Bind ViewModel.AppDisplayNameText}"
+                                            FontSize="{StaticResource TaiFontSizeMd}"
+                                            FontWeight="SemiBold"
+                                            Foreground="{ThemeResource TaiTextBrush}"
+                                            TextTrimming="CharacterEllipsis" />
+                                        <TextBlock
+                                            Text="{x:Bind ViewModel.VersionNumber, Mode=OneWay}"
+                                            FontSize="{StaticResource TaiFontSizeXs}"
+                                            Foreground="{ThemeResource TaiMutedTextBrush}"
+                                            TextTrimming="CharacterEllipsis" />
                                     </StackPanel>
-                                    <ComboBox ItemsSource="{x:Bind ViewModel.Themes}"
-                                              SelectedItem="{x:Bind ViewModel.ElementTheme, Mode=TwoWay}"
-                                              RelativePanel.AlignRightWithPanel="True">
-                                        <ComboBox.ItemTemplate>
-                                            <DataTemplate x:DataType="ElementTheme">
-                                                <TextBlock Text="{x:Bind Converter={StaticResource EnumToStringConverter}}" />
-                                            </DataTemplate>
-                                        </ComboBox.ItemTemplate>
-                                    </ComboBox>
-                                </RelativePanel>
-                            </control:Panel>
-                            <!-- 配色预设 -->
-                            <control:Panel>
-                                <RelativePanel>
-                                    <StackPanel Orientation="Vertical">
-                                        <TextBlock x:Uid="SettingsPage_Theme_ColorPalette"
-                                                   Style="{ThemeResource BodyTextBlockStyle}" />
-                                        <TextBlock x:Uid="SettingsPage_Theme_ColorPalette_Description"
-                                                   Style="{StaticResource DescriptionTextStyle}" />
-                                    </StackPanel>
-                                    <ComboBox ItemsSource="{x:Bind ViewModel.ColorPalettes}"
-                                              SelectedItem="{x:Bind ViewModel.SelectedColorPalette, Mode=TwoWay}"
-                                              RelativePanel.AlignRightWithPanel="True">
-                                        <ComboBox.ItemTemplate>
-                                            <DataTemplate x:DataType="helpers:ThemePaletteDefinition">
-                                                <TextBlock Text="{x:Bind DisplayName}" />
-                                            </DataTemplate>
-                                        </ComboBox.ItemTemplate>
-                                    </ComboBox>
-                                </RelativePanel>
-                            </control:Panel>
-                            <!--  窗口背景材质  -->
-                            <control:Panel>
-                                <RelativePanel>
-                                    <StackPanel Orientation="Vertical">
-                                        <TextBlock x:Uid="SettingsPage_Theme_WindowBackgroundMaterial"
-                                                   Style="{ThemeResource BodyTextBlockStyle}" />
-                                        <TextBlock x:Uid="SettingsPage_Theme_WindowBackgroundMaterial_Description"
-                                                   Style="{StaticResource DescriptionTextStyle}" />
-                                    </StackPanel>
-                                    <ComboBox ItemsSource="{x:Bind ViewModel.BackgroundMaterials}"
-                                              SelectedItem="{x:Bind ViewModel.BackgroundMaterial, Mode=TwoWay}"
-                                              RelativePanel.AlignRightWithPanel="True">
-                                        <ComboBox.ItemTemplate>
-                                            <DataTemplate x:DataType="enums:BackgroundMaterialEnum">
-                                                <TextBlock Text="{x:Bind Converter={StaticResource EnumToStringConverter}}" />
-                                            </DataTemplate>
-                                        </ComboBox.ItemTemplate>
-                                    </ComboBox>
-                                </RelativePanel>
-                            </control:Panel>
-                            <!-- 透明玻璃 -->
-                            <control:Panel Visibility="{x:Bind ViewModel.IsGlassMaterial, Mode=OneWay}">
-                                <StackPanel Orientation="Vertical" Spacing="8">
-                                    <TextBlock x:Uid="SettingsPage_Theme_GlassAlpha"
-                                               Style="{ThemeResource BodyTextBlockStyle}" />
-                                    <Slider Minimum="0" Maximum="255" TickFrequency="1"
-                                            Value="{x:Bind ViewModel.GlassAlpha, Mode=TwoWay}" />
-                                    <TextBlock x:Uid="SettingsPage_Theme_GlassColor"
-                                               Style="{ThemeResource BodyTextBlockStyle}" />
-                                    <ColorPicker Color="{x:Bind ViewModel.GlassColor, Mode=TwoWay}"
-                                                 IsAlphaEnabled="False" />
                                 </StackPanel>
-                            </control:Panel>
-                            <!-- 自定义背景图片 -->
-                            <control:Panel>
-                                <StackPanel Orientation="Vertical" Spacing="8">
-                                    <TextBlock x:Uid="SettingsPage_Theme_CustomBackground"
-                                               Style="{ThemeResource BodyTextBlockStyle}" />
-                                    <local:SettingToggleSwitch x:Uid="SettingsPage_Theme_UseBannerBackground"
-                                                               IsOn="{x:Bind ViewModel.UseBannerAsBackground, Mode=TwoWay}" />
-                                    <StackPanel Orientation="Horizontal" Spacing="12">
-                                        <Button x:Uid="SettingsPage_Theme_PickBackground"
-                                                Command="{x:Bind ViewModel.PickCustomBackgroundCommand}" />
-                                        <Button x:Uid="SettingsPage_Theme_ClearBackground"
-                                                Command="{x:Bind ViewModel.ClearCustomBackgroundCommand}" />
-                                    </StackPanel>
-                                    <!-- 图片模式 -->
-                                    <RelativePanel>
-                                        <StackPanel Orientation="Vertical">
-                                            <TextBlock x:Uid="SettingsPage_Theme_BackgroundStretchMode"
-                   Style="{ThemeResource BodyTextBlockStyle}" />
-                                        </StackPanel>
-                                        <ComboBox ItemsSource="{x:Bind ViewModel.BackgroundStretchModes}"
-              SelectedItem="{x:Bind ViewModel.BackgroundStretchMode, Mode=TwoWay}"
-              RelativePanel.AlignRightWithPanel="True">
-                                            <ComboBox.ItemTemplate>
-                                                <DataTemplate x:DataType="enums:BackgroundStretchMode">
-                                                    <TextBlock Text="{x:Bind Converter={StaticResource EnumToStringConverter}}" />
-                                                </DataTemplate>
-                                            </ComboBox.ItemTemplate>
-                                        </ComboBox>
-                                    </RelativePanel>
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <Ellipse
+                                        Width="6"
+                                        Height="6"
+                                        VerticalAlignment="Center"
+                                        Fill="{ThemeResource TaiSuccessBrush}" />
+                                    <TextBlock
+                                        Text="{x:Bind ViewModel.GameCountSummary, Mode=OneWay}"
+                                        FontSize="{StaticResource TaiFontSizeSm}"
+                                        Foreground="{ThemeResource TaiMutedTextBrush}" />
                                 </StackPanel>
-                            </control:Panel>
-                            
-                            <!-- 导航视图透明背景 -->
-                            <control:Panel>
-                                <local:SettingToggleSwitch x:Uid="SettingsPage_Theme_TransparentNavigationView"
-                                                           IsOn="{x:Bind ViewModel.TransparentNavigationView, Mode=TwoWay}"/>
-                            </control:Panel>
-                            <!-- 软件语言 -->
-                            <control:Panel>
-                                <RelativePanel>
-                                    <StackPanel Orientation="Vertical">
-                                        <TextBlock x:Uid="SettingsPage_Theme_Language"
-                                                   Style="{ThemeResource BodyTextBlockStyle}" />
-                                        <TextBlock x:Uid="SettingsPage_Theme_Language_Description"
-                                                   Style="{StaticResource DescriptionTextStyle}" />
-                                    </StackPanel>
-                                    <ComboBox ItemsSource="{x:Bind ViewModel.Languages}"
-                                              SelectedItem="{x:Bind ViewModel.Language, Mode=TwoWay}"
-                                              RelativePanel.AlignRightWithPanel="True">
-                                        <ComboBox.ItemTemplate>
-                                            <DataTemplate x:DataType="enums:LanguageEnum">
-                                                <TextBlock Text="{x:Bind Converter={StaticResource EnumToStringConverter}}" />
-                                            </DataTemplate>
-                                        </ComboBox.ItemTemplate>
-                                    </ComboBox>
-                                </RelativePanel>
-                            </control:Panel>
-                            <!-- 修复横向图片 -->
-                            <control:Panel>
-                                <local:SettingToggleSwitch x:Uid="SettingsPage_Theme_FixHorizontalPicture"
-                                                           IsOn="{x:Bind ViewModel.FixHorizontalPicture, Mode=TwoWay}" />
-                            </control:Panel>
-                            <!-- 时间显示单位改为小时 -->
-                            <control:Panel>
-                                <local:SettingToggleSwitch x:Uid="SettingsPage_Theme_TimeAsHour"
-                                                           IsOn="{x:Bind ViewModel.TimeAsHour, Mode=TwoWay}"/>
-                            </control:Panel>
-                            <!-- 游戏控件是否显示游戏名称 -->
-                            <control:Panel>
-                                <local:SettingToggleSwitch x:Uid="SettingsPage_Theme_ShowGameNameInControl"
-                                                           IsOn="{x:Bind ViewModel.ShowGameNameInControl, Mode=TwoWay}"/>
-                            </control:Panel>
-                            <!-- 默认显示的游戏名 -->
-                            <control:Panel>
-                                <control:Setting x:Uid="SettingsPage_Theme_DefaultGameName">
-                                    <ComboBox MinWidth="{StaticResource ToggleSwitchWidth}"
-                                              ItemsSource="{x:Bind ViewModel.DefaultGameNames}"
-                                              SelectedItem="{x:Bind ViewModel.DefaultGameName, Mode=TwoWay}">
-                                        <ComboBox.ItemTemplate>
-                                            <DataTemplate x:DataType="models:DisplayName">
-                                                <TextBlock Text="{x:Bind Converter={StaticResource EnumToStringConverter}}"/>
-                                            </DataTemplate>
-                                        </ComboBox.ItemTemplate>
-                                    </ComboBox>
-                                </control:Setting>
-                            </control:Panel>
-                            <!-- 侧边栏按钮显示设置 -->
-                            <control:Panel>
-                                <control:Setting x:Uid="SettingsPage_Theme_SidebarButtons">
-                                    <Button Content="Go"
-                                            MinWidth="{StaticResource ButtonMinWidth}"
-                                            Command="{x:Bind ViewModel.ManageSidebarButtonsCommand}"/>
-                                </control:Setting>
-                            </control:Panel>
+                            </StackPanel>
+                        </Border>
+
+                        <Grid>
+                            <TextBox
+                                x:Name="SettingsSearchBox"
+                                Padding="30,6,8,6"
+                                KeyDown="SettingsSearchBox_OnKeyDown"
+                                PlaceholderText="{x:Bind ViewModel.UiSearchPlaceholder}"
+                                TextChanged="SettingsSearchBox_OnTextChanged" />
+                            <FontIcon
+                                Margin="10,0,0,0"
+                                HorizontalAlignment="Left"
+                                VerticalAlignment="Center"
+                                FontSize="12"
+                                Foreground="{ThemeResource TaiMutedTextBrush}"
+                                Glyph="&#xE721;"
+                                IsHitTestVisible="False" />
+                        </Grid>
+
+                        <StackPanel Spacing="2">
+                            <ToggleButton
+                                x:Name="NavAppearance"
+                                Click="SectionNavButton_OnClick"
+                                Style="{StaticResource TaiSectionNavButtonStyle}"
+                                Tag="appearance">
+                                <Grid ColumnSpacing="8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <FontIcon FontSize="14" Foreground="{ThemeResource TaiMutedTextBrush}" Glyph="&#xE790;" />
+                                    <TextBlock
+                                        Grid.Column="1"
+                                        VerticalAlignment="Center"
+                                        FontSize="{StaticResource TaiFontSizeBase}"
+                                        Foreground="{ThemeResource TaiTextBrush}"
+                                        Text="{x:Bind ViewModel.UiThemeTitle}"
+                                        TextTrimming="CharacterEllipsis" />
+                                    <TextBlock
+                                        Grid.Column="2"
+                                        MaxWidth="88"
+                                        VerticalAlignment="Center"
+                                        FontSize="{StaticResource TaiFontSizeXs}"
+                                        Foreground="{ThemeResource TaiMutedTextBrush}"
+                                        Text="{x:Bind ViewModel.AppearanceSummary, Mode=OneWay}"
+                                        TextAlignment="Right"
+                                        TextTrimming="CharacterEllipsis" />
+                                </Grid>
+                            </ToggleButton>
+                            <ToggleButton
+                                x:Name="NavDownload"
+                                Click="SectionNavButton_OnClick"
+                                Style="{StaticResource TaiSectionNavButtonStyle}"
+                                Tag="download">
+                                <Grid ColumnSpacing="8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <FontIcon FontSize="14" Foreground="{ThemeResource TaiMutedTextBrush}" Glyph="&#xE896;" />
+                                    <TextBlock
+                                        Grid.Column="1"
+                                        VerticalAlignment="Center"
+                                        FontSize="{StaticResource TaiFontSizeBase}"
+                                        Foreground="{ThemeResource TaiTextBrush}"
+                                        Text="{x:Bind ViewModel.UiDownloadTitle}"
+                                        TextTrimming="CharacterEllipsis" />
+                                    <TextBlock
+                                        Grid.Column="2"
+                                        MaxWidth="88"
+                                        VerticalAlignment="Center"
+                                        FontSize="{StaticResource TaiFontSizeXs}"
+                                        Foreground="{ThemeResource TaiMutedTextBrush}"
+                                        Text="{x:Bind ViewModel.DownloadSummaryText, Mode=OneWay}"
+                                        TextAlignment="Right"
+                                        TextTrimming="CharacterEllipsis" />
+                                </Grid>
+                            </ToggleButton>
+                            <ToggleButton
+                                x:Name="NavGame"
+                                Click="SectionNavButton_OnClick"
+                                Style="{StaticResource TaiSectionNavButtonStyle}"
+                                Tag="game">
+                                <Grid ColumnSpacing="8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <FontIcon FontSize="14" Foreground="{ThemeResource TaiMutedTextBrush}" Glyph="&#xE7FC;" />
+                                    <TextBlock
+                                        Grid.Column="1"
+                                        VerticalAlignment="Center"
+                                        FontSize="{StaticResource TaiFontSizeBase}"
+                                        Foreground="{ThemeResource TaiTextBrush}"
+                                        Text="{x:Bind ViewModel.UiGameTitle}"
+                                        TextTrimming="CharacterEllipsis" />
+                                    <TextBlock
+                                        Grid.Column="2"
+                                        MaxWidth="88"
+                                        VerticalAlignment="Center"
+                                        FontSize="{StaticResource TaiFontSizeXs}"
+                                        Foreground="{ThemeResource TaiMutedTextBrush}"
+                                        Text="{x:Bind ViewModel.GameSummaryText, Mode=OneWay}"
+                                        TextAlignment="Right"
+                                        TextTrimming="CharacterEllipsis" />
+                                </Grid>
+                            </ToggleButton>
+                            <ToggleButton
+                                x:Name="NavLibrary"
+                                Click="SectionNavButton_OnClick"
+                                Style="{StaticResource TaiSectionNavButtonStyle}"
+                                Tag="library">
+                                <Grid ColumnSpacing="8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <FontIcon FontSize="14" Foreground="{ThemeResource TaiMutedTextBrush}" Glyph="&#xE8B7;" />
+                                    <TextBlock
+                                        Grid.Column="1"
+                                        VerticalAlignment="Center"
+                                        FontSize="{StaticResource TaiFontSizeBase}"
+                                        Foreground="{ThemeResource TaiTextBrush}"
+                                        Text="{x:Bind ViewModel.UiLibraryTitle}"
+                                        TextTrimming="CharacterEllipsis" />
+                                    <TextBlock
+                                        Grid.Column="2"
+                                        MaxWidth="88"
+                                        VerticalAlignment="Center"
+                                        FontSize="{StaticResource TaiFontSizeXs}"
+                                        Foreground="{ThemeResource TaiMutedTextBrush}"
+                                        Text="{x:Bind ViewModel.LibrarySummaryText, Mode=OneWay}"
+                                        TextAlignment="Right"
+                                        TextTrimming="CharacterEllipsis" />
+                                </Grid>
+                            </ToggleButton>
+                            <ToggleButton
+                                x:Name="NavStart"
+                                Click="SectionNavButton_OnClick"
+                                Style="{StaticResource TaiSectionNavButtonStyle}"
+                                Tag="start">
+                                <Grid ColumnSpacing="8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <FontIcon FontSize="14" Foreground="{ThemeResource TaiMutedTextBrush}" Glyph="&#xE768;" />
+                                    <TextBlock
+                                        Grid.Column="1"
+                                        VerticalAlignment="Center"
+                                        FontSize="{StaticResource TaiFontSizeBase}"
+                                        Foreground="{ThemeResource TaiTextBrush}"
+                                        Text="{x:Bind ViewModel.UiStartTitle}"
+                                        TextTrimming="CharacterEllipsis" />
+                                    <TextBlock
+                                        Grid.Column="2"
+                                        MaxWidth="88"
+                                        VerticalAlignment="Center"
+                                        FontSize="{StaticResource TaiFontSizeXs}"
+                                        Foreground="{ThemeResource TaiMutedTextBrush}"
+                                        Text="{x:Bind ViewModel.StartSummaryText, Mode=OneWay}"
+                                        TextAlignment="Right"
+                                        TextTrimming="CharacterEllipsis" />
+                                </Grid>
+                            </ToggleButton>
+                            <ToggleButton
+                                x:Name="NavNotification"
+                                Click="SectionNavButton_OnClick"
+                                Style="{StaticResource TaiSectionNavButtonStyle}"
+                                Tag="notification">
+                                <Grid ColumnSpacing="8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <FontIcon FontSize="14" Foreground="{ThemeResource TaiMutedTextBrush}" Glyph="&#xEA8F;" />
+                                    <TextBlock
+                                        Grid.Column="1"
+                                        VerticalAlignment="Center"
+                                        FontSize="{StaticResource TaiFontSizeBase}"
+                                        Foreground="{ThemeResource TaiTextBrush}"
+                                        Text="{x:Bind ViewModel.UiNotificationTitle}"
+                                        TextTrimming="CharacterEllipsis" />
+                                    <TextBlock
+                                        Grid.Column="2"
+                                        MaxWidth="88"
+                                        VerticalAlignment="Center"
+                                        FontSize="{StaticResource TaiFontSizeXs}"
+                                        Foreground="{ThemeResource TaiMutedTextBrush}"
+                                        Text="{x:Bind ViewModel.NotificationSummaryText, Mode=OneWay}"
+                                        TextAlignment="Right"
+                                        TextTrimming="CharacterEllipsis" />
+                                </Grid>
+                            </ToggleButton>
+                            <ToggleButton
+                                x:Name="NavOther"
+                                Click="SectionNavButton_OnClick"
+                                Style="{StaticResource TaiSectionNavButtonStyle}"
+                                Tag="other">
+                                <Grid ColumnSpacing="8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <FontIcon FontSize="14" Foreground="{ThemeResource TaiMutedTextBrush}" Glyph="&#xE713;" />
+                                    <TextBlock
+                                        Grid.Column="1"
+                                        VerticalAlignment="Center"
+                                        FontSize="{StaticResource TaiFontSizeBase}"
+                                        Foreground="{ThemeResource TaiTextBrush}"
+                                        Text="{x:Bind ViewModel.UiOtherTitle}"
+                                        TextTrimming="CharacterEllipsis" />
+                                    <TextBlock
+                                        Grid.Column="2"
+                                        MaxWidth="88"
+                                        VerticalAlignment="Center"
+                                        FontSize="{StaticResource TaiFontSizeXs}"
+                                        Foreground="{ThemeResource TaiMutedTextBrush}"
+                                        Text="{x:Bind ViewModel.OtherSummaryText, Mode=OneWay}"
+                                        TextAlignment="Right"
+                                        TextTrimming="CharacterEllipsis" />
+                                </Grid>
+                            </ToggleButton>
+                            <ToggleButton
+                                x:Name="NavAbout"
+                                Click="SectionNavButton_OnClick"
+                                Style="{StaticResource TaiSectionNavButtonStyle}"
+                                Tag="about">
+                                <Grid ColumnSpacing="8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <FontIcon FontSize="14" Foreground="{ThemeResource TaiMutedTextBrush}" Glyph="&#xE946;" />
+                                    <TextBlock
+                                        Grid.Column="1"
+                                        VerticalAlignment="Center"
+                                        FontSize="{StaticResource TaiFontSizeBase}"
+                                        Foreground="{ThemeResource TaiTextBrush}"
+                                        Text="{x:Bind ViewModel.UiAboutTitle}"
+                                        TextTrimming="CharacterEllipsis" />
+                                    <TextBlock
+                                        Grid.Column="2"
+                                        MaxWidth="88"
+                                        VerticalAlignment="Center"
+                                        FontSize="{StaticResource TaiFontSizeXs}"
+                                        Foreground="{ThemeResource TaiMutedTextBrush}"
+                                        Text="{x:Bind ViewModel.AboutSummaryText, Mode=OneWay}"
+                                        TextAlignment="Right"
+                                        TextTrimming="CharacterEllipsis" />
+                                </Grid>
+                            </ToggleButton>
                         </StackPanel>
-                    </control:SettingExpander.SettingContent>
-                </control:SettingExpander>
-
-                <!-- 下载行为 -->
-                <control:SettingExpander
-                    SettingTitle="{x:Bind ViewModel.UiDownloadTitle}"
-                    SettingDescription="{x:Bind ViewModel.UiDownloadDescription}"
-                    SettingIcon="&#xE896;">
-                    <control:SettingExpander.SettingContent>
-                        <StackPanel Style="{StaticResource SettingStackPanelStyle}">
-                            <!-- 信息源 -->
-                            <control:Panel>
-                                <RelativePanel>
-                                    <StackPanel Orientation="Vertical">
-                                        <TextBlock Text="{x:Bind ViewModel.UiRssTitle}"
-                                                   Style="{ThemeResource BodyTextBlockStyle}"/>
-                                        <TextBlock Text="{x:Bind ViewModel.UiRssDescription}"
-                                                   Style="{StaticResource DescriptionTextStyle}"/>
-                                    </StackPanel>
-                                    <control:ComboBoxWithI18N ItemsSource="{x:Bind ViewModel.RssTypes}"
-                                              SelectedItem="{x:Bind ViewModel.RssType, Mode=TwoWay}"
-                                              RelativePanel.AlignRightWithPanel="True"/>
-                                </RelativePanel>
-                            </control:Panel>
-                            <!-- bangumi -->
-                            <control:Panel Visibility="{x:Bind ViewModel.RssType, Mode=OneWay, Converter={StaticResource RssTypeToVisibilityConverter}, ConverterParameter=Bangumi}">
-                                <StackPanel>
-                                    <HyperlinkButton x:Uid="SettingsPage_Rss_Bangumi"
-                                            Padding="0"/>
-                                    <TextBlock x:Uid="SettingsPage_Rss_Bangumi_Description"
-                                            TextWrapping="Wrap"
-                                               Style="{StaticResource DescriptionTextStyle}"
-                                               Margin="{StaticResource XSmallBottomMargin}"/>
-                                </StackPanel>
-                            </control:Panel>
-                            <!-- VNDB -->
-                            <control:Panel
-                                Visibility="{x:Bind ViewModel.RssType, Mode=OneWay, Converter={StaticResource RssTypeToVisibilityConverter}, ConverterParameter=Vndb}">
-                                <StackPanel>
-                                    <HyperlinkButton x:Uid="SettingsPage_Rss_VNDB"
-                                            Padding="0"/>
-                                     <TextBlock x:Uid="SettingsPage_Rss_VNDB_Description"
-                                             TextWrapping="Wrap"
-                                                Style="{StaticResource DescriptionTextStyle}"
-                                                Margin="{StaticResource XSmallBottomMargin}"/>
-                                     <local:SettingToggleSwitch x:Uid="SettingsPage_Rss_VNDB_TranslateTags"
-                                                                IsOn="{x:Bind ViewModel.VndbTranslateTags, Mode=TwoWay}"
-                                                                Visibility="{x:Bind ViewModel.IsChineseCulture, Mode=OneWay,
-                                                                Converter={StaticResource BoolToVisibilityConverter}}"/>
-                                     <local:SettingToggleSwitch x:Uid="SettingsPage_Rss_VNDB_CensorTags"
-                                                                IsOn="{x:Bind ViewModel.VndbCensorTags, Mode=TwoWay}"/>
-                                     <local:SettingToggleSwitch x:Uid="SettingsPage_Rss_VNDB_RemoveSpoilerTags"
-                                                                IsOn="{x:Bind ViewModel.VndbRemoveSpoilerTags, Mode=TwoWay}"/>
-                                 </StackPanel>
-                             </control:Panel>
-
-                            <control:Panel>
-                                <StackPanel>
-                                    <!-- 忽略游戏查询结果 -->
-                                    <local:SettingToggleSwitch x:Uid="SettingsPage_Library_IgnoreFetchResult"
-                                                                IsOn="{x:Bind ViewModel.IgnoreFetchResult, Mode=TwoWay}"
-                                                                Margin="0, 0, 0, 13"/>
-
-                                    <!-- 下载范围选择 -->
-                                    <control:Setting x:Uid="SettingsPage_Download_Scope">
-                                        <Button Content="Go"
-                                                MinWidth="{StaticResource ButtonMinWidth}"
-                                                Command="{x:Bind ViewModel.SetDownloadScopeCommand}"/>
-                                    </control:Setting>
-
-                                    <!-- 使用PotatoVN横幅图 -->
-                                    <local:SettingToggleSwitch x:Uid="SettingsPage_Download_UsePvnBanner"
-                                                                IsOn="{x:Bind ViewModel.UsePvnBanner, Mode=TwoWay}"
-                                                                Margin="0, 13, 0, 0"/>
-                                    <!-- Magic Number: SettingsPageStackPanelSpacing=13 修复SettingToggleSwitch隐藏时 StackPanel 下侧仍有Spacing 问题 -->
-                                </StackPanel>
-                            </control:Panel>
-                            <!-- 自动分类 -->
-                            <control:Panel>
-                                <StackPanel Spacing="{StaticResource SettingsPageStackPanelSpacing}">
-                                  <local:SettingToggleSwitch x:Uid="SettingsPage_Download_AutoCategory"
-                                                               IsOn="{x:Bind ViewModel.AutoCategory, Mode=TwoWay}"/>
-                                  <control:Setting x:Uid="SettingsPage_Download_CategoryNow">
-                                      <Button Content="Go" Width="75" Command="{x:Bind ViewModel.CategoryNowCommand}">
-                                          <Button.Flyout>
-                                              <Flyout Placement="Bottom">
-                                                  <TextBlock Text="Done!"/>
-                                              </Flyout>
-                                          </Button.Flyout>
-                                      </Button>
-                                  </control:Setting>
-                                </StackPanel>
-                            </control:Panel>
-                            <!-- 游玩状态同步 -->
-                            <control:Panel>
-                                <StackPanel Spacing="{StaticResource SettingsPageStackPanelSpacing}">
-                                    <local:SettingToggleSwitch x:Uid="SettingsPage_Download_SyncPlayStatusWhenPhrasing"
-                                                               IsOn="{x:Bind ViewModel.DownloadPlayStatusWhenPhrasing, Mode=TwoWay}"/>
-
-                                    <control:Setting x:Uid="SettingsPage_Download_SyncBgmPlayStatusNow">
-                                        <Button Content="Go" Width="75" Command="{x:Bind ViewModel.DownloadPlayStatusFormBgmNowCommand}"/>
-                                    </control:Setting>
-
-                                    <control:Setting x:Uid="SettingsPage_Download_SyncVndbPlayStatusNow">
-                                        <Button Content="Go" Width="75" Command="{x:Bind ViewModel.DownloadPlayStatusFormVndbNowCommand}"/>
-                                    </control:Setting>
-                                    <control:Setting Title="上传所有游戏游玩状态"
-                                                     Description="一键上传所有游戏的游玩状态到bangumi和vndb">
-                                        <Button Content="Go" Width="75" Command="{x:Bind ViewModel.UploadAllPlayStatusCommand}"/>
-                                    </control:Setting>
-                                </StackPanel>
-                            </control:Panel>
-                        </StackPanel>
-                    </control:SettingExpander.SettingContent>
-                </control:SettingExpander>
-
-                <!-- 游玩 -->
-                <control:SettingExpander
-                    x:Uid="SettingsPage_Game"
-                    SettingIcon="&#xE7FC;">
-                    <control:SettingExpander.SettingContent>
-                        <StackPanel Style="{StaticResource SettingStackPanelStyle}">
-                            <!-- 只记录前台时间 -->
-                            <control:Panel>
-                                <local:SettingToggleSwitch
-                                    x:Uid="SettingsPage_Game_RecordOnlyForeground"
-                                    IsOn="{x:Bind ViewModel.RecordOnlyForeground, Mode=TwoWay}"/>
-                            </control:Panel>
-                            <!-- 游玩时窗口状态 -->
-                            <control:Panel>
-                                <control:Setting x:Uid="SettingsPage_Game_PlayingWindowMode">
-                                    <ComboBox MinWidth="{StaticResource ToggleSwitchWidth}"
-                                              ItemsSource="{x:Bind ViewModel.PlayingWindowModes}"
-                                              SelectedItem="{x:Bind ViewModel.PlayingWindowMode, Mode=TwoWay}">
-                                        <ComboBox.ItemTemplate>
-                                            <DataTemplate x:DataType="enums:WindowMode">
-                                                <TextBlock Text="{x:Bind Converter={StaticResource WindowModeToStringConverter}}"/>
-                                            </DataTemplate>
-                                        </ComboBox.ItemTemplate>
-                                    </ComboBox>
-                                </control:Setting>
-                            </control:Panel>
-                            <!-- LocaleEmulator -->
-                            <control:Panel>
-                                <StackPanel>
-                                    <control:Setting  x:Uid="SettingsPage_Game_LocaleEmulator">
-                                        <Button Content="Go"
-                                                MinWidth="{StaticResource ButtonMinWidth}"
-                                                Command="{x:Bind ViewModel.SelectLocalEmulatorPathCommand}"/>
-                                    </control:Setting>
-                                    <StackPanel Orientation="Horizontal" Margin="0,10,0,0"
-                                                Visibility="{x:Bind ViewModel.LocalEmulatorPath, Mode=OneWay,
-                                                Converter={StaticResource StringVisibilityConverter}}">
-                                        <TextBlock x:Uid="SettingsPage_Game_LocaleEmulator_PathDescription"/>
-                                        <TextBlock Text="{x:Bind ViewModel.LocalEmulatorPath, Mode=OneWay}"
-                                                   TextWrapping="Wrap"/>
-                                    </StackPanel>
-                                </StackPanel>
-                            </control:Panel>
-                            <!-- Magpie -->
-                            <control:Panel>
-                                <StackPanel Style="{StaticResource SettingStackPanelStyle}">
-                                    <!-- 总开关 -->
-                                    <local:SettingToggleSwitch x:Uid="SettingsPage_Game_Magpie_TotalSwitch"
-                                        IsOn="{x:Bind ViewModel.MagpieTotalSwitch, Mode=TwoWay}"/>
-                                    <!-- Magpie路径 -->
-                                    <StackPanel Visibility="{x:Bind ViewModel.MagpieTotalSwitch, Mode=OneWay}">
-                                        <control:Setting x:Uid="SettingsPage_Game_Magpie">
-                                            <Button Content="Go"
-                                                    MinWidth="{StaticResource ButtonMinWidth}"
-                                                    Command="{x:Bind ViewModel.SelectMagpiePathCommand}"/>
-                                        </control:Setting>
-                                        <StackPanel Orientation="Horizontal" Margin="0,10,0,0"
-                                                    Visibility="{x:Bind ViewModel.MagpiePath, Mode=OneWay,
-                                                Converter={StaticResource StringVisibilityConverter}}">
-                                            <TextBlock x:Uid="SettingsPage_Game_Magpie_PathDescription"/>
-                                            <TextBlock Text="{x:Bind ViewModel.MagpiePath, Mode=OneWay}"
-                                                       TextWrapping="Wrap"/>
-                                        </StackPanel>
-                                    </StackPanel>
-                                    <Rectangle Height="1"  Margin="0 2 0 5"
-                                               Visibility="{x:Bind ViewModel.MagpieSettingVisible, Mode=OneWay}"
-                                               Fill="{ThemeResource SystemControlForegroundBaseLowBrush}"/>
-                                    <!-- Magpie快捷键 -->
-                                    <StackPanel Visibility="{x:Bind ViewModel.MagpieSettingVisible, Mode=OneWay}">
-                                        <TextBlock x:Uid="SettingsPage_Game_MagpieHotkeys_Title"/>
-                                        <TextBlock x:Uid="SettingsPage_Game_MagpieHotkeys_Description"
-                                                   Style="{ThemeResource DescriptionTextStyle}"/>
-                                        <control:HotkeyInputBox x:Uid="SettingsPage_Game_MagpieHotkeys_HotkeyInputBox"
-                                            HotkeyKeys="{x:Bind ViewModel.MagpieHotkeyKeys, Mode=TwoWay}"
-                                                               Margin="0,4,0,0" />
-                                    </StackPanel>
-                                    <Rectangle Height="1" Margin="0 2 0 5"
-                                               Fill="{ThemeResource SystemControlForegroundBaseLowBrush}"
-                                               Visibility="{x:Bind ViewModel.MagpieSettingVisible, Mode=OneWay}"/>
-                                    <!-- 始终启用 Magpie -->
-                                    <local:SettingToggleSwitch
-                                        x:Uid="SettingsPage_AlwaysEnableMagpie"
-                                        IsOn="{x:Bind ViewModel.AlwaysEnableMagpie, Mode=TwoWay}"
-                                        Visibility="{x:Bind ViewModel.MagpieSettingVisible, Mode=OneWay}"/>
-                                </StackPanel>
-                            </control:Panel>
-                            <!-- 始终后台时静音游戏 -->
-                            <control:Panel>
-                                <local:SettingToggleSwitch
-                                    x:Uid="Settings_Game_AlwaysMuteInBackground"
-                                    IsOn="{x:Bind ViewModel.AlwaysMuteInBackground, Mode=TwoWay}"/>
-                            </control:Panel>
-                            <!-- 游戏快捷键映射 -->
-                            <control:Panel>
-                                <StackPanel Style="{StaticResource SettingStackPanelStyle}">
-                                    <local:SettingToggleSwitch
-                                        x:Uid="Settings_Game_ReMapEnabled"
-                                        IsOn="{x:Bind ViewModel.GameReMapEnabled, Mode=TwoWay}"/>
-                                    <StackPanel Style="{StaticResource SettingStackPanelStyle}">
-                                        <Button Command="{x:Bind ViewModel.OpenGlobalKeyMappingDialogCommand}" HorizontalAlignment="Stretch">
-                                            <StackPanel Orientation="Horizontal" Spacing="8">
-                                                <SymbolIcon Symbol="Edit"/>
-                                                <TextBlock x:Uid="Settings_Game_EditKeyMapping"/>
-                                            </StackPanel>
-                                        </Button>
-                                    </StackPanel>
-                                </StackPanel>
-                            </control:Panel>
-                            <!-- 记录游玩次数的最小游玩时长 -->
-                            <control:Panel>
-                                <control:Setting x:Uid="SettingsPage_Game_MinPlayTimeRecordThreshold">
-                                    <NumberBox Value="{x:Bind ViewModel.MinPlayTimeRecordThreshold, Mode=TwoWay}"
-                                               SpinButtonPlacementMode="Compact"
-                                               SmallChange="1" LargeChange="5" Minimum="0"
-                                               Width="100"/>
-                                </control:Setting>
-                            </control:Panel>
-                            <!-- 自定义打开文本文件类型 -->
-                            <control:Panel>
-                                <StackPanel>
-                                    <TextBlock x:Uid="SettingsPage_Game_CustomTextFileExtensions_Title"/>
-                                    <TextBlock x:Uid="SettingsPage_Game_CustomTextFileExtensions_Description"
-                                               Style="{ThemeResource DescriptionTextStyle}"/>
-                                    <TextBox x:Uid="SettingsPage_Game_CustomTextFileExtensions_EditBox"
-                                             Text="{x:Bind ViewModel.CustomTextFileExtensionsString, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                             AcceptsReturn="False" Margin="0,4,0,0" />
-                                </StackPanel>
-                            </control:Panel>
-                        </StackPanel>
-                    </control:SettingExpander.SettingContent>
-                </control:SettingExpander>
-
-                <!-- 游戏库 -->
-                <control:SettingExpander
-                    SettingTitle="{x:Bind ViewModel.UiLibraryTitle}"
-                    SettingDescription="{x:Bind ViewModel.UiLibraryDescription}"
-                    SettingIcon="&#xE8B7;">
-                    <control:SettingExpander.SettingContent>
-                        <StackPanel Style="{StaticResource SettingStackPanelStyle}">
-                            <!-- 添加游戏时默认置顶 -->
-                            <control:Panel>
-                                <local:SettingToggleSwitch
-                                    x:Uid="SettingsPage_Library_AddGameToTop"
-                                    IsOn="{x:Bind ViewModel.AddGameToTop, Mode=TwoWay}" />
-                            </control:Panel>
-                            <!-- 递归搜索子目录 -->
-                            <control:Panel>
-                                <StackPanel>
-                                    <local:SettingToggleSwitch
-                                        Title="{x:Bind ViewModel.UiLibrarySearchSubPath}"
-                                        Description="{x:Bind ViewModel.UiLibrarySearchSubPathDescription}"
-                                        IsOn="{x:Bind ViewModel.SearchSubFolder, Mode=TwoWay}"/>
-                                </StackPanel>
-                            </control:Panel>
-                            <!-- 数据备份 -->
-                            <control:Panel>
-                                <StackPanel Spacing="{StaticResource SettingsPageStackPanelSpacing}">
-                                    <StackPanel>
-                                        <local:SettingToggleSwitch
-                                            Title="{x:Bind ViewModel.UiLibraryMetaBackup}"
-                                            Description="{x:Bind ViewModel.UiLibraryMetaBackupDescription}"
-                                            IsOn="{x:Bind ViewModel.MetaBackup, Mode=TwoWay}" />
-                                    </StackPanel>
-                                    <control:Setting x:Uid="SettingsPage_Library_BackupNow">
-                                        <Button Content="Go" Width="75" Command="{x:Bind ViewModel.SaveMetaBackUpCommand}">
-                                            <Button.Flyout>
-                                                <Flyout Placement="Bottom">
-                                                    <TextBlock Text="{x:Bind ViewModel.MetaBackupProgress, Mode=OneWay}"/>
-                                                </Flyout>
-                                            </Button.Flyout>
-                                        </Button>
-                                    </control:Setting>
-                                    <control:Setting x:Uid="SettingsPage_Library_RemoveAllBackup">
-                                        <Button Content="Go" Width="75" Command="{x:Bind ViewModel.RemoveMetaBackUpCommand}">
-                                            <Button.Flyout>
-                                                <Flyout Placement="Bottom">
-                                                    <TextBlock Text="{x:Bind ViewModel.RemoveMetaBackupProgress, Mode=OneWay}"/>
-                                                </Flyout>
-                                            </Button.Flyout>
-                                        </Button>
-                                    </control:Setting>
-                                </StackPanel>
-                            </control:Panel>
-
-                            <!-- 游戏匹配规则 -->
-                            <control:Panel>
-                                <StackPanel Spacing="8">
-                                    <TextBlock Text="{x:Bind ViewModel.UiLibraryGameSearchRule}"/>
-                                    <TextBlock Text="{x:Bind ViewModel.UiLibraryGameSearchRuleDescription}"
-                                               FontSize="12"
-                                            Opacity="0.6"
-                                            Margin="0 -8 0 0"/>
-                                    <TextBox Header="{x:Bind ViewModel.UiLibraryGameSearchRuleMustContain}"
-                                             Text="{x:Bind ViewModel.GameFolderMustContain,Mode=TwoWay}"
-                                             TextWrapping="Wrap"
-                                            AcceptsReturn="True"/>
-                                    <TextBox Header="{x:Bind ViewModel.UiLibraryGameSearchRuleShouldContain}"
-                                             Text="{x:Bind ViewModel.GameFolderShouldContain,Mode=TwoWay}"
-                                             TextWrapping="Wrap"
-                                            AcceptsReturn="True"/>
-                                </StackPanel>
-                            </control:Panel>
-
-                            <!-- 正则表达式 -->
-                            <control:Panel>
-                                <StackPanel Spacing="{StaticResource SettingsPageStackPanelSpacing}">
-                                    <TextBlock Text="{x:Bind ViewModel.UiLibraryNameDescription}" Margin="0 0 0 -3"
-                                               Style="{ThemeResource DescriptionTextStyle}"/>
-                                    <RelativePanel HorizontalAlignment="Stretch">
-                                        <StackPanel Orientation="Vertical">
-                                            <TextBlock Text="{x:Bind ViewModel.UiLibrarySearchRegex}"
-                                                       Style="{ThemeResource BodyTextBlockStyle}" />
-                                            <TextBlock Text="{x:Bind ViewModel.UiLibrarySearchRegexDescription}"
-                                                       Style="{ThemeResource DescriptionTextStyle}"/>
-                                        </StackPanel>
-                                        <TextBox Text="{x:Bind ViewModel.Regex, Mode=TwoWay}"
-                                                 RelativePanel.AlignRightWithPanel="True" />
-                                    </RelativePanel>
-                                    <RelativePanel HorizontalAlignment="Stretch">
-                                        <StackPanel Orientation="Vertical">
-                                            <TextBlock Text="{x:Bind ViewModel.UiLibrarySearchRegexIndex}"
-                                                       Style="{ThemeResource BodyTextBlockStyle}" />
-                                            <TextBlock Text="{x:Bind ViewModel.UiLibrarySearchRegexIndexDescription}"
-                                                       Style="{ThemeResource DescriptionTextStyle}"/>
-                                        </StackPanel>
-                                        <TextBox Text="{x:Bind ViewModel.RegexIndex, Mode=TwoWay}"
-                                                 RelativePanel.AlignRightWithPanel="True" />
-                                    </RelativePanel>
-                                    <local:SettingToggleSwitch
-                                        Title="{x:Bind ViewModel.UiLibrarySearchRegexRemoveBorder}"
-                                        Description="{x:Bind ViewModel.UiLibrarySearchRegexRemoveBorderDescription}"
-                                        IsOn="{x:Bind ViewModel.RegexRemoveBorder, Mode=TwoWay}" />
-                                    <RelativePanel HorizontalAlignment="Stretch">
-                                        <TextBox Text="{x:Bind ViewModel.RegexTryItOut, Mode=TwoWay}"
-                                                 PlaceholderText="{x:Bind ViewModel.UiLibrarySearchRegexTryItOut}" />
-                                        <Button Content="Go" Command="{x:Bind ViewModel.RegexTryItOutCommand}"
-                                                RelativePanel.AlignRightWithPanel="True" />
-                                    </RelativePanel>
-                                </StackPanel>
-                            </control:Panel>
-                        </StackPanel>
-                    </control:SettingExpander.SettingContent>
-                </control:SettingExpander>
-
-                <!-- 启动 -->
-                <control:SettingExpander
-                    x:Uid="SettingsPage_Start"
-                    SettingIcon="&#xE768;">
-                    <control:SettingExpander.SettingContent>
-                        <StackPanel Style="{StaticResource SettingStackPanelStyle}">
-                            <!-- 开机自启 -->
-                            <control:Panel Visibility="{x:Bind ViewModel.IsMSIXPackaged}">
-                                <StackPanel Spacing="{StaticResource SettingsPageStackPanelSpacing}">
-                                    <!-- 是否开机自启 -->
-                                    <local:SettingToggleSwitch
-                                        x:Uid="SettingsPage_Start_AutoStartOnLogin"
-                                        IsOn="{x:Bind ViewModel.AutoStartWhenLogin, Mode=TwoWay}"/>
-                                    <!-- 开机自启时是否最小化到托盘 -->
-                                    <local:SettingToggleSwitch
-                                        x:Uid="SettingsPage_Start_MinToTray"
-                                        IsOn="{x:Bind ViewModel.MinToTrayWhenAutoStart, Mode=TwoWay}"
-                                        Visibility="{x:Bind ViewModel.AutoStartWhenLogin, Mode=OneWay}"/>
-                                </StackPanel>
-                            </control:Panel>
-                            <!-- 初始启动页面 -->
-                            <control:Panel>
-                                <control:Setting x:Uid="SettingsPage_Start_Page">
-                                    <ComboBox MinWidth="{StaticResource ToggleSwitchWidth}"
-                                              ItemsSource="{x:Bind ViewModel.StartPages}"
-                                              SelectedItem="{x:Bind ViewModel.StartPage, Mode=TwoWay}">
-                                        <ComboBox.ItemTemplate>
-                                            <DataTemplate x:DataType="enums:PageEnum">
-                                                <TextBlock Text="{x:Bind Converter={StaticResource EnumToStringConverter}}"/>
-                                            </DataTemplate>
-                                        </ComboBox.ItemTemplate>
-                                    </ComboBox>
-                                </control:Setting>
-                            </control:Panel>
-                            <!-- 身份验证方式 -->
-                            <control:Panel>
-                                <control:Setting x:Uid="SettingsPage_Start_AuthenticationType">
-                                    <ComboBox MinWidth="{StaticResource ToggleSwitchWidth}"
-                                              ItemsSource="{x:Bind ViewModel.AuthenticationTypes, Mode=OneWay}"
-                                              SelectedItem="{x:Bind ViewModel.AuthenticationType, Mode=TwoWay}">
-                                        <ComboBox.ItemTemplate>
-                                            <DataTemplate x:DataType="enums:AuthenticationType">
-                                                <TextBlock Text="{x:Bind Converter={StaticResource AuthenticationTypeToStringConverter}}"/>
-                                            </DataTemplate>
-                                        </ComboBox.ItemTemplate>
-                                    </ComboBox>
-                                </control:Setting>
-                            </control:Panel>
-                            <!-- 启动游戏 -->
-                            <control:Panel>
-                                <local:SettingToggleSwitch
-                                    x:Uid="SettingsPage_Start_AutoStartGame"
-                                    IsOn="{x:Bind ViewModel.QuitStart, Mode=TwoWay}" />
-                            </control:Panel>
-                            <!-- 创建桌面快捷方式 -->
-                            <control:Panel>
-                                <control:Setting  x:Uid="SettingsPage_Start_DesktopShortcut">
-                                    <Button Content="Go"
-                                            MinWidth="{StaticResource ButtonMinWidth}"
-                                            Command="{x:Bind ViewModel.CreateDesktopShortcutCommand}"/>
-                                </control:Setting>
-                            </control:Panel>
-                        </StackPanel>
-                    </control:SettingExpander.SettingContent>
-                </control:SettingExpander>
-
-                <!-- 消息通知 -->
-                <control:SettingExpander x:Uid="SettingsPage_Notification" SettingIcon="&#xEA8F;">
-                    <control:SettingExpander.SettingContent>
-                        <StackPanel Style="{StaticResource SettingStackPanelStyle}">
-                            <!-- 游戏结束后「本次游玩小结」气泡通知 -->
-                            <control:Panel>
-                                <local:SettingToggleSwitch x:Uid="SettingsPage_Notification_PlayTimeSummary"
-                                                           IsOn="{x:Bind ViewModel.NotifyPlayTimeSummary, Mode=TwoWay}"/>
-                            </control:Panel>
-                            <!-- 定时休息提醒间隔，0 表示关闭 -->
-                            <control:Panel>
-                                <control:Setting x:Uid="SettingsPage_Notification_BreakReminder">
-                                    <NumberBox Value="{x:Bind ViewModel.BreakReminderInterval, Mode=TwoWay}"
-                                               SpinButtonPlacementMode="Compact"
-                                               SmallChange="15" LargeChange="30" Minimum="0" Maximum="1440"
-                                               Width="100"/>
-                                </control:Setting>
-                            </control:Panel>
-                            <!-- 完成游戏扫描通知 -->
-                            <control:Panel>
-                                <StackPanel Style="{StaticResource SettingStackPanelStyle}">
-                                    <local:SettingToggleSwitch x:Uid="SettingsPage_Notification_GetGalgameFolder"
-                                                               IsOn="{x:Bind ViewModel.NotifyWhenGetGalgameInFolder, Mode=TwoWay}"/>
-                                    <local:SettingToggleSwitch x:Uid="SettingsPage_Notification_GetGalgameFolder_Empty"
-                                                               IsOn="{x:Bind ViewModel.EventWhenGetGalgameInFolderEmpty, Mode=TwoWay}"/>
-                                </StackPanel>
-                            </control:Panel>
-                            <!-- 完成游戏解压通知 -->
-                            <control:Panel>
-                                <local:SettingToggleSwitch x:Uid="SettingsPage_Notification_Unpack"
-                                                           IsOn="{x:Bind ViewModel.NotifyWhenUnpackGame, Mode=TwoWay}"/>
-                            </control:Panel>
-                        </StackPanel>
-                    </control:SettingExpander.SettingContent>
-                </control:SettingExpander>
-
-                <!-- 其他设置 -->
-                <control:SettingExpander x:Uid="SettingsPage_Other" SettingIcon="&#xE713;">
-                    <control:SettingExpander.SettingContent>
-                        <StackPanel Style="{StaticResource SettingStackPanelStyle}">
-                            <!-- 关闭模式 -->
-                            <control:Panel>
-                                <control:Setting x:Uid="SettingsPage_Other_CloseMode">
-                                    <ComboBox MinWidth="{StaticResource ToggleSwitchWidth}"
-                                              ItemsSource="{x:Bind ViewModel.WindowModes}"
-                                              SelectedItem="{x:Bind ViewModel.CloseMode, Mode=TwoWay}">
-                                        <ComboBox.ItemTemplate>
-                                            <DataTemplate x:DataType="enums:WindowMode">
-                                                <TextBlock Text="{x:Bind Converter={StaticResource WindowModeToStringConverter}}" />
-                                            </DataTemplate>
-                                        </ComboBox.ItemTemplate>
-                                    </ComboBox>
-                                </control:Setting>
-                            </control:Panel>
-                            <!-- 完整备份（UserData + Settings 整包） -->
-                            <control:Panel>
-                                <StackPanel Style="{StaticResource SettingStackPanelStyle}">
-                                    <control:Setting x:Uid="SettingsPage_Other_FullBackup">
-                                        <Button x:Uid="SettingsPage_Other_FullBackup_Button"
-                                                MinWidth="{StaticResource ButtonMinWidth}"
-                                                Command="{x:Bind ViewModel.FullBackupCommand}"/>
-                                    </control:Setting>
-                                    <control:Setting x:Uid="SettingsPage_Other_FullRestore">
-                                        <Button x:Uid="SettingsPage_Other_FullRestore_Button"
-                                                MinWidth="{StaticResource ButtonMinWidth}"
-                                                Command="{x:Bind ViewModel.FullRestoreCommand}"/>
-                                    </control:Setting>
-                                </StackPanel>
-                            </control:Panel>
-                            <!-- 外部作品缓存 -->
-                            <control:Panel>
-                                <StackPanel Style="{StaticResource SettingStackPanelStyle}">
-                                    <StackPanel Orientation="Vertical">
-                                        <TextBlock x:Uid="SettingsPage_Other_ExternalCache_Title"
-                                                   Style="{ThemeResource BodyTextBlockStyle}" />
-                                        <TextBlock x:Uid="SettingsPage_Other_ExternalCache_Description"
-                                                   Style="{StaticResource DescriptionTextStyle}" />
-                                    </StackPanel>
-                                    <control:Setting x:Uid="SettingsPage_Other_ExternalCache_Covers">
-                                        <TextBlock Text="{x:Bind ViewModel.ExternalCoverCacheSummary, Mode=OneWay}"
-                                                   Style="{ThemeResource BodyTextBlockStyle}" />
-                                    </control:Setting>
-                                    <control:Setting x:Uid="SettingsPage_Other_ExternalCache_PersonWorks">
-                                        <TextBlock Text="{x:Bind ViewModel.ExternalPersonWorksCacheSummary, Mode=OneWay}"
-                                                   Style="{ThemeResource BodyTextBlockStyle}" />
-                                    </control:Setting>
-                                    <control:Setting x:Uid="SettingsPage_Other_ExternalCache_Clear">
-                                        <Button x:Uid="SettingsPage_Other_ExternalCache_Clear_Button"
-                                                MinWidth="{StaticResource ButtonMinWidth}"
-                                                Command="{x:Bind ViewModel.ClearExternalCacheCommand}" />
-                                    </control:Setting>
-                                </StackPanel>
-                            </control:Panel>
-                            <!-- 优化内存占用 -->
-                            <control:Panel>
-                                <local:SettingToggleSwitch x:Uid="SettingsPage_Other_Memory"
-                                                           IsOn="{x:Bind ViewModel.MemoryImprove, Mode=TwoWay}"/>
-                            </control:Panel>
-                            <!-- 指纹共享计划 -->
-                            <control:Panel>
-                                <local:SettingToggleSwitch x:Uid="SettingsPage_Other_FingerprintPlan"
-                                                           IsOn="{x:Bind ViewModel.FingerprintPlanEnabled, Mode=TwoWay}"/>
-                            </control:Panel>
-                            <!-- 添加插件：无插件时侧边栏插件页签隐藏，这里是始终可达的安装入口 -->
-                            <control:Panel>
-                                <StackPanel Style="{StaticResource SettingStackPanelStyle}">
-                                    <control:Setting x:Uid="SettingsPage_Other_AddPlugin">
-                                        <StackPanel Orientation="Horizontal" Spacing="8">
-                                            <Button x:Uid="SettingsPage_Other_AddPluginStore"
-                                                    MinWidth="{StaticResource ButtonMinWidth}"
-                                                    Command="{x:Bind ViewModel.AddPluginFromStoreCommand}"/>
-                                            <Button x:Uid="SettingsPage_Other_AddPluginZip"
-                                                    MinWidth="{StaticResource ButtonMinWidth}"
-                                                    Command="{x:Bind ViewModel.AddPluginFromLocalZipCommand}"/>
-                                        </StackPanel>
-                                    </control:Setting>
-                                    <local:SettingToggleSwitch x:Uid="SettingsPage_Other_PluginTabAlwaysVisible"
-                                                               IsOn="{x:Bind ViewModel.PluginTabAlwaysVisible, Mode=TwoWay}"/>
-                                </StackPanel>
-                            </control:Panel>
-                            <!-- 开发者模式 -->
-                            <control:Panel>
-                                <StackPanel Style="{StaticResource SettingStackPanelStyle}">
-                                    <RelativePanel HorizontalAlignment="Stretch">
-                                        <StackPanel Orientation="Vertical">
-                                            <HyperlinkButton x:Uid="SettingsPage_Other_DevelopmentMode" Padding="0"/>
-                                            <TextBlock x:Uid="SettingsPage_Other_DevelopmentMode_Description"
-                                                       FontSize="12" Opacity="0.6" />
-                                        </StackPanel>
-                                        <ToggleSwitch IsOn="{x:Bind ViewModel.DevelopmentMode, Mode=TwoWay}"
-                                                      Margin="0,0,-80,0"
-                                                      RelativePanel.AlignRightWithPanel="True" />
-                                    </RelativePanel>
-                                    <local:SettingToggleSwitch x:Uid="SettingsPage_Other_ConsoleTabVisible"
-                                                               IsOn="{x:Bind ViewModel.ConsoleTabVisible, Mode=TwoWay}" />
-                                </StackPanel>
-                            </control:Panel>
-                        </StackPanel>
-                    </control:SettingExpander.SettingContent>
-                </control:SettingExpander>
-
-                <!-- 关于 -->
-                <TextBlock x:Uid="Settings_About" Style="{ThemeResource SubtitleTextBlockStyle}" />
-                <StackPanel Margin="{StaticResource XSmallTopMargin}">
-                    <TextBlock Text="{x:Bind ViewModel.VersionDescription, Mode=OneWay}"
-                               Style="{ThemeResource BodyTextBlockStyle}" VerticalAlignment="Center"/>
-                    <StackPanel Orientation="Horizontal">
-                        <HyperlinkButton x:Uid="SettingsPage_PrivacyTermsLink"
-                                         Margin="{StaticResource SettingsPageHyperlinkButtonMargin}" />
-                        <HyperlinkButton x:Uid="SettingsPage_RepositoryLink" />
-                        <HyperlinkButton x:Uid="SettingsPage_UpdateContent" />
-                        <HyperlinkButton x:Uid="SettingsPage_Help" />
                     </StackPanel>
-                </StackPanel>
-            </StackPanel>
-        </ScrollViewer>
+                </ScrollViewer>
+            </Grid>
 
-        <InfoBar Grid.Row="1" IsOpen="{x:Bind ViewModel.IsInfoBarOpen, Mode=OneWay}"
-                 Severity="{x:Bind ViewModel.InfoBarSeverity, Mode=OneWay}"
-                 Message="{x:Bind ViewModel.InfoBarMsg, Mode=OneWay}"/>
+            <!-- 中栏：分区卡片 -->
+            <Grid Grid.Column="1">
+                <ScrollViewer
+                    x:Name="MiddleScrollViewer"
+                    HorizontalScrollMode="Disabled"
+                    VerticalScrollBarVisibility="Auto"
+                    ViewChanged="MiddleScrollViewer_OnViewChanged">
+                    <StackPanel x:Name="MiddleContentPanel" Padding="0,0,4,0" Spacing="12">
+
+                        <!-- 外观 -->
+                        <Border x:Name="AppearanceSection" Style="{StaticResource TaiSectionCardStyle}">
+                            <StackPanel Spacing="12">
+                                <Grid ColumnSpacing="10">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <Border Width="4" Height="28" VerticalAlignment="Center" Background="{ThemeResource TaiPrimaryBrush}" CornerRadius="2" />
+                                    <StackPanel Grid.Column="1">
+                                        <TextBlock
+                                            Text="{x:Bind ViewModel.UiThemeTitle}"
+                                            FontSize="{StaticResource TaiFontSizeLg}"
+                                            FontWeight="SemiBold"
+                                            Foreground="{ThemeResource TaiTextBrush}" />
+                                        <TextBlock
+                                            Text="{x:Bind ViewModel.UiThemeDescription}"
+                                            FontSize="{StaticResource TaiFontSizeSm}"
+                                            Foreground="{ThemeResource TaiMutedTextBrush}" />
+                                    </StackPanel>
+                                </Grid>
+
+                                <StackPanel Style="{StaticResource SettingStackPanelStyle}">
+                                    <!-- 主题切换分段按钮 -->
+                                    <StackPanel Spacing="6">
+                                        <StackPanel Orientation="Vertical">
+                                            <TextBlock x:Uid="SettingsPage_Theme_Color" Style="{ThemeResource BodyTextBlockStyle}" />
+                                            <TextBlock x:Uid="SettingsPage_Theme_Color_Description" Style="{StaticResource DescriptionTextStyle}" />
+                                        </StackPanel>
+                                        <StackPanel Orientation="Horizontal" Spacing="6">
+                                            <ToggleButton
+                                                Command="{x:Bind ViewModel.SetLightThemeCommand}"
+                                                IsChecked="{x:Bind ViewModel.IsLightThemeSelected, Mode=OneWay}"
+                                                Style="{StaticResource TaiSegmentButtonStyle}">
+                                                <TextBlock Text="{x:Bind ViewModel.UiThemeLight}" />
+                                            </ToggleButton>
+                                            <ToggleButton
+                                                Command="{x:Bind ViewModel.SetDarkThemeCommand}"
+                                                IsChecked="{x:Bind ViewModel.IsDarkThemeSelected, Mode=OneWay}"
+                                                Style="{StaticResource TaiSegmentButtonStyle}">
+                                                <TextBlock Text="{x:Bind ViewModel.UiThemeDark}" />
+                                            </ToggleButton>
+                                            <ToggleButton
+                                                Command="{x:Bind ViewModel.SetSystemThemeCommand}"
+                                                IsChecked="{x:Bind ViewModel.IsSystemThemeSelected, Mode=OneWay}"
+                                                Style="{StaticResource TaiSegmentButtonStyle}">
+                                                <TextBlock Text="{x:Bind ViewModel.UiThemeSystem}" />
+                                            </ToggleButton>
+                                        </StackPanel>
+                                    </StackPanel>
+
+                                    <!-- 配色预设可视化卡片 -->
+                                    <StackPanel Spacing="8">
+                                        <StackPanel Orientation="Vertical">
+                                            <TextBlock x:Uid="SettingsPage_Theme_ColorPalette" Style="{ThemeResource BodyTextBlockStyle}" />
+                                            <TextBlock x:Uid="SettingsPage_Theme_ColorPalette_Description" Style="{StaticResource DescriptionTextStyle}" />
+                                        </StackPanel>
+                                        <ItemsControl ItemsSource="{x:Bind ViewModel.PaletteOptions}">
+                                            <ItemsControl.ItemsPanel>
+                                                <ItemsPanelTemplate>
+                                                    <cmtk:WrapPanel HorizontalSpacing="8" Orientation="Horizontal" VerticalSpacing="8" />
+                                                </ItemsPanelTemplate>
+                                            </ItemsControl.ItemsPanel>
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate x:DataType="viewmodels:PaletteOption">
+                                                    <control:PalettePreviewCard
+                                                        Width="106"
+                                                        DisplayName="{x:Bind DisplayName}"
+                                                        IsSelected="{x:Bind IsSelected, Mode=OneWay}"
+                                                        PaletteId="{x:Bind Id}"
+                                                        PaletteSelected="PaletteCard_OnPaletteSelected" />
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </StackPanel>
+
+                                    <!-- 窗口背景材质 -->
+                                    <control:Panel>
+                                        <RelativePanel>
+                                            <StackPanel Orientation="Vertical">
+                                                <TextBlock x:Uid="SettingsPage_Theme_WindowBackgroundMaterial" Style="{ThemeResource BodyTextBlockStyle}" />
+                                                <TextBlock x:Uid="SettingsPage_Theme_WindowBackgroundMaterial_Description" Style="{StaticResource DescriptionTextStyle}" />
+                                            </StackPanel>
+                                            <ComboBox
+                                                ItemsSource="{x:Bind ViewModel.BackgroundMaterials}"
+                                                RelativePanel.AlignRightWithPanel="True"
+                                                SelectedItem="{x:Bind ViewModel.BackgroundMaterial, Mode=TwoWay}">
+                                                <ComboBox.ItemTemplate>
+                                                    <DataTemplate x:DataType="enums:BackgroundMaterialEnum">
+                                                        <TextBlock Text="{x:Bind Converter={StaticResource EnumToStringConverter}}" />
+                                                    </DataTemplate>
+                                                </ComboBox.ItemTemplate>
+                                            </ComboBox>
+                                        </RelativePanel>
+                                    </control:Panel>
+                                    <!-- 透明玻璃 -->
+                                    <control:Panel Visibility="{x:Bind ViewModel.IsGlassMaterial, Mode=OneWay}">
+                                        <StackPanel Orientation="Vertical" Spacing="8">
+                                            <TextBlock x:Uid="SettingsPage_Theme_GlassAlpha" Style="{ThemeResource BodyTextBlockStyle}" />
+                                            <Slider
+                                                Minimum="0"
+                                                Maximum="255"
+                                                TickFrequency="1"
+                                                Value="{x:Bind ViewModel.GlassAlpha, Mode=TwoWay}" />
+                                            <TextBlock x:Uid="SettingsPage_Theme_GlassColor" Style="{ThemeResource BodyTextBlockStyle}" />
+                                            <ColorPicker Color="{x:Bind ViewModel.GlassColor, Mode=TwoWay}" IsAlphaEnabled="False" />
+                                        </StackPanel>
+                                    </control:Panel>
+                                    <!-- 自定义背景图片 -->
+                                    <control:Panel>
+                                        <StackPanel Orientation="Vertical" Spacing="8">
+                                            <TextBlock x:Uid="SettingsPage_Theme_CustomBackground" Style="{ThemeResource BodyTextBlockStyle}" />
+                                            <local:SettingToggleSwitch x:Uid="SettingsPage_Theme_UseBannerBackground" IsOn="{x:Bind ViewModel.UseBannerAsBackground, Mode=TwoWay}" />
+                                            <StackPanel Orientation="Horizontal" Spacing="12">
+                                                <Button x:Uid="SettingsPage_Theme_PickBackground" Command="{x:Bind ViewModel.PickCustomBackgroundCommand}" />
+                                                <Button x:Uid="SettingsPage_Theme_ClearBackground" Command="{x:Bind ViewModel.ClearCustomBackgroundCommand}" />
+                                            </StackPanel>
+                                            <!-- 图片模式 -->
+                                            <RelativePanel>
+                                                <StackPanel Orientation="Vertical">
+                                                    <TextBlock x:Uid="SettingsPage_Theme_BackgroundStretchMode" Style="{ThemeResource BodyTextBlockStyle}" />
+                                                </StackPanel>
+                                                <ComboBox
+                                                    ItemsSource="{x:Bind ViewModel.BackgroundStretchModes}"
+                                                    RelativePanel.AlignRightWithPanel="True"
+                                                    SelectedItem="{x:Bind ViewModel.BackgroundStretchMode, Mode=TwoWay}">
+                                                    <ComboBox.ItemTemplate>
+                                                        <DataTemplate x:DataType="enums:BackgroundStretchMode">
+                                                            <TextBlock Text="{x:Bind Converter={StaticResource EnumToStringConverter}}" />
+                                                        </DataTemplate>
+                                                    </ComboBox.ItemTemplate>
+                                                </ComboBox>
+                                            </RelativePanel>
+                                        </StackPanel>
+                                    </control:Panel>
+
+                                    <!-- 导航视图透明背景 -->
+                                    <control:Panel>
+                                        <local:SettingToggleSwitch x:Uid="SettingsPage_Theme_TransparentNavigationView" IsOn="{x:Bind ViewModel.TransparentNavigationView, Mode=TwoWay}" />
+                                    </control:Panel>
+                                    <!-- 软件语言 -->
+                                    <control:Panel>
+                                        <RelativePanel>
+                                            <StackPanel Orientation="Vertical">
+                                                <TextBlock x:Uid="SettingsPage_Theme_Language" Style="{ThemeResource BodyTextBlockStyle}" />
+                                                <TextBlock x:Uid="SettingsPage_Theme_Language_Description" Style="{StaticResource DescriptionTextStyle}" />
+                                            </StackPanel>
+                                            <ComboBox
+                                                ItemsSource="{x:Bind ViewModel.Languages}"
+                                                RelativePanel.AlignRightWithPanel="True"
+                                                SelectedItem="{x:Bind ViewModel.Language, Mode=TwoWay}">
+                                                <ComboBox.ItemTemplate>
+                                                    <DataTemplate x:DataType="enums:LanguageEnum">
+                                                        <TextBlock Text="{x:Bind Converter={StaticResource EnumToStringConverter}}" />
+                                                    </DataTemplate>
+                                                </ComboBox.ItemTemplate>
+                                            </ComboBox>
+                                        </RelativePanel>
+                                    </control:Panel>
+                                    <!-- 修复横向图片 -->
+                                    <control:Panel>
+                                        <local:SettingToggleSwitch x:Uid="SettingsPage_Theme_FixHorizontalPicture" IsOn="{x:Bind ViewModel.FixHorizontalPicture, Mode=TwoWay}" />
+                                    </control:Panel>
+                                    <!-- 时间显示单位改为小时 -->
+                                    <control:Panel>
+                                        <local:SettingToggleSwitch x:Uid="SettingsPage_Theme_TimeAsHour" IsOn="{x:Bind ViewModel.TimeAsHour, Mode=TwoWay}" />
+                                    </control:Panel>
+                                    <!-- 游戏控件是否显示游戏名称 -->
+                                    <control:Panel>
+                                        <local:SettingToggleSwitch x:Uid="SettingsPage_Theme_ShowGameNameInControl" IsOn="{x:Bind ViewModel.ShowGameNameInControl, Mode=TwoWay}" />
+                                    </control:Panel>
+                                    <!-- 默认显示的游戏名 -->
+                                    <control:Panel>
+                                        <control:Setting x:Uid="SettingsPage_Theme_DefaultGameName">
+                                            <ComboBox
+                                                MinWidth="{StaticResource ToggleSwitchWidth}"
+                                                ItemsSource="{x:Bind ViewModel.DefaultGameNames}"
+                                                SelectedItem="{x:Bind ViewModel.DefaultGameName, Mode=TwoWay}">
+                                                <ComboBox.ItemTemplate>
+                                                    <DataTemplate x:DataType="models:DisplayName">
+                                                        <TextBlock Text="{x:Bind Converter={StaticResource EnumToStringConverter}}" />
+                                                    </DataTemplate>
+                                                </ComboBox.ItemTemplate>
+                                            </ComboBox>
+                                        </control:Setting>
+                                    </control:Panel>
+                                    <!-- 侧边栏按钮显示设置 -->
+                                    <control:Panel>
+                                        <control:Setting x:Uid="SettingsPage_Theme_SidebarButtons">
+                                            <Button
+                                                MinWidth="{StaticResource ButtonMinWidth}"
+                                                Command="{x:Bind ViewModel.ManageSidebarButtonsCommand}"
+                                                Content="Go" />
+                                        </control:Setting>
+                                    </control:Panel>
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- 下载行为 -->
+                        <Border x:Name="DownloadSection" Style="{StaticResource TaiSectionCardStyle}">
+                            <StackPanel Spacing="12">
+                                <Grid ColumnSpacing="10">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <Border Width="4" Height="28" VerticalAlignment="Center" Background="{ThemeResource TaiChart2Brush}" CornerRadius="2" />
+                                    <StackPanel Grid.Column="1">
+                                        <TextBlock
+                                            Text="{x:Bind ViewModel.UiDownloadTitle}"
+                                            FontSize="{StaticResource TaiFontSizeLg}"
+                                            FontWeight="SemiBold"
+                                            Foreground="{ThemeResource TaiTextBrush}" />
+                                        <TextBlock
+                                            Text="{x:Bind ViewModel.UiDownloadDescription}"
+                                            FontSize="{StaticResource TaiFontSizeSm}"
+                                            Foreground="{ThemeResource TaiMutedTextBrush}" />
+                                    </StackPanel>
+                                </Grid>
+                                <StackPanel Style="{StaticResource SettingStackPanelStyle}">
+                                    <!-- 信息源 -->
+                                    <control:Panel>
+                                        <RelativePanel>
+                                            <StackPanel Orientation="Vertical">
+                                                <TextBlock Text="{x:Bind ViewModel.UiRssTitle}" Style="{ThemeResource BodyTextBlockStyle}" />
+                                                <TextBlock Text="{x:Bind ViewModel.UiRssDescription}" Style="{StaticResource DescriptionTextStyle}" />
+                                            </StackPanel>
+                                            <control:ComboBoxWithI18N
+                                                ItemsSource="{x:Bind ViewModel.RssTypes}"
+                                                RelativePanel.AlignRightWithPanel="True"
+                                                SelectedItem="{x:Bind ViewModel.RssType, Mode=TwoWay}" />
+                                        </RelativePanel>
+                                    </control:Panel>
+                                    <!-- bangumi -->
+                                    <control:Panel Visibility="{x:Bind ViewModel.RssType, Mode=OneWay, Converter={StaticResource RssTypeToVisibilityConverter}, ConverterParameter=Bangumi}">
+                                        <StackPanel>
+                                            <HyperlinkButton x:Uid="SettingsPage_Rss_Bangumi" Padding="0" />
+                                            <TextBlock
+                                                x:Uid="SettingsPage_Rss_Bangumi_Description"
+                                                Margin="{StaticResource XSmallBottomMargin}"
+                                                Style="{StaticResource DescriptionTextStyle}"
+                                                TextWrapping="Wrap" />
+                                        </StackPanel>
+                                    </control:Panel>
+                                    <!-- VNDB -->
+                                    <control:Panel Visibility="{x:Bind ViewModel.RssType, Mode=OneWay, Converter={StaticResource RssTypeToVisibilityConverter}, ConverterParameter=Vndb}">
+                                        <StackPanel>
+                                            <HyperlinkButton x:Uid="SettingsPage_Rss_VNDB" Padding="0" />
+                                            <TextBlock
+                                                x:Uid="SettingsPage_Rss_VNDB_Description"
+                                                Margin="{StaticResource XSmallBottomMargin}"
+                                                Style="{StaticResource DescriptionTextStyle}"
+                                                TextWrapping="Wrap" />
+                                            <local:SettingToggleSwitch
+                                                x:Uid="SettingsPage_Rss_VNDB_TranslateTags"
+                                                IsOn="{x:Bind ViewModel.VndbTranslateTags, Mode=TwoWay}"
+                                                Visibility="{x:Bind ViewModel.IsChineseCulture, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
+                                            <local:SettingToggleSwitch x:Uid="SettingsPage_Rss_VNDB_CensorTags" IsOn="{x:Bind ViewModel.VndbCensorTags, Mode=TwoWay}" />
+                                            <local:SettingToggleSwitch x:Uid="SettingsPage_Rss_VNDB_RemoveSpoilerTags" IsOn="{x:Bind ViewModel.VndbRemoveSpoilerTags, Mode=TwoWay}" />
+                                        </StackPanel>
+                                    </control:Panel>
+
+                                    <control:Panel>
+                                        <StackPanel>
+                                            <!-- 忽略游戏查询结果 -->
+                                            <local:SettingToggleSwitch
+                                                x:Uid="SettingsPage_Library_IgnoreFetchResult"
+                                                Margin="0,0,0,13"
+                                                IsOn="{x:Bind ViewModel.IgnoreFetchResult, Mode=TwoWay}" />
+                                            <!-- 下载范围选择 -->
+                                            <control:Setting x:Uid="SettingsPage_Download_Scope">
+                                                <Button
+                                                    MinWidth="{StaticResource ButtonMinWidth}"
+                                                    Command="{x:Bind ViewModel.SetDownloadScopeCommand}"
+                                                    Content="Go" />
+                                            </control:Setting>
+                                            <!-- 使用PotatoVN横幅图 -->
+                                            <local:SettingToggleSwitch
+                                                x:Uid="SettingsPage_Download_UsePvnBanner"
+                                                Margin="0,13,0,0"
+                                                IsOn="{x:Bind ViewModel.UsePvnBanner, Mode=TwoWay}" />
+                                        </StackPanel>
+                                    </control:Panel>
+                                    <!-- 自动分类 -->
+                                    <control:Panel>
+                                        <StackPanel Spacing="{StaticResource SettingsPageStackPanelSpacing}">
+                                            <local:SettingToggleSwitch x:Uid="SettingsPage_Download_AutoCategory" IsOn="{x:Bind ViewModel.AutoCategory, Mode=TwoWay}" />
+                                            <control:Setting x:Uid="SettingsPage_Download_CategoryNow">
+                                                <Button
+                                                    Width="75"
+                                                    Command="{x:Bind ViewModel.CategoryNowCommand}"
+                                                    Content="Go">
+                                                    <Button.Flyout>
+                                                        <Flyout Placement="Bottom">
+                                                            <TextBlock Text="Done!" />
+                                                        </Flyout>
+                                                    </Button.Flyout>
+                                                </Button>
+                                            </control:Setting>
+                                        </StackPanel>
+                                    </control:Panel>
+                                    <!-- 游玩状态同步 -->
+                                    <control:Panel>
+                                        <StackPanel Spacing="{StaticResource SettingsPageStackPanelSpacing}">
+                                            <local:SettingToggleSwitch x:Uid="SettingsPage_Download_SyncPlayStatusWhenPhrasing" IsOn="{x:Bind ViewModel.DownloadPlayStatusWhenPhrasing, Mode=TwoWay}" />
+                                            <control:Setting x:Uid="SettingsPage_Download_SyncBgmPlayStatusNow">
+                                                <Button
+                                                    Width="75"
+                                                    Command="{x:Bind ViewModel.DownloadPlayStatusFormBgmNowCommand}"
+                                                    Content="Go" />
+                                            </control:Setting>
+                                            <control:Setting x:Uid="SettingsPage_Download_SyncVndbPlayStatusNow">
+                                                <Button
+                                                    Width="75"
+                                                    Command="{x:Bind ViewModel.DownloadPlayStatusFormVndbNowCommand}"
+                                                    Content="Go" />
+                                            </control:Setting>
+                                            <control:Setting Title="上传所有游戏游玩状态" Description="一键上传所有游戏的游玩状态到bangumi和vndb">
+                                                <Button
+                                                    Width="75"
+                                                    Command="{x:Bind ViewModel.UploadAllPlayStatusCommand}"
+                                                    Content="Go" />
+                                            </control:Setting>
+                                        </StackPanel>
+                                    </control:Panel>
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- 游戏 -->
+                        <Border x:Name="GameSection" Style="{StaticResource TaiSectionCardStyle}">
+                            <StackPanel Spacing="12">
+                                <Grid ColumnSpacing="10">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <Border Width="4" Height="28" VerticalAlignment="Center" Background="{ThemeResource TaiChart3Brush}" CornerRadius="2" />
+                                    <StackPanel Grid.Column="1">
+                                        <TextBlock
+                                            Text="{x:Bind ViewModel.UiGameTitle}"
+                                            FontSize="{StaticResource TaiFontSizeLg}"
+                                            FontWeight="SemiBold"
+                                            Foreground="{ThemeResource TaiTextBrush}" />
+                                        <TextBlock
+                                            Text="{x:Bind ViewModel.UiGameDescription}"
+                                            FontSize="{StaticResource TaiFontSizeSm}"
+                                            Foreground="{ThemeResource TaiMutedTextBrush}" />
+                                    </StackPanel>
+                                </Grid>
+                                <StackPanel Style="{StaticResource SettingStackPanelStyle}">
+                                    <!-- 只记录前台时间 -->
+                                    <control:Panel>
+                                        <local:SettingToggleSwitch x:Uid="SettingsPage_Game_RecordOnlyForeground" IsOn="{x:Bind ViewModel.RecordOnlyForeground, Mode=TwoWay}" />
+                                    </control:Panel>
+                                    <!-- 游玩时窗口状态 -->
+                                    <control:Panel>
+                                        <control:Setting x:Uid="SettingsPage_Game_PlayingWindowMode">
+                                            <ComboBox
+                                                MinWidth="{StaticResource ToggleSwitchWidth}"
+                                                ItemsSource="{x:Bind ViewModel.PlayingWindowModes}"
+                                                SelectedItem="{x:Bind ViewModel.PlayingWindowMode, Mode=TwoWay}">
+                                                <ComboBox.ItemTemplate>
+                                                    <DataTemplate x:DataType="enums:WindowMode">
+                                                        <TextBlock Text="{x:Bind Converter={StaticResource WindowModeToStringConverter}}" />
+                                                    </DataTemplate>
+                                                </ComboBox.ItemTemplate>
+                                            </ComboBox>
+                                        </control:Setting>
+                                    </control:Panel>
+                                    <!-- LocaleEmulator -->
+                                    <control:Panel>
+                                        <StackPanel>
+                                            <control:Setting x:Uid="SettingsPage_Game_LocaleEmulator">
+                                                <Button
+                                                    MinWidth="{StaticResource ButtonMinWidth}"
+                                                    Command="{x:Bind ViewModel.SelectLocalEmulatorPathCommand}"
+                                                    Content="Go" />
+                                            </control:Setting>
+                                            <StackPanel
+                                                Margin="0,10,0,0"
+                                                Orientation="Horizontal"
+                                                Visibility="{x:Bind ViewModel.LocalEmulatorPath, Mode=OneWay, Converter={StaticResource StringVisibilityConverter}}">
+                                                <TextBlock x:Uid="SettingsPage_Game_LocaleEmulator_PathDescription" />
+                                                <TextBlock Text="{x:Bind ViewModel.LocalEmulatorPath, Mode=OneWay}" TextWrapping="Wrap" />
+                                            </StackPanel>
+                                        </StackPanel>
+                                    </control:Panel>
+                                    <!-- Magpie -->
+                                    <control:Panel>
+                                        <StackPanel Style="{StaticResource SettingStackPanelStyle}">
+                                            <!-- 总开关 -->
+                                            <local:SettingToggleSwitch x:Uid="SettingsPage_Game_Magpie_TotalSwitch" IsOn="{x:Bind ViewModel.MagpieTotalSwitch, Mode=TwoWay}" />
+                                            <!-- Magpie路径 -->
+                                            <StackPanel Visibility="{x:Bind ViewModel.MagpieTotalSwitch, Mode=OneWay}">
+                                                <control:Setting x:Uid="SettingsPage_Game_Magpie">
+                                                    <Button
+                                                        MinWidth="{StaticResource ButtonMinWidth}"
+                                                        Command="{x:Bind ViewModel.SelectMagpiePathCommand}"
+                                                        Content="Go" />
+                                                </control:Setting>
+                                                <StackPanel
+                                                    Margin="0,10,0,0"
+                                                    Orientation="Horizontal"
+                                                    Visibility="{x:Bind ViewModel.MagpiePath, Mode=OneWay, Converter={StaticResource StringVisibilityConverter}}">
+                                                    <TextBlock x:Uid="SettingsPage_Game_Magpie_PathDescription" />
+                                                    <TextBlock Text="{x:Bind ViewModel.MagpiePath, Mode=OneWay}" TextWrapping="Wrap" />
+                                                </StackPanel>
+                                            </StackPanel>
+                                            <Rectangle
+                                                Height="1"
+                                                Margin="0,2,0,5"
+                                                Fill="{ThemeResource SystemControlForegroundBaseLowBrush}"
+                                                Visibility="{x:Bind ViewModel.MagpieSettingVisible, Mode=OneWay}" />
+                                            <!-- Magpie快捷键 -->
+                                            <StackPanel Visibility="{x:Bind ViewModel.MagpieSettingVisible, Mode=OneWay}">
+                                                <TextBlock x:Uid="SettingsPage_Game_MagpieHotkeys_Title" />
+                                                <TextBlock x:Uid="SettingsPage_Game_MagpieHotkeys_Description" Style="{ThemeResource DescriptionTextStyle}" />
+                                                <control:HotkeyInputBox
+                                                    x:Uid="SettingsPage_Game_MagpieHotkeys_HotkeyInputBox"
+                                                    Margin="0,4,0,0"
+                                                    HotkeyKeys="{x:Bind ViewModel.MagpieHotkeyKeys, Mode=TwoWay}" />
+                                            </StackPanel>
+                                            <Rectangle
+                                                Height="1"
+                                                Margin="0,2,0,5"
+                                                Fill="{ThemeResource SystemControlForegroundBaseLowBrush}"
+                                                Visibility="{x:Bind ViewModel.MagpieSettingVisible, Mode=OneWay}" />
+                                            <!-- 始终启用 Magpie -->
+                                            <local:SettingToggleSwitch
+                                                x:Uid="SettingsPage_AlwaysEnableMagpie"
+                                                IsOn="{x:Bind ViewModel.AlwaysEnableMagpie, Mode=TwoWay}"
+                                                Visibility="{x:Bind ViewModel.MagpieSettingVisible, Mode=OneWay}" />
+                                        </StackPanel>
+                                    </control:Panel>
+                                    <!-- 始终后台时静音游戏 -->
+                                    <control:Panel>
+                                        <local:SettingToggleSwitch x:Uid="Settings_Game_AlwaysMuteInBackground" IsOn="{x:Bind ViewModel.AlwaysMuteInBackground, Mode=TwoWay}" />
+                                    </control:Panel>
+                                    <!-- 游戏快捷键映射 -->
+                                    <control:Panel>
+                                        <StackPanel Style="{StaticResource SettingStackPanelStyle}">
+                                            <local:SettingToggleSwitch x:Uid="Settings_Game_ReMapEnabled" IsOn="{x:Bind ViewModel.GameReMapEnabled, Mode=TwoWay}" />
+                                            <StackPanel Style="{StaticResource SettingStackPanelStyle}">
+                                                <Button HorizontalAlignment="Stretch" Command="{x:Bind ViewModel.OpenGlobalKeyMappingDialogCommand}">
+                                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                                        <SymbolIcon Symbol="Edit" />
+                                                        <TextBlock x:Uid="Settings_Game_EditKeyMapping" />
+                                                    </StackPanel>
+                                                </Button>
+                                            </StackPanel>
+                                        </StackPanel>
+                                    </control:Panel>
+                                    <!-- 记录游玩次数的最小游玩时长 -->
+                                    <control:Panel>
+                                        <control:Setting x:Uid="SettingsPage_Game_MinPlayTimeRecordThreshold">
+                                            <NumberBox
+                                                Width="100"
+                                                LargeChange="5"
+                                                Minimum="0"
+                                                SmallChange="1"
+                                                SpinButtonPlacementMode="Compact"
+                                                Value="{x:Bind ViewModel.MinPlayTimeRecordThreshold, Mode=TwoWay}" />
+                                        </control:Setting>
+                                    </control:Panel>
+                                    <!-- 自定义打开文本文件类型 -->
+                                    <control:Panel>
+                                        <StackPanel>
+                                            <TextBlock x:Uid="SettingsPage_Game_CustomTextFileExtensions_Title" />
+                                            <TextBlock x:Uid="SettingsPage_Game_CustomTextFileExtensions_Description" Style="{ThemeResource DescriptionTextStyle}" />
+                                            <TextBox
+                                                x:Uid="SettingsPage_Game_CustomTextFileExtensions_EditBox"
+                                                Margin="0,4,0,0"
+                                                AcceptsReturn="False"
+                                                Text="{x:Bind ViewModel.CustomTextFileExtensionsString, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                        </StackPanel>
+                                    </control:Panel>
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- 游戏库 -->
+                        <Border x:Name="LibrarySection" Style="{StaticResource TaiSectionCardStyle}">
+                            <StackPanel Spacing="12">
+                                <Grid ColumnSpacing="10">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <Border Width="4" Height="28" VerticalAlignment="Center" Background="{ThemeResource TaiChart4Brush}" CornerRadius="2" />
+                                    <StackPanel Grid.Column="1">
+                                        <TextBlock
+                                            Text="{x:Bind ViewModel.UiLibraryTitle}"
+                                            FontSize="{StaticResource TaiFontSizeLg}"
+                                            FontWeight="SemiBold"
+                                            Foreground="{ThemeResource TaiTextBrush}" />
+                                        <TextBlock
+                                            Text="{x:Bind ViewModel.UiLibraryDescription}"
+                                            FontSize="{StaticResource TaiFontSizeSm}"
+                                            Foreground="{ThemeResource TaiMutedTextBrush}" />
+                                    </StackPanel>
+                                </Grid>
+                                <StackPanel Style="{StaticResource SettingStackPanelStyle}">
+                                    <!-- 添加游戏时默认置顶 -->
+                                    <control:Panel>
+                                        <local:SettingToggleSwitch x:Uid="SettingsPage_Library_AddGameToTop" IsOn="{x:Bind ViewModel.AddGameToTop, Mode=TwoWay}" />
+                                    </control:Panel>
+                                    <!-- 递归搜索子目录 -->
+                                    <control:Panel>
+                                        <StackPanel>
+                                            <local:SettingToggleSwitch
+                                                Title="{x:Bind ViewModel.UiLibrarySearchSubPath}"
+                                                Description="{x:Bind ViewModel.UiLibrarySearchSubPathDescription}"
+                                                IsOn="{x:Bind ViewModel.SearchSubFolder, Mode=TwoWay}" />
+                                        </StackPanel>
+                                    </control:Panel>
+                                    <!-- 数据备份 -->
+                                    <control:Panel>
+                                        <StackPanel Spacing="{StaticResource SettingsPageStackPanelSpacing}">
+                                            <StackPanel>
+                                                <local:SettingToggleSwitch
+                                                    Title="{x:Bind ViewModel.UiLibraryMetaBackup}"
+                                                    Description="{x:Bind ViewModel.UiLibraryMetaBackupDescription}"
+                                                    IsOn="{x:Bind ViewModel.MetaBackup, Mode=TwoWay}" />
+                                            </StackPanel>
+                                            <control:Setting x:Uid="SettingsPage_Library_BackupNow">
+                                                <Button
+                                                    Width="75"
+                                                    Command="{x:Bind ViewModel.SaveMetaBackUpCommand}"
+                                                    Content="Go">
+                                                    <Button.Flyout>
+                                                        <Flyout Placement="Bottom">
+                                                            <TextBlock Text="{x:Bind ViewModel.MetaBackupProgress, Mode=OneWay}" />
+                                                        </Flyout>
+                                                    </Button.Flyout>
+                                                </Button>
+                                            </control:Setting>
+                                            <control:Setting x:Uid="SettingsPage_Library_RemoveAllBackup">
+                                                <Button
+                                                    Width="75"
+                                                    Command="{x:Bind ViewModel.RemoveMetaBackUpCommand}"
+                                                    Content="Go">
+                                                    <Button.Flyout>
+                                                        <Flyout Placement="Bottom">
+                                                            <TextBlock Text="{x:Bind ViewModel.RemoveMetaBackupProgress, Mode=OneWay}" />
+                                                        </Flyout>
+                                                    </Button.Flyout>
+                                                </Button>
+                                            </control:Setting>
+                                        </StackPanel>
+                                    </control:Panel>
+                                    <!-- 游戏匹配规则 -->
+                                    <control:Panel>
+                                        <StackPanel Spacing="8">
+                                            <TextBlock Text="{x:Bind ViewModel.UiLibraryGameSearchRule}" />
+                                            <TextBlock
+                                                Margin="0,-8,0,0"
+                                                FontSize="12"
+                                                Opacity="0.6"
+                                                Text="{x:Bind ViewModel.UiLibraryGameSearchRuleDescription}" />
+                                            <TextBox
+                                                AcceptsReturn="True"
+                                                Header="{x:Bind ViewModel.UiLibraryGameSearchRuleMustContain}"
+                                                Text="{x:Bind ViewModel.GameFolderMustContain, Mode=TwoWay}"
+                                                TextWrapping="Wrap" />
+                                            <TextBox
+                                                AcceptsReturn="True"
+                                                Header="{x:Bind ViewModel.UiLibraryGameSearchRuleShouldContain}"
+                                                Text="{x:Bind ViewModel.GameFolderShouldContain, Mode=TwoWay}"
+                                                TextWrapping="Wrap" />
+                                        </StackPanel>
+                                    </control:Panel>
+                                    <!-- 正则表达式 -->
+                                    <control:Panel>
+                                        <StackPanel Spacing="{StaticResource SettingsPageStackPanelSpacing}">
+                                            <TextBlock
+                                                Margin="0,0,0,-3"
+                                                Style="{ThemeResource DescriptionTextStyle}"
+                                                Text="{x:Bind ViewModel.UiLibraryNameDescription}" />
+                                            <RelativePanel HorizontalAlignment="Stretch">
+                                                <StackPanel Orientation="Vertical">
+                                                    <TextBlock Text="{x:Bind ViewModel.UiLibrarySearchRegex}" Style="{ThemeResource BodyTextBlockStyle}" />
+                                                    <TextBlock Text="{x:Bind ViewModel.UiLibrarySearchRegexDescription}" Style="{StaticResource DescriptionTextStyle}" />
+                                                </StackPanel>
+                                                <TextBox RelativePanel.AlignRightWithPanel="True" Text="{x:Bind ViewModel.Regex, Mode=TwoWay}" />
+                                            </RelativePanel>
+                                            <RelativePanel HorizontalAlignment="Stretch">
+                                                <StackPanel Orientation="Vertical">
+                                                    <TextBlock Text="{x:Bind ViewModel.UiLibrarySearchRegexIndex}" Style="{ThemeResource BodyTextBlockStyle}" />
+                                                    <TextBlock Text="{x:Bind ViewModel.UiLibrarySearchRegexIndexDescription}" Style="{StaticResource DescriptionTextStyle}" />
+                                                </StackPanel>
+                                                <TextBox RelativePanel.AlignRightWithPanel="True" Text="{x:Bind ViewModel.RegexIndex, Mode=TwoWay}" />
+                                            </RelativePanel>
+                                            <local:SettingToggleSwitch
+                                                Title="{x:Bind ViewModel.UiLibrarySearchRegexRemoveBorder}"
+                                                Description="{x:Bind ViewModel.UiLibrarySearchRegexRemoveBorderDescription}"
+                                                IsOn="{x:Bind ViewModel.RegexRemoveBorder, Mode=TwoWay}" />
+                                            <RelativePanel HorizontalAlignment="Stretch">
+                                                <TextBox PlaceholderText="{x:Bind ViewModel.UiLibrarySearchRegexTryItOut}" Text="{x:Bind ViewModel.RegexTryItOut, Mode=TwoWay}" />
+                                                <Button
+                                                    Command="{x:Bind ViewModel.RegexTryItOutCommand}"
+                                                    Content="Go"
+                                                    RelativePanel.AlignRightWithPanel="True" />
+                                            </RelativePanel>
+                                        </StackPanel>
+                                    </control:Panel>
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- 启动 -->
+                        <Border x:Name="StartSection" Style="{StaticResource TaiSectionCardStyle}">
+                            <StackPanel Spacing="12">
+                                <Grid ColumnSpacing="10">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <Border Width="4" Height="28" VerticalAlignment="Center" Background="{ThemeResource TaiChart5Brush}" CornerRadius="2" />
+                                    <StackPanel Grid.Column="1">
+                                        <TextBlock
+                                            Text="{x:Bind ViewModel.UiStartTitle}"
+                                            FontSize="{StaticResource TaiFontSizeLg}"
+                                            FontWeight="SemiBold"
+                                            Foreground="{ThemeResource TaiTextBrush}" />
+                                        <TextBlock
+                                            Text="{x:Bind ViewModel.UiStartDescription}"
+                                            FontSize="{StaticResource TaiFontSizeSm}"
+                                            Foreground="{ThemeResource TaiMutedTextBrush}" />
+                                    </StackPanel>
+                                </Grid>
+                                <StackPanel Style="{StaticResource SettingStackPanelStyle}">
+                                    <!-- 开机自启 -->
+                                    <control:Panel Visibility="{x:Bind ViewModel.IsMSIXPackaged}">
+                                        <StackPanel Spacing="{StaticResource SettingsPageStackPanelSpacing}">
+                                            <local:SettingToggleSwitch x:Uid="SettingsPage_Start_AutoStartOnLogin" IsOn="{x:Bind ViewModel.AutoStartWhenLogin, Mode=TwoWay}" />
+                                            <local:SettingToggleSwitch
+                                                x:Uid="SettingsPage_Start_MinToTray"
+                                                IsOn="{x:Bind ViewModel.MinToTrayWhenAutoStart, Mode=TwoWay}"
+                                                Visibility="{x:Bind ViewModel.AutoStartWhenLogin, Mode=OneWay}" />
+                                        </StackPanel>
+                                    </control:Panel>
+                                    <!-- 初始启动页面 -->
+                                    <control:Panel>
+                                        <control:Setting x:Uid="SettingsPage_Start_Page">
+                                            <ComboBox
+                                                MinWidth="{StaticResource ToggleSwitchWidth}"
+                                                ItemsSource="{x:Bind ViewModel.StartPages}"
+                                                SelectedItem="{x:Bind ViewModel.StartPage, Mode=TwoWay}">
+                                                <ComboBox.ItemTemplate>
+                                                    <DataTemplate x:DataType="enums:PageEnum">
+                                                        <TextBlock Text="{x:Bind Converter={StaticResource EnumToStringConverter}}" />
+                                                    </DataTemplate>
+                                                </ComboBox.ItemTemplate>
+                                            </ComboBox>
+                                        </control:Setting>
+                                    </control:Panel>
+                                    <!-- 身份验证方式 -->
+                                    <control:Panel>
+                                        <control:Setting x:Uid="SettingsPage_Start_AuthenticationType">
+                                            <ComboBox
+                                                MinWidth="{StaticResource ToggleSwitchWidth}"
+                                                ItemsSource="{x:Bind ViewModel.AuthenticationTypes, Mode=OneWay}"
+                                                SelectedItem="{x:Bind ViewModel.AuthenticationType, Mode=TwoWay}">
+                                                <ComboBox.ItemTemplate>
+                                                    <DataTemplate x:DataType="enums:AuthenticationType">
+                                                        <TextBlock Text="{x:Bind Converter={StaticResource AuthenticationTypeToStringConverter}}" />
+                                                    </DataTemplate>
+                                                </ComboBox.ItemTemplate>
+                                            </ComboBox>
+                                        </control:Setting>
+                                    </control:Panel>
+                                    <!-- 启动游戏 -->
+                                    <control:Panel>
+                                        <local:SettingToggleSwitch x:Uid="SettingsPage_Start_AutoStartGame" IsOn="{x:Bind ViewModel.QuitStart, Mode=TwoWay}" />
+                                    </control:Panel>
+                                    <!-- 创建桌面快捷方式 -->
+                                    <control:Panel>
+                                        <control:Setting x:Uid="SettingsPage_Start_DesktopShortcut">
+                                            <Button
+                                                MinWidth="{StaticResource ButtonMinWidth}"
+                                                Command="{x:Bind ViewModel.CreateDesktopShortcutCommand}"
+                                                Content="Go" />
+                                        </control:Setting>
+                                    </control:Panel>
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- 消息通知 -->
+                        <Border x:Name="NotificationSection" Style="{StaticResource TaiSectionCardStyle}">
+                            <StackPanel Spacing="12">
+                                <Grid ColumnSpacing="10">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <Border Width="4" Height="28" VerticalAlignment="Center" Background="{ThemeResource TaiChart6Brush}" CornerRadius="2" />
+                                    <StackPanel Grid.Column="1">
+                                        <TextBlock
+                                            Text="{x:Bind ViewModel.UiNotificationTitle}"
+                                            FontSize="{StaticResource TaiFontSizeLg}"
+                                            FontWeight="SemiBold"
+                                            Foreground="{ThemeResource TaiTextBrush}" />
+                                        <TextBlock
+                                            Text="{x:Bind ViewModel.UiNotificationDescription}"
+                                            FontSize="{StaticResource TaiFontSizeSm}"
+                                            Foreground="{ThemeResource TaiMutedTextBrush}" />
+                                    </StackPanel>
+                                </Grid>
+                                <StackPanel Style="{StaticResource SettingStackPanelStyle}">
+                                    <!-- 游戏结束后「本次游玩小结」气泡通知 -->
+                                    <control:Panel>
+                                        <local:SettingToggleSwitch x:Uid="SettingsPage_Notification_PlayTimeSummary" IsOn="{x:Bind ViewModel.NotifyPlayTimeSummary, Mode=TwoWay}" />
+                                    </control:Panel>
+                                    <!-- 定时休息提醒间隔，0 表示关闭 -->
+                                    <control:Panel>
+                                        <control:Setting x:Uid="SettingsPage_Notification_BreakReminder">
+                                            <NumberBox
+                                                Width="100"
+                                                LargeChange="30"
+                                                Maximum="1440"
+                                                Minimum="0"
+                                                SmallChange="15"
+                                                SpinButtonPlacementMode="Compact"
+                                                Value="{x:Bind ViewModel.BreakReminderInterval, Mode=TwoWay}" />
+                                        </control:Setting>
+                                    </control:Panel>
+                                    <!-- 完成游戏扫描通知 -->
+                                    <control:Panel>
+                                        <StackPanel Style="{StaticResource SettingStackPanelStyle}">
+                                            <local:SettingToggleSwitch x:Uid="SettingsPage_Notification_GetGalgameFolder" IsOn="{x:Bind ViewModel.NotifyWhenGetGalgameInFolder, Mode=TwoWay}" />
+                                            <local:SettingToggleSwitch x:Uid="SettingsPage_Notification_GetGalgameFolder_Empty" IsOn="{x:Bind ViewModel.EventWhenGetGalgameInFolderEmpty, Mode=TwoWay}" />
+                                        </StackPanel>
+                                    </control:Panel>
+                                    <!-- 完成游戏解压通知 -->
+                                    <control:Panel>
+                                        <local:SettingToggleSwitch x:Uid="SettingsPage_Notification_Unpack" IsOn="{x:Bind ViewModel.NotifyWhenUnpackGame, Mode=TwoWay}" />
+                                    </control:Panel>
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- 其他设置 -->
+                        <Border x:Name="OtherSection" Style="{StaticResource TaiSectionCardStyle}">
+                            <StackPanel Spacing="12">
+                                <Grid ColumnSpacing="10">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <Border Width="4" Height="28" VerticalAlignment="Center" Background="{ThemeResource TaiChart7Brush}" CornerRadius="2" />
+                                    <StackPanel Grid.Column="1">
+                                        <TextBlock
+                                            Text="{x:Bind ViewModel.UiOtherTitle}"
+                                            FontSize="{StaticResource TaiFontSizeLg}"
+                                            FontWeight="SemiBold"
+                                            Foreground="{ThemeResource TaiTextBrush}" />
+                                        <TextBlock
+                                            Text="{x:Bind ViewModel.UiOtherDescription}"
+                                            FontSize="{StaticResource TaiFontSizeSm}"
+                                            Foreground="{ThemeResource TaiMutedTextBrush}" />
+                                    </StackPanel>
+                                </Grid>
+                                <StackPanel Style="{StaticResource SettingStackPanelStyle}">
+                                    <!-- 关闭模式 -->
+                                    <control:Panel>
+                                        <control:Setting x:Uid="SettingsPage_Other_CloseMode">
+                                            <ComboBox
+                                                MinWidth="{StaticResource ToggleSwitchWidth}"
+                                                ItemsSource="{x:Bind ViewModel.WindowModes}"
+                                                SelectedItem="{x:Bind ViewModel.CloseMode, Mode=TwoWay}">
+                                                <ComboBox.ItemTemplate>
+                                                    <DataTemplate x:DataType="enums:WindowMode">
+                                                        <TextBlock Text="{x:Bind Converter={StaticResource WindowModeToStringConverter}}" />
+                                                    </DataTemplate>
+                                                </ComboBox.ItemTemplate>
+                                            </ComboBox>
+                                        </control:Setting>
+                                    </control:Panel>
+                                    <!-- 完整备份（UserData + Settings 整包） -->
+                                    <control:Panel>
+                                        <StackPanel Style="{StaticResource SettingStackPanelStyle}">
+                                            <control:Setting x:Uid="SettingsPage_Other_FullBackup">
+                                                <Button
+                                                    x:Uid="SettingsPage_Other_FullBackup_Button"
+                                                    MinWidth="{StaticResource ButtonMinWidth}"
+                                                    Command="{x:Bind ViewModel.FullBackupCommand}" />
+                                            </control:Setting>
+                                            <control:Setting x:Uid="SettingsPage_Other_FullRestore">
+                                                <Button
+                                                    x:Uid="SettingsPage_Other_FullRestore_Button"
+                                                    MinWidth="{StaticResource ButtonMinWidth}"
+                                                    Command="{x:Bind ViewModel.FullRestoreCommand}" />
+                                            </control:Setting>
+                                        </StackPanel>
+                                    </control:Panel>
+                                    <!-- 外部作品缓存 -->
+                                    <control:Panel>
+                                        <StackPanel Style="{StaticResource SettingStackPanelStyle}">
+                                            <StackPanel Orientation="Vertical">
+                                                <TextBlock x:Uid="SettingsPage_Other_ExternalCache_Title" Style="{ThemeResource BodyTextBlockStyle}" />
+                                                <TextBlock x:Uid="SettingsPage_Other_ExternalCache_Description" Style="{StaticResource DescriptionTextStyle}" />
+                                            </StackPanel>
+                                            <control:Setting x:Uid="SettingsPage_Other_ExternalCache_Covers">
+                                                <TextBlock Style="{ThemeResource BodyTextBlockStyle}" Text="{x:Bind ViewModel.ExternalCoverCacheSummary, Mode=OneWay}" />
+                                            </control:Setting>
+                                            <control:Setting x:Uid="SettingsPage_Other_ExternalCache_PersonWorks">
+                                                <TextBlock Style="{ThemeResource BodyTextBlockStyle}" Text="{x:Bind ViewModel.ExternalPersonWorksCacheSummary, Mode=OneWay}" />
+                                            </control:Setting>
+                                            <control:Setting x:Uid="SettingsPage_Other_ExternalCache_Clear">
+                                                <Button
+                                                    x:Uid="SettingsPage_Other_ExternalCache_Clear_Button"
+                                                    MinWidth="{StaticResource ButtonMinWidth}"
+                                                    Command="{x:Bind ViewModel.ClearExternalCacheCommand}" />
+                                            </control:Setting>
+                                        </StackPanel>
+                                    </control:Panel>
+                                    <!-- 优化内存占用 -->
+                                    <control:Panel>
+                                        <local:SettingToggleSwitch x:Uid="SettingsPage_Other_Memory" IsOn="{x:Bind ViewModel.MemoryImprove, Mode=TwoWay}" />
+                                    </control:Panel>
+                                    <!-- 指纹共享计划 -->
+                                    <control:Panel>
+                                        <local:SettingToggleSwitch x:Uid="SettingsPage_Other_FingerprintPlan" IsOn="{x:Bind ViewModel.FingerprintPlanEnabled, Mode=TwoWay}" />
+                                    </control:Panel>
+                                    <!-- 添加插件 -->
+                                    <control:Panel>
+                                        <StackPanel Style="{StaticResource SettingStackPanelStyle}">
+                                            <control:Setting x:Uid="SettingsPage_Other_AddPlugin">
+                                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                                    <Button
+                                                        x:Uid="SettingsPage_Other_AddPluginStore"
+                                                        MinWidth="{StaticResource ButtonMinWidth}"
+                                                        Command="{x:Bind ViewModel.AddPluginFromStoreCommand}" />
+                                                    <Button
+                                                        x:Uid="SettingsPage_Other_AddPluginZip"
+                                                        MinWidth="{StaticResource ButtonMinWidth}"
+                                                        Command="{x:Bind ViewModel.AddPluginFromLocalZipCommand}" />
+                                                </StackPanel>
+                                            </control:Setting>
+                                            <local:SettingToggleSwitch x:Uid="SettingsPage_Other_PluginTabAlwaysVisible" IsOn="{x:Bind ViewModel.PluginTabAlwaysVisible, Mode=TwoWay}" />
+                                        </StackPanel>
+                                    </control:Panel>
+                                    <!-- 开发者模式 -->
+                                    <control:Panel>
+                                        <StackPanel Style="{StaticResource SettingStackPanelStyle}">
+                                            <RelativePanel HorizontalAlignment="Stretch">
+                                                <StackPanel Orientation="Vertical">
+                                                    <HyperlinkButton x:Uid="SettingsPage_Other_DevelopmentMode" Padding="0" />
+                                                    <TextBlock x:Uid="SettingsPage_Other_DevelopmentMode_Description" FontSize="12" Opacity="0.6" />
+                                                </StackPanel>
+                                                <ToggleSwitch
+                                                    Margin="0,0,-80,0"
+                                                    IsOn="{x:Bind ViewModel.DevelopmentMode, Mode=TwoWay}"
+                                                    RelativePanel.AlignRightWithPanel="True" />
+                                            </RelativePanel>
+                                            <local:SettingToggleSwitch x:Uid="SettingsPage_Other_ConsoleTabVisible" IsOn="{x:Bind ViewModel.ConsoleTabVisible, Mode=TwoWay}" />
+                                        </StackPanel>
+                                    </control:Panel>
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- 关于 -->
+                        <Border x:Name="AboutSection" Style="{StaticResource TaiSectionCardStyle}">
+                            <StackPanel Spacing="12">
+                                <Grid ColumnSpacing="10">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <Border Width="4" Height="28" VerticalAlignment="Center" Background="{ThemeResource TaiChart8Brush}" CornerRadius="2" />
+                                    <StackPanel Grid.Column="1">
+                                        <TextBlock
+                                            Text="{x:Bind ViewModel.UiAboutTitle}"
+                                            FontSize="{StaticResource TaiFontSizeLg}"
+                                            FontWeight="SemiBold"
+                                            Foreground="{ThemeResource TaiTextBrush}" />
+                                        <TextBlock
+                                            Text="{x:Bind ViewModel.UiAboutDescription}"
+                                            FontSize="{StaticResource TaiFontSizeSm}"
+                                            Foreground="{ThemeResource TaiMutedTextBrush}"
+                                            TextWrapping="Wrap" />
+                                    </StackPanel>
+                                </Grid>
+                                <StackPanel Margin="{StaticResource XSmallTopMargin}">
+                                    <TextBlock
+                                        VerticalAlignment="Center"
+                                        Style="{ThemeResource BodyTextBlockStyle}"
+                                        Text="{x:Bind ViewModel.VersionDescription, Mode=OneWay}" />
+                                    <StackPanel Orientation="Horizontal">
+                                        <HyperlinkButton x:Uid="SettingsPage_PrivacyTermsLink" Margin="{StaticResource SettingsPageHyperlinkButtonMargin}" />
+                                        <HyperlinkButton x:Uid="SettingsPage_RepositoryLink" />
+                                        <HyperlinkButton x:Uid="SettingsPage_UpdateContent" />
+                                        <HyperlinkButton x:Uid="SettingsPage_Help" />
+                                    </StackPanel>
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+
+                        <TextBlock
+                            x:Name="NoSearchResultsText"
+                            Margin="0,24,0,0"
+                            HorizontalAlignment="Center"
+                            FontSize="{StaticResource TaiFontSizeBase}"
+                            Foreground="{ThemeResource TaiMutedTextBrush}"
+                            Text="{x:Bind ViewModel.UiNoSearchResults}"
+                            Visibility="Collapsed" />
+                    </StackPanel>
+                </ScrollViewer>
+            </Grid>
+
+            <!-- 右栏：洞察与状态 -->
+            <Grid x:Name="RightColumn" Grid.Column="2" Margin="12,0,0,0">
+                <ScrollViewer HorizontalScrollMode="Disabled" VerticalScrollBarVisibility="Auto">
+                    <StackPanel Padding="0,0,4,0" Spacing="12">
+                        <!-- KPI: 近 30 天日均 -->
+                        <Border Style="{StaticResource TaiSectionCardStyle}">
+                            <StackPanel Spacing="6">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock
+                                        VerticalAlignment="Center"
+                                        FontSize="{StaticResource TaiFontSizeSm}"
+                                        Foreground="{ThemeResource TaiMutedTextBrush}"
+                                        Text="{x:Bind ViewModel.UiInsightsDailyAverageTitle}" />
+                                    <Border
+                                        Grid.Column="1"
+                                        Padding="6,2"
+                                        Background="{ThemeResource TaiPrimarySoftBrush}"
+                                        CornerRadius="999">
+                                        <TextBlock
+                                            FontSize="{StaticResource TaiFontSizeXs}"
+                                            FontWeight="SemiBold"
+                                            Foreground="{ThemeResource TaiPrimaryTextBrush}"
+                                            Text="{x:Bind ViewModel.Recent30DayChangeText, Mode=OneWay}" />
+                                    </Border>
+                                </Grid>
+                                <TextBlock
+                                    FontSize="{StaticResource TaiFontSize2Xl}"
+                                    FontWeight="SemiBold"
+                                    Foreground="{ThemeResource TaiTextBrush}"
+                                    Text="{x:Bind ViewModel.Recent30DayAverageText, Mode=OneWay}" />
+                                <control:SparklineChart Values="{x:Bind ViewModel.InsightsDailySeries, Mode=OneWay}" />
+                                <TextBlock
+                                    FontSize="{StaticResource TaiFontSizeXs}"
+                                    Foreground="{ThemeResource TaiMutedTextBrush}"
+                                    Text="{x:Bind ViewModel.Recent30DayChangeDetailText, Mode=OneWay}"
+                                    TextTrimming="CharacterEllipsis" />
+                            </StackPanel>
+                        </Border>
+
+                        <!-- KPI: 近 30 天累计 -->
+                        <Border Style="{StaticResource TaiSectionCardStyle}">
+                            <StackPanel Spacing="6">
+                                <TextBlock
+                                    FontSize="{StaticResource TaiFontSizeSm}"
+                                    Foreground="{ThemeResource TaiMutedTextBrush}"
+                                    Text="{x:Bind ViewModel.UiInsightsTotal30Title}" />
+                                <TextBlock
+                                    FontSize="{StaticResource TaiFontSize2Xl}"
+                                    FontWeight="SemiBold"
+                                    Foreground="{ThemeResource TaiTextBrush}"
+                                    Text="{x:Bind ViewModel.Recent30DayTotalText, Mode=OneWay}" />
+                                <control:SparklineChart Values="{x:Bind ViewModel.InsightsCumulativeSeries, Mode=OneWay}" />
+                                <TextBlock
+                                    FontSize="{StaticResource TaiFontSizeXs}"
+                                    Foreground="{ThemeResource TaiMutedTextBrush}"
+                                    Text="{x:Bind ViewModel.TotalPlayTimeDetailText, Mode=OneWay}"
+                                    TextTrimming="CharacterEllipsis" />
+                            </StackPanel>
+                        </Border>
+
+                        <!-- 每周节律雷达图 -->
+                        <Border Style="{StaticResource TaiSectionCardStyle}">
+                            <StackPanel Spacing="8">
+                                <TextBlock
+                                    FontSize="{StaticResource TaiFontSizeMd}"
+                                    FontWeight="SemiBold"
+                                    Foreground="{ThemeResource TaiTextBrush}"
+                                    Text="{x:Bind ViewModel.UiInsightsWeekdayTitle}" />
+                                <TextBlock
+                                    FontSize="{StaticResource TaiFontSizeXs}"
+                                    Foreground="{ThemeResource TaiMutedTextBrush}"
+                                    Text="{x:Bind ViewModel.UiInsightsWeekdayDescription}" />
+                                <Grid>
+                                    <control:WeeklyRhythmRadar
+                                        Labels="{x:Bind ViewModel.WeekdayLabels}"
+                                        Values="{x:Bind ViewModel.WeekdayAverages, Mode=OneWay}"
+                                        Visibility="{x:Bind ViewModel.InsightsContentVisibility, Mode=OneWay}" />
+                                    <TextBlock
+                                        Margin="0,24,0,24"
+                                        HorizontalAlignment="Center"
+                                        VerticalAlignment="Center"
+                                        FontSize="{StaticResource TaiFontSizeSm}"
+                                        Foreground="{ThemeResource TaiMutedTextBrush}"
+                                        Text="{x:Bind ViewModel.InsightsEmptyText}"
+                                        Visibility="{x:Bind ViewModel.InsightsEmptyVisibility, Mode=OneWay}" />
+                                </Grid>
+                                <TextBlock
+                                    FontSize="{StaticResource TaiFontSizeXs}"
+                                    Foreground="{ThemeResource TaiMutedTextBrush}"
+                                    Text="{x:Bind ViewModel.WeekdayRhythmSummaryText, Mode=OneWay}"
+                                    TextWrapping="Wrap" />
+                            </StackPanel>
+                        </Border>
+
+                        <!-- 状态概览 -->
+                        <Border Style="{StaticResource TaiSectionCardStyle}">
+                            <StackPanel Spacing="8">
+                                <TextBlock
+                                    FontSize="{StaticResource TaiFontSizeMd}"
+                                    FontWeight="SemiBold"
+                                    Foreground="{ThemeResource TaiTextBrush}"
+                                    Text="{x:Bind ViewModel.UiStatusTitle}" />
+                                <Grid ColumnSpacing="8" RowSpacing="6">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                    </Grid.RowDefinitions>
+
+                                    <TextBlock
+                                        Grid.Row="0"
+                                        Grid.Column="0"
+                                        FontSize="{StaticResource TaiFontSizeSm}"
+                                        Foreground="{ThemeResource TaiMutedTextBrush}"
+                                        Text="{x:Bind ViewModel.UiStatusGames}" />
+                                    <TextBlock
+                                        Grid.Row="0"
+                                        Grid.Column="1"
+                                        FontSize="{StaticResource TaiFontSizeSm}"
+                                        Foreground="{ThemeResource TaiTextBrush}"
+                                        Text="{x:Bind ViewModel.GameCountText, Mode=OneWay}" />
+
+                                    <TextBlock
+                                        Grid.Row="1"
+                                        Grid.Column="0"
+                                        FontSize="{StaticResource TaiFontSizeSm}"
+                                        Foreground="{ThemeResource TaiMutedTextBrush}"
+                                        Text="{x:Bind ViewModel.UiStatusTotalPlayTime}" />
+                                    <TextBlock
+                                        Grid.Row="1"
+                                        Grid.Column="1"
+                                        FontSize="{StaticResource TaiFontSizeSm}"
+                                        Foreground="{ThemeResource TaiTextBrush}"
+                                        Text="{x:Bind ViewModel.TotalPlayTimeText, Mode=OneWay}" />
+
+                                    <TextBlock
+                                        Grid.Row="2"
+                                        Grid.Column="0"
+                                        FontSize="{StaticResource TaiFontSizeSm}"
+                                        Foreground="{ThemeResource TaiMutedTextBrush}"
+                                        Text="{x:Bind ViewModel.UiStatusExternalCache}" />
+                                    <HyperlinkButton
+                                        Grid.Row="2"
+                                        Grid.Column="1"
+                                        Padding="0"
+                                        Click="ExternalCacheLink_OnClick">
+                                        <TextBlock
+                                            FontSize="{StaticResource TaiFontSizeSm}"
+                                            Foreground="{ThemeResource TaiPrimaryTextBrush}"
+                                            Text="{x:Bind ViewModel.ExternalCacheTotalText, Mode=OneWay}" />
+                                    </HyperlinkButton>
+
+                                    <TextBlock
+                                        Grid.Row="3"
+                                        Grid.Column="0"
+                                        FontSize="{StaticResource TaiFontSizeSm}"
+                                        Foreground="{ThemeResource TaiMutedTextBrush}"
+                                        Text="{x:Bind ViewModel.UiStatusTheme}" />
+                                    <TextBlock
+                                        Grid.Row="3"
+                                        Grid.Column="1"
+                                        FontSize="{StaticResource TaiFontSizeSm}"
+                                        Foreground="{ThemeResource TaiTextBrush}"
+                                        Text="{x:Bind ViewModel.ThemeSummaryText, Mode=OneWay}" />
+
+                                    <TextBlock
+                                        Grid.Row="4"
+                                        Grid.Column="0"
+                                        FontSize="{StaticResource TaiFontSizeSm}"
+                                        Foreground="{ThemeResource TaiMutedTextBrush}"
+                                        Text="{x:Bind ViewModel.UiStatusPalette}" />
+                                    <TextBlock
+                                        Grid.Row="4"
+                                        Grid.Column="1"
+                                        FontSize="{StaticResource TaiFontSizeSm}"
+                                        Foreground="{ThemeResource TaiTextBrush}"
+                                        Text="{x:Bind ViewModel.PaletteSummaryText, Mode=OneWay}" />
+
+                                    <TextBlock
+                                        Grid.Row="5"
+                                        Grid.Column="0"
+                                        FontSize="{StaticResource TaiFontSizeSm}"
+                                        Foreground="{ThemeResource TaiMutedTextBrush}"
+                                        Text="{x:Bind ViewModel.UiStatusBackgroundTasks}" />
+                                    <HyperlinkButton
+                                        Grid.Row="5"
+                                        Grid.Column="1"
+                                        Padding="0"
+                                        Command="{x:Bind ViewModel.OpenInfoPageCommand}">
+                                        <TextBlock
+                                            FontSize="{StaticResource TaiFontSizeSm}"
+                                            Foreground="{ThemeResource TaiPrimaryTextBrush}"
+                                            Text="{x:Bind ViewModel.BackgroundTaskCountText, Mode=OneWay}" />
+                                    </HyperlinkButton>
+
+                                    <TextBlock
+                                        Grid.Row="6"
+                                        Grid.Column="0"
+                                        FontSize="{StaticResource TaiFontSizeSm}"
+                                        Foreground="{ThemeResource TaiMutedTextBrush}"
+                                        Text="{x:Bind ViewModel.UiStatusVersion}" />
+                                    <TextBlock
+                                        Grid.Row="6"
+                                        Grid.Column="1"
+                                        FontSize="{StaticResource TaiFontSizeSm}"
+                                        Foreground="{ThemeResource TaiTextBrush}"
+                                        Text="{x:Bind ViewModel.VersionNumber, Mode=OneWay}" />
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+            </Grid>
+        </Grid>
+
+        <InfoBar
+            Grid.Row="1"
+            Margin="0,8,0,0"
+            IsOpen="{x:Bind ViewModel.IsInfoBarOpen, Mode=OneWay}"
+            Message="{x:Bind ViewModel.InfoBarMsg, Mode=OneWay}"
+            Severity="{x:Bind ViewModel.InfoBarSeverity, Mode=OneWay}" />
     </Grid>
 </Page>

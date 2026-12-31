@@ -5847,4 +5847,91 @@
   <data name="Shell_PlayingStatus_ToolTip" xml:space="preserve">
     <value>打开当前游戏详情</value>
   </data>
+  <data name="SettingsPage_Search_Placeholder" xml:space="preserve">
+    <value>搜索设置</value>
+  </data>
+  <data name="SettingsPage_Search_Empty" xml:space="preserve">
+    <value>没有匹配的设置项</value>
+  </data>
+  <data name="SettingsPage_Status_On" xml:space="preserve">
+    <value>开</value>
+  </data>
+  <data name="SettingsPage_Status_Off" xml:space="preserve">
+    <value>关</value>
+  </data>
+  <data name="SettingsPage_Status_GameCount" xml:space="preserve">
+    <value>共 {0} 款游戏</value>
+  </data>
+  <data name="SettingsPage_Status_Games" xml:space="preserve">
+    <value>游戏数</value>
+  </data>
+  <data name="SettingsPage_Status_TotalPlayTime" xml:space="preserve">
+    <value>总游玩时长</value>
+  </data>
+  <data name="SettingsPage_Status_ExternalCache" xml:space="preserve">
+    <value>外部缓存</value>
+  </data>
+  <data name="SettingsPage_Status_Theme" xml:space="preserve">
+    <value>主题</value>
+  </data>
+  <data name="SettingsPage_Status_Palette" xml:space="preserve">
+    <value>配色</value>
+  </data>
+  <data name="SettingsPage_Status_BackgroundTasks" xml:space="preserve">
+    <value>后台任务</value>
+  </data>
+  <data name="SettingsPage_Status_Version" xml:space="preserve">
+    <value>版本</value>
+  </data>
+  <data name="SettingsPage_Status_Title" xml:space="preserve">
+    <value>状态概览</value>
+  </data>
+  <data name="SettingsPage_Insights_DailyAverage_Title" xml:space="preserve">
+    <value>近 30 天日均</value>
+  </data>
+  <data name="SettingsPage_Insights_Total30_Title" xml:space="preserve">
+    <value>近 30 天累计</value>
+  </data>
+  <data name="SettingsPage_Insights_ChangeDetail" xml:space="preserve">
+    <value>较前 30 天 {0}</value>
+  </data>
+  <data name="SettingsPage_Insights_NoPrevious" xml:space="preserve">
+    <value>前 30 天无记录</value>
+  </data>
+  <data name="SettingsPage_Insights_TotalAll" xml:space="preserve">
+    <value>全部累计 {0}</value>
+  </data>
+  <data name="SettingsPage_Insights_Weekday_Title" xml:space="preserve">
+    <value>每周节律</value>
+  </data>
+  <data name="SettingsPage_Insights_Weekday_Description" xml:space="preserve">
+    <value>近 12 周 · 每个星期几的日均</value>
+  </data>
+  <data name="SettingsPage_Insights_Weekday_Summary" xml:space="preserve">
+    <value>{0}最忙，日均 {1}</value>
+  </data>
+  <data name="SettingsPage_Insights_Empty" xml:space="preserve">
+    <value>暂无游玩记录</value>
+  </data>
+  <data name="SettingsPage_Weekday_Monday" xml:space="preserve">
+    <value>周一</value>
+  </data>
+  <data name="SettingsPage_Weekday_Tuesday" xml:space="preserve">
+    <value>周二</value>
+  </data>
+  <data name="SettingsPage_Weekday_Wednesday" xml:space="preserve">
+    <value>周三</value>
+  </data>
+  <data name="SettingsPage_Weekday_Thursday" xml:space="preserve">
+    <value>周四</value>
+  </data>
+  <data name="SettingsPage_Weekday_Friday" xml:space="preserve">
+    <value>周五</value>
+  </data>
+  <data name="SettingsPage_Weekday_Saturday" xml:space="preserve">
+    <value>周六</value>
+  </data>
+  <data name="SettingsPage_Weekday_Sunday" xml:space="preserve">
+    <value>周日</value>
+  </data>
 </root>
