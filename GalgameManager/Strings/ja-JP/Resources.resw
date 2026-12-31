@@ -5722,4 +5722,10 @@
   <data name="ConsolePage_Export_Failed" xml:space="preserve">
     <value>エクスポートに失敗しました: </value>
   </data>
+  <data name="SettingsPage_Theme_ColorPalette.Text" xml:space="preserve">
+    <value>カラーパレット</value>
+  </data>
+  <data name="SettingsPage_Theme_ColorPalette_Description.Text" xml:space="preserve">
+    <value>グローバルなアクセントカラーと配色を切り替えます（即時反映）</value>
+  </data>
 </root>

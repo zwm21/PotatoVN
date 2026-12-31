@@ -8,6 +8,7 @@
     xmlns:converter="using:GalgameManager.Helpers.Converter"
     xmlns:control="using:GalgameManager.Views.Control"
     xmlns:enums="using:GalgameManager.Enums"
+    xmlns:helpers="using:GalgameManager.Helpers"
     xmlns:models="using:GalgameManager.Models"
     xmlns:cmtkConverters="using:CommunityToolkit.WinUI.Converters"
     mc:Ignorable="d"
@@ -59,6 +60,26 @@
                                         <ComboBox.ItemTemplate>
                                             <DataTemplate x:DataType="ElementTheme">
                                                 <TextBlock Text="{x:Bind Converter={StaticResource EnumToStringConverter}}" />
+                                            </DataTemplate>
+                                        </ComboBox.ItemTemplate>
+                                    </ComboBox>
+                                </RelativePanel>
+                            </control:Panel>
+                            <!-- 配色预设 -->
+                            <control:Panel>
+                                <RelativePanel>
+                                    <StackPanel Orientation="Vertical">
+                                        <TextBlock x:Uid="SettingsPage_Theme_ColorPalette"
+                                                   Style="{ThemeResource BodyTextBlockStyle}" />
+                                        <TextBlock x:Uid="SettingsPage_Theme_ColorPalette_Description"
+                                                   Style="{StaticResource DescriptionTextStyle}" />
+                                    </StackPanel>
+                                    <ComboBox ItemsSource="{x:Bind ViewModel.ColorPalettes}"
+                                              SelectedItem="{x:Bind ViewModel.SelectedColorPalette, Mode=TwoWay}"
+                                              RelativePanel.AlignRightWithPanel="True">
+                                        <ComboBox.ItemTemplate>
+                                            <DataTemplate x:DataType="helpers:ThemePaletteDefinition">
+                                                <TextBlock Text="{x:Bind DisplayName}" />
                                             </DataTemplate>
                                         </ComboBox.ItemTemplate>
                                     </ComboBox>

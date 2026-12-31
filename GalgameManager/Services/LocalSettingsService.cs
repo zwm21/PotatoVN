@@ -585,6 +585,8 @@ public class LocalSettingsService : ILocalSettingsService
             case KeyValues.VndbCensorTags:
             case KeyValues.VndbRemoveSpoilerTags:
                 return (T?)(object)true;
+            case KeyValues.ColorPalette:
+                return (T?)(object?)"Default";
             default:
                 return default;
         }

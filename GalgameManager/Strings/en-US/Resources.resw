@@ -5721,4 +5721,10 @@ Error details:
   <data name="ConsolePage_Export_Failed" xml:space="preserve">
     <value>Export failed: </value>
   </data>
+  <data name="SettingsPage_Theme_ColorPalette.Text" xml:space="preserve">
+    <value>Color palette</value>
+  </data>
+  <data name="SettingsPage_Theme_ColorPalette_Description.Text" xml:space="preserve">
+    <value>Switch the global accent and UI palette (applies immediately)</value>
+  </data>
 </root>

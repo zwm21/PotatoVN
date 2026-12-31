@@ -418,8 +418,11 @@
 
                 <Grid
                     Grid.Row="0"
-                    Margin="0,0,10,40"
-                    VerticalAlignment="Bottom">
+                    Margin="0,12,16,0"
+                    HorizontalAlignment="Right"
+                    VerticalAlignment="Top"
+                    Canvas.ZIndex="10"
+                    MaxWidth="420">
                     <StackPanel Spacing="7">
                         <InfoBar
                             Title="{x:Bind ViewModel.InfoBarTitle, Mode=OneWay}"
@@ -428,7 +431,7 @@
                             Severity="{x:Bind ViewModel.InfoBarSeverity, Mode=OneWay}" />
 
                         <!--  Event  -->
-                        <ItemsRepeater VerticalAlignment="Bottom" ItemsSource="{x:Bind ViewModel.ShellEvents}">
+                        <ItemsRepeater VerticalAlignment="Top" ItemsSource="{x:Bind ViewModel.ShellEvents}">
                             <ItemsRepeater.Layout>
                                 <StackLayout Orientation="Vertical" Spacing="7" />
                             </ItemsRepeater.Layout>

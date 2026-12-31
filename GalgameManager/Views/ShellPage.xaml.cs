@@ -457,6 +457,8 @@ public sealed partial class ShellPage : Page
     private void OnActualThemeChanged(FrameworkElement sender, object args)
     {
         TitleBarHelper.UpdateTitleBar(RequestedTheme);
+        string? paletteId = _localSettingsService.ReadSettingAsync<string>(KeyValues.ColorPalette).Result;
+        ThemePaletteHelper.Apply(RequestedTheme, ThemePaletteCatalog.NormalizeId(paletteId));
     }
 
     private void MainWindow_Activated(object sender, WindowActivatedEventArgs args)

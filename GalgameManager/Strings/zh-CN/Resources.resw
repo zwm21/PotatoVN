@@ -5832,4 +5832,10 @@
   <data name="ConsolePage_Export_Failed" xml:space="preserve">
     <value>导出失败：</value>
   </data>
+  <data name="SettingsPage_Theme_ColorPalette.Text" xml:space="preserve">
+    <value>配色预设</value>
+  </data>
+  <data name="SettingsPage_Theme_ColorPalette_Description.Text" xml:space="preserve">
+    <value>切换全局强调色与界面配色（实时生效）</value>
+  </data>
 </root>

@@ -136,6 +136,8 @@ public partial class SettingsViewModel : ObservableObject, INavigationAware
 
         //THEME
         _elementTheme = themeSelectorService.Theme;
+        _selectedColorPalette = ThemePaletteCatalog.Get(
+            _localSettingsService.ReadSettingAsync<string>(KeyValues.ColorPalette).Result);
         _language = _localSettingsService.ReadSettingAsync<LanguageEnum>(KeyValues.Language).Result;
         _backgroundMaterial = _localSettingsService.ReadSettingAsync<BackgroundMaterialEnum>(KeyValues.BackgroundMaterial).Result;
         _fixHorizontalPicture = _localSettingsService.ReadSettingAsync<bool>(KeyValues.FixHorizontalPicture).Result;
@@ -264,6 +266,8 @@ public partial class SettingsViewModel : ObservableObject, INavigationAware
     #region THEME
     public readonly ElementTheme[] Themes = { ElementTheme.Default, ElementTheme.Light, ElementTheme.Dark };
     [ObservableProperty] private ElementTheme _elementTheme;
+    public IReadOnlyList<ThemePaletteDefinition> ColorPalettes => ThemePaletteCatalog.All;
+    [ObservableProperty] private ThemePaletteDefinition _selectedColorPalette;
     [ObservableProperty] private bool _transparentNavigationView;
 
     public readonly LanguageEnum[] Languages =
@@ -334,6 +338,13 @@ public partial class SettingsViewModel : ObservableObject, INavigationAware
     partial void OnElementThemeChanged(ElementTheme value)
     {
         _themeSelectorService.SetThemeAsync(value);
+    }
+
+    partial void OnSelectedColorPaletteChanged(ThemePaletteDefinition value)
+    {
+        if (value is null) return;
+        _localSettingsService.SaveSettingAsync(KeyValues.ColorPalette, value.Id);
+        ThemePaletteHelper.Apply(_themeSelectorService.Theme, value.Id);
     }
 
     partial void OnLanguageChanged(LanguageEnum value)

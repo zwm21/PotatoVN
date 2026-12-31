@@ -84,6 +84,7 @@ public static class KeyValues
     public const string MultiStreamPageAllowScroll = "multiStreamPageAllowScroll"; //bool, 主页列表是否允许横向滚动
     public const string TimeAsHour = "timeAsHour"; //bool，时间是否显示为"__h__m"，若为false则显示为"__分钟"
     public const string TransparentNavigationView = "transparentNavigationView"; //bool, 是否使用透明导航视图背景
+    public const string ColorPalette = "colorPalette"; //string, 全局配色预设 ID，默认 Default
     public const string GalgamePagePrimaryTitleType = "GalgamePagePrimaryTitleType"; //string, 游戏页主标题类型
     public const string GalgamePageSecondaryTitleType = "GalgamePageSecondaryTitleType"; //string, 游戏页副标题类型
     public const string GalgamePageNewLayout_ShowPainter = "galgamePageNewLayout_showPainter"; //bool, 游戏页是否显示原画

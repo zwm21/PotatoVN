@@ -73,6 +73,8 @@ public class LocalSettingsServiceTest
         yield return Case(KeyValues.GameFolderShouldContain,
             ".xp3\n.arc\n.dat\n.ini\n.dll\n.txt\n.pac\n.noa\n.sh\n.bin\n.pck",
             LocalSettingsService.TryGetDefaultValue<string>);
+        yield return Case(KeyValues.ColorPalette, "Default",
+            LocalSettingsService.TryGetDefaultValue<string>);
 
         // ---- 布尔：默认 true ----
         foreach (string key in new[]
