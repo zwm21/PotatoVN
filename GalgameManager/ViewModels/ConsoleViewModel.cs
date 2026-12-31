@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Diagnostics;
+using System.Runtime.InteropServices;
 using System.Text;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -124,12 +125,23 @@ public partial class ConsoleViewModel : ObservableObject, INavigationAware
     /// <c>DispatcherQueue.CreateTimer()</c> 返回的定时器默认处于停止态，
     /// <see cref="Microsoft.UI.Dispatching.DispatcherQueueTimer.IsRunning"/> 是只读属性
     /// （没有 setter，编译期就无法用 <c>IsRunning = true</c> 启动），
-    /// 而只设 <see cref="Microsoft.UI.Dispatching.DispatcherQueueTimer.Interval"/> 并不会让它跑起来。
+    /// 而只设 <see cref="Microsoft.UI.Dispatching.DispatcherQueueTimer.Interval"/> 并不会让它跑起来。<br/>
+    /// 幂等：已有定时器或当前线程没有 DispatcherQueue 时直接返回，重复调用不会创建第二个定时器。
     /// </summary>
-    private void StartTimer()
+    public void StartTimer()
     {
         if (_refreshTimer is not null) return;
-        if (Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread() is not { } dispatcherQueue) return;
+        Microsoft.UI.Dispatching.DispatcherQueue? dispatcherQueue;
+        try
+        {
+            dispatcherQueue = Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread();
+        }
+        catch (Exception)
+        {
+            // 无 WinUI 上下文（例如单元测试）时没有定时器可创建。
+            return;
+        }
+        if (dispatcherQueue is null) return;
 
         Microsoft.UI.Dispatching.DispatcherQueueTimer timer = dispatcherQueue.CreateTimer();
         timer.Interval = RefreshInterval;
@@ -323,10 +335,18 @@ public partial class ConsoleViewModel : ObservableObject, INavigationAware
             StringBuilder sb = new();
             sb.Append("Version: ").AppendLine(AppVersion.DisplayVersion);
             sb.Append("Mode: ").AppendLine(ResolveRunMode());
+            sb.Append("OS: ").AppendLine(RuntimeInformation.OSDescription);
+            sb.Append("Runtime: ").AppendLine(RuntimeInformation.FrameworkDescription);
             sb.Append("LogDir: ").AppendLine(ConsolePaths.GetLogDirectory());
             sb.Append("Entries: ").AppendLine(Entries.Count.ToString());
             sb.Append("MinLevel: ").AppendLine(MinLevel?.ToString() ?? "(all)");
             sb.Append("Keyword: ").AppendLine(Keyword);
+            ExternalCacheStats coverCache = ExternalCacheManager.GetCoverCacheStats();
+            ExternalCacheStats personWorksCache = ExternalCacheManager.GetPersonWorksCacheStats();
+            sb.Append("CoverCache: ").Append(coverCache.FileCount).Append(" files, ")
+                .AppendLine(ConsoleFormatHelper.FormatFileSize(coverCache.TotalBytes));
+            sb.Append("PersonWorksCache: ").Append(personWorksCache.FileCount).Append(" files, ")
+                .AppendLine(ConsoleFormatHelper.FormatFileSize(personWorksCache.TotalBytes));
             sb.AppendLine().AppendLine("=== Log ===");
             for (var i = 0; i < Entries.Count; i++)
             {
@@ -339,6 +359,23 @@ public partial class ConsoleViewModel : ObservableObject, INavigationAware
 
             DataPackage package = new();
             package.SetText(sb.ToString());
+            Clipboard.SetContent(package);
+            _infoService.Info(InfoBarSeverity.Success, msg: "ConsolePage_CopyDiagnostics_Done".GetLocalized(),
+                displayTimeMs: 2000);
+        }
+        catch (Exception e)
+        {
+            _infoService.DeveloperEvent(e: e);
+        }
+    }
+
+    /// <summary>把一段文本写入剪贴板；供日志行右键菜单复用。</summary>
+    public void CopyEntryText(string text)
+    {
+        try
+        {
+            DataPackage package = new();
+            package.SetText(text);
             Clipboard.SetContent(package);
         }
         catch (Exception e)
@@ -381,13 +418,34 @@ public partial class ConsoleViewModel : ObservableObject, INavigationAware
     /// </summary>
     public void NavigateHistory(int step)
     {
-        if (_commandHistory.Count == 0) return;
-        if (_historyCursor == -1) _draftInput = CommandInput;
+        if (_commandHistory.Count == 0 || step == 0) return;
+        if (step < 0)
+        {
+            if (_historyCursor == -1)
+            {
+                _draftInput = CommandInput;
+                _historyCursor = _commandHistory.Count - 1;
+            }
+            else
+            {
+                _historyCursor = Math.Max(0, _historyCursor + step);
+            }
+            CommandInput = _commandHistory[_historyCursor];
+            return;
+        }
+
+        if (_historyCursor == -1) return;
         int next = _historyCursor + step;
-        if (next >= _commandHistory.Count) next = _commandHistory.Count - 1;
-        if (next < -1) next = -1;
-        _historyCursor = next;
-        CommandInput = _historyCursor == -1 ? _draftInput : _commandHistory[_historyCursor];
+        if (next >= _commandHistory.Count)
+        {
+            _historyCursor = -1;
+            CommandInput = _draftInput;
+        }
+        else
+        {
+            _historyCursor = next;
+            CommandInput = _commandHistory[_historyCursor];
+        }
     }
 
     /// <summary>
@@ -410,9 +468,11 @@ public partial class ConsoleViewModel : ObservableObject, INavigationAware
         _logSink.AppendCommand(ConsoleEntryKind.CommandInput, "> " + trimmed);
         CommandInput = string.Empty;
         _historyCursor = -1;
+        _draftInput = string.Empty;
 
-        if (!_commandHistory.Contains(trimmed, StringComparer.Ordinal))
-            _commandHistory.Add(trimmed);
+        int existingIndex = _commandHistory.FindIndex(h => string.Equals(h, trimmed, StringComparison.Ordinal));
+        if (existingIndex >= 0) _commandHistory.RemoveAt(existingIndex);
+        _commandHistory.Add(trimmed);
 
         try
         {
@@ -525,18 +585,9 @@ public partial class ConsoleViewModel : ObservableObject, INavigationAware
         for (var i = 0; i < _galgameCollectionService.Galgames.Count; i++)
         {
             Galgame game = _galgameCollectionService.Galgames[i];
-            if (game.Uuid.ToString("D").Equals(query, StringComparison.OrdinalIgnoreCase) ||
-                game.Uuid.ToString("N").Equals(query, StringComparison.OrdinalIgnoreCase))
-            {
-                exact = game;
-                break;
-            }
-            string name = game.Name.Value ?? string.Empty;
-            if (name.Equals(query, StringComparison.OrdinalIgnoreCase))
-            {
-                exact = game;
-                break;
-            }
+            if (!MatchesGameExact(game, query)) continue;
+            exact = game;
+            break;
         }
 
         if (exact is not null)
@@ -551,8 +602,7 @@ public partial class ConsoleViewModel : ObservableObject, INavigationAware
             for (var i = 0; i < _galgameCollectionService.Galgames.Count && matches.Count < maxResults; i++)
             {
                 Galgame game = _galgameCollectionService.Galgames[i];
-                string name = game.Name.Value ?? string.Empty;
-                if (name.Contains(query, StringComparison.OrdinalIgnoreCase))
+                if (MatchesGameFuzzy(game, query))
                     matches.Add(game);
             }
         }
@@ -572,6 +622,10 @@ public partial class ConsoleViewModel : ObservableObject, INavigationAware
             LocalInstallationConfig? config = game.PreferredLocalInstallation?.LocalConfig;
             sb.Append("Uuid: ").AppendLine(game.Uuid.ToString("D"));
             sb.Append("Name: ").AppendLine(game.Name.Value);
+            sb.Append("ChineseName: ").AppendLine(DescribeText(game.ChineseName.Value));
+            sb.Append("OriginalName: ").AppendLine(DescribeText(game.OriginalName.Value));
+            sb.Append("BangumiId: ").AppendLine(DescribeExternalId(game, RssType.Bangumi));
+            sb.Append("VndbId: ").AppendLine(DescribeExternalId(game, RssType.Vndb));
             sb.Append("TotalPlayTime: ").Append(game.TotalPlayTime).AppendLine("m");
             sb.Append("LastPlayTime: ")
                 .AppendLine(game.LastPlayTime == DateTime.MinValue ? "N/A" : game.LastPlayTime.ToString("yyyy-MM-dd HH:mm"));
@@ -580,6 +634,59 @@ public partial class ConsoleViewModel : ObservableObject, INavigationAware
             if (i < matches.Count - 1) sb.AppendLine();
         }
         AppendOutput(sb.ToString().TrimEnd());
+    }
+
+    private static bool MatchesGameExact(Galgame game, string query)
+    {
+        if (game.Uuid.ToString("D").Equals(query, StringComparison.OrdinalIgnoreCase) ||
+            game.Uuid.ToString("N").Equals(query, StringComparison.OrdinalIgnoreCase))
+            return true;
+        if (TextEquals(game.Name.Value, query) || TextEquals(game.ChineseName.Value, query) ||
+            TextEquals(game.OriginalName.Value, query))
+            return true;
+        return IdEquals(ExternalWebsiteHelper.GetIdSafely(game.Ids, RssType.Bangumi), query, bangumi: true) ||
+               IdEquals(ExternalWebsiteHelper.GetIdSafely(game.Ids, RssType.Vndb), query, bangumi: false);
+    }
+
+    private static bool MatchesGameFuzzy(Galgame game, string query) =>
+        TextContains(game.Name.Value, query) || TextContains(game.ChineseName.Value, query) ||
+        TextContains(game.OriginalName.Value, query) ||
+        IdContains(ExternalWebsiteHelper.GetIdSafely(game.Ids, RssType.Bangumi), query) ||
+        IdContains(ExternalWebsiteHelper.GetIdSafely(game.Ids, RssType.Vndb), query);
+
+    private static bool TextEquals(string? value, string query) =>
+        !string.IsNullOrWhiteSpace(value) && value.Trim().Equals(query, StringComparison.OrdinalIgnoreCase);
+
+    private static bool TextContains(string? value, string query) =>
+        !string.IsNullOrWhiteSpace(value) && value.Contains(query, StringComparison.OrdinalIgnoreCase);
+
+    private static bool IdEquals(string? stored, string query, bool bangumi)
+    {
+        if (string.IsNullOrWhiteSpace(stored)) return false;
+        string storedTrimmed = stored.Trim();
+        if (storedTrimmed.Equals(query, StringComparison.OrdinalIgnoreCase)) return true;
+        if (bangumi)
+        {
+            int? storedId = ExternalWebsiteHelper.TryParseBangumiId(storedTrimmed);
+            int? queryId = ExternalWebsiteHelper.TryParseBangumiId(query);
+            return storedId is not null && queryId == storedId;
+        }
+
+        string? storedVndb = ExternalWebsiteHelper.NormalizeVndbId(storedTrimmed);
+        string? queryVndb = ExternalWebsiteHelper.NormalizeVndbId(query);
+        return storedVndb is not null && string.Equals(storedVndb, queryVndb, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static bool IdContains(string? stored, string query) =>
+        !string.IsNullOrWhiteSpace(stored) && stored.Trim().Contains(query, StringComparison.OrdinalIgnoreCase);
+
+    private static string DescribeText(string? value) =>
+        string.IsNullOrWhiteSpace(value) ? "N/A" : value;
+
+    private static string DescribeExternalId(Galgame game, RssType type)
+    {
+        string? id = ExternalWebsiteHelper.GetIdSafely(game.Ids, type);
+        return string.IsNullOrWhiteSpace(id) ? "N/A" : id;
     }
 
     private void Track()

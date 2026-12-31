@@ -5418,4 +5418,19 @@ Error details:
   <data name="Shell_SourceScanResultText.Text" xml:space="preserve">
     <value>Scan history</value>
   </data>
+  <data name="ConsolePage_CopyMessage.Text" xml:space="preserve">
+    <value>Copy message</value>
+  </data>
+  <data name="ConsolePage_CopyFullEntry.Text" xml:space="preserve">
+    <value>Copy full entry</value>
+  </data>
+  <data name="ConsolePage_Exception_Expand" xml:space="preserve">
+    <value>Show exception</value>
+  </data>
+  <data name="ConsolePage_Exception_Collapse" xml:space="preserve">
+    <value>Hide exception</value>
+  </data>
+  <data name="ConsolePage_CopyDiagnostics_Done" xml:space="preserve">
+    <value>Diagnostics copied</value>
+  </data>
 </root>

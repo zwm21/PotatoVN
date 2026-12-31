@@ -8,6 +8,7 @@
     NavigationCacheMode="Enabled"
     Loaded="OnLoaded"
     Unloaded="OnUnloaded"
+    ActualThemeChanged="OnActualThemeChanged"
     mc:Ignorable="d">
 
     <Grid Margin="20,10,25,10" RowSpacing="8">
@@ -133,6 +134,16 @@
                 -->
                 <DataTemplate x:DataType="viewmodels:ConsoleListItem">
                     <Grid Padding="0,1" ColumnSpacing="6">
+                        <Grid.ContextFlyout>
+                            <MenuFlyout>
+                                <MenuFlyoutItem x:Uid="ConsolePage_CopyMessage"
+                                                Click="CopyMessage_OnClick"
+                                                Tag="{x:Bind}" />
+                                <MenuFlyoutItem x:Uid="ConsolePage_CopyFullEntry"
+                                                Click="CopyFullEntry_OnClick"
+                                                Tag="{x:Bind}" />
+                            </MenuFlyout>
+                        </Grid.ContextFlyout>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="92" />
                             <ColumnDefinition Width="32" />
@@ -155,13 +166,40 @@
                             FontSize="12"
                             Foreground="{x:Bind Brush}"
                             Text="{x:Bind Tag}" />
-                        <TextBlock
-                            Grid.Column="2"
-                            FontFamily="Consolas, Cascadia Mono, Courier New"
-                            FontSize="12"
-                            Foreground="{x:Bind Brush}"
-                            Text="{x:Bind Message}"
-                            TextWrapping="Wrap" />
+                        <StackPanel Grid.Column="2" Spacing="2">
+                            <TextBlock
+                                FontFamily="Consolas, Cascadia Mono, Courier New"
+                                FontSize="12"
+                                Foreground="{x:Bind Brush}"
+                                IsTextSelectionEnabled="True"
+                                Text="{x:Bind Message}"
+                                TextWrapping="Wrap" />
+                            <StackPanel Visibility="{x:Bind ExceptionAreaVisibility}">
+                                <HyperlinkButton
+                                    Padding="0"
+                                    MinHeight="0"
+                                    FontSize="12"
+                                    Content="{x:Bind ExceptionToggleText, Mode=OneWay}"
+                                    Command="{x:Bind ToggleExceptionCommand}" />
+                                <TextBlock
+                                    FontFamily="Consolas, Cascadia Mono, Courier New"
+                                    FontSize="12"
+                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                    IsTextSelectionEnabled="True"
+                                    Text="{x:Bind ExceptionSummary}"
+                                    TextTrimming="CharacterEllipsis"
+                                    TextWrapping="NoWrap"
+                                    Visibility="{x:Bind ExceptionSummaryVisibility, Mode=OneWay}" />
+                                <TextBlock
+                                    FontFamily="Consolas, Cascadia Mono, Courier New"
+                                    FontSize="12"
+                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                    IsTextSelectionEnabled="True"
+                                    Text="{x:Bind ExceptionDetail}"
+                                    TextWrapping="Wrap"
+                                    Visibility="{x:Bind ExceptionDetailVisibility, Mode=OneWay}" />
+                            </StackPanel>
+                        </StackPanel>
                     </Grid>
                 </DataTemplate>
             </ListView.ItemTemplate>

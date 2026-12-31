@@ -20,10 +20,19 @@ public sealed partial class ConsolePage : Page
 
     /// <summary>
     /// 把日志列表的引用交给 ViewModel，让它能在自动滚底时调 <c>ScrollIntoView</c>。<br/>
-    /// 对称地在 <see cref="OnUnloaded"/> 里摘掉——Frame 会缓存页面实例，
-    /// 引用不摘的话 ViewModel 会一直持有一个已经卸载的 ListView。
+    /// 同时恢复刷新定时器并应用当前主题色板：<c>Unloaded</c> 会停表，若页面未经
+    /// <c>OnNavigatedTo</c> 直接重新 <c>Loaded</c>（窗口从托盘恢复等），这里必须把定时器
+    /// 重新拉起来；<see cref="ConsoleViewModel.StartTimer"/> 幂等，不会创建重复定时器。
     /// </summary>
-    private void OnLoaded(object sender, RoutedEventArgs e) => ViewModel.AttachLogList(LogList);
+    private void OnLoaded(object sender, RoutedEventArgs e)
+    {
+        ViewModel.AttachLogList(LogList);
+        ConsoleListItem.ApplyTheme(ActualTheme);
+        ViewModel.StartTimer();
+    }
+
+    private void OnActualThemeChanged(FrameworkElement sender, object args) =>
+        ConsoleListItem.ApplyTheme(sender.ActualTheme);
 
     /// <summary>
     /// 页面卸载时除摘掉 <c>ListView</c> 引用外，一并停掉刷新定时器。<br/>
@@ -71,4 +80,16 @@ public sealed partial class ConsolePage : Page
     /// 翻历史后把光标送到行尾。不回送的话光标停在开头，用户接着打字会把历史命令插到前面去。
     /// </summary>
     private void MoveCaretToEnd() => CommandInputBox.SelectionStart = CommandInputBox.Text.Length;
+
+    private void CopyMessage_OnClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { Tag: ConsoleListItem item })
+            ViewModel.CopyEntryText(item.BuildMessageText());
+    }
+
+    private void CopyFullEntry_OnClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { Tag: ConsoleListItem item })
+            ViewModel.CopyEntryText(item.BuildFullText());
+    }
 }

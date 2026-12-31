@@ -5529,4 +5529,19 @@
   <data name="SettingsPage_Other_ExternalCache_ClearFail" xml:space="preserve">
     <value>清理外部缓存失败：{0}</value>
   </data>
+  <data name="ConsolePage_CopyMessage.Text" xml:space="preserve">
+    <value>复制消息</value>
+  </data>
+  <data name="ConsolePage_CopyFullEntry.Text" xml:space="preserve">
+    <value>复制完整条目</value>
+  </data>
+  <data name="ConsolePage_Exception_Expand" xml:space="preserve">
+    <value>展开异常</value>
+  </data>
+  <data name="ConsolePage_Exception_Collapse" xml:space="preserve">
+    <value>折叠异常</value>
+  </data>
+  <data name="ConsolePage_CopyDiagnostics_Done" xml:space="preserve">
+    <value>已复制诊断信息</value>
+  </data>
 </root>
