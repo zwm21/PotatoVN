@@ -15,7 +15,6 @@
 
     <Page.Resources>
         <converters:BoolToVisibilityConverter x:Key="BoolToVisibilityConverter" />
-        <ThemeShadow x:Key="ToastShadow" />
         <ControlTemplate x:Key="TaiButtonTemplate" TargetType="Button">
             <Border
                 x:Name="RootBorder"
@@ -492,7 +491,6 @@
                 <control:ToastCard
                     x:Name="GlobalInfoToast"
                     x:Load="{x:Bind ViewModel.IsInfoBarOpen, Mode=OneWay}"
-                    CardShadow="{StaticResource ToastShadow}"
                     CloseCommand="{x:Bind ViewModel.DismissInfoBarCommand}"
                     Message="{x:Bind ViewModel.InfoBarMessage, Mode=OneWay}"
                     Severity="{x:Bind ViewModel.InfoBarSeverity, Mode=OneWay}"
@@ -509,7 +507,6 @@
                                 HorizontalAlignment="Stretch"
                                 ActionCommand="{x:Bind ExecuteCallbackCommand}"
                                 ActionText="{x:Bind CallbackButtonText}"
-                                CardShadow="{StaticResource ToastShadow}"
                                 CloseCommand="{x:Bind DismissCommand}"
                                 Message="{x:Bind Message}"
                                 Severity="{x:Bind Severity}"

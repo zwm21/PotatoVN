@@ -229,12 +229,6 @@ public sealed partial class ShellPage : Page
         }
 
         UpdateThemeToggleGlyph();
-        if (Resources["ToastShadow"] is ThemeShadow toastShadow &&
-            toastShadow.Receivers.Count == 0 &&
-            ContentHostGrid is not null)
-        {
-            toastShadow.Receivers.Add(ContentHostGrid);
-        }
         ViewModel.StartPlayingStatusTimer();
         RequestCapsuleIndicatorSync(animate: false);
         RequestTopBarLayoutUpdate();

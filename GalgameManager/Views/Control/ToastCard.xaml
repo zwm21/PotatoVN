@@ -71,16 +71,24 @@
         </ControlTemplate>
     </UserControl.Resources>
 
-    <Border
-        x:Name="CardRoot"
-        MinWidth="320"
-        MaxWidth="420"
-        Padding="12,10"
-        Background="{ThemeResource TaiCardBrush}"
-        BorderBrush="{ThemeResource TaiCardBorderBrush}"
-        BorderThickness="1"
-        CornerRadius="12"
-        Translation="0,0,24">
+    <Grid x:Name="CardRoot" MinWidth="320" MaxWidth="420">
+        <!-- 轻量双层柔边投影：避免 WinUI ThemeShadow.Receivers (UIElementWeakCollection) 在 CsWinRT 下的 0xc0000005 崩溃 -->
+        <Border
+            Margin="-2,3,-2,-5"
+            Background="#0F000000"
+            CornerRadius="15"
+            IsHitTestVisible="False" />
+        <Border
+            Margin="-1,1,-1,-2"
+            Background="#16000000"
+            CornerRadius="13"
+            IsHitTestVisible="False" />
+        <Border
+            Padding="12,10"
+            Background="{ThemeResource TaiCardBrush}"
+            BorderBrush="{ThemeResource TaiCardBorderBrush}"
+            BorderThickness="1"
+            CornerRadius="12">
         <Grid ColumnSpacing="10">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto" />
@@ -199,5 +207,6 @@
                     Glyph="&#xE711;" />
             </Button>
         </Grid>
-    </Border>
+        </Border>
+    </Grid>
 </UserControl>

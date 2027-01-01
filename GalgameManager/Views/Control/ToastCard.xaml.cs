@@ -5,7 +5,6 @@ using Microsoft.UI.Composition;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Hosting;
-using Microsoft.UI.Xaml.Media;
 
 namespace GalgameManager.Views.Control;
 
@@ -16,7 +15,6 @@ namespace GalgameManager.Views.Control;
 [DependencyProperty<ICommand>("ActionCommand")]
 [DependencyProperty<ICommand>("CloseCommand")]
 [DependencyProperty<bool>("IsClosable", DefaultValue = true)]
-[DependencyProperty<Shadow>("CardShadow")]
 public sealed partial class ToastCard : UserControl
 {
     public ToastCard()
@@ -30,7 +28,6 @@ public sealed partial class ToastCard : UserControl
         UpdateSeverityVisualState();
         UpdateTextVisibility();
         UpdateButtonsVisibility();
-        UpdateShadow();
         PlayEntranceAnimation();
     }
 
@@ -39,7 +36,6 @@ public sealed partial class ToastCard : UserControl
     partial void OnSeverityChanged() => UpdateSeverityVisualState();
     partial void OnActionTextChanged() => UpdateButtonsVisibility();
     partial void OnIsClosableChanged() => UpdateButtonsVisibility();
-    partial void OnCardShadowChanged() => UpdateShadow();
 
     private void UpdateSeverityVisualState()
     {
@@ -66,12 +62,6 @@ public sealed partial class ToastCard : UserControl
             CloseButton.Visibility = IsClosable ? Visibility.Visible : Visibility.Collapsed;
     }
 
-    private void UpdateShadow()
-    {
-        if (CardRoot is not null)
-            CardRoot.Shadow = CardShadow;
-    }
-
     private void PlayEntranceAnimation()
     {
         if (CardRoot is null) return;
@@ -90,8 +80,8 @@ public sealed partial class ToastCard : UserControl
             opacityAnim.Duration = TimeSpan.FromMilliseconds(180);
 
             Vector3KeyFrameAnimation slideAnim = compositor.CreateVector3KeyFrameAnimation();
-            slideAnim.InsertKeyFrame(0f, new Vector3(0f, -8f, 24f));
-            slideAnim.InsertKeyFrame(1f, new Vector3(0f, 0f, 24f), easeOut);
+            slideAnim.InsertKeyFrame(0f, new Vector3(0f, -8f, 0f));
+            slideAnim.InsertKeyFrame(1f, Vector3.Zero, easeOut);
             slideAnim.Duration = TimeSpan.FromMilliseconds(180);
 
             visual.StartAnimation("Opacity", opacityAnim);
