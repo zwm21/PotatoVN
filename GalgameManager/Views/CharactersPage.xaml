@@ -15,8 +15,8 @@
 
     <Page.Resources>
         <converter:BoolToVisibilityConverter x:Key="BoolToVisibilityConverter" />
-        <converter:ImagePathConverter x:Key="CharacterImageConverter" DecodePixelHeight="164" />
-        <converter:ImagePathConverter x:Key="AvatarImageConverter" DecodePixelWidth="56" />
+        <converter:ImagePathConverter x:Key="CharacterImageConverter" DecodePixelWidth="200" />
+        <converter:ImagePathConverter x:Key="AvatarImageConverter" DecodePixelWidth="72" />
     </Page.Resources>
 
     <Grid RowDefinitions="Auto,*">
@@ -107,10 +107,13 @@
                                 ToolTipService.ToolTip="{x:Bind TooltipText, Mode=OneTime}">
                             <StackPanel Spacing="4" HorizontalAlignment="Center">
                                 <Grid Width="132" Height="156" CornerRadius="8">
-                                    <Image Source="{x:Bind ImagePath, Mode=OneTime, Converter={StaticResource CharacterImageConverter}, ConverterParameter=ms-appx:///Assets/Pictures/Akkarin.webp}"
-                                           Stretch="UniformToFill"
-                                           HorizontalAlignment="Stretch"
-                                           VerticalAlignment="Stretch" />
+                                    <Rectangle HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
+                                        <Rectangle.Fill>
+                                            <ImageBrush ImageSource="{x:Bind ImagePath, Mode=OneTime, Converter={StaticResource CharacterImageConverter}, ConverterParameter=ms-appx:///Assets/Pictures/Akkarin.webp}"
+                                                        Stretch="UniformToFill"
+                                                        AlignmentY="Top" />
+                                        </Rectangle.Fill>
+                                    </Rectangle>
                                     <Border HorizontalAlignment="Right" VerticalAlignment="Top"
                                             Margin="4" Padding="5,1" CornerRadius="4"
                                             Background="#CC141416"
@@ -225,8 +228,13 @@
                                             ToolTipService.ToolTip="{x:Bind TooltipText, Mode=OneTime}">
                                         <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
                                             <Border Grid.Column="0" Width="48" Height="48" CornerRadius="24">
-                                                <Image Source="{x:Bind ImagePath, Mode=OneTime, Converter={StaticResource AvatarImageConverter}, ConverterParameter=ms-appx:///Assets/Pictures/Akkarin.webp}"
-                                                       Stretch="UniformToFill" />
+                                                <Rectangle HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
+                                                    <Rectangle.Fill>
+                                                        <ImageBrush ImageSource="{x:Bind ImagePath, Mode=OneTime, Converter={StaticResource AvatarImageConverter}, ConverterParameter=ms-appx:///Assets/Pictures/Akkarin.webp}"
+                                                                    Stretch="UniformToFill"
+                                                                    AlignmentY="Top" />
+                                                    </Rectangle.Fill>
+                                                </Rectangle>
                                             </Border>
                                             <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
                                                 <TextBlock Text="{x:Bind DisplayName, Mode=OneTime}"
@@ -306,8 +314,13 @@
                                                 ToolTipService.ToolTip="{x:Bind TooltipText, Mode=OneTime}">
                                             <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
                                                 <Border Grid.Column="0" Width="40" Height="40" CornerRadius="20">
-                                                    <Image Source="{x:Bind ImagePath, Mode=OneTime, Converter={StaticResource AvatarImageConverter}, ConverterParameter=ms-appx:///Assets/Pictures/Akkarin.webp}"
-                                                           Stretch="UniformToFill" />
+                                                    <Rectangle HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
+                                                        <Rectangle.Fill>
+                                                            <ImageBrush ImageSource="{x:Bind ImagePath, Mode=OneTime, Converter={StaticResource AvatarImageConverter}, ConverterParameter=ms-appx:///Assets/Pictures/Akkarin.webp}"
+                                                                        Stretch="UniformToFill"
+                                                                        AlignmentY="Top" />
+                                                        </Rectangle.Fill>
+                                                    </Rectangle>
                                                 </Border>
                                                 <StackPanel Grid.Column="1" Spacing="1" VerticalAlignment="Center">
                                                     <TextBlock Text="{x:Bind DisplayName, Mode=OneTime}"

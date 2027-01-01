@@ -405,15 +405,16 @@ public static partial class CharacterAggregationHelper
     private static string ResolveImagePath(IEnumerable<GalgameCharacter> characters)
     {
         List<GalgameCharacter> list = characters.ToList();
-        foreach (GalgameCharacter ch in list)
-        {
-            if (HasCustomImage(ch.PreviewImagePath))
-                return ch.PreviewImagePath;
-        }
+        // 优先使用立绘/高清原图（PreviewImagePath 通常仅为 75x75 缩略图，在 132x156 卡片中会被放大变糊）
         foreach (GalgameCharacter ch in list)
         {
             if (HasCustomImage(ch.ImagePath))
                 return ch.ImagePath;
+        }
+        foreach (GalgameCharacter ch in list)
+        {
+            if (HasCustomImage(ch.PreviewImagePath))
+                return ch.PreviewImagePath;
         }
         return Galgame.DefaultCharacterImagePath;
     }

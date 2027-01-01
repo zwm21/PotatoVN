@@ -234,4 +234,30 @@ public class CharactersViewModelTest
         vm.OnNavigatedTo(new object());
         Assert.That(vm.FilteredCharacters[0].BirthdayLabel, Is.EqualTo("5/6"));
     }
+
+    [Test]
+    public void BuildAggregatedCharacters_PrefersHighResImagePathOverPreviewAndFallsBack()
+    {
+        Galgame game = new("Game");
+        game.Characters.Add(new GalgameCharacter
+        {
+            Name = "HasBoth",
+            ImagePath = @"C:\images\char_large.png",
+            PreviewImagePath = @"C:\images\char_preview.png",
+        });
+        game.Characters.Add(new GalgameCharacter
+        {
+            Name = "PreviewOnly",
+            ImagePath = Galgame.DefaultCharacterImagePath,
+            PreviewImagePath = @"C:\images\only_preview.png",
+        });
+
+        List<AggregatedCharacterItem> items = CharacterAggregationHelper.BuildAggregatedCharacters([game], null);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(items.Single(i => i.DisplayName == "HasBoth").ImagePath, Is.EqualTo(@"C:\images\char_large.png"));
+            Assert.That(items.Single(i => i.DisplayName == "PreviewOnly").ImagePath, Is.EqualTo(@"C:\images\only_preview.png"));
+        });
+    }
 }
