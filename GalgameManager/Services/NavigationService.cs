@@ -6,6 +6,7 @@ using GalgameManager.Contracts.Services;
 using GalgameManager.Contracts.ViewModels;
 using GalgameManager.Enums;
 using GalgameManager.Helpers;
+using GalgameManager.Views;
 
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media.Animation;
@@ -114,7 +115,10 @@ public class NavigationService : INavigationService
             Page? pageBeforeNavigation = _frame.Content as Page;
             Type? backPageType = _frame.BackStack.LastOrDefault()?.SourcePageType;
             using IDisposable scope = EnterPageXamlScope(backPageType);
-            _frame.GoBack();
+            if (_frame.Content is HomeDetailPage)
+                _frame.GoBack(new SuppressNavigationTransitionInfo());
+            else
+                _frame.GoBack();
             if (vmBeforeNavigation is INavigationAware navigationAware)
             {
                 navigationAware.OnNavigatedFrom();

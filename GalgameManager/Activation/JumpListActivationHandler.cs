@@ -1,5 +1,6 @@
 ﻿using Windows.ApplicationModel.Activation;
 using GalgameManager.Contracts.Services;
+using GalgameManager.Helpers;
 using GalgameManager.Models;
 using GalgameManager.Services;
 using GalgameManager.ViewModels;
@@ -37,11 +38,12 @@ public class JumpListActivationHandler : ActivationHandler<AppActivationArgument
 
     protected async override Task HandleInternalAsync(AppActivationArguments args)
     {
-        App.GetService<INavigationService>().NavigateTo(typeof(GalgameViewModel).FullName!, new GalgamePageParameter
-        {
-            Galgame = _game!,
-            StartGame = true
-        });
+        NavigationHelper.NavigateWithoutTransition(App.GetService<INavigationService>(),
+            typeof(GalgameViewModel).FullName!, new GalgamePageParameter
+            {
+                Galgame = _game!,
+                StartGame = true
+            });
         await Task.CompletedTask;
     }
 }

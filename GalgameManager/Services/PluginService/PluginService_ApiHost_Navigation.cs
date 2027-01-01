@@ -60,11 +60,12 @@ public partial class PluginService
                 case PageEnum.GalgamePage:
                     if (parameter is not GalgamePageNavParameter navParameter)
                         throw new ArgumentException(null, nameof(parameter));
-                    _navigationService.NavigateTo(typeof(GalgameViewModel).FullName!, new GalgamePageParameter
-                    {
-                        Galgame =  navParameter.Galgame,
-                        ForceStartGame = navParameter.StartGame,
-                    });
+                    NavigationHelper.NavigateWithoutTransition(_navigationService,
+                        typeof(GalgameViewModel).FullName!, new GalgamePageParameter
+                        {
+                            Galgame =  navParameter.Galgame,
+                            ForceStartGame = navParameter.StartGame,
+                        });
                     break;
                 case PageEnum.GameListPage:
                     _navigationService.NavigateTo(typeof(HomeViewModel).FullName!);

@@ -138,4 +138,23 @@ public class NavigationHelperTest
         Assert.That(filter, Is.TypeOf<StaffFilter>());
         Assert.That(((StaffFilter)filter).Staff, Is.SameAs(staff));
     }
+
+    [Test]
+    public void NavigateToGalgamePage_FallsBackToPublicNavigateTo_ForNonConcreteService()
+    {
+        Galgame game = new("Game");
+        GalgamePageParameter parameter = new() { Galgame = game };
+        Mock<INavigationService> navigationService = new();
+        navigationService.Setup(x => x.NavigateTo(
+            typeof(GalgameViewModel).FullName!, parameter, false, "")).Returns(true);
+
+        NavigationHelper.NavigateToGalgamePage(navigationService.Object, parameter);
+
+        Assert.Multiple(() =>
+        {
+            navigationService.Verify(x => x.SetListDataItemForNextConnectedAnimation(game), Times.Once);
+            navigationService.Verify(x => x.NavigateTo(
+                typeof(GalgameViewModel).FullName!, parameter, false, ""), Times.Once);
+        });
+    }
 }

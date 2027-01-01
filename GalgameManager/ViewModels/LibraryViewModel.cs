@@ -243,8 +243,8 @@ public partial class LibraryViewModel(
         if (clickedItem is Galgame galgame)
         {
             _beforeNavigateFromSource = CurrentSource;
-            navigationService.NavigateTo(typeof(GalgameViewModel).FullName!,
-                    new GalgamePageParameter { Galgame = galgame });
+            NavigationHelper.NavigateWithoutTransition(navigationService,
+                typeof(GalgameViewModel).FullName!, new GalgamePageParameter { Galgame = galgame });
             // 直接进入游戏详情页，避免清空集合导致返回后无法记住滚动位置
             return;
         }

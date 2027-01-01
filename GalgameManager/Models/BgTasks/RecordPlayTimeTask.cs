@@ -210,7 +210,8 @@ public class RecordPlayTimeTask : BgTaskBase
                                          ?.LocalConfig?.ProcessName is null
                 };
                 if (windowMode == WindowMode.SystemTray)
-                    App.GetService<INavigationService>().NavigateTo(typeof(GalgameViewModel).FullName!, parma);
+                    NavigationHelper.NavigateWithoutTransition(App.GetService<INavigationService>(),
+                        typeof(GalgameViewModel).FullName!, parma);
                 App.SetWindowMode(WindowMode.Normal);
                 ChangeProgress(1, 1,
                     "RecordPlayTimeTask_Done".GetLocalized(Galgame.Name.Value ?? string.Empty,

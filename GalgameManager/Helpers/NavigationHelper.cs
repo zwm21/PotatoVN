@@ -7,11 +7,13 @@ using GalgameManager.Enums;
 using GalgameManager.Models;
 using GalgameManager.Models.Filters;
 using GalgameManager.Models.Sources;
+using GalgameManager.Services;
 using GalgameManager.ViewModels;
 using GalgameManager.WinApp.Base.Contracts.NavigationApi.NavigateParameters;
 using GalgameManager.WinApp.Base.Models.Filters;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media.Animation;
 using SourceFilter = GalgameManager.Models.Filters.SourceFilter;
 
 namespace GalgameManager.Helpers;
@@ -115,7 +117,20 @@ public class NavigationHelper
     public static void NavigateToGalgamePage(INavigationService navigationService, GalgamePageParameter parameter)
     {
         navigationService.SetListDataItemForNextConnectedAnimation(parameter.Galgame);
-        navigationService.NavigateTo(typeof(GalgameViewModel).FullName!, parameter);
+        NavigateWithoutTransition(navigationService, typeof(GalgameViewModel).FullName!, parameter);
+    }
+
+    /// <summary>
+    /// 导航到指定页面并禁用 WinUI 3 Frame 默认的滑入转场；仅当实现为
+    /// <see cref="NavigationService"/> 时走带 transitionInfo 的 internal 重载。
+    /// </summary>
+    internal static bool NavigateWithoutTransition(INavigationService navigationService, string pageKey,
+        object? parameter = null)
+    {
+        if (navigationService is NavigationService navigationServiceImpl)
+            return navigationServiceImpl.NavigateTo(pageKey, parameter, false, string.Empty,
+                new SuppressNavigationTransitionInfo());
+        return navigationService.NavigateTo(pageKey, parameter);
     }
     
     /// <summary>
