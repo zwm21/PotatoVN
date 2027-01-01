@@ -157,7 +157,8 @@
     <value>バージョン情報</value>
   </data>
   <data name="Settings_AboutDescription" xml:space="preserve">
-    <value>DEV VERSION\nこれはオープンソースソフトウェアです: https://github.com/GoldenPotato137/GalgameManager</value>
+    <value>DEV VERSION
+これはオープンソースソフトウェアです: https://github.com/GoldenPotato137/GalgameManager</value>
   </data>
   <data name="SettingsPage_PrivacyTermsLink.Content" xml:space="preserve">
     <value>プライバシーポリシー</value>

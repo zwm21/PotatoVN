@@ -157,7 +157,8 @@
     <value>About this application</value>
   </data>
   <data name="Settings_AboutDescription" xml:space="preserve">
-    <value>DEV VERSION\nThis is an open source software : https://github.com/GoldenPotato137/GalgameManager</value>
+    <value>DEV VERSION
+This is an open source software : https://github.com/GoldenPotato137/GalgameManager</value>
   </data>
   <data name="SettingsPage_PrivacyTermsLink.Content" xml:space="preserve">
     <value>Privacy Policy</value>
