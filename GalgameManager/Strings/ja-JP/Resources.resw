@@ -4729,7 +4729,7 @@
     <value>すべてのキャラ</value>
   </data>
   <data name="CharactersPage_Tab_Birthdays.Text" xml:space="preserve">
-    <value>誕生日</value>
+    <value>誕生日カレンダー</value>
   </data>
   <data name="CharactersPage_SearchPlaceholder.PlaceholderText" xml:space="preserve">
     <value>キャラ名・作品名・声優を検索...</value>
@@ -5938,5 +5938,71 @@
   </data>
   <data name="AnnualReportPage_AddedDateQuality_All" xml:space="preserve">
     <value>{0}本の作品に追加日がなく、記録済みの追加に含まれていません。</value>
+  </data>
+  <data name="CharactersPage_Tab_Countdown.Text" xml:space="preserve">
+    <value>カウントダウン</value>
+  </data>
+  <data name="CharactersPage_CountdownSummaryFormat" xml:space="preserve">
+    <value>登録済み {0} 人・次：{1}</value>
+  </data>
+  <data name="CharactersPage_CountdownEmptySummary" xml:space="preserve">
+    <value>まだ登録されていません</value>
+  </data>
+  <data name="CharactersPage_Countdown_Hint.Text" xml:space="preserve">
+    <value>選択したキャラ・スタッフのみを次の誕生日順に表示（カード右クリックでも登録できます）</value>
+  </data>
+  <data name="CharactersPage_Countdown_Manage.Text" xml:space="preserve">
+    <value>登録を管理</value>
+  </data>
+  <data name="CharactersPage_Countdown_EmptyTitle.Text" xml:space="preserve">
+    <value>誕生日カウントダウンが未登録です</value>
+  </data>
+  <data name="CharactersPage_Countdown_EmptyDesc.Text" xml:space="preserve">
+    <value>お気に入りのキャラやスタッフを選ぶと、次の誕生日までのカウントダウンをここに表示します。</value>
+  </data>
+  <data name="CharactersPage_Countdown_SelectButton.Text" xml:space="preserve">
+    <value>キャラ・スタッフを選ぶ</value>
+  </data>
+  <data name="CharactersPage_Countdown_NearestBadge.Text" xml:space="preserve">
+    <value>まもなく誕生日</value>
+  </data>
+  <data name="CharactersPage_Countdown_TodayCelebration.Text" xml:space="preserve">
+    <value>今日が誕生日！</value>
+  </data>
+  <data name="CharactersPage_Countdown_DaysUnit.Text" xml:space="preserve">
+    <value>日後</value>
+  </data>
+  <data name="CharactersPage_Countdown_DaysShortUnit.Text" xml:space="preserve">
+    <value>日</value>
+  </data>
+  <data name="CharactersPage_Countdown_OtherTitle.Text" xml:space="preserve">
+    <value>その他の登録</value>
+  </data>
+  <data name="CharactersPage_Countdown_RemoveTooltip.ToolTipService.ToolTip" xml:space="preserve">
+    <value>カウントダウンから外す</value>
+  </data>
+  <data name="CharactersPage_WatchAction_Add" xml:space="preserve">
+    <value>誕生日カウントダウンに追加</value>
+  </data>
+  <data name="CharactersPage_WatchAction_Remove" xml:space="preserve">
+    <value>誕生日カウントダウンから外す</value>
+  </data>
+  <data name="CharactersPage_WatchAction_NoBirthday" xml:space="preserve">
+    <value>誕生日データがありません</value>
+  </data>
+  <data name="CharactersPage_WatchDialog_Title" xml:space="preserve">
+    <value>誕生日カウントダウンの管理</value>
+  </data>
+  <data name="CharactersPage_WatchDialog_Search.PlaceholderText" xml:space="preserve">
+    <value>名前・作品・役割・日付を検索...</value>
+  </data>
+  <data name="CharactersPage_WatchDialog_SelectedCount" xml:space="preserve">
+    <value>{0} 人選択中</value>
+  </data>
+  <data name="CharactersPage_WatchDialog_OnlySelected.Content" xml:space="preserve">
+    <value>選択中のみ</value>
+  </data>
+  <data name="CharactersPage_WatchDialog_Empty.Text" xml:space="preserve">
+    <value>一致する誕生日データがありません</value>
   </data>
 </root>

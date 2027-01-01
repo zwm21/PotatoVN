@@ -4794,7 +4794,7 @@ Open the log folder now?</value>
     <value>All characters</value>
   </data>
   <data name="CharactersPage_Tab_Birthdays.Text" xml:space="preserve">
-    <value>Birthdays</value>
+    <value>Birthday calendar</value>
   </data>
   <data name="CharactersPage_SearchPlaceholder.PlaceholderText" xml:space="preserve">
     <value>Search character, game, or voice actor...</value>
@@ -5937,5 +5937,71 @@ Error details:
   </data>
   <data name="AnnualReportPage_AddedDateQuality_All" xml:space="preserve">
     <value>{0} games have no added date and are excluded from recorded additions.</value>
+  </data>
+  <data name="CharactersPage_Tab_Countdown.Text" xml:space="preserve">
+    <value>Countdown</value>
+  </data>
+  <data name="CharactersPage_CountdownSummaryFormat" xml:space="preserve">
+    <value>{0} pinned · Next: {1}</value>
+  </data>
+  <data name="CharactersPage_CountdownEmptySummary" xml:space="preserve">
+    <value>No pinned birthdays yet</value>
+  </data>
+  <data name="CharactersPage_Countdown_Hint.Text" xml:space="preserve">
+    <value>Showing only your pinned characters and staff sorted by upcoming birthday (right-click any card to pin)</value>
+  </data>
+  <data name="CharactersPage_Countdown_Manage.Text" xml:space="preserve">
+    <value>Manage</value>
+  </data>
+  <data name="CharactersPage_Countdown_EmptyTitle.Text" xml:space="preserve">
+    <value>No pinned birthdays yet</value>
+  </data>
+  <data name="CharactersPage_Countdown_EmptyDesc.Text" xml:space="preserve">
+    <value>Pick your favorite characters and staff to keep a dedicated countdown to their next birthday.</value>
+  </data>
+  <data name="CharactersPage_Countdown_SelectButton.Text" xml:space="preserve">
+    <value>Choose characters &amp; staff</value>
+  </data>
+  <data name="CharactersPage_Countdown_NearestBadge.Text" xml:space="preserve">
+    <value>Up next</value>
+  </data>
+  <data name="CharactersPage_Countdown_TodayCelebration.Text" xml:space="preserve">
+    <value>Birthday today!</value>
+  </data>
+  <data name="CharactersPage_Countdown_DaysUnit.Text" xml:space="preserve">
+    <value>days</value>
+  </data>
+  <data name="CharactersPage_Countdown_DaysShortUnit.Text" xml:space="preserve">
+    <value>d</value>
+  </data>
+  <data name="CharactersPage_Countdown_OtherTitle.Text" xml:space="preserve">
+    <value>More pinned</value>
+  </data>
+  <data name="CharactersPage_Countdown_RemoveTooltip.ToolTipService.ToolTip" xml:space="preserve">
+    <value>Remove from countdown</value>
+  </data>
+  <data name="CharactersPage_WatchAction_Add" xml:space="preserve">
+    <value>Add to birthday countdown</value>
+  </data>
+  <data name="CharactersPage_WatchAction_Remove" xml:space="preserve">
+    <value>Remove from birthday countdown</value>
+  </data>
+  <data name="CharactersPage_WatchAction_NoBirthday" xml:space="preserve">
+    <value>No birthday data</value>
+  </data>
+  <data name="CharactersPage_WatchDialog_Title" xml:space="preserve">
+    <value>Manage birthday countdown</value>
+  </data>
+  <data name="CharactersPage_WatchDialog_Search.PlaceholderText" xml:space="preserve">
+    <value>Search name, game, role, or date...</value>
+  </data>
+  <data name="CharactersPage_WatchDialog_SelectedCount" xml:space="preserve">
+    <value>{0} selected</value>
+  </data>
+  <data name="CharactersPage_WatchDialog_OnlySelected.Content" xml:space="preserve">
+    <value>Selected only</value>
+  </data>
+  <data name="CharactersPage_WatchDialog_Empty.Text" xml:space="preserve">
+    <value>No matching characters or staff with birthdays</value>
   </data>
 </root>

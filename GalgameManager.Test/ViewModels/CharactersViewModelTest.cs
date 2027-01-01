@@ -260,4 +260,116 @@ public class CharactersViewModelTest
             Assert.That(items.Single(i => i.DisplayName == "PreviewOnly").ImagePath, Is.EqualTo(@"C:\images\only_preview.png"));
         });
     }
+
+    [Test]
+    public async Task CharactersViewModel_WatchedBirthdays_ShowsOnlySelectedSortedByDaysAndPersists()
+    {
+        Galgame game = new("TestGame");
+        GalgameCharacter watchedChar = new()
+        {
+            Name = "WatchedChar",
+            Ids = ExternalWebsiteHelper.SetId(new string?[Galgame.PhraserNumber], RssType.Bangumi, "1001"),
+            BirthMon = 3,
+            BirthDay = 10,
+        };
+        GalgameCharacter unwatchedChar = new()
+        {
+            Name = "UnwatchedChar",
+            Ids = ExternalWebsiteHelper.SetId(new string?[Galgame.PhraserNumber], RssType.Bangumi, "1002"),
+            BirthMon = 1,
+            BirthDay = 2,
+        };
+        GalgameCharacter noBirthdayChar = new()
+        {
+            Name = "NoBirthdayChar",
+        };
+        game.Characters.Add(watchedChar);
+        game.Characters.Add(unwatchedChar);
+        game.Characters.Add(noBirthdayChar);
+
+        Staff watchedStaff = new()
+        {
+            JapaneseName = "WatchedStaff",
+            BirthDate = new DateTime(1990, 1, 5),
+            Career = [Career.Seiyu],
+        };
+        Staff unwatchedStaff = new()
+        {
+            JapaneseName = "UnwatchedStaff",
+            BirthDate = new DateTime(1991, 1, 3),
+            Career = [Career.Painter],
+        };
+
+        Mock<INavigationService> nav = new();
+        Mock<IGalgameCollectionService> gameService = new();
+        gameService.SetupGet(x => x.Galgames).Returns(new ObservableCollection<Galgame> { game });
+        Mock<IStaffService> staffService = new();
+        staffService.Setup(x => x.GetStaffs()).Returns([watchedStaff, unwatchedStaff]);
+
+        List<string> persisted = [];
+        Mock<ILocalSettingsService> settings = new();
+        settings.Setup(x => x.ReadSettingAsync<List<string>>(KeyValues.WatchedBirthdays, false, null, false))
+            .ReturnsAsync(() => new List<string>(persisted));
+        settings.Setup(x => x.SaveSettingAsync(KeyValues.WatchedBirthdays, It.IsAny<List<string>>(), false, false, null, false))
+            .Callback<string, List<string>, bool, bool, List<Newtonsoft.Json.JsonConverter>?, bool>((_, v, _, _, _, _) =>
+            {
+                persisted = [.. v];
+            })
+            .Returns(Task.CompletedTask);
+
+        CharactersViewModel vm = new(nav.Object, gameService.Object, staffService.Object, settings.Object)
+        {
+            TodayProvider = () => new DateTime(2027, 1, 1),
+        };
+        vm.OnNavigatedTo(new object());
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(vm.IsCountdownTab, Is.True);
+            Assert.That(vm.HasWatchedBirthdays, Is.False);
+            Assert.That(vm.NearestWatchedBirthday, Is.Null);
+        });
+
+        // 无生日角色不允许加入关注
+        AggregatedCharacterItem noBdayItem = vm.FilteredCharacters.Single(c => c.DisplayName == "NoBirthdayChar");
+        await vm.ToggleWatchCharacterCommand.ExecuteAsync(noBdayItem);
+        Assert.That(vm.WatchedBirthdays, Is.Empty);
+
+        // 选中 1 位角色（3/10）与 1 位人物（1/5）
+        AggregatedCharacterItem watchedCharItem = vm.FilteredCharacters.Single(c => c.DisplayName == "WatchedChar");
+        await vm.ToggleWatchCharacterCommand.ExecuteAsync(watchedCharItem);
+        string staffKey = CharacterAggregationHelper.BuildWatchedStaffKey(watchedStaff);
+        await vm.ApplyWatchedKeysAsync([watchedCharItem.WatchKey, staffKey]);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(vm.HasWatchedBirthdays, Is.True);
+            Assert.That(vm.WatchedBirthdays.Select(e => e.DisplayName),
+                Is.EqualTo(new[] { "WatchedStaff", "WatchedChar" }));
+            Assert.That(vm.NearestWatchedBirthday?.DisplayName, Is.EqualTo("WatchedStaff"));
+            Assert.That(vm.NearestWatchedBirthday?.DaysUntil, Is.EqualTo(4));
+            Assert.That(vm.OtherWatchedBirthdays.Select(e => e.DisplayName),
+                Is.EqualTo(new[] { "WatchedChar" }));
+            Assert.That(watchedCharItem.IsWatched, Is.True);
+            Assert.That(persisted, Has.Count.EqualTo(2));
+        });
+
+        // 重建 ViewModel 应从持久化配置恢复选中列表
+        CharactersViewModel restoredVm = new(nav.Object, gameService.Object, staffService.Object, settings.Object)
+        {
+            TodayProvider = () => new DateTime(2027, 1, 1),
+        };
+        restoredVm.OnNavigatedTo(new object());
+        Assert.That(restoredVm.WatchedBirthdays.Select(e => e.DisplayName),
+            Is.EqualTo(new[] { "WatchedStaff", "WatchedChar" }));
+
+        // 移除最近的一位后，下一位自动晋升为焦点卡片
+        await restoredVm.RemoveWatchedBirthdayCommand.ExecuteAsync(restoredVm.NearestWatchedBirthday);
+        Assert.Multiple(() =>
+        {
+            Assert.That(restoredVm.NearestWatchedBirthday?.DisplayName, Is.EqualTo("WatchedChar"));
+            Assert.That(restoredVm.OtherWatchedBirthdays, Is.Empty);
+            Assert.That(persisted, Has.Count.EqualTo(1));
+        });
+    }
 }

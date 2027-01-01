@@ -16,17 +16,44 @@
     <Page.Resources>
         <converter:BoolToVisibilityConverter x:Key="BoolToVisibilityConverter" />
         <converter:ImagePathConverter x:Key="CharacterImageConverter" DecodePixelWidth="200" />
+        <converter:ImagePathConverter x:Key="CardPortraitConverter" DecodePixelWidth="120" />
         <converter:ImagePathConverter x:Key="AvatarImageConverter" DecodePixelWidth="72" />
+
+        <MenuFlyout x:Name="CharacterWatchFlyout">
+            <MenuFlyoutItem
+                x:Name="CharacterWatchMenuItem"
+                Click="CharacterWatchMenuItem_Click">
+                <MenuFlyoutItem.Icon>
+                    <FontIcon x:Name="CharacterWatchMenuIcon" FontFamily="Segoe Fluent Icons" Glyph="&#xE734;" />
+                </MenuFlyoutItem.Icon>
+            </MenuFlyoutItem>
+        </MenuFlyout>
+
+        <MenuFlyout x:Name="BirthdayWatchFlyout">
+            <MenuFlyoutItem
+                x:Name="BirthdayWatchMenuItem"
+                Click="BirthdayWatchMenuItem_Click">
+                <MenuFlyoutItem.Icon>
+                    <FontIcon x:Name="BirthdayWatchMenuIcon" FontFamily="Segoe Fluent Icons" Glyph="&#xE734;" />
+                </MenuFlyoutItem.Icon>
+            </MenuFlyoutItem>
+        </MenuFlyout>
     </Page.Resources>
 
     <Grid RowDefinitions="Auto,*">
-        <!-- 顶部视图切换 -->
+        <!-- 顶部视图切换：生日倒计时 | 全部角色 | 生日日历 -->
         <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,0,16,8">
             <SelectorBar x:Name="TabSelectorBar" Grid.Column="0"
                          SelectionChanged="TabSelectorBar_SelectionChanged">
-                <SelectorBarItem x:Name="AllCharactersTab" x:Uid="CharactersPage_Tab_All" IsSelected="True" />
+                <SelectorBarItem x:Name="CountdownTab" x:Uid="CharactersPage_Tab_Countdown" IsSelected="True" />
+                <SelectorBarItem x:Name="AllCharactersTab" x:Uid="CharactersPage_Tab_All" />
                 <SelectorBarItem x:Name="BirthdaysTab" x:Uid="CharactersPage_Tab_Birthdays" />
             </SelectorBar>
+            <TextBlock Grid.Column="1" VerticalAlignment="Center"
+                       Style="{ThemeResource CaptionTextBlockStyle}"
+                       Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                       Text="{x:Bind ViewModel.CountdownSummaryText, Mode=OneWay}"
+                       Visibility="{x:Bind ViewModel.IsCountdownTab, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
             <TextBlock Grid.Column="1" VerticalAlignment="Center"
                        Style="{ThemeResource CaptionTextBlockStyle}"
                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
@@ -39,9 +66,329 @@
                        Visibility="{x:Bind ViewModel.IsBirthdaysTab, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
         </Grid>
 
-        <!-- 全部角色视图 -->
-        <Grid Grid.Row="1" RowDefinitions="Auto,*"
-              Visibility="{x:Bind ViewModel.IsCharactersTab, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
+        <!-- Tab 0：特别关注生日倒计时 -->
+        <Grid x:Name="CountdownTabRoot" Grid.Row="1" RowDefinitions="Auto,*"
+              x:Load="{x:Bind ViewModel.IsCountdownTab, Mode=OneWay}">
+            <!-- 工具栏 -->
+            <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,4,16,12" ColumnSpacing="12">
+                <TextBlock Grid.Column="0"
+                           VerticalAlignment="Center"
+                           Style="{ThemeResource CaptionTextBlockStyle}"
+                           Foreground="{ThemeResource TaiMutedTextBrush}"
+                           x:Uid="CharactersPage_Countdown_Hint"
+                           TextTrimming="CharacterEllipsis" />
+                <Button Grid.Column="1"
+                        Click="ManageWatchedButton_Click"
+                        Padding="12,6"
+                        CornerRadius="8">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <FontIcon FontFamily="{StaticResource SymbolThemeFontFamily}" FontSize="13" Glyph="&#xE710;" />
+                        <TextBlock x:Uid="CharactersPage_Countdown_Manage" FontSize="12.5" />
+                    </StackPanel>
+                </Button>
+            </Grid>
+
+            <!-- 空状态引导 -->
+            <Grid Grid.Row="1"
+                  Margin="0,0,16,24"
+                  Visibility="{x:Bind ViewModel.IsWatchedBirthdaysEmpty, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
+                <Border HorizontalAlignment="Center"
+                        VerticalAlignment="Center"
+                        MaxWidth="440"
+                        Padding="36,32"
+                        CornerRadius="14"
+                        Background="{ThemeResource TaiCardBrush}"
+                        BorderBrush="{ThemeResource TaiCardBorderBrush}"
+                        BorderThickness="1">
+                    <StackPanel Spacing="12" HorizontalAlignment="Center">
+                        <Grid Width="48" Height="48" HorizontalAlignment="Center">
+                            <Border Background="{ThemeResource TaiPrimaryBrush}" CornerRadius="24" Opacity="0.14" />
+                            <FontIcon FontFamily="{StaticResource SymbolThemeFontFamily}"
+                                      FontSize="20"
+                                      HorizontalAlignment="Center"
+                                      VerticalAlignment="Center"
+                                      Foreground="{ThemeResource TaiPrimaryBrush}"
+                                      Glyph="&#xE734;" />
+                        </Grid>
+                        <TextBlock x:Uid="CharactersPage_Countdown_EmptyTitle"
+                                   FontSize="16"
+                                   FontWeight="SemiBold"
+                                   HorizontalAlignment="Center"
+                                   TextAlignment="Center" />
+                        <TextBlock x:Uid="CharactersPage_Countdown_EmptyDesc"
+                                   FontSize="12.5"
+                                   Foreground="{ThemeResource TaiMutedTextBrush}"
+                                   TextWrapping="Wrap"
+                                   TextAlignment="Center" />
+                        <Button Style="{ThemeResource AccentButtonStyle}"
+                                HorizontalAlignment="Center"
+                                Margin="0,6,0,0"
+                                Padding="16,8"
+                                CornerRadius="8"
+                                Click="ManageWatchedButton_Click">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <FontIcon FontFamily="{StaticResource SymbolThemeFontFamily}" FontSize="13" Glyph="&#xE710;" />
+                                <TextBlock x:Uid="CharactersPage_Countdown_SelectButton" />
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
+                </Border>
+            </Grid>
+
+            <!-- 已关注倒计时主体 -->
+            <ScrollViewer Grid.Row="1"
+                          VerticalScrollBarVisibility="Auto"
+                          HorizontalScrollBarVisibility="Disabled"
+                          Visibility="{x:Bind ViewModel.HasWatchedBirthdays, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
+                <StackPanel Spacing="20" Margin="0,0,16,24">
+                    <!-- 最近生日 Hero 焦点卡片 -->
+                    <Border CornerRadius="14"
+                            Background="{ThemeResource TaiCardBrush}"
+                            BorderBrush="{ThemeResource TaiCardBorderBrush}"
+                            BorderThickness="1">
+                        <Grid>
+                            <Button Style="{ThemeResource TransparentButtonWithHover}"
+                                    HorizontalAlignment="Stretch"
+                                    HorizontalContentAlignment="Stretch"
+                                    Padding="18,16"
+                                    CornerRadius="14"
+                                    Command="{x:Bind ViewModel.OpenBirthdayEntryCommand}"
+                                    CommandParameter="{x:Bind ViewModel.NearestWatchedBirthday, Mode=OneWay}">
+                                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="18">
+                                    <!-- 高清立绘 -->
+                                    <Border Grid.Column="0" Width="104" Height="132" CornerRadius="10">
+                                        <Rectangle HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
+                                            <Rectangle.Fill>
+                                                <ImageBrush ImageSource="{x:Bind ViewModel.NearestWatchedBirthday.ImagePath, Mode=OneWay, FallbackValue={x:Null}, Converter={StaticResource CharacterImageConverter}, ConverterParameter=ms-appx:///Assets/Pictures/Akkarin.webp}"
+                                                            Stretch="UniformToFill"
+                                                            AlignmentY="Top" />
+                                            </Rectangle.Fill>
+                                        </Rectangle>
+                                    </Border>
+
+                                    <!-- 信息与年度进度条 -->
+                                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="8">
+                                        <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                            <Border Padding="8,2" CornerRadius="5"
+                                                    Background="{ThemeResource TaiPrimarySoftBrush}">
+                                                <TextBlock x:Uid="CharactersPage_Countdown_NearestBadge"
+                                                           FontSize="11"
+                                                           FontWeight="SemiBold"
+                                                           Foreground="{ThemeResource TaiPrimaryTextBrush}" />
+                                            </Border>
+                                            <Border Padding="7,2" CornerRadius="5"
+                                                    Background="{ThemeResource TaiMutedBrush}">
+                                                <TextBlock Text="{x:Bind ViewModel.NearestWatchedBirthday.TypeLabel, Mode=OneWay, FallbackValue=''}"
+                                                           FontSize="11"
+                                                           Foreground="{ThemeResource TaiMutedTextBrush}" />
+                                            </Border>
+                                            <Border Padding="7,2" CornerRadius="5"
+                                                    Background="{ThemeResource TaiMutedBrush}">
+                                                <StackPanel Orientation="Horizontal" Spacing="4">
+                                                    <FontIcon FontFamily="{StaticResource SymbolThemeFontFamily}"
+                                                              FontSize="10"
+                                                              Foreground="{ThemeResource TaiMutedTextBrush}"
+                                                              Glyph="&#xE787;" />
+                                                    <TextBlock Text="{x:Bind ViewModel.NearestWatchedBirthday.DateLabel, Mode=OneWay, FallbackValue=''}"
+                                                               FontSize="11"
+                                                               FontWeight="SemiBold"
+                                                               Foreground="{ThemeResource TaiTextBrush}" />
+                                                </StackPanel>
+                                            </Border>
+                                        </StackPanel>
+
+                                        <StackPanel Spacing="2">
+                                            <TextBlock Text="{x:Bind ViewModel.NearestWatchedBirthday.DisplayName, Mode=OneWay, FallbackValue=''}"
+                                                       FontSize="22"
+                                                       FontWeight="SemiBold"
+                                                       Foreground="{ThemeResource TaiTextBrush}"
+                                                       TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Text="{x:Bind ViewModel.NearestWatchedBirthday.Subtitle, Mode=OneWay, FallbackValue=''}"
+                                                       FontSize="13"
+                                                       Foreground="{ThemeResource TaiMutedTextBrush}"
+                                                       TextTrimming="CharacterEllipsis" />
+                                        </StackPanel>
+
+                                        <ProgressBar Height="5"
+                                                     MaxWidth="360"
+                                                     HorizontalAlignment="Stretch"
+                                                     Minimum="0"
+                                                     Maximum="100"
+                                                     Value="{x:Bind ViewModel.NearestWatchedBirthday.ProgressPercent, Mode=OneWay, FallbackValue=0}"
+                                                     Foreground="{ThemeResource TaiPrimaryBrush}" />
+                                    </StackPanel>
+
+                                    <!-- 大号倒计时数字 -->
+                                    <Grid Grid.Column="2" VerticalAlignment="Center" Margin="0,0,24,0">
+                                        <Border Padding="16,8"
+                                                CornerRadius="10"
+                                                Background="{ThemeResource TaiPrimaryBrush}"
+                                                Visibility="{x:Bind ViewModel.NearestWatchedBirthday.IsToday, Mode=OneWay, FallbackValue=Collapsed, Converter={StaticResource BoolToVisibilityConverter}}">
+                                            <TextBlock x:Uid="CharactersPage_Countdown_TodayCelebration"
+                                                       FontSize="16"
+                                                       FontWeight="Bold"
+                                                       Foreground="{ThemeResource TaiPrimaryForegroundBrush}" />
+                                        </Border>
+                                        <StackPanel Orientation="Horizontal"
+                                                    Spacing="4"
+                                                    VerticalAlignment="Center"
+                                                    Visibility="{x:Bind ViewModel.NearestWatchedBirthday.IsNotToday, Mode=OneWay, FallbackValue=Collapsed, Converter={StaticResource BoolToVisibilityConverter}}">
+                                            <TextBlock Text="{x:Bind ViewModel.NearestWatchedBirthday.DaysNumberText, Mode=OneWay, FallbackValue=''}"
+                                                       FontSize="42"
+                                                       FontWeight="Bold"
+                                                       LineHeight="44"
+                                                       Foreground="{ThemeResource TaiPrimaryTextBrush}" />
+                                            <TextBlock x:Uid="CharactersPage_Countdown_DaysUnit"
+                                                       FontSize="13"
+                                                       VerticalAlignment="Bottom"
+                                                       Margin="0,0,0,6"
+                                                       Foreground="{ThemeResource TaiMutedTextBrush}" />
+                                        </StackPanel>
+                                    </Grid>
+                                </Grid>
+                            </Button>
+
+                            <!-- 右上角移出按钮 -->
+                            <Button Style="{ThemeResource TransparentButtonWithHover}"
+                                    HorizontalAlignment="Right"
+                                    VerticalAlignment="Top"
+                                    Margin="0,8,8,0"
+                                    Width="28"
+                                    Height="28"
+                                    Padding="0"
+                                    CornerRadius="6"
+                                    x:Uid="CharactersPage_Countdown_RemoveTooltip"
+                                    Command="{x:Bind ViewModel.RemoveWatchedBirthdayCommand}"
+                                    CommandParameter="{x:Bind ViewModel.NearestWatchedBirthday, Mode=OneWay}">
+                                <FontIcon FontFamily="{StaticResource SymbolThemeFontFamily}"
+                                          FontSize="11"
+                                          Foreground="{ThemeResource TaiSubtleTextBrush}"
+                                          Glyph="&#xE711;" />
+                            </Button>
+                        </Grid>
+                    </Border>
+
+                    <!-- 其余关注列表 -->
+                    <StackPanel Spacing="10"
+                                Visibility="{x:Bind ViewModel.HasOtherWatchedBirthdays, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
+                        <TextBlock x:Uid="CharactersPage_Countdown_OtherTitle"
+                                   Style="{ThemeResource SubtitleTextBlockStyle}" />
+                        <ItemsControl ItemsSource="{x:Bind ViewModel.OtherWatchedBirthdays, Mode=OneWay}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <cmtk:WrapPanel Orientation="Horizontal" HorizontalSpacing="12" VerticalSpacing="12" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="helpers:BirthdayEntryItem">
+                                    <Border Width="280"
+                                            CornerRadius="12"
+                                            Background="{ThemeResource TaiCardBrush}"
+                                            BorderBrush="{ThemeResource TaiCardBorderBrush}"
+                                            BorderThickness="1">
+                                        <Grid>
+                                            <Button Style="{ThemeResource TransparentButtonWithHover}"
+                                                    HorizontalAlignment="Stretch"
+                                                    HorizontalContentAlignment="Stretch"
+                                                    Padding="12"
+                                                    CornerRadius="12"
+                                                    Command="{Binding ElementName=Page, Path=ViewModel.OpenBirthdayEntryCommand}"
+                                                    CommandParameter="{x:Bind}"
+                                                    ToolTipService.ToolTip="{x:Bind TooltipText, Mode=OneTime}">
+                                                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+                                                    <Border Grid.Column="0" Width="54" Height="68" CornerRadius="8">
+                                                        <Rectangle HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
+                                                            <Rectangle.Fill>
+                                                                <ImageBrush ImageSource="{x:Bind ImagePath, Mode=OneTime, Converter={StaticResource CardPortraitConverter}, ConverterParameter=ms-appx:///Assets/Pictures/Akkarin.webp}"
+                                                                            Stretch="UniformToFill"
+                                                                            AlignmentY="Top" />
+                                                            </Rectangle.Fill>
+                                                        </Rectangle>
+                                                    </Border>
+                                                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="4">
+                                                        <TextBlock Text="{x:Bind DisplayName, Mode=OneTime}"
+                                                                   FontSize="14"
+                                                                   FontWeight="SemiBold"
+                                                                   Foreground="{ThemeResource TaiTextBrush}"
+                                                                   TextTrimming="CharacterEllipsis" />
+                                                        <TextBlock Text="{x:Bind Subtitle, Mode=OneTime}"
+                                                                   FontSize="11.5"
+                                                                   Foreground="{ThemeResource TaiMutedTextBrush}"
+                                                                   TextTrimming="CharacterEllipsis" />
+                                                        <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                                            <TextBlock Text="{x:Bind DateLabel, Mode=OneTime}"
+                                                                       FontSize="11.5"
+                                                                       FontWeight="SemiBold"
+                                                                       Foreground="{ThemeResource TaiTextBrush}" />
+                                                            <Border Padding="5,1" CornerRadius="4"
+                                                                    Background="{ThemeResource TaiMutedBrush}">
+                                                                <TextBlock Text="{x:Bind TypeLabel, Mode=OneTime}"
+                                                                           FontSize="10"
+                                                                           Foreground="{ThemeResource TaiMutedTextBrush}" />
+                                                            </Border>
+                                                        </StackPanel>
+                                                        <ProgressBar Height="3"
+                                                                     Minimum="0"
+                                                                     Maximum="100"
+                                                                     Value="{x:Bind ProgressPercent, Mode=OneTime}"
+                                                                     Foreground="{ThemeResource TaiPrimaryBrush}" />
+                                                    </StackPanel>
+                                                    <Grid Grid.Column="2" VerticalAlignment="Center" Margin="0,8,14,0">
+                                                        <Border Padding="8,3" CornerRadius="6"
+                                                                Background="{ThemeResource TaiPrimaryBrush}"
+                                                                Visibility="{x:Bind IsToday, Mode=OneTime, Converter={StaticResource BoolToVisibilityConverter}}">
+                                                            <TextBlock Text="{x:Bind CountdownLabel, Mode=OneTime}"
+                                                                       FontSize="11"
+                                                                       FontWeight="SemiBold"
+                                                                       Foreground="{ThemeResource TaiPrimaryForegroundBrush}" />
+                                                        </Border>
+                                                        <StackPanel Orientation="Horizontal"
+                                                                    Spacing="2"
+                                                                    VerticalAlignment="Center"
+                                                                    Visibility="{x:Bind IsNotToday, Mode=OneTime, Converter={StaticResource BoolToVisibilityConverter}}">
+                                                            <TextBlock Text="{x:Bind DaysNumberText, Mode=OneTime}"
+                                                                       FontSize="22"
+                                                                       FontWeight="Bold"
+                                                                       Foreground="{ThemeResource TaiPrimaryTextBrush}" />
+                                                            <TextBlock x:Uid="CharactersPage_Countdown_DaysShortUnit"
+                                                                       FontSize="11"
+                                                                       VerticalAlignment="Bottom"
+                                                                       Margin="0,0,0,3"
+                                                                       Foreground="{ThemeResource TaiMutedTextBrush}" />
+                                                        </StackPanel>
+                                                    </Grid>
+                                                </Grid>
+                                            </Button>
+
+                                            <Button Style="{ThemeResource TransparentButtonWithHover}"
+                                                    HorizontalAlignment="Right"
+                                                    VerticalAlignment="Top"
+                                                    Margin="0,4,4,0"
+                                                    Width="24"
+                                                    Height="24"
+                                                    Padding="0"
+                                                    CornerRadius="6"
+                                                    x:Uid="CharactersPage_Countdown_RemoveTooltip"
+                                                    Command="{Binding ElementName=Page, Path=ViewModel.RemoveWatchedBirthdayCommand}"
+                                                    CommandParameter="{x:Bind}">
+                                                <FontIcon FontFamily="{StaticResource SymbolThemeFontFamily}"
+                                                          FontSize="10"
+                                                          Foreground="{ThemeResource TaiSubtleTextBrush}"
+                                                          Glyph="&#xE711;" />
+                                            </Button>
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </StackPanel>
+            </ScrollViewer>
+        </Grid>
+
+        <!-- Tab 1：全部角色视图 -->
+        <Grid x:Name="CharactersTabRoot" Grid.Row="1" RowDefinitions="Auto,*"
+              x:Load="{x:Bind ViewModel.IsCharactersTab, Mode=OneWay}">
             <cmtk:WrapPanel Grid.Row="0" Orientation="Horizontal"
                             HorizontalSpacing="8" VerticalSpacing="8"
                             Margin="0,4,16,12">
@@ -104,6 +451,7 @@
                                 Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
                                 BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
                                 BorderThickness="1"
+                                RightTapped="CharacterCard_RightTapped"
                                 ToolTipService.ToolTip="{x:Bind TooltipText, Mode=OneTime}">
                             <StackPanel Spacing="4" HorizontalAlignment="Center">
                                 <Grid Width="132" Height="156" CornerRadius="8">
@@ -114,6 +462,16 @@
                                                         AlignmentY="Top" />
                                         </Rectangle.Fill>
                                     </Rectangle>
+                                    <!-- 已加入生日倒计时标记 -->
+                                    <Border HorizontalAlignment="Left" VerticalAlignment="Top"
+                                            Margin="4" Padding="4,2" CornerRadius="4"
+                                            Background="{ThemeResource TaiPrimaryBrush}"
+                                            Visibility="{x:Bind IsWatched, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
+                                        <FontIcon FontFamily="{StaticResource SymbolThemeFontFamily}"
+                                                  FontSize="10"
+                                                  Foreground="{ThemeResource TaiPrimaryForegroundBrush}"
+                                                  Glyph="&#xE735;" />
+                                    </Border>
                                     <Border HorizontalAlignment="Right" VerticalAlignment="Top"
                                             Margin="4" Padding="5,1" CornerRadius="4"
                                             Background="#CC141416"
@@ -181,7 +539,7 @@
                        Visibility="{x:Bind ViewModel.HasFilteredCharacters, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}, ConverterParameter=true}" />
         </Grid>
 
-        <!-- 生日视图 -->
+        <!-- Tab 2：生日日历视图 -->
         <Grid x:Name="BirthdaysTabRoot" Grid.Row="1" RowDefinitions="Auto,*"
               x:Load="{x:Bind ViewModel.IsBirthdaysTab, Mode=OneWay}">
             <SelectorBar x:Name="BirthdayScopeBar" Grid.Row="0" Margin="0,0,16,8"
@@ -223,6 +581,7 @@
                                             Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
                                             BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
                                             BorderThickness="1"
+                                            RightTapped="BirthdayCard_RightTapped"
                                             Command="{Binding ElementName=Page, Path=ViewModel.OpenBirthdayEntryCommand}"
                                             CommandParameter="{x:Bind}"
                                             ToolTipService.ToolTip="{x:Bind TooltipText, Mode=OneTime}">
@@ -237,9 +596,16 @@
                                                 </Rectangle>
                                             </Border>
                                             <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
-                                                <TextBlock Text="{x:Bind DisplayName, Mode=OneTime}"
-                                                           FontWeight="SemiBold"
-                                                           TextTrimming="CharacterEllipsis" />
+                                                <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                                                    <FontIcon FontFamily="{StaticResource SymbolThemeFontFamily}"
+                                                              FontSize="11"
+                                                              Foreground="{ThemeResource TaiPrimaryBrush}"
+                                                              Glyph="&#xE735;"
+                                                              Visibility="{x:Bind IsWatched, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
+                                                    <TextBlock Text="{x:Bind DisplayName, Mode=OneTime}"
+                                                               FontWeight="SemiBold"
+                                                               TextTrimming="CharacterEllipsis" />
+                                                </StackPanel>
                                                 <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
                                                     <TextBlock Text="{x:Bind DateLabel, Mode=OneTime}"
                                                                FontSize="11"
@@ -309,6 +675,7 @@
                                                 Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
                                                 BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
                                                 BorderThickness="1"
+                                                RightTapped="BirthdayCard_RightTapped"
                                                 Command="{Binding ElementName=Page, Path=ViewModel.OpenBirthdayEntryCommand}"
                                                 CommandParameter="{x:Bind}"
                                                 ToolTipService.ToolTip="{x:Bind TooltipText, Mode=OneTime}">
@@ -323,10 +690,17 @@
                                                     </Rectangle>
                                                 </Border>
                                                 <StackPanel Grid.Column="1" Spacing="1" VerticalAlignment="Center">
-                                                    <TextBlock Text="{x:Bind DisplayName, Mode=OneTime}"
-                                                               FontSize="13"
-                                                               FontWeight="SemiBold"
-                                                               TextTrimming="CharacterEllipsis" />
+                                                    <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                                                        <FontIcon FontFamily="{StaticResource SymbolThemeFontFamily}"
+                                                                  FontSize="10"
+                                                                  Foreground="{ThemeResource TaiPrimaryBrush}"
+                                                                  Glyph="&#xE735;"
+                                                                  Visibility="{x:Bind IsWatched, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
+                                                        <TextBlock Text="{x:Bind DisplayName, Mode=OneTime}"
+                                                                   FontSize="13"
+                                                                   FontWeight="SemiBold"
+                                                                   TextTrimming="CharacterEllipsis" />
+                                                    </StackPanel>
                                                     <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
                                                         <TextBlock Text="{x:Bind DateLabel, Mode=OneTime}"
                                                                    FontSize="11"

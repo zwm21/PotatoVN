@@ -5381,7 +5381,7 @@ This is an open source software : https://github.com/GoldenPotato137/GalgameMana
     <value>全部角色</value>
   </data>
   <data name="CharactersPage_Tab_Birthdays.Text" xml:space="preserve">
-    <value>生日</value>
+    <value>生日日历</value>
   </data>
   <data name="CharactersPage_SearchPlaceholder.PlaceholderText" xml:space="preserve">
     <value>搜索角色名、作品名或声优...</value>
@@ -6048,5 +6048,71 @@ This is an open source software : https://github.com/GoldenPotato137/GalgameMana
   </data>
   <data name="AnnualReportPage_AddedDateQuality_All" xml:space="preserve">
     <value>有 {0} 部作品的加入日期缺失，未计入已记录加入。</value>
+  </data>
+  <data name="CharactersPage_Tab_Countdown.Text" xml:space="preserve">
+    <value>生日倒计时</value>
+  </data>
+  <data name="CharactersPage_CountdownSummaryFormat" xml:space="preserve">
+    <value>已关注 {0} 位 · 最近：{1}</value>
+  </data>
+  <data name="CharactersPage_CountdownEmptySummary" xml:space="preserve">
+    <value>尚未添加关注对象</value>
+  </data>
+  <data name="CharactersPage_Countdown_Hint.Text" xml:space="preserve">
+    <value>仅展示你选定的特别关注角色与人物，按距离下一次生日排序（在全部角色或生日日历中右键卡片也可快捷添加）</value>
+  </data>
+  <data name="CharactersPage_Countdown_Manage.Text" xml:space="preserve">
+    <value>管理关注</value>
+  </data>
+  <data name="CharactersPage_Countdown_EmptyTitle.Text" xml:space="preserve">
+    <value>还没有添加特别关注对象</value>
+  </data>
+  <data name="CharactersPage_Countdown_EmptyDesc.Text" xml:space="preserve">
+    <value>从角色库或人物中选择你关心的角色与创作者，这里将为你记录下一次生日的专属倒计时。</value>
+  </data>
+  <data name="CharactersPage_Countdown_SelectButton.Text" xml:space="preserve">
+    <value>选择关注的角色与人物</value>
+  </data>
+  <data name="CharactersPage_Countdown_NearestBadge.Text" xml:space="preserve">
+    <value>最近生日</value>
+  </data>
+  <data name="CharactersPage_Countdown_TodayCelebration.Text" xml:space="preserve">
+    <value>今天生日！</value>
+  </data>
+  <data name="CharactersPage_Countdown_DaysUnit.Text" xml:space="preserve">
+    <value>天后</value>
+  </data>
+  <data name="CharactersPage_Countdown_DaysShortUnit.Text" xml:space="preserve">
+    <value>天</value>
+  </data>
+  <data name="CharactersPage_Countdown_OtherTitle.Text" xml:space="preserve">
+    <value>其余关注</value>
+  </data>
+  <data name="CharactersPage_Countdown_RemoveTooltip.ToolTipService.ToolTip" xml:space="preserve">
+    <value>移出生日倒计时</value>
+  </data>
+  <data name="CharactersPage_WatchAction_Add" xml:space="preserve">
+    <value>加入生日倒计时</value>
+  </data>
+  <data name="CharactersPage_WatchAction_Remove" xml:space="preserve">
+    <value>移出生日倒计时</value>
+  </data>
+  <data name="CharactersPage_WatchAction_NoBirthday" xml:space="preserve">
+    <value>未录入生日，无法添加</value>
+  </data>
+  <data name="CharactersPage_WatchDialog_Title" xml:space="preserve">
+    <value>管理生日倒计时</value>
+  </data>
+  <data name="CharactersPage_WatchDialog_Search.PlaceholderText" xml:space="preserve">
+    <value>搜索姓名、作品、职位或日期...</value>
+  </data>
+  <data name="CharactersPage_WatchDialog_SelectedCount" xml:space="preserve">
+    <value>已选 {0} 位</value>
+  </data>
+  <data name="CharactersPage_WatchDialog_OnlySelected.Content" xml:space="preserve">
+    <value>仅看已选</value>
+  </data>
+  <data name="CharactersPage_WatchDialog_Empty.Text" xml:space="preserve">
+    <value>暂无可匹配的有生日角色或人物</value>
   </data>
 </root>

@@ -15,16 +15,43 @@ namespace GalgameManager.ViewModels;
 public sealed record CharacterGenderOption(CharacterGenderFilter Value, string Label);
 public sealed record CharacterSortOption(CharacterSortKey Value, string Label);
 
+public sealed partial class WatchedBirthdayCandidate(
+    string watchKey,
+    string displayName,
+    string subtitle,
+    string imagePath,
+    string dateLabel,
+    string countdownLabel,
+    string typeLabel,
+    int daysUntil,
+    bool isStaff,
+    bool isSelected) : ObservableObject
+{
+    public string WatchKey { get; } = watchKey;
+    public string DisplayName { get; } = displayName;
+    public string Subtitle { get; } = subtitle;
+    public string ImagePath { get; } = imagePath;
+    public string DateLabel { get; } = dateLabel;
+    public string CountdownLabel { get; } = countdownLabel;
+    public string TypeLabel { get; } = typeLabel;
+    public int DaysUntil { get; } = daysUntil;
+    public bool IsStaff { get; } = isStaff;
+    [ObservableProperty] private bool _isSelected = isSelected;
+}
+
 public partial class CharactersViewModel(
     INavigationService navigationService,
     IGalgameCollectionService galgameService,
-    IStaffService staffService
+    IStaffService staffService,
+    ILocalSettingsService? localSettingsService = null
 ) : ObservableRecipient, INavigationAware
 {
     private const int UpcomingWindowDays = 30;
 
     private List<AggregatedCharacterItem> _allCharacters = [];
     private List<Staff> _allStaffs = [];
+    private readonly HashSet<string> _watchedKeys = new(StringComparer.Ordinal);
+    private bool _watchedKeysLoaded;
     private int _characterBirthdayCount;
     private int _staffBirthdayCount;
     private int _gameCount;
@@ -36,6 +63,7 @@ public partial class CharactersViewModel(
     internal Func<DateTime> TodayProvider { get; set; } = () => DateTime.Today;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsCountdownTab))]
     [NotifyPropertyChangedFor(nameof(IsCharactersTab))]
     [NotifyPropertyChangedFor(nameof(IsBirthdaysTab))]
     private int _selectedTabIndex;
@@ -52,16 +80,22 @@ public partial class CharactersViewModel(
     [ObservableProperty] private bool _onlyWithActors;
     [ObservableProperty] private CharacterGenderOption? _selectedGenderOption;
     [ObservableProperty] private CharacterSortOption? _selectedSortOption;
+    [ObservableProperty] private string _countdownSummaryText = string.Empty;
     [ObservableProperty] private string _characterSummaryText = string.Empty;
     [ObservableProperty] private string _filteredCountText = string.Empty;
     [ObservableProperty] private string _birthdaySummaryText = string.Empty;
+    [ObservableProperty] private BirthdayEntryItem? _nearestWatchedBirthday;
 
-    public bool IsCharactersTab => SelectedTabIndex == 0;
-    public bool IsBirthdaysTab => SelectedTabIndex == 1;
+    public bool IsCountdownTab => SelectedTabIndex == 0;
+    public bool IsCharactersTab => SelectedTabIndex == 1;
+    public bool IsBirthdaysTab => SelectedTabIndex == 2;
     public bool IsBirthdayScopeAll => BirthdayScope == BirthdayScope.All;
     public bool IsBirthdayScopeCharacters => BirthdayScope == BirthdayScope.Characters;
     public bool IsBirthdayScopeStaff => BirthdayScope == BirthdayScope.Staff;
 
+    public bool HasWatchedBirthdays => WatchedBirthdays.Count > 0;
+    public bool IsWatchedBirthdaysEmpty => WatchedBirthdays.Count == 0;
+    public bool HasOtherWatchedBirthdays => OtherWatchedBirthdays.Count > 0;
     public bool HasFilteredCharacters => FilteredCharacters.Count > 0;
     public bool HasUpcomingBirthdays => UpcomingBirthdays.Count > 0;
     public bool HasBirthdayGroups => BirthdayMonthGroups.Count > 0;
@@ -82,6 +116,8 @@ public partial class CharactersViewModel(
         new(CharacterSortKey.Birthday, "CharactersPage_Sort_Birthday".GetLocalized()),
     ];
 
+    public ObservableCollection<BirthdayEntryItem> WatchedBirthdays { get; } = [];
+    public ObservableCollection<BirthdayEntryItem> OtherWatchedBirthdays { get; } = [];
     public ObservableCollection<AggregatedCharacterItem> FilteredCharacters { get; } = [];
     public ObservableCollection<BirthdayEntryItem> UpcomingBirthdays { get; } = [];
     public ObservableCollection<BirthdayMonthGroup> BirthdayMonthGroups { get; } = [];
@@ -90,6 +126,7 @@ public partial class CharactersViewModel(
     {
         SelectedGenderOption ??= GenderOptions[0];
         SelectedSortOption ??= SortOptions[0];
+        EnsureWatchedKeysLoaded();
         EnsureSubscriptions();
         if (!_hasLoadedOnce || _dataDirty)
         {
@@ -99,6 +136,7 @@ public partial class CharactersViewModel(
         {
             // 日期可能跨天，生日倒计时仍需刷新；聚合结果无变化时跳过全量重算。
             RebuildBirthdays();
+            RebuildWatchedBirthdays();
         }
     }
 
@@ -148,6 +186,7 @@ public partial class CharactersViewModel(
 
     public void RefreshData()
     {
+        EnsureWatchedKeysLoaded();
         _hasLoadedOnce = true;
         _dataDirty = false;
         _gameCount = galgameService.Galgames.Count;
@@ -155,6 +194,7 @@ public partial class CharactersViewModel(
         _allCharacters = CharacterAggregationHelper.BuildAggregatedCharacters(
             galgameService.Galgames,
             staffService);
+        SyncCharacterWatchedFlags();
         _characterBirthdayCount = _allCharacters.Count(c => c.HasBirthday);
         _staffBirthdayCount = _allStaffs.Count(s => s.BirthDate.HasValue);
 
@@ -170,6 +210,7 @@ public partial class CharactersViewModel(
 
         ApplyCharacterFilter();
         RebuildBirthdays();
+        RebuildWatchedBirthdays();
     }
 
     partial void OnSearchKeyChanged(string value) => ApplyCharacterFilter();
@@ -233,6 +274,165 @@ public partial class CharactersViewModel(
         }
     }
 
+    [RelayCommand]
+    private async Task ToggleWatchCharacterAsync(AggregatedCharacterItem? item)
+    {
+        if (item is not { HasBirthday: true }) return;
+        await ToggleWatchKeyAsync(item.WatchKey);
+    }
+
+    [RelayCommand]
+    private async Task ToggleWatchBirthdayEntryAsync(BirthdayEntryItem? entry)
+    {
+        if (entry is null || string.IsNullOrWhiteSpace(entry.WatchKey)) return;
+        await ToggleWatchKeyAsync(entry.WatchKey);
+    }
+
+    [RelayCommand]
+    private async Task RemoveWatchedBirthdayAsync(BirthdayEntryItem? entry)
+    {
+        if (entry is null || string.IsNullOrWhiteSpace(entry.WatchKey)) return;
+        if (!_watchedKeys.Remove(entry.WatchKey)) return;
+        await SaveWatchedKeysAndRefreshAsync();
+    }
+
+    public List<WatchedBirthdayCandidate> BuildWatchCandidates()
+    {
+        DateTime today = TodayProvider().Date;
+        string characterLabel = "CharactersPage_Type_Character".GetLocalized();
+        string staffLabel = "CharactersPage_Type_Staff".GetLocalized();
+        string todayLabel = "CharactersPage_BirthdayToday".GetLocalized();
+        string daysLaterFormat = "CharactersPage_BirthdayDaysLaterFormat".GetLocalized();
+
+        List<BirthdayEntryItem> allEntries = CharacterAggregationHelper.BuildBirthdayEntries(
+            _allCharacters,
+            _allStaffs,
+            BirthdayScope.All,
+            today,
+            characterLabel,
+            staffLabel,
+            days => days == 0 ? todayLabel : string.Format(daysLaterFormat, days),
+            FormatStaffSubtitle,
+            _watchedKeys);
+
+        return allEntries
+            .OrderByDescending(e => _watchedKeys.Contains(e.WatchKey))
+            .ThenBy(e => e.DaysUntil)
+            .ThenBy(e => e.IsStaff)
+            .ThenBy(e => e.DisplayName, StringComparer.CurrentCultureIgnoreCase)
+            .Select(e => new WatchedBirthdayCandidate(
+                e.WatchKey,
+                e.DisplayName,
+                e.Subtitle,
+                e.ImagePath,
+                e.DateLabel,
+                e.CountdownLabel,
+                e.TypeLabel,
+                e.DaysUntil,
+                e.IsStaff,
+                _watchedKeys.Contains(e.WatchKey)))
+            .ToList();
+    }
+
+    public async Task ApplyWatchedKeysAsync(IEnumerable<string> selectedKeys)
+    {
+        _watchedKeys.Clear();
+        foreach (string key in selectedKeys)
+            if (!string.IsNullOrWhiteSpace(key))
+                _watchedKeys.Add(key);
+        _watchedKeysLoaded = true;
+        await SaveWatchedKeysAndRefreshAsync();
+    }
+
+    private async Task ToggleWatchKeyAsync(string watchKey)
+    {
+        EnsureWatchedKeysLoaded();
+        if (!_watchedKeys.Add(watchKey))
+            _watchedKeys.Remove(watchKey);
+        await SaveWatchedKeysAndRefreshAsync();
+    }
+
+    private async Task SaveWatchedKeysAndRefreshAsync()
+    {
+        if (localSettingsService is not null)
+        {
+            List<string> ordered = _watchedKeys.OrderBy(k => k, StringComparer.Ordinal).ToList();
+            await localSettingsService.SaveSettingAsync(KeyValues.WatchedBirthdays, ordered);
+        }
+
+        SyncCharacterWatchedFlags();
+        SyncBirthdayEntryWatchedFlags();
+        RebuildWatchedBirthdays();
+    }
+
+    private void EnsureWatchedKeysLoaded()
+    {
+        if (_watchedKeysLoaded) return;
+        _watchedKeysLoaded = true;
+        if (localSettingsService is null) return;
+        Task<List<string>?> task = localSettingsService.ReadSettingAsync<List<string>>(KeyValues.WatchedBirthdays);
+        if (task.IsCompletedSuccessfully && task.Result is { } stored)
+        {
+            foreach (string key in stored)
+                if (!string.IsNullOrWhiteSpace(key))
+                    _watchedKeys.Add(key);
+        }
+    }
+
+    private void SyncCharacterWatchedFlags()
+    {
+        foreach (AggregatedCharacterItem item in _allCharacters)
+            item.IsWatched = item.HasBirthday && _watchedKeys.Contains(item.WatchKey);
+    }
+
+    private void SyncBirthdayEntryWatchedFlags()
+    {
+        foreach (BirthdayEntryItem entry in UpcomingBirthdays)
+            entry.IsWatched = _watchedKeys.Contains(entry.WatchKey);
+        foreach (BirthdayMonthGroup group in BirthdayMonthGroups)
+            foreach (BirthdayEntryItem entry in group.Items)
+                entry.IsWatched = _watchedKeys.Contains(entry.WatchKey);
+    }
+
+    private void RebuildWatchedBirthdays()
+    {
+        DateTime today = TodayProvider().Date;
+        string characterLabel = "CharactersPage_Type_Character".GetLocalized();
+        string staffLabel = "CharactersPage_Type_Staff".GetLocalized();
+        string todayLabel = "CharactersPage_BirthdayToday".GetLocalized();
+        string daysLaterFormat = "CharactersPage_BirthdayDaysLaterFormat".GetLocalized();
+
+        List<BirthdayEntryItem> watched = CharacterAggregationHelper.BuildWatchedBirthdayEntries(
+            _allCharacters,
+            _allStaffs,
+            _watchedKeys,
+            today,
+            characterLabel,
+            staffLabel,
+            days => days == 0 ? todayLabel : string.Format(daysLaterFormat, days),
+            FormatStaffSubtitle);
+
+        WatchedBirthdays.Clear();
+        OtherWatchedBirthdays.Clear();
+        for (int i = 0; i < watched.Count; i++)
+        {
+            WatchedBirthdays.Add(watched[i]);
+            if (i > 0) OtherWatchedBirthdays.Add(watched[i]);
+        }
+
+        NearestWatchedBirthday = watched.Count > 0 ? watched[0] : null;
+        CountdownSummaryText = watched.Count > 0
+            ? string.Format(
+                "CharactersPage_CountdownSummaryFormat".GetLocalized(),
+                watched.Count,
+                watched[0].CountdownLabel)
+            : "CharactersPage_CountdownEmptySummary".GetLocalized();
+
+        OnPropertyChanged(nameof(HasWatchedBirthdays));
+        OnPropertyChanged(nameof(IsWatchedBirthdaysEmpty));
+        OnPropertyChanged(nameof(HasOtherWatchedBirthdays));
+    }
+
     private void ApplyCharacterFilter()
     {
         CharacterGenderFilter genderFilter = SelectedGenderOption?.Value ?? CharacterGenderFilter.All;
@@ -274,7 +474,8 @@ public partial class CharactersViewModel(
             characterLabel,
             staffLabel,
             days => days == 0 ? todayLabel : string.Format(daysLaterFormat, days),
-            FormatStaffSubtitle);
+            FormatStaffSubtitle,
+            _watchedKeys);
 
         UpcomingBirthdays.Clear();
         foreach (BirthdayEntryItem entry in entries

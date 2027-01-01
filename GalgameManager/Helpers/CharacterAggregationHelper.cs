@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Text.RegularExpressions;
+using CommunityToolkit.Mvvm.ComponentModel;
 using GalgameManager.Contracts.Services;
 using GalgameManager.Enums;
 using GalgameManager.Models;
@@ -35,9 +36,10 @@ public sealed class CharacterActorSummary
     public bool IsInLibrary => LocalStaff is not null;
 }
 
-public sealed class AggregatedCharacterItem
+public sealed partial class AggregatedCharacterItem : ObservableObject
 {
     public required string Key { get; init; }
+    public required string WatchKey { get; init; }
     public required GalgameCharacter PrimaryCharacter { get; init; }
     public required Galgame PrimaryGame { get; init; }
     public required IReadOnlyList<(Galgame Game, GalgameCharacter Character)> Appearances { get; init; }
@@ -47,6 +49,7 @@ public sealed class AggregatedCharacterItem
     public int? BirthYear { get; init; }
     public int? BirthMonth { get; init; }
     public int? BirthDay { get; init; }
+    [ObservableProperty] private bool _isWatched;
 
     public string DisplayName => PrimaryCharacter.Name;
     public string PrimaryGameName => PrimaryGame.Name.Value ?? string.Empty;
@@ -78,21 +81,26 @@ public sealed class AggregatedCharacterItem
     }
 }
 
-public sealed class BirthdayEntryItem
+public sealed partial class BirthdayEntryItem : ObservableObject
 {
+    public required string WatchKey { get; init; }
     public required string DisplayName { get; init; }
     public required string Subtitle { get; init; }
     public required string ImagePath { get; init; }
     public required int Month { get; init; }
     public required int Day { get; init; }
     public required int DaysUntil { get; init; }
+    public required double ProgressPercent { get; init; }
     public required bool IsStaff { get; init; }
     public required string TypeLabel { get; init; }
     public required string CountdownLabel { get; init; }
     public GalgameCharacter? Character { get; init; }
     public Staff? Staff { get; init; }
+    [ObservableProperty] private bool _isWatched;
 
     public bool IsToday => DaysUntil == 0;
+    public bool IsNotToday => DaysUntil > 0;
+    public string DaysNumberText => DaysUntil.ToString();
     public string DateLabel => $"{Month}/{Day}";
     public string TooltipText =>
         string.IsNullOrWhiteSpace(Subtitle)
@@ -162,6 +170,7 @@ public static partial class CharacterAggregationHelper
             result.Add(new AggregatedCharacterItem
             {
                 Key = key,
+                WatchKey = BuildWatchedCharacterKey(key, primary.Game, primary.Character),
                 PrimaryCharacter = primary.Character,
                 PrimaryGame = primary.Game,
                 Appearances = appearances,
@@ -247,6 +256,37 @@ public static partial class CharacterAggregationHelper
         return (candidate - baseDate).Days;
     }
 
+    public static double ComputeBirthdayProgressPercent(int month, int day, DateTime today)
+    {
+        if (!IsValidMonthDay(month, day)) return 0;
+        DateTime baseDate = today.Date;
+        DateTime next = new(baseDate.Year, month, Math.Min(day, DateTime.DaysInMonth(baseDate.Year, month)));
+        if (next == baseDate) return 100;
+        DateTime prev;
+        if (next < baseDate)
+        {
+            prev = next;
+            next = new(baseDate.Year + 1, month, Math.Min(day, DateTime.DaysInMonth(baseDate.Year + 1, month)));
+        }
+        else
+        {
+            prev = new(baseDate.Year - 1, month, Math.Min(day, DateTime.DaysInMonth(baseDate.Year - 1, month)));
+        }
+        double totalDays = Math.Max(1, (next - prev).TotalDays);
+        double elapsed = Math.Clamp((baseDate - prev).TotalDays, 0, totalDays);
+        return Math.Round(elapsed / totalDays * 100.0, 1);
+    }
+
+    public static string BuildWatchedStaffKey(Staff staff) => $"staff:{staff.Id:N}";
+
+    public static string BuildWatchedCharacterKey(string aggregatedKey, Galgame primaryGame, GalgameCharacter primaryCharacter)
+    {
+        if (aggregatedKey.StartsWith("bgm:", StringComparison.Ordinal) ||
+            aggregatedKey.StartsWith("vndb:", StringComparison.Ordinal))
+            return $"char:{aggregatedKey}";
+        return $"char:local:{primaryGame.Uuid:N}:{primaryCharacter.Name.Trim()}";
+    }
+
     public static List<BirthdayEntryItem> BuildBirthdayEntries(
         IEnumerable<AggregatedCharacterItem> characters,
         IEnumerable<Staff> staffs,
@@ -255,7 +295,8 @@ public static partial class CharacterAggregationHelper
         string characterTypeLabel,
         string staffTypeLabel,
         Func<int, string> formatCountdown,
-        Func<Staff, string> formatStaffSubtitle)
+        Func<Staff, string> formatStaffSubtitle,
+        IReadOnlySet<string>? watchedKeys = null)
     {
         List<BirthdayEntryItem> entries = [];
 
@@ -269,16 +310,19 @@ public static partial class CharacterAggregationHelper
                 if (ComputeDaysUntilBirthday(month, day, today) is not { } daysUntil) continue;
                 entries.Add(new BirthdayEntryItem
                 {
+                    WatchKey = ch.WatchKey,
                     DisplayName = ch.DisplayName,
                     Subtitle = ch.PrimaryGameName,
                     ImagePath = ch.ImagePath,
                     Month = month,
                     Day = day,
                     DaysUntil = daysUntil,
+                    ProgressPercent = ComputeBirthdayProgressPercent(month, day, today),
                     IsStaff = false,
                     TypeLabel = characterTypeLabel,
                     CountdownLabel = formatCountdown(daysUntil),
                     Character = ch.PrimaryCharacter,
+                    IsWatched = watchedKeys?.Contains(ch.WatchKey) ?? false,
                 });
             }
         }
@@ -291,8 +335,10 @@ public static partial class CharacterAggregationHelper
                 int month = birthDate.Month;
                 int day = birthDate.Day;
                 if (ComputeDaysUntilBirthday(month, day, today) is not { } daysUntil) continue;
+                string watchKey = BuildWatchedStaffKey(staff);
                 entries.Add(new BirthdayEntryItem
                 {
+                    WatchKey = watchKey,
                     DisplayName = staff.Name ?? "-",
                     Subtitle = formatStaffSubtitle(staff),
                     ImagePath = !string.IsNullOrWhiteSpace(staff.ImagePath)
@@ -301,15 +347,45 @@ public static partial class CharacterAggregationHelper
                     Month = month,
                     Day = day,
                     DaysUntil = daysUntil,
+                    ProgressPercent = ComputeBirthdayProgressPercent(month, day, today),
                     IsStaff = true,
                     TypeLabel = staffTypeLabel,
                     CountdownLabel = formatCountdown(daysUntil),
                     Staff = staff,
+                    IsWatched = watchedKeys?.Contains(watchKey) ?? false,
                 });
             }
         }
 
         return entries;
+    }
+
+    public static List<BirthdayEntryItem> BuildWatchedBirthdayEntries(
+        IEnumerable<AggregatedCharacterItem> characters,
+        IEnumerable<Staff> staffs,
+        IReadOnlySet<string> watchedKeys,
+        DateTime today,
+        string characterTypeLabel,
+        string staffTypeLabel,
+        Func<int, string> formatCountdown,
+        Func<Staff, string> formatStaffSubtitle)
+    {
+        if (watchedKeys.Count == 0) return [];
+        return BuildBirthdayEntries(
+                characters,
+                staffs,
+                BirthdayScope.All,
+                today,
+                characterTypeLabel,
+                staffTypeLabel,
+                formatCountdown,
+                formatStaffSubtitle,
+                watchedKeys)
+            .Where(entry => watchedKeys.Contains(entry.WatchKey))
+            .OrderBy(entry => entry.DaysUntil)
+            .ThenBy(entry => entry.IsStaff)
+            .ThenBy(entry => entry.DisplayName, StringComparer.CurrentCultureIgnoreCase)
+            .ToList();
     }
 
     public static bool IsValidMonthDay(int month, int day)

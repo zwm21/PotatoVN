@@ -582,6 +582,8 @@ public class LocalSettingsService : ILocalSettingsService
                 return (T?)(object)0; // 默认关闭
             case KeyValues.CustomTextFileExtensions:
                 return (T?)(object)new List<string> { ".doc", ".docx", ".pdf", ".txt", ".md" };
+            case KeyValues.WatchedBirthdays:
+                return (T?)(object)new List<string>();
             case KeyValues.VndbTranslateTags:
             case KeyValues.VndbCensorTags:
             case KeyValues.VndbRemoveSpoilerTags:

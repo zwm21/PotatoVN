@@ -56,6 +56,9 @@ public class LocalSettingsServiceTest
         yield return Case(KeyValues.CustomTextFileExtensions,
             new List<string> { ".doc", ".docx", ".pdf", ".txt", ".md" },
             LocalSettingsService.TryGetDefaultValue<List<string>>);
+        yield return Case(KeyValues.WatchedBirthdays,
+            new List<string>(),
+            LocalSettingsService.TryGetDefaultValue<List<string>>);
 
         // ---- 整数 ----
         yield return Case(KeyValues.SearchChildFolderDepth, 1,
