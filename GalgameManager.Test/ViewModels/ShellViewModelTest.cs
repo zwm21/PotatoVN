@@ -24,4 +24,46 @@ public class ShellViewModelTest
             Assert.That(ShellViewModel.ShouldShowPageSubtitle(null), Is.True);
         });
     }
+
+    [Test]
+    public void ShellEventViewModel_ExecuteCallback_InvokesCallbackAndDismisses()
+    {
+        var callbackCount = 0;
+        var dismissCount = 0;
+        ShellEventViewModel vm = new()
+        {
+            Title = "记录游戏时长任务完成",
+            Message = "本次游玩 33m",
+            CallbackAction = () => callbackCount++,
+            DismissAction = () => dismissCount++,
+        };
+
+        vm.ExecuteCallbackCommand.Execute(null);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(callbackCount, Is.EqualTo(1));
+            Assert.That(dismissCount, Is.EqualTo(1));
+        });
+    }
+
+    [Test]
+    public void ShellEventViewModel_Dismiss_InvokesDismissWithoutCallback()
+    {
+        var callbackCount = 0;
+        var dismissCount = 0;
+        ShellEventViewModel vm = new()
+        {
+            CallbackAction = () => callbackCount++,
+            DismissAction = () => dismissCount++,
+        };
+
+        vm.DismissCommand.Execute(null);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(callbackCount, Is.Zero);
+            Assert.That(dismissCount, Is.EqualTo(1));
+        });
+    }
 }

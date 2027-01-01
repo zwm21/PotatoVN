@@ -15,6 +15,7 @@
 
     <Page.Resources>
         <converters:BoolToVisibilityConverter x:Key="BoolToVisibilityConverter" />
+        <ThemeShadow x:Key="ToastShadow" />
         <ControlTemplate x:Key="TaiButtonTemplate" TargetType="Button">
             <Border
                 x:Name="RootBorder"
@@ -474,48 +475,45 @@
         </Grid>
 
         <!-- 页面内容区 -->
-        <Grid Grid.Row="2" Margin="{StaticResource NavigationViewPageContentMargin}">
+        <Grid x:Name="ContentHostGrid" Grid.Row="2" Margin="{StaticResource NavigationViewPageContentMargin}">
             <Frame x:Name="NavigationFrame" CacheSize="3" />
         </Grid>
 
-        <!-- 全局 Toast：跨副标题与内容区顶部居中，不遮挡页面底部工具栏；多条事件向下展开 -->
+        <!-- 全局 Toast：跨副标题与内容区顶部居中，Tai 2.x 悬浮卡片样式，多条事件统一宽度向下展开 -->
         <Grid
             Grid.Row="1"
             Grid.RowSpan="2"
-            Margin="0,8,0,0"
+            Margin="0,10,0,0"
             HorizontalAlignment="Center"
             VerticalAlignment="Top"
             Canvas.ZIndex="10"
             MaxWidth="420">
-            <StackPanel Spacing="7">
-                <InfoBar
-                    MinHeight="0"
-                    Padding="12,4"
-                    Title="{x:Bind ViewModel.InfoBarTitle, Mode=OneWay}"
-                    IsOpen="{x:Bind ViewModel.IsInfoBarOpen, Mode=OneWay}"
+            <StackPanel Spacing="8">
+                <control:ToastCard
+                    x:Name="GlobalInfoToast"
+                    x:Load="{x:Bind ViewModel.IsInfoBarOpen, Mode=OneWay}"
+                    CardShadow="{StaticResource ToastShadow}"
+                    CloseCommand="{x:Bind ViewModel.DismissInfoBarCommand}"
                     Message="{x:Bind ViewModel.InfoBarMessage, Mode=OneWay}"
-                    Severity="{x:Bind ViewModel.InfoBarSeverity, Mode=OneWay}" />
+                    Severity="{x:Bind ViewModel.InfoBarSeverity, Mode=OneWay}"
+                    Title="{x:Bind ViewModel.InfoBarTitle, Mode=OneWay}" />
 
                 <!--  Event  -->
                 <ItemsRepeater VerticalAlignment="Top" ItemsSource="{x:Bind ViewModel.ShellEvents}">
                     <ItemsRepeater.Layout>
-                        <StackLayout Orientation="Vertical" Spacing="7" />
+                        <StackLayout Orientation="Vertical" Spacing="8" />
                     </ItemsRepeater.Layout>
                     <ItemsRepeater.ItemTemplate>
                         <DataTemplate x:DataType="viewmodels:ShellEventViewModel">
-                            <InfoBar
-                                Title="{x:Bind Title}"
-                                IsClosable="False"
-                                IsOpen="True"
+                            <control:ToastCard
+                                HorizontalAlignment="Stretch"
+                                ActionCommand="{x:Bind ExecuteCallbackCommand}"
+                                ActionText="{x:Bind CallbackButtonText}"
+                                CardShadow="{StaticResource ToastShadow}"
+                                CloseCommand="{x:Bind DismissCommand}"
                                 Message="{x:Bind Message}"
-                                Severity="{x:Bind Severity}">
-                                <InfoBar.ActionButton>
-                                    <HyperlinkButton
-                                        Margin="0"
-                                        Command="{x:Bind ExecuteCallbackCommand}"
-                                        Content="{x:Bind CallbackButtonText}" />
-                                </InfoBar.ActionButton>
-                            </InfoBar>
+                                Severity="{x:Bind Severity}"
+                                Title="{x:Bind Title}" />
                         </DataTemplate>
                     </ItemsRepeater.ItemTemplate>
                 </ItemsRepeater>

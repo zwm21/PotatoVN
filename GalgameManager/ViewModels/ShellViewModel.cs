@@ -322,19 +322,28 @@ public partial class ShellViewModel : ObservableObject
             msg += "...";
         }
 
-        if(ShellEvents.Count > 3) ShellEvents.RemoveAt(0); // 最多同时显示3个事件
-        ShellEventViewModel shellEvent = new()
+        while (ShellEvents.Count >= 3) ShellEvents.RemoveAt(0); // 最多同时显示3个事件
+        ShellEventViewModel? shellEvent = null;
+        shellEvent = new ShellEventViewModel
         {
             Title = title,
             Message = msg,
             Severity = infoBarSeverity,
             CallbackAction = callbackAction ?? NavigateToInfoPage,
             CallbackButtonText = callbackButtonText ?? "ShellPage_Info_Event".GetLocalized(),
+            DismissAction = () =>
+            {
+                if (shellEvent is not null)
+                    ShellEvents.Remove(shellEvent);
+            },
         };
         ShellEvents.Add(shellEvent);
         await Task.Delay(delayMs);
         ShellEvents.Remove(shellEvent);
     }
+
+    [RelayCommand]
+    private void DismissInfoBar() => IsInfoBarOpen = false;
 
     [RelayCommand]
     private void NavigateToInfoPage()
@@ -352,7 +361,15 @@ public partial class ShellEventViewModel
     public InfoBarSeverity Severity;
     public Action? CallbackAction { get; init; }
     public string? CallbackButtonText { get; init; }
+    public Action? DismissAction { get; init; }
 
     [RelayCommand]
-    private void ExecuteCallback() => CallbackAction?.Invoke();
+    private void ExecuteCallback()
+    {
+        CallbackAction?.Invoke();
+        DismissAction?.Invoke();
+    }
+
+    [RelayCommand]
+    private void Dismiss() => DismissAction?.Invoke();
 }
