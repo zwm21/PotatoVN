@@ -9,18 +9,26 @@
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     mc:Ignorable="d">
 
-    <RelativePanel HorizontalAlignment="Stretch">
-        <StackPanel Orientation="Vertical">
+    <Grid HorizontalAlignment="Stretch" ColumnSpacing="16">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="Auto" />
+        </Grid.ColumnDefinitions>
+        <StackPanel Grid.Column="0" Orientation="Vertical">
             <TextBlock Text="{x:Bind Title}"
-                       Style="{ThemeResource BodyTextBlockStyle}" />
+                       Style="{ThemeResource BodyTextBlockStyle}"
+                       TextWrapping="Wrap" />
             <TextBlock Text="{x:Bind Description}"
                        FontSize="12"
-                       Opacity="0.6" />
+                       Opacity="0.6"
+                       TextWrapping="Wrap" />
         </StackPanel>
 
-        <ToggleSwitch IsOn="{x:Bind IsOn, Mode=TwoWay}"
-                      Margin="0,0,-80,0"
-                      RelativePanel.AlignRightWithPanel="True" />
-    </RelativePanel>
+        <ToggleSwitch Grid.Column="1"
+                      IsOn="{x:Bind IsOn, Mode=TwoWay}"
+                      MinWidth="0"
+                      VerticalAlignment="Center"
+                      HorizontalAlignment="Right" />
+    </Grid>
     
 </UserControl>

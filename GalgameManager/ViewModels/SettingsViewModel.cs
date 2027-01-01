@@ -128,6 +128,7 @@ public partial class SettingsViewModel : ObservableObject, INavigationAware
     public readonly string UiStatusPalette = "SettingsPage_Status_Palette".GetLocalized();
     public readonly string UiStatusBackgroundTasks = "SettingsPage_Status_BackgroundTasks".GetLocalized();
     public readonly string UiStatusVersion = "SettingsPage_Status_Version".GetLocalized();
+    public readonly string UiOverviewTitle = "SettingsPage_Overview_Title".GetLocalized();
     public readonly string AppDisplayNameText = "AppDisplayName".GetLocalized();
     public string VersionNumber => AppVersion.DisplayVersion;
     public IReadOnlyList<string> WeekdayLabels { get; } =

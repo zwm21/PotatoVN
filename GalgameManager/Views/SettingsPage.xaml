@@ -181,7 +181,7 @@
         </Style>
     </Page.Resources>
 
-    <Grid x:Name="PageRoot" Margin="0,0,0,10" SizeChanged="PageRoot_OnSizeChanged">
+    <Grid x:Name="PageRoot" Margin="0,0,0,10">
         <Grid.RowDefinitions>
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
@@ -191,7 +191,6 @@
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="240" />
                 <ColumnDefinition Width="*" />
-                <ColumnDefinition x:Name="RightColumnDefinition" Width="270" />
             </Grid.ColumnDefinitions>
 
             <!-- 左栏：应用身份 + 搜索 + 分区导航 -->
@@ -248,6 +247,36 @@
                         </Grid>
 
                         <StackPanel Spacing="2">
+                            <ToggleButton
+                                x:Name="NavOverview"
+                                Click="SectionNavButton_OnClick"
+                                Style="{StaticResource TaiSectionNavButtonStyle}"
+                                Tag="overview">
+                                <Grid ColumnSpacing="8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <FontIcon FontSize="14" Foreground="{ThemeResource TaiMutedTextBrush}" Glyph="&#xE80F;" />
+                                    <TextBlock
+                                        Grid.Column="1"
+                                        VerticalAlignment="Center"
+                                        FontSize="{StaticResource TaiFontSizeBase}"
+                                        Foreground="{ThemeResource TaiTextBrush}"
+                                        Text="{x:Bind ViewModel.UiOverviewTitle}"
+                                        TextTrimming="CharacterEllipsis" />
+                                    <TextBlock
+                                        Grid.Column="2"
+                                        MaxWidth="112"
+                                        VerticalAlignment="Center"
+                                        FontSize="{StaticResource TaiFontSizeXs}"
+                                        Foreground="{ThemeResource TaiMutedTextBrush}"
+                                        Text="{x:Bind ViewModel.TotalPlayTimeText, Mode=OneWay}"
+                                        TextAlignment="Right"
+                                        TextTrimming="CharacterEllipsis" />
+                                </Grid>
+                            </ToggleButton>
                             <ToggleButton
                                 x:Name="NavAppearance"
                                 Click="SectionNavButton_OnClick"
@@ -502,6 +531,255 @@
                     ViewChanged="MiddleScrollViewer_OnViewChanged">
                     <StackPanel x:Name="MiddleContentPanel" Padding="0,0,4,0" Spacing="12">
 
+                        <!-- 概览 -->
+                        <Border
+                            x:Name="OverviewSection"
+                            Padding="0"
+                            Background="Transparent"
+                            BorderThickness="0">
+                            <StackPanel Spacing="10">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <Border Width="4" Height="18" VerticalAlignment="Center" Background="{ThemeResource TaiPrimaryBrush}" CornerRadius="2" />
+                                    <TextBlock
+                                        Text="{x:Bind ViewModel.UiOverviewTitle}"
+                                        FontSize="{StaticResource TaiFontSizeLg}"
+                                        FontWeight="SemiBold"
+                                        Foreground="{ThemeResource TaiTextBrush}" />
+                                </StackPanel>
+                                <Grid ColumnSpacing="12" RowSpacing="12">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                    </Grid.RowDefinitions>
+
+                                    <!-- KPI: 近 30 天日均 -->
+                                    <Border Grid.Row="0" Grid.Column="0" Style="{StaticResource TaiSectionCardStyle}">
+                                        <StackPanel Spacing="6">
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock
+                                                    VerticalAlignment="Center"
+                                                    FontSize="{StaticResource TaiFontSizeSm}"
+                                                    Foreground="{ThemeResource TaiMutedTextBrush}"
+                                                    Text="{x:Bind ViewModel.UiInsightsDailyAverageTitle}" />
+                                                <Border
+                                                    Grid.Column="1"
+                                                    Height="20"
+                                                    Padding="8,0"
+                                                    Background="{ThemeResource TaiPrimarySoftBrush}"
+                                                    CornerRadius="10">
+                                                    <TextBlock
+                                                        VerticalAlignment="Center"
+                                                        FontSize="{StaticResource TaiFontSizeXs}"
+                                                        FontWeight="SemiBold"
+                                                        Foreground="{ThemeResource TaiPrimaryTextBrush}"
+                                                        Text="{x:Bind ViewModel.Recent30DayChangeText, Mode=OneWay}" />
+                                                </Border>
+                                            </Grid>
+                                            <TextBlock
+                                                FontSize="{StaticResource TaiFontSize2Xl}"
+                                                FontWeight="SemiBold"
+                                                Foreground="{ThemeResource TaiTextBrush}"
+                                                Text="{x:Bind ViewModel.Recent30DayAverageText, Mode=OneWay}" />
+                                            <control:SparklineChart Values="{x:Bind ViewModel.InsightsDailySeries, Mode=OneWay}" />
+                                            <TextBlock
+                                                FontSize="{StaticResource TaiFontSizeXs}"
+                                                Foreground="{ThemeResource TaiMutedTextBrush}"
+                                                Text="{x:Bind ViewModel.Recent30DayChangeDetailText, Mode=OneWay}"
+                                                TextTrimming="CharacterEllipsis" />
+                                        </StackPanel>
+                                    </Border>
+
+                                    <!-- KPI: 近 30 天累计 -->
+                                    <Border Grid.Row="0" Grid.Column="1" Style="{StaticResource TaiSectionCardStyle}">
+                                        <StackPanel Spacing="6">
+                                            <TextBlock
+                                                FontSize="{StaticResource TaiFontSizeSm}"
+                                                Foreground="{ThemeResource TaiMutedTextBrush}"
+                                                Text="{x:Bind ViewModel.UiInsightsTotal30Title}" />
+                                            <TextBlock
+                                                FontSize="{StaticResource TaiFontSize2Xl}"
+                                                FontWeight="SemiBold"
+                                                Foreground="{ThemeResource TaiTextBrush}"
+                                                Text="{x:Bind ViewModel.Recent30DayTotalText, Mode=OneWay}" />
+                                            <control:SparklineChart Values="{x:Bind ViewModel.InsightsCumulativeSeries, Mode=OneWay}" />
+                                            <TextBlock
+                                                FontSize="{StaticResource TaiFontSizeXs}"
+                                                Foreground="{ThemeResource TaiMutedTextBrush}"
+                                                Text="{x:Bind ViewModel.TotalPlayTimeDetailText, Mode=OneWay}"
+                                                TextTrimming="CharacterEllipsis" />
+                                        </StackPanel>
+                                    </Border>
+
+                                    <!-- 每周节律雷达图 -->
+                                    <Border Grid.Row="1" Grid.Column="0" Style="{StaticResource TaiSectionCardStyle}">
+                                        <StackPanel Spacing="8">
+                                            <TextBlock
+                                                FontSize="{StaticResource TaiFontSizeMd}"
+                                                FontWeight="SemiBold"
+                                                Foreground="{ThemeResource TaiTextBrush}"
+                                                Text="{x:Bind ViewModel.UiInsightsWeekdayTitle}" />
+                                            <TextBlock
+                                                FontSize="{StaticResource TaiFontSizeXs}"
+                                                Foreground="{ThemeResource TaiMutedTextBrush}"
+                                                Text="{x:Bind ViewModel.UiInsightsWeekdayDescription}" />
+                                            <Grid>
+                                                <control:WeeklyRhythmRadar
+                                                    Labels="{x:Bind ViewModel.WeekdayLabels}"
+                                                    Values="{x:Bind ViewModel.WeekdayAverages, Mode=OneWay}"
+                                                    Visibility="{x:Bind ViewModel.InsightsContentVisibility, Mode=OneWay}" />
+                                                <TextBlock
+                                                    Margin="0,24,0,24"
+                                                    HorizontalAlignment="Center"
+                                                    VerticalAlignment="Center"
+                                                    FontSize="{StaticResource TaiFontSizeSm}"
+                                                    Foreground="{ThemeResource TaiMutedTextBrush}"
+                                                    Text="{x:Bind ViewModel.InsightsEmptyText}"
+                                                    Visibility="{x:Bind ViewModel.InsightsEmptyVisibility, Mode=OneWay}" />
+                                            </Grid>
+                                            <TextBlock
+                                                FontSize="{StaticResource TaiFontSizeXs}"
+                                                Foreground="{ThemeResource TaiMutedTextBrush}"
+                                                Text="{x:Bind ViewModel.WeekdayRhythmSummaryText, Mode=OneWay}"
+                                                TextWrapping="Wrap" />
+                                        </StackPanel>
+                                    </Border>
+
+                                    <!-- 状态概览 -->
+                                    <Border Grid.Row="1" Grid.Column="1" Style="{StaticResource TaiSectionCardStyle}">
+                                        <StackPanel Spacing="8">
+                                            <TextBlock
+                                                FontSize="{StaticResource TaiFontSizeMd}"
+                                                FontWeight="SemiBold"
+                                                Foreground="{ThemeResource TaiTextBrush}"
+                                                Text="{x:Bind ViewModel.UiStatusTitle}" />
+                                            <Grid ColumnSpacing="8" RowSpacing="6">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                </Grid.ColumnDefinitions>
+                                                <Grid.RowDefinitions>
+                                                    <RowDefinition Height="Auto" />
+                                                    <RowDefinition Height="Auto" />
+                                                    <RowDefinition Height="Auto" />
+                                                    <RowDefinition Height="Auto" />
+                                                    <RowDefinition Height="Auto" />
+                                                    <RowDefinition Height="Auto" />
+                                                    <RowDefinition Height="Auto" />
+                                                </Grid.RowDefinitions>
+
+                                                <TextBlock
+                                                    Grid.Row="0"
+                                                    Grid.Column="0"
+                                                    FontSize="{StaticResource TaiFontSizeSm}"
+                                                    Foreground="{ThemeResource TaiMutedTextBrush}"
+                                                    Text="{x:Bind ViewModel.UiStatusGames}" />
+                                                <TextBlock
+                                                    Grid.Row="0"
+                                                    Grid.Column="1"
+                                                    FontSize="{StaticResource TaiFontSizeSm}"
+                                                    Foreground="{ThemeResource TaiTextBrush}"
+                                                    Text="{x:Bind ViewModel.GameCountText, Mode=OneWay}" />
+
+                                                <TextBlock
+                                                    Grid.Row="1"
+                                                    Grid.Column="0"
+                                                    FontSize="{StaticResource TaiFontSizeSm}"
+                                                    Foreground="{ThemeResource TaiMutedTextBrush}"
+                                                    Text="{x:Bind ViewModel.UiStatusTotalPlayTime}" />
+                                                <TextBlock
+                                                    Grid.Row="1"
+                                                    Grid.Column="1"
+                                                    FontSize="{StaticResource TaiFontSizeSm}"
+                                                    Foreground="{ThemeResource TaiTextBrush}"
+                                                    Text="{x:Bind ViewModel.TotalPlayTimeText, Mode=OneWay}" />
+
+                                                <TextBlock
+                                                    Grid.Row="2"
+                                                    Grid.Column="0"
+                                                    FontSize="{StaticResource TaiFontSizeSm}"
+                                                    Foreground="{ThemeResource TaiMutedTextBrush}"
+                                                    Text="{x:Bind ViewModel.UiStatusExternalCache}" />
+                                                <HyperlinkButton
+                                                    Grid.Row="2"
+                                                    Grid.Column="1"
+                                                    Padding="0"
+                                                    Click="ExternalCacheLink_OnClick">
+                                                    <TextBlock
+                                                        FontSize="{StaticResource TaiFontSizeSm}"
+                                                        Foreground="{ThemeResource TaiPrimaryTextBrush}"
+                                                        Text="{x:Bind ViewModel.ExternalCacheTotalText, Mode=OneWay}" />
+                                                </HyperlinkButton>
+
+                                                <TextBlock
+                                                    Grid.Row="3"
+                                                    Grid.Column="0"
+                                                    FontSize="{StaticResource TaiFontSizeSm}"
+                                                    Foreground="{ThemeResource TaiMutedTextBrush}"
+                                                    Text="{x:Bind ViewModel.UiStatusTheme}" />
+                                                <TextBlock
+                                                    Grid.Row="3"
+                                                    Grid.Column="1"
+                                                    FontSize="{StaticResource TaiFontSizeSm}"
+                                                    Foreground="{ThemeResource TaiTextBrush}"
+                                                    Text="{x:Bind ViewModel.ThemeSummaryText, Mode=OneWay}" />
+
+                                                <TextBlock
+                                                    Grid.Row="4"
+                                                    Grid.Column="0"
+                                                    FontSize="{StaticResource TaiFontSizeSm}"
+                                                    Foreground="{ThemeResource TaiMutedTextBrush}"
+                                                    Text="{x:Bind ViewModel.UiStatusPalette}" />
+                                                <TextBlock
+                                                    Grid.Row="4"
+                                                    Grid.Column="1"
+                                                    FontSize="{StaticResource TaiFontSizeSm}"
+                                                    Foreground="{ThemeResource TaiTextBrush}"
+                                                    Text="{x:Bind ViewModel.PaletteSummaryText, Mode=OneWay}" />
+
+                                                <TextBlock
+                                                    Grid.Row="5"
+                                                    Grid.Column="0"
+                                                    FontSize="{StaticResource TaiFontSizeSm}"
+                                                    Foreground="{ThemeResource TaiMutedTextBrush}"
+                                                    Text="{x:Bind ViewModel.UiStatusBackgroundTasks}" />
+                                                <HyperlinkButton
+                                                    Grid.Row="5"
+                                                    Grid.Column="1"
+                                                    Padding="0"
+                                                    Command="{x:Bind ViewModel.OpenInfoPageCommand}">
+                                                    <TextBlock
+                                                        FontSize="{StaticResource TaiFontSizeSm}"
+                                                        Foreground="{ThemeResource TaiPrimaryTextBrush}"
+                                                        Text="{x:Bind ViewModel.BackgroundTaskCountText, Mode=OneWay}" />
+                                                </HyperlinkButton>
+
+                                                <TextBlock
+                                                    Grid.Row="6"
+                                                    Grid.Column="0"
+                                                    FontSize="{StaticResource TaiFontSizeSm}"
+                                                    Foreground="{ThemeResource TaiMutedTextBrush}"
+                                                    Text="{x:Bind ViewModel.UiStatusVersion}" />
+                                                <TextBlock
+                                                    Grid.Row="6"
+                                                    Grid.Column="1"
+                                                    FontSize="{StaticResource TaiFontSizeSm}"
+                                                    Foreground="{ThemeResource TaiTextBrush}"
+                                                    Text="{x:Bind ViewModel.VersionNumber, Mode=OneWay}" />
+                                            </Grid>
+                                        </StackPanel>
+                                    </Border>
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+
                         <!-- 外观 -->
                         <Border x:Name="AppearanceSection" Style="{StaticResource TaiSectionCardStyle}">
                             <StackPanel Spacing="12">
@@ -580,14 +858,19 @@
 
                                     <!-- 窗口背景材质 -->
                                     <control:Panel>
-                                        <RelativePanel>
-                                            <StackPanel Orientation="Vertical">
-                                                <TextBlock x:Uid="SettingsPage_Theme_WindowBackgroundMaterial" Style="{ThemeResource BodyTextBlockStyle}" />
-                                                <TextBlock x:Uid="SettingsPage_Theme_WindowBackgroundMaterial_Description" Style="{StaticResource DescriptionTextStyle}" />
+                                        <Grid ColumnSpacing="16">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <StackPanel Grid.Column="0" Orientation="Vertical">
+                                                <TextBlock x:Uid="SettingsPage_Theme_WindowBackgroundMaterial" Style="{ThemeResource BodyTextBlockStyle}" TextWrapping="Wrap" />
+                                                <TextBlock x:Uid="SettingsPage_Theme_WindowBackgroundMaterial_Description" Style="{StaticResource DescriptionTextStyle}" TextWrapping="Wrap" />
                                             </StackPanel>
                                             <ComboBox
+                                                Grid.Column="1"
+                                                VerticalAlignment="Center"
                                                 ItemsSource="{x:Bind ViewModel.BackgroundMaterials}"
-                                                RelativePanel.AlignRightWithPanel="True"
                                                 SelectedItem="{x:Bind ViewModel.BackgroundMaterial, Mode=TwoWay}">
                                                 <ComboBox.ItemTemplate>
                                                     <DataTemplate x:DataType="enums:BackgroundMaterialEnum">
@@ -595,7 +878,7 @@
                                                     </DataTemplate>
                                                 </ComboBox.ItemTemplate>
                                             </ComboBox>
-                                        </RelativePanel>
+                                        </Grid>
                                     </control:Panel>
                                     <!-- 透明玻璃 -->
                                     <control:Panel Visibility="{x:Bind ViewModel.IsGlassMaterial, Mode=OneWay}">
@@ -620,13 +903,16 @@
                                                 <Button x:Uid="SettingsPage_Theme_ClearBackground" Command="{x:Bind ViewModel.ClearCustomBackgroundCommand}" />
                                             </StackPanel>
                                             <!-- 图片模式 -->
-                                            <RelativePanel>
-                                                <StackPanel Orientation="Vertical">
-                                                    <TextBlock x:Uid="SettingsPage_Theme_BackgroundStretchMode" Style="{ThemeResource BodyTextBlockStyle}" />
-                                                </StackPanel>
+                                            <Grid ColumnSpacing="16">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock Grid.Column="0" VerticalAlignment="Center" x:Uid="SettingsPage_Theme_BackgroundStretchMode" Style="{ThemeResource BodyTextBlockStyle}" TextWrapping="Wrap" />
                                                 <ComboBox
+                                                    Grid.Column="1"
+                                                    VerticalAlignment="Center"
                                                     ItemsSource="{x:Bind ViewModel.BackgroundStretchModes}"
-                                                    RelativePanel.AlignRightWithPanel="True"
                                                     SelectedItem="{x:Bind ViewModel.BackgroundStretchMode, Mode=TwoWay}">
                                                     <ComboBox.ItemTemplate>
                                                         <DataTemplate x:DataType="enums:BackgroundStretchMode">
@@ -634,7 +920,7 @@
                                                         </DataTemplate>
                                                     </ComboBox.ItemTemplate>
                                                 </ComboBox>
-                                            </RelativePanel>
+                                            </Grid>
                                         </StackPanel>
                                     </control:Panel>
 
@@ -644,14 +930,19 @@
                                     </control:Panel>
                                     <!-- 软件语言 -->
                                     <control:Panel>
-                                        <RelativePanel>
-                                            <StackPanel Orientation="Vertical">
-                                                <TextBlock x:Uid="SettingsPage_Theme_Language" Style="{ThemeResource BodyTextBlockStyle}" />
-                                                <TextBlock x:Uid="SettingsPage_Theme_Language_Description" Style="{StaticResource DescriptionTextStyle}" />
+                                        <Grid ColumnSpacing="16">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <StackPanel Grid.Column="0" Orientation="Vertical">
+                                                <TextBlock x:Uid="SettingsPage_Theme_Language" Style="{ThemeResource BodyTextBlockStyle}" TextWrapping="Wrap" />
+                                                <TextBlock x:Uid="SettingsPage_Theme_Language_Description" Style="{StaticResource DescriptionTextStyle}" TextWrapping="Wrap" />
                                             </StackPanel>
                                             <ComboBox
+                                                Grid.Column="1"
+                                                VerticalAlignment="Center"
                                                 ItemsSource="{x:Bind ViewModel.Languages}"
-                                                RelativePanel.AlignRightWithPanel="True"
                                                 SelectedItem="{x:Bind ViewModel.Language, Mode=TwoWay}">
                                                 <ComboBox.ItemTemplate>
                                                     <DataTemplate x:DataType="enums:LanguageEnum">
@@ -659,7 +950,7 @@
                                                     </DataTemplate>
                                                 </ComboBox.ItemTemplate>
                                             </ComboBox>
-                                        </RelativePanel>
+                                        </Grid>
                                     </control:Panel>
                                     <!-- 修复横向图片 -->
                                     <control:Panel>
@@ -725,16 +1016,21 @@
                                 <StackPanel Style="{StaticResource SettingStackPanelStyle}">
                                     <!-- 信息源 -->
                                     <control:Panel>
-                                        <RelativePanel>
-                                            <StackPanel Orientation="Vertical">
-                                                <TextBlock Text="{x:Bind ViewModel.UiRssTitle}" Style="{ThemeResource BodyTextBlockStyle}" />
-                                                <TextBlock Text="{x:Bind ViewModel.UiRssDescription}" Style="{StaticResource DescriptionTextStyle}" />
+                                        <Grid ColumnSpacing="16">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <StackPanel Grid.Column="0" Orientation="Vertical">
+                                                <TextBlock Text="{x:Bind ViewModel.UiRssTitle}" Style="{ThemeResource BodyTextBlockStyle}" TextWrapping="Wrap" />
+                                                <TextBlock Text="{x:Bind ViewModel.UiRssDescription}" Style="{StaticResource DescriptionTextStyle}" TextWrapping="Wrap" />
                                             </StackPanel>
                                             <control:ComboBoxWithI18N
+                                                Grid.Column="1"
+                                                VerticalAlignment="Center"
                                                 ItemsSource="{x:Bind ViewModel.RssTypes}"
-                                                RelativePanel.AlignRightWithPanel="True"
                                                 SelectedItem="{x:Bind ViewModel.RssType, Mode=TwoWay}" />
-                                        </RelativePanel>
+                                        </Grid>
                                     </control:Panel>
                                     <!-- bangumi -->
                                     <control:Panel Visibility="{x:Bind ViewModel.RssType, Mode=OneWay, Converter={StaticResource RssTypeToVisibilityConverter}, ConverterParameter=Bangumi}">
@@ -1082,31 +1378,44 @@
                                                 Margin="0,0,0,-3"
                                                 Style="{ThemeResource DescriptionTextStyle}"
                                                 Text="{x:Bind ViewModel.UiLibraryNameDescription}" />
-                                            <RelativePanel HorizontalAlignment="Stretch">
-                                                <StackPanel Orientation="Vertical">
-                                                    <TextBlock Text="{x:Bind ViewModel.UiLibrarySearchRegex}" Style="{ThemeResource BodyTextBlockStyle}" />
-                                                    <TextBlock Text="{x:Bind ViewModel.UiLibrarySearchRegexDescription}" Style="{StaticResource DescriptionTextStyle}" />
+                                            <Grid ColumnSpacing="16">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                </Grid.ColumnDefinitions>
+                                                <StackPanel Grid.Column="0" Orientation="Vertical">
+                                                    <TextBlock Text="{x:Bind ViewModel.UiLibrarySearchRegex}" Style="{ThemeResource BodyTextBlockStyle}" TextWrapping="Wrap" />
+                                                    <TextBlock Text="{x:Bind ViewModel.UiLibrarySearchRegexDescription}" Style="{StaticResource DescriptionTextStyle}" TextWrapping="Wrap" />
                                                 </StackPanel>
-                                                <TextBox RelativePanel.AlignRightWithPanel="True" Text="{x:Bind ViewModel.Regex, Mode=TwoWay}" />
-                                            </RelativePanel>
-                                            <RelativePanel HorizontalAlignment="Stretch">
-                                                <StackPanel Orientation="Vertical">
-                                                    <TextBlock Text="{x:Bind ViewModel.UiLibrarySearchRegexIndex}" Style="{ThemeResource BodyTextBlockStyle}" />
-                                                    <TextBlock Text="{x:Bind ViewModel.UiLibrarySearchRegexIndexDescription}" Style="{StaticResource DescriptionTextStyle}" />
+                                                <TextBox Grid.Column="1" VerticalAlignment="Center" Text="{x:Bind ViewModel.Regex, Mode=TwoWay}" />
+                                            </Grid>
+                                            <Grid ColumnSpacing="16">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                </Grid.ColumnDefinitions>
+                                                <StackPanel Grid.Column="0" Orientation="Vertical">
+                                                    <TextBlock Text="{x:Bind ViewModel.UiLibrarySearchRegexIndex}" Style="{ThemeResource BodyTextBlockStyle}" TextWrapping="Wrap" />
+                                                    <TextBlock Text="{x:Bind ViewModel.UiLibrarySearchRegexIndexDescription}" Style="{StaticResource DescriptionTextStyle}" TextWrapping="Wrap" />
                                                 </StackPanel>
-                                                <TextBox RelativePanel.AlignRightWithPanel="True" Text="{x:Bind ViewModel.RegexIndex, Mode=TwoWay}" />
-                                            </RelativePanel>
+                                                <TextBox Grid.Column="1" VerticalAlignment="Center" Text="{x:Bind ViewModel.RegexIndex, Mode=TwoWay}" />
+                                            </Grid>
                                             <local:SettingToggleSwitch
                                                 Title="{x:Bind ViewModel.UiLibrarySearchRegexRemoveBorder}"
                                                 Description="{x:Bind ViewModel.UiLibrarySearchRegexRemoveBorderDescription}"
                                                 IsOn="{x:Bind ViewModel.RegexRemoveBorder, Mode=TwoWay}" />
-                                            <RelativePanel HorizontalAlignment="Stretch">
-                                                <TextBox PlaceholderText="{x:Bind ViewModel.UiLibrarySearchRegexTryItOut}" Text="{x:Bind ViewModel.RegexTryItOut, Mode=TwoWay}" />
+                                            <Grid ColumnSpacing="8">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                </Grid.ColumnDefinitions>
+                                                <TextBox Grid.Column="0" PlaceholderText="{x:Bind ViewModel.UiLibrarySearchRegexTryItOut}" Text="{x:Bind ViewModel.RegexTryItOut, Mode=TwoWay}" />
                                                 <Button
+                                                    Grid.Column="1"
+                                                    VerticalAlignment="Center"
                                                     Command="{x:Bind ViewModel.RegexTryItOutCommand}"
-                                                    Content="Go"
-                                                    RelativePanel.AlignRightWithPanel="True" />
-                                            </RelativePanel>
+                                                    Content="Go" />
+                                            </Grid>
                                         </StackPanel>
                                     </control:Panel>
                                 </StackPanel>
@@ -1350,16 +1659,22 @@
                                     <!-- 开发者模式 -->
                                     <control:Panel>
                                         <StackPanel Style="{StaticResource SettingStackPanelStyle}">
-                                            <RelativePanel HorizontalAlignment="Stretch">
-                                                <StackPanel Orientation="Vertical">
+                                            <Grid ColumnSpacing="16">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                </Grid.ColumnDefinitions>
+                                                <StackPanel Grid.Column="0" Orientation="Vertical">
                                                     <HyperlinkButton x:Uid="SettingsPage_Other_DevelopmentMode" Padding="0" />
-                                                    <TextBlock x:Uid="SettingsPage_Other_DevelopmentMode_Description" FontSize="12" Opacity="0.6" />
+                                                    <TextBlock x:Uid="SettingsPage_Other_DevelopmentMode_Description" FontSize="12" Opacity="0.6" TextWrapping="Wrap" />
                                                 </StackPanel>
                                                 <ToggleSwitch
-                                                    Margin="0,0,-80,0"
-                                                    IsOn="{x:Bind ViewModel.DevelopmentMode, Mode=TwoWay}"
-                                                    RelativePanel.AlignRightWithPanel="True" />
-                                            </RelativePanel>
+                                                    Grid.Column="1"
+                                                    MinWidth="0"
+                                                    VerticalAlignment="Center"
+                                                    HorizontalAlignment="Right"
+                                                    IsOn="{x:Bind ViewModel.DevelopmentMode, Mode=TwoWay}" />
+                                            </Grid>
                                             <local:SettingToggleSwitch x:Uid="SettingsPage_Other_ConsoleTabVisible" IsOn="{x:Bind ViewModel.ConsoleTabVisible, Mode=TwoWay}" />
                                         </StackPanel>
                                     </control:Panel>
@@ -1416,233 +1731,6 @@
                 </ScrollViewer>
             </Grid>
 
-            <!-- 右栏：洞察与状态 -->
-            <Grid x:Name="RightColumn" Grid.Column="2" Margin="12,0,0,0">
-                <ScrollViewer HorizontalScrollMode="Disabled" VerticalScrollBarVisibility="Auto">
-                    <StackPanel Padding="0,0,4,0" Spacing="12">
-                        <!-- KPI: 近 30 天日均 -->
-                        <Border Style="{StaticResource TaiSectionCardStyle}">
-                            <StackPanel Spacing="6">
-                                <Grid>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="Auto" />
-                                    </Grid.ColumnDefinitions>
-                                    <TextBlock
-                                        VerticalAlignment="Center"
-                                        FontSize="{StaticResource TaiFontSizeSm}"
-                                        Foreground="{ThemeResource TaiMutedTextBrush}"
-                                        Text="{x:Bind ViewModel.UiInsightsDailyAverageTitle}" />
-                                    <Border
-                                        Grid.Column="1"
-                                        Height="20"
-                                        Padding="8,0"
-                                        Background="{ThemeResource TaiPrimarySoftBrush}"
-                                        CornerRadius="10">
-                                        <TextBlock
-                                            VerticalAlignment="Center"
-                                            FontSize="{StaticResource TaiFontSizeXs}"
-                                            FontWeight="SemiBold"
-                                            Foreground="{ThemeResource TaiPrimaryTextBrush}"
-                                            Text="{x:Bind ViewModel.Recent30DayChangeText, Mode=OneWay}" />
-                                    </Border>
-                                </Grid>
-                                <TextBlock
-                                    FontSize="{StaticResource TaiFontSize2Xl}"
-                                    FontWeight="SemiBold"
-                                    Foreground="{ThemeResource TaiTextBrush}"
-                                    Text="{x:Bind ViewModel.Recent30DayAverageText, Mode=OneWay}" />
-                                <control:SparklineChart Values="{x:Bind ViewModel.InsightsDailySeries, Mode=OneWay}" />
-                                <TextBlock
-                                    FontSize="{StaticResource TaiFontSizeXs}"
-                                    Foreground="{ThemeResource TaiMutedTextBrush}"
-                                    Text="{x:Bind ViewModel.Recent30DayChangeDetailText, Mode=OneWay}"
-                                    TextTrimming="CharacterEllipsis" />
-                            </StackPanel>
-                        </Border>
-
-                        <!-- KPI: 近 30 天累计 -->
-                        <Border Style="{StaticResource TaiSectionCardStyle}">
-                            <StackPanel Spacing="6">
-                                <TextBlock
-                                    FontSize="{StaticResource TaiFontSizeSm}"
-                                    Foreground="{ThemeResource TaiMutedTextBrush}"
-                                    Text="{x:Bind ViewModel.UiInsightsTotal30Title}" />
-                                <TextBlock
-                                    FontSize="{StaticResource TaiFontSize2Xl}"
-                                    FontWeight="SemiBold"
-                                    Foreground="{ThemeResource TaiTextBrush}"
-                                    Text="{x:Bind ViewModel.Recent30DayTotalText, Mode=OneWay}" />
-                                <control:SparklineChart Values="{x:Bind ViewModel.InsightsCumulativeSeries, Mode=OneWay}" />
-                                <TextBlock
-                                    FontSize="{StaticResource TaiFontSizeXs}"
-                                    Foreground="{ThemeResource TaiMutedTextBrush}"
-                                    Text="{x:Bind ViewModel.TotalPlayTimeDetailText, Mode=OneWay}"
-                                    TextTrimming="CharacterEllipsis" />
-                            </StackPanel>
-                        </Border>
-
-                        <!-- 每周节律雷达图 -->
-                        <Border Style="{StaticResource TaiSectionCardStyle}">
-                            <StackPanel Spacing="8">
-                                <TextBlock
-                                    FontSize="{StaticResource TaiFontSizeMd}"
-                                    FontWeight="SemiBold"
-                                    Foreground="{ThemeResource TaiTextBrush}"
-                                    Text="{x:Bind ViewModel.UiInsightsWeekdayTitle}" />
-                                <TextBlock
-                                    FontSize="{StaticResource TaiFontSizeXs}"
-                                    Foreground="{ThemeResource TaiMutedTextBrush}"
-                                    Text="{x:Bind ViewModel.UiInsightsWeekdayDescription}" />
-                                <Grid>
-                                    <control:WeeklyRhythmRadar
-                                        Labels="{x:Bind ViewModel.WeekdayLabels}"
-                                        Values="{x:Bind ViewModel.WeekdayAverages, Mode=OneWay}"
-                                        Visibility="{x:Bind ViewModel.InsightsContentVisibility, Mode=OneWay}" />
-                                    <TextBlock
-                                        Margin="0,24,0,24"
-                                        HorizontalAlignment="Center"
-                                        VerticalAlignment="Center"
-                                        FontSize="{StaticResource TaiFontSizeSm}"
-                                        Foreground="{ThemeResource TaiMutedTextBrush}"
-                                        Text="{x:Bind ViewModel.InsightsEmptyText}"
-                                        Visibility="{x:Bind ViewModel.InsightsEmptyVisibility, Mode=OneWay}" />
-                                </Grid>
-                                <TextBlock
-                                    FontSize="{StaticResource TaiFontSizeXs}"
-                                    Foreground="{ThemeResource TaiMutedTextBrush}"
-                                    Text="{x:Bind ViewModel.WeekdayRhythmSummaryText, Mode=OneWay}"
-                                    TextWrapping="Wrap" />
-                            </StackPanel>
-                        </Border>
-
-                        <!-- 状态概览 -->
-                        <Border Style="{StaticResource TaiSectionCardStyle}">
-                            <StackPanel Spacing="8">
-                                <TextBlock
-                                    FontSize="{StaticResource TaiFontSizeMd}"
-                                    FontWeight="SemiBold"
-                                    Foreground="{ThemeResource TaiTextBrush}"
-                                    Text="{x:Bind ViewModel.UiStatusTitle}" />
-                                <Grid ColumnSpacing="8" RowSpacing="6">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="Auto" />
-                                    </Grid.ColumnDefinitions>
-                                    <Grid.RowDefinitions>
-                                        <RowDefinition Height="Auto" />
-                                        <RowDefinition Height="Auto" />
-                                        <RowDefinition Height="Auto" />
-                                        <RowDefinition Height="Auto" />
-                                        <RowDefinition Height="Auto" />
-                                        <RowDefinition Height="Auto" />
-                                        <RowDefinition Height="Auto" />
-                                    </Grid.RowDefinitions>
-
-                                    <TextBlock
-                                        Grid.Row="0"
-                                        Grid.Column="0"
-                                        FontSize="{StaticResource TaiFontSizeSm}"
-                                        Foreground="{ThemeResource TaiMutedTextBrush}"
-                                        Text="{x:Bind ViewModel.UiStatusGames}" />
-                                    <TextBlock
-                                        Grid.Row="0"
-                                        Grid.Column="1"
-                                        FontSize="{StaticResource TaiFontSizeSm}"
-                                        Foreground="{ThemeResource TaiTextBrush}"
-                                        Text="{x:Bind ViewModel.GameCountText, Mode=OneWay}" />
-
-                                    <TextBlock
-                                        Grid.Row="1"
-                                        Grid.Column="0"
-                                        FontSize="{StaticResource TaiFontSizeSm}"
-                                        Foreground="{ThemeResource TaiMutedTextBrush}"
-                                        Text="{x:Bind ViewModel.UiStatusTotalPlayTime}" />
-                                    <TextBlock
-                                        Grid.Row="1"
-                                        Grid.Column="1"
-                                        FontSize="{StaticResource TaiFontSizeSm}"
-                                        Foreground="{ThemeResource TaiTextBrush}"
-                                        Text="{x:Bind ViewModel.TotalPlayTimeText, Mode=OneWay}" />
-
-                                    <TextBlock
-                                        Grid.Row="2"
-                                        Grid.Column="0"
-                                        FontSize="{StaticResource TaiFontSizeSm}"
-                                        Foreground="{ThemeResource TaiMutedTextBrush}"
-                                        Text="{x:Bind ViewModel.UiStatusExternalCache}" />
-                                    <HyperlinkButton
-                                        Grid.Row="2"
-                                        Grid.Column="1"
-                                        Padding="0"
-                                        Click="ExternalCacheLink_OnClick">
-                                        <TextBlock
-                                            FontSize="{StaticResource TaiFontSizeSm}"
-                                            Foreground="{ThemeResource TaiPrimaryTextBrush}"
-                                            Text="{x:Bind ViewModel.ExternalCacheTotalText, Mode=OneWay}" />
-                                    </HyperlinkButton>
-
-                                    <TextBlock
-                                        Grid.Row="3"
-                                        Grid.Column="0"
-                                        FontSize="{StaticResource TaiFontSizeSm}"
-                                        Foreground="{ThemeResource TaiMutedTextBrush}"
-                                        Text="{x:Bind ViewModel.UiStatusTheme}" />
-                                    <TextBlock
-                                        Grid.Row="3"
-                                        Grid.Column="1"
-                                        FontSize="{StaticResource TaiFontSizeSm}"
-                                        Foreground="{ThemeResource TaiTextBrush}"
-                                        Text="{x:Bind ViewModel.ThemeSummaryText, Mode=OneWay}" />
-
-                                    <TextBlock
-                                        Grid.Row="4"
-                                        Grid.Column="0"
-                                        FontSize="{StaticResource TaiFontSizeSm}"
-                                        Foreground="{ThemeResource TaiMutedTextBrush}"
-                                        Text="{x:Bind ViewModel.UiStatusPalette}" />
-                                    <TextBlock
-                                        Grid.Row="4"
-                                        Grid.Column="1"
-                                        FontSize="{StaticResource TaiFontSizeSm}"
-                                        Foreground="{ThemeResource TaiTextBrush}"
-                                        Text="{x:Bind ViewModel.PaletteSummaryText, Mode=OneWay}" />
-
-                                    <TextBlock
-                                        Grid.Row="5"
-                                        Grid.Column="0"
-                                        FontSize="{StaticResource TaiFontSizeSm}"
-                                        Foreground="{ThemeResource TaiMutedTextBrush}"
-                                        Text="{x:Bind ViewModel.UiStatusBackgroundTasks}" />
-                                    <HyperlinkButton
-                                        Grid.Row="5"
-                                        Grid.Column="1"
-                                        Padding="0"
-                                        Command="{x:Bind ViewModel.OpenInfoPageCommand}">
-                                        <TextBlock
-                                            FontSize="{StaticResource TaiFontSizeSm}"
-                                            Foreground="{ThemeResource TaiPrimaryTextBrush}"
-                                            Text="{x:Bind ViewModel.BackgroundTaskCountText, Mode=OneWay}" />
-                                    </HyperlinkButton>
-
-                                    <TextBlock
-                                        Grid.Row="6"
-                                        Grid.Column="0"
-                                        FontSize="{StaticResource TaiFontSizeSm}"
-                                        Foreground="{ThemeResource TaiMutedTextBrush}"
-                                        Text="{x:Bind ViewModel.UiStatusVersion}" />
-                                    <TextBlock
-                                        Grid.Row="6"
-                                        Grid.Column="1"
-                                        FontSize="{StaticResource TaiFontSizeSm}"
-                                        Foreground="{ThemeResource TaiTextBrush}"
-                                        Text="{x:Bind ViewModel.VersionNumber, Mode=OneWay}" />
-                                </Grid>
-                            </StackPanel>
-                        </Border>
-                    </StackPanel>
-                </ScrollViewer>
-            </Grid>
         </Grid>
 
         <InfoBar

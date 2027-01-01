@@ -29,10 +29,11 @@ public partial class ShellViewModel : ObservableObject
     [ObservableProperty] private Visibility _playingStatusVisibility = Visibility.Collapsed;
     [ObservableProperty] private bool _showPageSubtitle = true;
 
-    private static readonly HashSet<Type> TopLevelPages =
+    private static readonly HashSet<Type> HiddenSubtitlePages =
     [
         typeof(GalgameManager.Views.MultiStreamPage),
         typeof(HomePage),
+        typeof(HomeDetailPage),
         typeof(LibraryPage),
         typeof(CategoryPage),
         typeof(CharactersPage),
@@ -45,7 +46,7 @@ public partial class ShellViewModel : ObservableObject
     ];
 
     internal static bool ShouldShowPageSubtitle(Type? pageType) =>
-        pageType is null || !TopLevelPages.Contains(pageType);
+        pageType is null || !HiddenSubtitlePages.Contains(pageType);
 
     private Microsoft.UI.Dispatching.DispatcherQueueTimer? _playingStatusTimer;
     private Galgame? _playingGame;

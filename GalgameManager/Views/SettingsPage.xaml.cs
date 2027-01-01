@@ -19,7 +19,7 @@ public sealed partial class SettingsPage : Page
     private readonly Dictionary<string, ToggleButton> _sectionNavButtons = new();
     private readonly string[] _sectionOrder =
     [
-        "appearance", "download", "game", "library", "start", "notification", "other", "about",
+        "overview", "appearance", "download", "game", "library", "start", "notification", "other", "about",
     ];
     private bool _scrollSpySuppressed;
 
@@ -33,6 +33,7 @@ public sealed partial class SettingsPage : Page
         ViewModel = App.GetService<SettingsViewModel>();
         InitializeComponent();
 
+        _sectionCards["overview"] = OverviewSection;
         _sectionCards["appearance"] = AppearanceSection;
         _sectionCards["download"] = DownloadSection;
         _sectionCards["game"] = GameSection;
@@ -42,6 +43,7 @@ public sealed partial class SettingsPage : Page
         _sectionCards["other"] = OtherSection;
         _sectionCards["about"] = AboutSection;
 
+        _sectionNavButtons["overview"] = NavOverview;
         _sectionNavButtons["appearance"] = NavAppearance;
         _sectionNavButtons["download"] = NavDownload;
         _sectionNavButtons["game"] = NavGame;
@@ -56,22 +58,8 @@ public sealed partial class SettingsPage : Page
 
     private void SettingsPage_OnLoaded(object sender, RoutedEventArgs e)
     {
-        UpdateResponsiveLayout();
-        SetSelectedSection("appearance");
+        SetSelectedSection("overview");
         ApplySearchFilter();
-    }
-
-    private void PageRoot_OnSizeChanged(object sender, SizeChangedEventArgs e) => UpdateResponsiveLayout();
-
-    private void UpdateResponsiveLayout()
-    {
-        if (RightColumn is null || RightColumnDefinition is null) return;
-        double width = XamlRoot?.Size.Width ?? ActualWidth;
-        bool showRight = width >= 1080;
-        RightColumn.Visibility = showRight ? Visibility.Visible : Visibility.Collapsed;
-        GridLength target = showRight ? new GridLength(270) : new GridLength(0);
-        if (RightColumnDefinition.Width != target)
-            RightColumnDefinition.Width = target;
     }
 
     private void FocusSearchAccelerator_OnInvoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)

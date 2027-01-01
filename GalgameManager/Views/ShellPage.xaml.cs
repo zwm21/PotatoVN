@@ -59,6 +59,7 @@ public sealed partial class ShellPage : Page
     private PointerEventHandler? _rootGridPointerPressedHandler;
     private bool _xamlRootChangedSubscribed;
     private XamlRoot? _subscribedXamlRoot;
+    private bool _topBarDensityCompact;
 
     public ShellPage(ShellViewModel viewModel, ILocalSettingsService localSettingsService, ISidebarService sidebarService)
     {
@@ -633,6 +634,37 @@ public sealed partial class ShellPage : Page
 
         try
         {
+            double titleBarHeight = appWindow.TitleBar.Height;
+            if (titleBarHeight > 0 && scale > 0)
+            {
+                double captionHeightDip = Math.Clamp(titleBarHeight / scale, 32, 64);
+                bool rowChanged = false;
+                if (TopBarRow is not null && Math.Abs(TopBarRow.Height.Value - captionHeightDip) > 0.5)
+                {
+                    TopBarRow.Height = new GridLength(captionHeightDip);
+                    rowChanged = true;
+                }
+                bool densityChanged = ApplyTopBarDensity(captionHeightDip);
+                if (rowChanged || densityChanged)
+                {
+                    RequestCapsuleIndicatorSync(animate: false);
+                    DispatcherQueue.TryEnqueue(() =>
+                    {
+                        RequestCapsuleIndicatorSync(animate: false);
+                        UpdateTopBarCompactLayout();
+                        UpdateTitleBarPassthroughRegions();
+                    });
+                    return;
+                }
+            }
+        }
+        catch
+        {
+            // 标题栏高度尚未就绪时保持默认 48px 顶栏。
+        }
+
+        try
+        {
             double rightInset = appWindow.TitleBar.RightInset;
             double rightMargin = rightInset > 0 && scale > 0
                 ? Math.Ceiling(rightInset / scale)
@@ -686,6 +718,44 @@ public sealed partial class ShellPage : Page
         {
             // 窗口关闭或非客户区源不可用时忽略，避免影响壳层生命周期。
         }
+    }
+
+    /// <summary>
+    /// 高 DPI 下系统标题栏实际高度可能低于 42 DIP，同步收紧顶栏胶囊尺寸避免裁切，
+    /// 同时保持轨道 16 - 边框 1 - 内边距 2 = 按钮圆角 13 的严格同心关系。
+    /// </summary>
+    private bool ApplyTopBarDensity(double captionHeightDip)
+    {
+        bool compact = captionHeightDip < 42;
+        if (_topBarDensityCompact == compact) return false;
+        _topBarDensityCompact = compact;
+
+        PrimaryCapsuleTrack.Height = compact ? 32 : 34;
+        PrimaryCapsuleTrack.CornerRadius = new CornerRadius(compact ? 16 : 17);
+        PrimaryCapsuleIndicator.CornerRadius = new CornerRadius(compact ? 13 : 14);
+
+        Button[] capsuleButtons =
+        [
+            MultiStreamNavButton, HomeNavButton, LibraryNavButton, CategoryNavButton, CharactersNavButton,
+        ];
+        foreach (Button button in capsuleButtons)
+        {
+            button.Height = compact ? 26 : 28;
+            button.CornerRadius = new CornerRadius(compact ? 13 : 14);
+        }
+
+        Button[] compactNavButtons =
+        [
+            AnnualReportNavButton, InfoNavButton, AccountNavButton, PluginNavButton, ConsoleNavButton,
+            PluginOverflowButton,
+        ];
+        foreach (Button button in compactNavButtons)
+        {
+            button.Width = compact ? 26 : 28;
+            button.Height = compact ? 26 : 28;
+            button.CornerRadius = new CornerRadius(compact ? 13 : 14);
+        }
+        return true;
     }
 
     private void UpdateNavSelectionVisuals(bool animate)

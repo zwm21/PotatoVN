@@ -97,7 +97,7 @@
             <ImageBrush x:Name="CustomBackgroundBrush" Stretch="Uniform" />
         </Grid.Background>
         <Grid.RowDefinitions>
-            <RowDefinition Height="48" />
+            <RowDefinition x:Name="TopBarRow" Height="48" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
@@ -313,12 +313,23 @@
                                             FontSize="14"
                                             Foreground="{ThemeResource TaiTextBrush}"
                                             Glyph="&#xE770;" />
-                                        <InfoBadge
-                                            Margin="0,-2,-4,0"
+                                        <Border
+                                            MinWidth="14"
+                                            Height="14"
+                                            Padding="3,0"
+                                            Margin="0,-3,-5,0"
                                             HorizontalAlignment="Right"
                                             VerticalAlignment="Top"
-                                            Value="{x:Bind ViewModel.InfoPageBadgeCount, Mode=OneWay}"
-                                            Visibility="{x:Bind ViewModel.InfoPageBadgeVisibility, Mode=OneWay}" />
+                                            Background="{ThemeResource TaiPrimaryBrush}"
+                                            CornerRadius="7"
+                                            Visibility="{x:Bind ViewModel.InfoPageBadgeVisibility, Mode=OneWay}">
+                                            <TextBlock
+                                                HorizontalAlignment="Center"
+                                                VerticalAlignment="Center"
+                                                FontSize="9"
+                                                Foreground="{ThemeResource TaiPrimaryForegroundBrush}"
+                                                Text="{x:Bind ViewModel.InfoPageBadgeCount, Mode=OneWay}" />
+                                        </Border>
                                     </Grid>
                                 </Button>
                                 <Button
