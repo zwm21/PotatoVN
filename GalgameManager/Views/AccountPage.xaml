@@ -6,8 +6,7 @@
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:control="using:GalgameManager.Views.Control"
     xmlns:viewModels="using:GalgameManager.ViewModels"
-    mc:Ignorable="d"
-    NavigationCacheMode="Enabled">
+    mc:Ignorable="d">
         
     <Page.Resources>
         <x:Double x:Key="ToggleSwitchWidth">20</x:Double>

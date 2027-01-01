@@ -14,8 +14,7 @@
     xmlns:enums="using:GalgameManager.Enums"
     xmlns:cmtk="using:CommunityToolkit.WinUI.Controls"
     mc:Ignorable="d"
-    x:Name="Page"
-    NavigationCacheMode="Enabled">
+    x:Name="Page">
 
     <Page.Resources>
         <converter:EnumToStringConverter x:Key="EnumStringConverter" />

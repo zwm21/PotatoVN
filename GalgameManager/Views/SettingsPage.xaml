@@ -14,8 +14,7 @@
     xmlns:cmtk="using:CommunityToolkit.WinUI.Controls"
     xmlns:cmtkConverters="using:CommunityToolkit.WinUI.Converters"
     mc:Ignorable="d"
-    KeyboardAcceleratorPlacementMode="Hidden"
-    NavigationCacheMode="Enabled">
+    KeyboardAcceleratorPlacementMode="Hidden">
 
     <Page.KeyboardAccelerators>
         <KeyboardAccelerator Key="F" Modifiers="Control" Invoked="FocusSearchAccelerator_OnInvoked" />

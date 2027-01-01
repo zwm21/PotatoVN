@@ -45,6 +45,11 @@
     <StartupObject>GalgameManager.BootstrapProgram</StartupObject>
   </PropertyGroup>
 
+  <ItemGroup>
+    <!-- 指示 .NET GC 适度收紧堆碎片并更积极地归还空闲段，降低常驻桌面客户端的内存开销 -->
+    <RuntimeHostConfigurationOption Include="System.GC.ConserveMemory" Value="5" />
+  </ItemGroup>
+
   <!--
     自包含便携分发：把 Windows App SDK 运行时一起打包进输出目录，目标机无需安装 Windows App Runtime。
     仅在显式指定 PotatoVnPortable=true 时开启——该属性不能通过命令行全局传入，

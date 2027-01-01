@@ -12,7 +12,7 @@
     mc:Ignorable="d">
 
     <UserControl.Resources>
-        <converter:ImagePathConverter x:Key="ImagePathConverter" DecodePixelWidth="180" />
+        <converter:ImagePathConverter x:Key="ImagePathConverter" DecodePixelWidth="96" />
         <converter:BoolToVisibilityConverter x:Key="BoolToVisibilityConverter" />
         <MenuFlyout x:Name="CharacterFlyout">
             <MenuFlyoutItem Icon="Add" x:Uid="GameCharacterPanel_AddCharacter" Click="AddCharacter_Click"/>

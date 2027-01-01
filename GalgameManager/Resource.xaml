@@ -5,11 +5,11 @@
     xmlns:tb="using:H.NotifyIcon"
     xmlns:converter="using:GalgameManager.Helpers.Converter">
 
-    <converter:ImagePathConverter x:Key="GalgameCardImagePathConverter" DecodePixelWidth="400" />
+    <converter:ImagePathConverter x:Key="GalgameCardImagePathConverter" DecodePixelHeight="220" />
     <converter:PlayTypeToSolidColorBrushConverter x:Key="GalgameCardPlayTypeConverter" />
     <converter:GameToOpacityConverter x:Key="GalgameCardGameToOpacityConverter" />
     <converter:SourcesToStringConverter x:Key="GalgameCardSourcesToStringConverter" />
-    <converter:ImagePathConverter x:Key="CategoryCardImagePathConverter" DecodePixelWidth="300" />
+    <converter:ImagePathConverter x:Key="CategoryCardImagePathConverter" DecodePixelWidth="160" />
     <converter:SourceToGlyphConverter x:Key="SourceCardTypeGlyphConverter" />
     <converter:SourceToDescriptionStrConverter x:Key="SourceCardDescriptionConverter" />
 

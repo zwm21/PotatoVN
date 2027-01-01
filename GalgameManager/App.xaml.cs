@@ -69,6 +69,7 @@ public partial class App : Application
     private static readonly WindowRevealState WindowReveal = new();
     private static CancellationTokenSource? _windowRevealCts;
     private static nint _cloakedWindowHandle;
+    private static readonly TrayMemoryReclaimer TrayReclaimer = new(TimeSpan.FromSeconds(2), TrimUiForSystemTrayAsync);
 
     private static readonly TrayForegroundTracker ForegroundTracker = new();
     private static nint _foregroundWinEventHook;
@@ -451,6 +452,7 @@ public partial class App : Application
         switch (mode)
         {
             case WindowMode.Normal:
+                TrayReclaimer.Cancel();
                 GetService<IPageService>().InitAsync();
                 nint hwnd = WinRT.Interop.WindowNative.GetWindowHandle(MainWindow!);
                 bool wasContentHidden = MainWindow?.Content is { Visibility: Visibility.Collapsed };
@@ -462,7 +464,11 @@ public partial class App : Application
 
                 EfficiencyModeUtilities.SetEfficiencyMode(false);
                 if (MainWindow?.Content is { } content)
+                {
                     content.Visibility = Visibility.Visible;
+                    if (content is ShellPage shellPage)
+                        shellPage.ResumeFromTray();
+                }
 
                 CancellationTokenSource? revealCts = null;
                 long revealGeneration = 0;
@@ -559,9 +565,15 @@ public partial class App : Application
                 // 少了这一行，Close() -> Closing -> SetWindowMode -> Close() 会无限递归。
                 Status = WindowMode.SystemTray;
                 ForegroundTracker.OnMainWindowHiddenToTray();
+                if (MainWindow?.Content is ShellPage trayShell)
+                    trayShell.PauseForTray();
                 WindowExtensions.Hide(MainWindow!);
+                EfficiencyModeUtilities.SetEfficiencyMode(true);
+                if (IsMemoryImproveEnabled())
+                    _ = TrayReclaimer.Schedule();
                 break;
             case WindowMode.Close:
+                TrayReclaimer.Cancel();
                 CancelWindowReveal();
                 Status = WindowMode.Close;
                 ShutdownTrayWindowTracking();
@@ -624,6 +636,36 @@ public partial class App : Application
         WindowPlacement toSave = placement with { IsMaximized = state == OverlappedPresenterState.Maximized };
 
         await GetService<ILocalSettingsService>().SaveSettingAsync(KeyValues.WindowPlacement, toSave);
+    }
+
+    private static bool IsMemoryImproveEnabled()
+    {
+        try
+        {
+            Task<bool> task = GetService<ILocalSettingsService>().ReadSettingAsync<bool>(KeyValues.MemoryImprove);
+            return task.IsCompletedSuccessfully && task.Result;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    private static async Task<bool> TrimUiForSystemTrayAsync(CancellationToken token)
+    {
+        if (token.IsCancellationRequested || Status != WindowMode.SystemTray) return false;
+        bool trimmed = false;
+        await UiThreadInvokeHelper.RunOnUiThreadAsync(() =>
+        {
+            if (token.IsCancellationRequested || Status != WindowMode.SystemTray) return;
+            if (GetService<INavigationService>() is NavigationService navService)
+                navService.EvictCachedPages();
+            if (MainWindow?.Content is ShellPage shellPage)
+                shellPage.ReleaseCachedBackgroundForTray();
+            Helpers.Converter.ImagePathBitmapCache.Instance.Trim();
+            trimmed = true;
+        });
+        return trimmed;
     }
 
     public static void InitTrayWindowTracking()

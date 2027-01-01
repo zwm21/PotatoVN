@@ -234,4 +234,28 @@ public class ImagePathCacheKeyTest
             Assert.That(statCount, Is.Zero);
         });
     }
+
+    [Test]
+    public void Trim_ClearsTimestampCacheSoNextLookupRefreshesStat()
+    {
+        long now = 0;
+        long ticks = 100;
+        var statCount = 0;
+        ImagePathBitmapCache cache = new(4, () => true, _ =>
+        {
+            statCount++;
+            return ticks;
+        }, () => now);
+
+        cache.TryGetCacheKey("C:\\images\\a.png", 220, 0, cacheLocal: true, out ImagePathCacheKey firstKey);
+        ticks = 200;
+        cache.Trim();
+        cache.TryGetCacheKey("C:\\images\\a.png", 220, 0, cacheLocal: true, out ImagePathCacheKey secondKey);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(statCount, Is.EqualTo(2));
+            Assert.That(secondKey, Is.Not.EqualTo(firstKey));
+        });
+    }
 }

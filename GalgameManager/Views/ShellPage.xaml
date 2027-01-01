@@ -475,7 +475,7 @@
 
         <!-- 页面内容区 -->
         <Grid Grid.Row="2" Margin="{StaticResource NavigationViewPageContentMargin}">
-            <Frame x:Name="NavigationFrame" CacheSize="16" />
+            <Frame x:Name="NavigationFrame" CacheSize="3" />
         </Grid>
 
         <!-- 全局 Toast：跨副标题与内容区顶部居中，不遮挡页面底部工具栏；多条事件向下展开 -->

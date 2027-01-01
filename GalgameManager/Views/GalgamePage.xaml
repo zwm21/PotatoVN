@@ -19,7 +19,7 @@
 
     <Page.Resources>
         <converters:BoolToVisibilityConverter x:Key="BoolToVisibilityConverter" />
-        <converters:ImagePathConverter x:Key="ImagePathConverter" />
+        <converters:ImagePathConverter x:Key="ImagePathConverter" DecodePixelWidth="1280" />
         <converters:AnyToVisibilityConverter x:Key="AnyToVisConv"/>
         <converters:SourceToGlyphConverter x:Key="SourceToGlyphConverter"/>
     </Page.Resources>
@@ -408,7 +408,7 @@
                                Visibility="{x:Bind ViewModel.ShowBackgroundImage, Mode=OneWay}"
                                VerticalAlignment="Top"
                                Stretch="Uniform" HorizontalAlignment="Stretch"
-                               Source="{x:Bind ViewModel.Item.HeaderImagePath, Mode=OneWay,
+                               Source="{x:Bind ViewModel.EffectiveHeaderImagePath, Mode=OneWay,
                                          FallbackValue={x:Null}, Converter={StaticResource ImagePathConverter},
                                          ConverterParameter='null_ignoreDefaultPotato'}"/>
 

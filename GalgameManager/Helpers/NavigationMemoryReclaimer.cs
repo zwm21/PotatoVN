@@ -1,3 +1,4 @@
+using GalgameManager.Helpers.Converter;
 using Microsoft.UI.Xaml.Navigation;
 
 namespace GalgameManager.Helpers;
@@ -17,7 +18,13 @@ internal sealed class NavigationMemoryReclaimer : IDisposable
     public NavigationMemoryReclaimer(TimeSpan delay, Action? collect = null)
     {
         _delay = delay;
-        _collect = collect ?? (() => GC.Collect(2, GCCollectionMode.Optimized, blocking: false));
+        _collect = collect ?? DefaultCollect;
+    }
+
+    private static void DefaultCollect()
+    {
+        ImagePathBitmapCache.Instance.Trim();
+        GC.Collect(2, GCCollectionMode.Forced, blocking: false);
     }
 
     /// <summary>

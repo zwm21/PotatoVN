@@ -88,4 +88,10 @@ internal sealed class LruCache<TKey, TValue> where TKey : notnull
         _entries.Remove(key);
         return true;
     }
+
+    public void Clear()
+    {
+        _entries.Clear();
+        _order.Clear();
+    }
 }

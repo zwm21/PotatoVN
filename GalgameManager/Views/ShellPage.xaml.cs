@@ -335,6 +335,7 @@ public sealed partial class ShellPage : Page
 
     private string? _lastBannerPath;
     private Microsoft.UI.Xaml.Media.Imaging.BitmapImage? _cachedBannerBitmap;
+    private bool _backgroundReleasedForTray;
     private int _bannerLoadVersion;
     private GalgameCollectionService? _gamesLoadedSubscriptionTarget;
 
@@ -495,6 +496,34 @@ public sealed partial class ShellPage : Page
             }
         }
         catch { }
+    }
+
+    internal void PauseForTray()
+    {
+        ViewModel.StopPlayingStatusTimer();
+    }
+
+    internal void ResumeFromTray()
+    {
+        ViewModel.StartPlayingStatusTimer();
+        RestoreBackgroundAfterTrayIfNeeded();
+    }
+
+    internal void ReleaseCachedBackgroundForTray()
+    {
+        if (CustomBackgroundBrush.ImageSource is null && _cachedBannerBitmap is null) return;
+        _bannerLoadVersion++;
+        _cachedBannerBitmap = null;
+        _lastBannerPath = null;
+        CustomBackgroundBrush.ImageSource = null;
+        _backgroundReleasedForTray = true;
+    }
+
+    internal void RestoreBackgroundAfterTrayIfNeeded()
+    {
+        if (!_backgroundReleasedForTray) return;
+        _backgroundReleasedForTray = false;
+        _ = RefreshBackgroundAsync();
     }
 
     //清理图片

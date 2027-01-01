@@ -12,7 +12,7 @@
     mc:Ignorable="d">
 
     <UserControl.Resources>
-        <converter:ImagePathConverter x:Key="ImagePathConverter" DecodePixelWidth="200" />
+        <converter:ImagePathConverter x:Key="ImagePathConverter" DecodePixelHeight="140" />
         <converter:BoolToVisibilityConverter x:Key="BoolToVisibilityConverter" />
         <MenuFlyout x:Name="RelationFlyout">
             <MenuFlyoutItem Icon="Add" x:Uid="ExternalWork_AddVirtualGame"

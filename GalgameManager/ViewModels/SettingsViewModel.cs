@@ -401,8 +401,13 @@ public partial class SettingsViewModel : ObservableObject, INavigationAware
 
     public async void OnNavigatedTo(object parameter)
     {
-        // 设置页会被 Frame 缓存；外部入口（例如单游戏按键映射对话框）修改总开关后，
-        // 每次返回设置页都重新读取，避免界面状态与真实启动配置不一致。
+        if (!_settingsEventsSubscribed)
+        {
+            _localSettingsService.OnSettingChanged += OnLocalSettingsChanged;
+            _galgameCollectionService.MetaSavedEvent += SetSaveMetaPopUp;
+            _settingsEventsSubscribed = true;
+        }
+        // 外部入口（例如单游戏按键映射对话框）修改总开关后，每次进入设置页都重新读取。
         GameReMapEnabled = await _localSettingsService.ReadSettingAsync<bool>(KeyValues.GameReMapEnabled);
         SyncThemeFromService();
         RefreshHeaderSummaries();
@@ -412,7 +417,12 @@ public partial class SettingsViewModel : ObservableObject, INavigationAware
 
     public void OnNavigatedFrom()
     {
-        _galgameCollectionService.MetaSavedEvent -= SetSaveMetaPopUp;
+        if (_settingsEventsSubscribed)
+        {
+            _localSettingsService.OnSettingChanged -= OnLocalSettingsChanged;
+            _galgameCollectionService.MetaSavedEvent -= SetSaveMetaPopUp;
+            _settingsEventsSubscribed = false;
+        }
     }
 
     public SettingsViewModel(IThemeSelectorService themeSelectorService, ILocalSettingsService localSettingsService,
@@ -429,11 +439,6 @@ public partial class SettingsViewModel : ObservableObject, INavigationAware
         _sidebarService = sidebarService;
         _pluginService = pluginService;
         _navigationService = navigationService;
-        if (!_settingsEventsSubscribed)
-        {
-            _localSettingsService.OnSettingChanged += OnLocalSettingsChanged;
-            _settingsEventsSubscribed = true;
-        }
         RssTypes = RssHelperX.GetAvailableTypes(galgameService);
 
         //THEME
@@ -482,7 +487,6 @@ public partial class SettingsViewModel : ObservableObject, INavigationAware
         _usePvnBanner = _localSettingsService.ReadSettingAsync<bool>(KeyValues.UsePvnBanner).Result;
         //LIBRARY
         _galgameCollectionService = ((GalgameCollectionService?)galgameService)!;
-        _galgameCollectionService.MetaSavedEvent += SetSaveMetaPopUp;
         _searchSubFolder = _localSettingsService.ReadSettingAsync<bool>(KeyValues.SearchChildFolder).Result;
         _addGameToTop = _localSettingsService.ReadSettingAsync<bool>(KeyValues.AddGameToTop).Result;
         _metaBackup = false;

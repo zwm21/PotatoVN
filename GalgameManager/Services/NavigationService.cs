@@ -18,6 +18,9 @@ namespace GalgameManager.Services;
 // https://github.com/microsoft/TemplateStudio/blob/main/docs/WinUI/navigation.md
 public class NavigationService : INavigationService
 {
+    private const int MemoryImproveFrameCacheSize = 3;
+    private const int DefaultFrameCacheSize = 8;
+
     private readonly IPageService _pageService;
     private readonly NavigationMemoryReclaimer _memoryReclaimer = new(TimeSpan.FromSeconds(1.5));
     private object? _lastParameterUsed;
@@ -78,6 +81,36 @@ public class NavigationService : INavigationService
         if (key != KeyValues.MemoryImprove) return;
         _isMemoryImprove = value is true;
         if (!_isMemoryImprove) _memoryReclaimer.Cancel();
+        ApplyFrameCacheSize();
+    }
+
+    internal int DesiredFrameCacheSize => _isMemoryImprove ? MemoryImproveFrameCacheSize : DefaultFrameCacheSize;
+
+    private void ApplyFrameCacheSize()
+    {
+        Frame? frame = _frame;
+        if (frame is null) return;
+        int desired = DesiredFrameCacheSize;
+        if (frame.DispatcherQueue is { HasThreadAccess: false } queue)
+        {
+            queue.TryEnqueue(() =>
+            {
+                if (_frame is { } current && current.CacheSize != DesiredFrameCacheSize)
+                    current.CacheSize = DesiredFrameCacheSize;
+            });
+            return;
+        }
+        if (frame.CacheSize != desired)
+            frame.CacheSize = desired;
+    }
+
+    internal void EvictCachedPages()
+    {
+        if (_frame is null) return;
+        // 将 CacheSize 瞬时置 0 再恢复，可驱逐 NavigationCacheMode="Enabled" 的缓存页并保留 Required 页与 BackStack。
+        int desired = DesiredFrameCacheSize;
+        _frame.CacheSize = 0;
+        _frame.CacheSize = desired;
     }
 
     private void UpdateMemoryImproveReclaim(Page? pageBeforeNavigation)
@@ -94,6 +127,7 @@ public class NavigationService : INavigationService
         if (_frame != null)
         {
             _frame.Navigated += OnNavigated;
+            ApplyFrameCacheSize();
         }
     }
 

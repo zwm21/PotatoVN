@@ -19,13 +19,19 @@ internal enum ImagePathSourceKind
 internal sealed class ImagePathBitmapCache
 {
     private const int TimestampCacheCapacity = 256;
+    private const int DefaultHotCapacity = 24;
+    private const int WeakPruneThreshold = 64;
     private static readonly TimeSpan DefaultTimestampTtl = TimeSpan.FromSeconds(2);
 
-    public static ImagePathBitmapCache Instance { get; } = new(128);
+    public static ImagePathBitmapCache Instance { get; } = new(DefaultHotCapacity);
 
-    private readonly LruCache<ImagePathCacheKey, BitmapImage> _cache;
+    // 弱引用表确保仍挂在可视树上的 BitmapImage 可复用且不额外钉死原生纹理；
+    // 小容量强引用 LRU 仅缓存热图防滚动闪烁，回收内存时可直接清空。
+    private readonly LruCache<ImagePathCacheKey, BitmapImage> _hotCache;
+    private readonly Dictionary<ImagePathCacheKey, WeakReference<BitmapImage>> _weakCache = new();
     private readonly LruCache<string, TimestampCacheEntry> _timestampCache = new(TimestampCacheCapacity);
     private readonly object _timestampLock = new();
+    private readonly object _cacheLock = new();
     private readonly Func<bool> _isOnUiThread;
     private readonly Func<string, long?> _getLastWriteTicks;
     private readonly Func<long> _clock;
@@ -35,7 +41,7 @@ internal sealed class ImagePathBitmapCache
         Func<string, long?>? getLastWriteTicks = null, Func<long>? clock = null,
         TimeSpan? timestampTtl = null)
     {
-        _cache = new LruCache<ImagePathCacheKey, BitmapImage>(capacity);
+        _hotCache = new LruCache<ImagePathCacheKey, BitmapImage>(capacity);
         _isOnUiThread = isOnUiThread ?? HasUiThreadAccess;
         _getLastWriteTicks = getLastWriteTicks ?? TryGetLastWriteTicks;
         _clock = clock ?? (() => Environment.TickCount64);
@@ -45,11 +51,61 @@ internal sealed class ImagePathBitmapCache
     public BitmapImage GetOrCreate(string path, int? decodeWidth, int? decodeHeight, bool cacheLocal)
     {
         bool useCache = TryGetCacheKey(path, decodeWidth, decodeHeight, cacheLocal, out ImagePathCacheKey key);
-        if (useCache && _cache.TryGet(key, out BitmapImage? cached)) return cached;
+        if (useCache)
+        {
+            lock (_cacheLock)
+            {
+                if (_hotCache.TryGet(key, out BitmapImage? hotCached)) return hotCached;
+                if (_weakCache.TryGetValue(key, out WeakReference<BitmapImage>? weakRef))
+                {
+                    if (weakRef.TryGetTarget(out BitmapImage? liveCached))
+                    {
+                        _hotCache.Add(key, liveCached);
+                        return liveCached;
+                    }
+                    _weakCache.Remove(key);
+                }
+            }
+        }
 
         BitmapImage created = CreateBitmap(path, decodeWidth, decodeHeight);
-        if (useCache) _cache.Add(key, created);
+        if (useCache)
+        {
+            lock (_cacheLock)
+            {
+                _hotCache.Add(key, created);
+                _weakCache[key] = new WeakReference<BitmapImage>(created);
+                if (_weakCache.Count >= WeakPruneThreshold)
+                    PruneDeadWeakEntriesLocked();
+            }
+        }
         return created;
+    }
+
+    public void Trim()
+    {
+        lock (_cacheLock)
+        {
+            _hotCache.Clear();
+            PruneDeadWeakEntriesLocked();
+        }
+        lock (_timestampLock)
+        {
+            _timestampCache.Clear();
+        }
+    }
+
+    private void PruneDeadWeakEntriesLocked()
+    {
+        List<ImagePathCacheKey>? deadKeys = null;
+        foreach (KeyValuePair<ImagePathCacheKey, WeakReference<BitmapImage>> pair in _weakCache)
+        {
+            if (!pair.Value.TryGetTarget(out _))
+                (deadKeys ??= []).Add(pair.Key);
+        }
+        if (deadKeys is null) return;
+        foreach (ImagePathCacheKey key in deadKeys)
+            _weakCache.Remove(key);
     }
 
     internal bool TryGetCacheKey(string path, int? decodeWidth, int? decodeHeight, bool cacheLocal,

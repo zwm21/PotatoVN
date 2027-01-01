@@ -45,6 +45,36 @@ public partial class GalgameViewModel : ObservableObject, INavigationModeAware
     private readonly IGameLaunchService _gameLaunchService; // 按明确安装实例启动游戏
     private readonly IBgTaskService _bgTaskService;
     [ObservableProperty] private Galgame? _item;
+    private Galgame? _headerImageSubscribedGame;
+
+    /// <summary>仅在横幅背景可见时返回路径，避免隐藏状态下仍触发原图解码。</summary>
+    public string? EffectiveHeaderImagePath =>
+        ShowBackgroundImage == Visibility.Visible ? Item?.HeaderImagePath.Value : null;
+
+    partial void OnItemChanged(Galgame? value)
+    {
+        SubscribeHeaderImagePath(value);
+        OnPropertyChanged(nameof(EffectiveHeaderImagePath));
+    }
+
+    private void SubscribeHeaderImagePath(Galgame? game)
+    {
+        if (ReferenceEquals(_headerImageSubscribedGame, game)) return;
+        UnsubscribeHeaderImagePath();
+        if (game is null) return;
+        _headerImageSubscribedGame = game;
+        game.HeaderImagePath.OnValueChanged += OnItemHeaderImagePathChanged;
+    }
+
+    private void UnsubscribeHeaderImagePath()
+    {
+        if (_headerImageSubscribedGame is null) return;
+        _headerImageSubscribedGame.HeaderImagePath.OnValueChanged -= OnItemHeaderImagePathChanged;
+        _headerImageSubscribedGame = null;
+    }
+
+    private void OnItemHeaderImagePathChanged(string? _) =>
+        UiThreadInvokeHelper.Invoke(() => OnPropertyChanged(nameof(EffectiveHeaderImagePath)));
     /// <summary>
     /// 当前逻辑游戏安装实例的界面集合，仅供界面读取。
     /// </summary>
@@ -79,7 +109,9 @@ public partial class GalgameViewModel : ObservableObject, INavigationModeAware
     [ObservableProperty] private Visibility _isRemoveSelectedThreadVisible = Visibility.Collapsed;
     [ObservableProperty] private Visibility _isSelectProcessVisible = Visibility.Collapsed;
     [ObservableProperty] private Visibility _isResetPathVisible = Visibility.Collapsed;
-    [ObservableProperty] private Visibility _showBackgroundImage = Visibility.Collapsed;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(EffectiveHeaderImagePath))]
+    private Visibility _showBackgroundImage = Visibility.Collapsed;
     [ObservableProperty] private Visibility _showTagPanel = Visibility.Collapsed;
     [ObservableProperty] private Visibility _showCharacterPanel = Visibility.Collapsed;
     [ObservableProperty] private Visibility _showRelationPanel = Visibility.Collapsed;
@@ -169,6 +201,7 @@ public partial class GalgameViewModel : ObservableObject, INavigationModeAware
 
             // 先切核心游戏数据，让封面/标题/简介/游玩状态尽早上屏。
             Item = param.Galgame;
+            SubscribeHeaderImagePath(Item);
             IsLocalGame = Item.IsLocalGame;
             _galgameService.GalgameMutated -= OnGalgameMutated;
             _staffService.OnGameStaffChanged -= Update;
@@ -265,6 +298,7 @@ public partial class GalgameViewModel : ObservableObject, INavigationModeAware
     {
         _galgameService.GalgameMutated -= OnGalgameMutated;
         _staffService.OnGameStaffChanged -= Update;
+        UnsubscribeHeaderImagePath();
         _insightsVersion++;
         _insightsCts?.Cancel();
         _insightsCts = null;

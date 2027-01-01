@@ -513,6 +513,12 @@
                                                    ItemSource="{x:Bind ViewModel.Source, Mode=OneWay}"
                                                    Calc="True"/>
 
+                <GridView.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <ItemsWrapGrid Orientation="Horizontal" CacheLength="1.0" />
+                    </ItemsPanelTemplate>
+                </GridView.ItemsPanel>
+
                 <GridView.ItemContainerTransitions>
                     <TransitionCollection>
                         <ReorderThemeTransition />

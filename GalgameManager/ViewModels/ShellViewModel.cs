@@ -104,8 +104,8 @@ public partial class ShellViewModel : ObservableObject
 
         NavigationService.Navigated += OnNavigated;
         NavigationViewService.CanGoBackChanged += OnCanGoBackChanged;
-        _bgTaskService.BgTaskAdded += _ => UpdateInfoPageBadge();
-        _bgTaskService.BgTaskRemoved += _ => UpdateInfoPageBadge();
+        _bgTaskService.BgTaskAdded += OnBgTaskAdded;
+        _bgTaskService.BgTaskRemoved += OnBgTaskRemoved;
         infoService.Infos.CollectionChanged += (_, _) =>
         {
             if(_isDeveloperMode == false) return;
@@ -124,9 +124,42 @@ public partial class ShellViewModel : ObservableObject
 
     public bool GoBack() => NavigationViewService.GoBack();
 
+    private bool _playingStatusTrackingActive;
+
+    private void OnBgTaskAdded(BgTaskBase task)
+    {
+        UpdateInfoPageBadge();
+        if (task is RecordPlayTimeTask && _playingStatusTrackingActive)
+            UiThreadInvokeHelper.Invoke(EnsurePlayingStatusTimerMatchesTasks);
+    }
+
+    private void OnBgTaskRemoved(BgTaskBase task)
+    {
+        UpdateInfoPageBadge();
+        if (task is RecordPlayTimeTask)
+            UiThreadInvokeHelper.Invoke(EnsurePlayingStatusTimerMatchesTasks);
+    }
+
     public void StartPlayingStatusTimer()
     {
+        _playingStatusTrackingActive = true;
+        EnsurePlayingStatusTimerMatchesTasks();
+    }
+
+    public void StopPlayingStatusTimer()
+    {
+        _playingStatusTrackingActive = false;
+        StopPlayingStatusTimerCore();
+    }
+
+    private void EnsurePlayingStatusTimerMatchesTasks()
+    {
         RefreshPlayingStatus();
+        if (!_playingStatusTrackingActive || !HasActiveRecordPlayTimeTask())
+        {
+            StopPlayingStatusTimerCore();
+            return;
+        }
         if (_playingStatusTimer is not null) return;
         Microsoft.UI.Dispatching.DispatcherQueue? queue;
         try
@@ -147,12 +180,20 @@ public partial class ShellViewModel : ObservableObject
         _playingStatusTimer = timer;
     }
 
-    public void StopPlayingStatusTimer()
+    private void StopPlayingStatusTimerCore()
     {
         if (_playingStatusTimer is null) return;
         _playingStatusTimer.Tick -= OnPlayingStatusTick;
         _playingStatusTimer.Stop();
         _playingStatusTimer = null;
+    }
+
+    private bool HasActiveRecordPlayTimeTask()
+    {
+        foreach (BgTaskBase task in _bgTaskService.GetBgTasks())
+            if (task is RecordPlayTimeTask)
+                return true;
+        return false;
     }
 
     private void OnPlayingStatusTick(Microsoft.UI.Dispatching.DispatcherQueueTimer sender, object args)

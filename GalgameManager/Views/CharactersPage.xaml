@@ -15,8 +15,8 @@
 
     <Page.Resources>
         <converter:BoolToVisibilityConverter x:Key="BoolToVisibilityConverter" />
-        <converter:ImagePathConverter x:Key="CharacterImageConverter" DecodePixelWidth="240" />
-        <converter:ImagePathConverter x:Key="AvatarImageConverter" DecodePixelWidth="96" />
+        <converter:ImagePathConverter x:Key="CharacterImageConverter" DecodePixelHeight="164" />
+        <converter:ImagePathConverter x:Key="AvatarImageConverter" DecodePixelWidth="56" />
     </Page.Resources>
 
     <Grid RowDefinitions="Auto,*">
@@ -86,6 +86,11 @@
                       IsItemClickEnabled="True"
                       ItemClick="CharacterGrid_ItemClick"
                       Visibility="{x:Bind ViewModel.HasFilteredCharacters, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
+                <GridView.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <ItemsWrapGrid Orientation="Horizontal" CacheLength="1.0" />
+                    </ItemsPanelTemplate>
+                </GridView.ItemsPanel>
                 <GridView.ItemContainerStyle>
                     <Style TargetType="GridViewItem">
                         <Setter Property="Margin" Value="0,0,16,12" />
@@ -174,8 +179,8 @@
         </Grid>
 
         <!-- 生日视图 -->
-        <Grid Grid.Row="1" RowDefinitions="Auto,*"
-              Visibility="{x:Bind ViewModel.IsBirthdaysTab, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
+        <Grid x:Name="BirthdaysTabRoot" Grid.Row="1" RowDefinitions="Auto,*"
+              x:Load="{x:Bind ViewModel.IsBirthdaysTab, Mode=OneWay}">
             <SelectorBar x:Name="BirthdayScopeBar" Grid.Row="0" Margin="0,0,16,8"
                          SelectionChanged="BirthdayScopeBar_SelectionChanged">
                 <SelectorBarItem x:Name="ScopeAllItem" x:Uid="CharactersPage_BirthdayScope_All" IsSelected="True" />

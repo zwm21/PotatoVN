@@ -61,6 +61,9 @@ public partial class InfoViewModel : ObservableObject, INavigationAware
         _bgTaskService.BgTaskRemoved -= RemoveBgTask;
         BgTasks.CollectionChanged -= HandleCollectionChanged;
         Infos.CollectionChanged -= HandleCollectionChanged;
+        foreach (BgTaskViewModel vm in BgTasks)
+            vm.Detach();
+        BgTasks.Clear();
     }
 
     private void AddBgTask(BgTaskBase task)
@@ -71,7 +74,9 @@ public partial class InfoViewModel : ObservableObject, INavigationAware
     private void RemoveBgTask(BgTaskBase task)
     {
         BgTaskViewModel? vm = BgTasks.FirstOrDefault(vm => vm.Task == task);
-        if (vm is not null) BgTasks.Remove(vm);
+        if (vm is null) return;
+        vm.Detach();
+        BgTasks.Remove(vm);
     }
     
     private void UpdateVisibility()
@@ -105,6 +110,8 @@ public partial class BgTaskViewModel : ObservableObject
         Update(Task.CurrentProgress);
         UpdateCancelVisibility();
     }
+
+    public void Detach() => Task.OnProgress -= Update;
 
     private void Update(Progress progress)
     {
