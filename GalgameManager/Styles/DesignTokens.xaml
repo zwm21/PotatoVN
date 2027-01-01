@@ -19,6 +19,7 @@
             <SolidColorBrush x:Key="TaiSubtleTextBrush" Color="#A1A1AA" />
             <SolidColorBrush x:Key="TaiHoverBrush" Color="#0B18181B" />
             <SolidColorBrush x:Key="TaiHoverStrongBrush" Color="#1418181B" />
+            <SolidColorBrush x:Key="TaiPressedBrush" Color="#1F18181B" />
             <SolidColorBrush x:Key="TaiPillActiveBrush" Color="#FFFFFF" />
 
             <SolidColorBrush x:Key="TaiPrimaryBrush" Color="#0D9488" />
@@ -73,6 +74,7 @@
             <SolidColorBrush x:Key="TaiSubtleTextBrush" Color="#71717A" />
             <SolidColorBrush x:Key="TaiHoverBrush" Color="#0EFFFFFF" />
             <SolidColorBrush x:Key="TaiHoverStrongBrush" Color="#17FFFFFF" />
+            <SolidColorBrush x:Key="TaiPressedBrush" Color="#24FFFFFF" />
             <SolidColorBrush x:Key="TaiPillActiveBrush" Color="#2A2A30" />
 
             <SolidColorBrush x:Key="TaiPrimaryBrush" Color="#2DD4BF" />

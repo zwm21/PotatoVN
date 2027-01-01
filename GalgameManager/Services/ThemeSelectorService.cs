@@ -12,6 +12,7 @@ namespace GalgameManager.Services;
 public class ThemeSelectorService : IThemeSelectorService
 {
     internal const string SettingsKey = "AppBackgroundRequestedTheme";
+    internal static bool IsApplyingRequestedTheme { get; private set; }
     private BackgroundMaterialEnum _previousMaterial = BackgroundMaterialEnum.Mica;
 
     public ElementTheme Theme { get; set; } = ElementTheme.Default;
@@ -41,19 +42,27 @@ public class ThemeSelectorService : IThemeSelectorService
 
     public async Task SetRequestedThemeAsync()
     {
-        if (App.MainWindow!.Content is FrameworkElement rootElement)
+        IsApplyingRequestedTheme = true;
+        try
         {
-            rootElement.RequestedTheme = Theme;
-            TitleBarHelper.UpdateTitleBar(Theme);
+            if (App.MainWindow!.Content is FrameworkElement rootElement)
+            {
+                rootElement.RequestedTheme = Theme;
+                TitleBarHelper.UpdateTitleBar(Theme);
+            }
+
+            string? paletteId = await _localSettingsService.ReadSettingAsync<string>(KeyValues.ColorPalette);
+            ThemePaletteHelper.Apply(Theme, ThemePaletteCatalog.NormalizeId(paletteId));
+
+            // 托盘右键菜单在 SecondWindow 模式下由独立 Window 承载，不继承主窗口的 RequestedTheme，
+            // 需要显式把主题应用过去（TrayMenuService 内部会把 Theme 写进 MenuFlyoutPresenterStyle）。
+            if (App.SystemTray is not null)
+                App.GetService<TrayMenuService>().ApplyTheme(Theme);
         }
-
-        string? paletteId = await _localSettingsService.ReadSettingAsync<string>(KeyValues.ColorPalette);
-        ThemePaletteHelper.Apply(Theme, ThemePaletteCatalog.NormalizeId(paletteId));
-
-        // 托盘右键菜单在 SecondWindow 模式下由独立 Window 承载，不继承主窗口的 RequestedTheme，
-        // 需要显式把主题应用过去（TrayMenuService 内部会把 Theme 写进 MenuFlyoutPresenterStyle）。
-        if (App.SystemTray is not null)
-            App.GetService<TrayMenuService>().ApplyTheme(Theme);
+        finally
+        {
+            IsApplyingRequestedTheme = false;
+        }
 
         await Task.CompletedTask;
     }

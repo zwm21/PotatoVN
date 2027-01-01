@@ -10,6 +10,7 @@
     xmlns:vm="using:GalgameManager.ViewModels"
     mc:Ignorable="d"
     x:Name="Page"
+    NavigationCacheMode="Enabled"
     AutomationProperties.AutomationId="CharactersPage">
 
     <Page.Resources>

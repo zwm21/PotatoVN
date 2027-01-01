@@ -4,6 +4,7 @@ using System.ComponentModel.DataAnnotations;
 using Windows.System;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using CommunityToolkit.Mvvm.Messaging;
 using GalgameManager.Contracts.Phrase;
 using GalgameManager.Contracts.Services;
 using GalgameManager.Contracts.ViewModels;
@@ -277,7 +278,10 @@ public partial class GalgameCharacterViewModel (
         if (changed)
         {
             if (owningGame is not null)
+            {
                 await galgameService.SaveGalgameAsync(owningGame);
+                WeakReferenceMessenger.Default.Send(new CharacterChangedMessage(character));
+            }
             if (ReferenceEquals(Character, character))
                 UiThreadInvokeHelper.Invoke(RebuildLinks);
         }
@@ -333,7 +337,10 @@ public partial class GalgameCharacterViewModel (
             await ComplementCharacterFromSecondaryAsync(target, rss, owningGame);
 
             if (owningGame is not null)
+            {
                 await galgameService.SaveGalgameAsync(owningGame);
+                WeakReferenceMessenger.Default.Send(new CharacterChangedMessage(target));
+            }
 
             if (ReferenceEquals(Character, target))
             {
@@ -543,6 +550,7 @@ public partial class GalgameCharacterViewModel (
         if (galgame is not null)
         {
             await galgameService.SaveGalgameAsync(galgame);
+            WeakReferenceMessenger.Default.Send(new CharacterChangedMessage(Character));
         }
 
         UpdateExternalWebsiteUris(Character);

@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using CommunityToolkit.Mvvm.Messaging;
 using GalgameManager.Contracts.Services;
 using GalgameManager.Enums;
 using GalgameManager.Helpers;
@@ -196,5 +197,41 @@ public class CharactersViewModelTest
 
         vm.BirthdayScope = BirthdayScope.Staff;
         Assert.That(vm.BirthdayMonthGroups.Select(g => g.Month), Is.EqualTo(new[] { 6, 12 }));
+    }
+
+    [Test]
+    public void CharactersViewModel_CharacterChangedMessage_RecomputesAggregationOnNextNavigation()
+    {
+        Galgame game = new("Game");
+        GalgameCharacter character = new()
+        {
+            Name = "角色",
+            BirthMon = 1,
+            BirthDay = 2,
+        };
+        game.Characters.Add(character);
+
+        Mock<INavigationService> nav = new();
+        Mock<IGalgameCollectionService> gameService = new();
+        gameService.SetupGet(x => x.Galgames).Returns(new ObservableCollection<Galgame> { game });
+        Mock<IStaffService> staffService = new();
+        staffService.Setup(x => x.GetStaffs()).Returns([]);
+
+        CharactersViewModel vm = new(nav.Object, gameService.Object, staffService.Object)
+        {
+            TodayProvider = () => new DateTime(2026, 3, 1),
+        };
+        vm.OnNavigatedTo(new object());
+        Assert.That(vm.FilteredCharacters[0].BirthdayLabel, Is.EqualTo("1/2"));
+
+        character.BirthMon = 5;
+        character.BirthDay = 6;
+        vm.OnNavigatedTo(new object());
+        Assert.That(vm.FilteredCharacters[0].BirthdayLabel, Is.EqualTo("1/2"),
+            "未收到通知时应跳过全量重算");
+
+        WeakReferenceMessenger.Default.Send(new CharacterChangedMessage(character));
+        vm.OnNavigatedTo(new object());
+        Assert.That(vm.FilteredCharacters[0].BirthdayLabel, Is.EqualTo("5/6"));
     }
 }

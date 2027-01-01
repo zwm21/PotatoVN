@@ -1,6 +1,8 @@
 using System.Collections.ObjectModel;
+using System.Collections.Specialized;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using CommunityToolkit.Mvvm.Messaging;
 using GalgameManager.Contracts.Services;
 using GalgameManager.Contracts.ViewModels;
 using GalgameManager.Enums;
@@ -26,6 +28,10 @@ public partial class CharactersViewModel(
     private int _characterBirthdayCount;
     private int _staffBirthdayCount;
     private int _gameCount;
+    private bool _dataDirty = true;
+    private bool _hasLoadedOnce;
+    private bool _eventsSubscribed;
+    private readonly HashSet<Galgame> _subscribedGames = [];
 
     internal Func<DateTime> TodayProvider { get; set; } = () => DateTime.Today;
 
@@ -84,15 +90,66 @@ public partial class CharactersViewModel(
     {
         SelectedGenderOption ??= GenderOptions[0];
         SelectedSortOption ??= SortOptions[0];
-        RefreshData();
+        EnsureSubscriptions();
+        if (!_hasLoadedOnce || _dataDirty)
+        {
+            RefreshData();
+        }
+        else
+        {
+            // 日期可能跨天，生日倒计时仍需刷新；聚合结果无变化时跳过全量重算。
+            RebuildBirthdays();
+        }
     }
 
     public void OnNavigatedFrom()
     {
     }
 
+    private void EnsureSubscriptions()
+    {
+        if (_eventsSubscribed) return;
+        _eventsSubscribed = true;
+        galgameService.Galgames.CollectionChanged += OnGalgamesCollectionChanged;
+        galgameService.GalgameMutated += OnGalgameMutated;
+        staffService.OnGameStaffChanged += OnGameStaffChanged;
+        staffService.OnStaffSaved += OnStaffChanged;
+        staffService.OnStaffDeleted += OnStaffChanged;
+        WeakReferenceMessenger.Default.Register<CharactersViewModel, CharacterChangedMessage>(
+            this, static (recipient, _) => recipient._dataDirty = true);
+        SyncGameSubscriptions();
+    }
+
+    private void SyncGameSubscriptions()
+    {
+        foreach (Galgame game in _subscribedGames)
+            game.Characters.CollectionChanged -= OnGameCharactersChanged;
+        _subscribedGames.Clear();
+        foreach (Galgame game in galgameService.Galgames)
+        {
+            game.Characters.CollectionChanged += OnGameCharactersChanged;
+            _subscribedGames.Add(game);
+        }
+    }
+
+    private void OnGalgamesCollectionChanged(object? sender, NotifyCollectionChangedEventArgs e)
+    {
+        _dataDirty = true;
+        SyncGameSubscriptions();
+    }
+
+    private void OnGalgameMutated(object? sender, GalgameMutationEventArgs args) => _dataDirty = true;
+
+    private void OnGameStaffChanged(Galgame game) => _dataDirty = true;
+
+    private void OnStaffChanged(Staff staff) => _dataDirty = true;
+
+    private void OnGameCharactersChanged(object? sender, NotifyCollectionChangedEventArgs e) => _dataDirty = true;
+
     public void RefreshData()
     {
+        _hasLoadedOnce = true;
+        _dataDirty = false;
         _gameCount = galgameService.Galgames.Count;
         _allStaffs = staffService.GetStaffs();
         _allCharacters = CharacterAggregationHelper.BuildAggregatedCharacters(

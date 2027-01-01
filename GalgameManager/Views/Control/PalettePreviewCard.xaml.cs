@@ -44,6 +44,8 @@ public sealed partial class PalettePreviewCard : UserControl
 
     public event EventHandler? PaletteSelected;
 
+    private bool _previewDirty = true;
+
     public PalettePreviewCard()
     {
         InitializeComponent();
@@ -63,7 +65,7 @@ public sealed partial class PalettePreviewCard : UserControl
 
     private void OnLoaded(object sender, RoutedEventArgs e)
     {
-        UpdatePreview();
+        if (_previewDirty) UpdatePreview();
         UpdateSelectionVisual();
     }
 
@@ -79,6 +81,12 @@ public sealed partial class PalettePreviewCard : UserControl
     private void UpdatePreview()
     {
         if (PreviewHost is null) return;
+        if (!IsLoaded)
+        {
+            _previewDirty = true;
+            return;
+        }
+        _previewDirty = false;
         NameText.Text = string.IsNullOrWhiteSpace(DisplayName)
             ? ThemePaletteCatalog.Get(PaletteId).DisplayName
             : DisplayName;

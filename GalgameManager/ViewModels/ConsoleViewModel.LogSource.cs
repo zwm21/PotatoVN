@@ -24,6 +24,7 @@ public partial class ConsoleViewModel
 
     private bool _updatingLogSourceOptions;
     private int _logSourceGeneration;
+    private int _logFilesRefreshGeneration;
     private string? _currentLogSourcePath;
     private IReadOnlyList<ConsoleLogEntry> _historyEntries = [];
 
@@ -47,35 +48,66 @@ public partial class ConsoleViewModel
     [RelayCommand]
     public void RefreshLogFiles()
     {
+        _logFilesRefreshGeneration++;
         try
         {
             IReadOnlyList<ConsoleLogFileInfo> files = ConsoleLogFileParser.ListLogFiles();
-            string? selectedPath = _currentLogSourcePath ?? SelectedLogSource?.FilePath;
-            _updatingLogSourceOptions = true;
-            _logSourceOptions.Clear();
-            ConsoleLogSourceOption live = CreateLiveOption();
-            _logSourceOptions.Add(live);
-            ConsoleLogSourceOption selected = live;
-            for (var i = 0; i < files.Count; i++)
-            {
-                ConsoleLogFileInfo file = files[i];
-                ConsoleLogSourceOption option = new(file.Path, file.Name);
-                _logSourceOptions.Add(option);
-                if (selectedPath is not null &&
-                    string.Equals(file.Path, selectedPath, StringComparison.OrdinalIgnoreCase))
-                    selected = option;
-            }
-            SelectedLogSource = selected;
-            _updatingLogSourceOptions = false;
-
-            if (selected.IsLive && _currentLogSourcePath is not null)
-                _ = SwitchLogSourceAsync(null);
+            ApplyLogFiles(files);
         }
         catch (Exception e)
         {
             _updatingLogSourceOptions = false;
             _infoService.DeveloperEvent(e: e);
         }
+    }
+
+    /// <summary>导航进入时在后台枚举日志目录，结果回填 UI 线程；旧扫描结果由版本号丢弃。</summary>
+    internal async Task RefreshLogFilesAsync()
+    {
+        int generation = ++_logFilesRefreshGeneration;
+        try
+        {
+            IReadOnlyList<ConsoleLogFileInfo> files = await Task.Run(() => ConsoleLogFileParser.ListLogFiles());
+            if (generation != _logFilesRefreshGeneration) return;
+            await UiThreadInvokeHelper.RunOnUiThreadAsync(() =>
+            {
+                if (generation != _logFilesRefreshGeneration) return;
+                ApplyLogFiles(files);
+            });
+        }
+        catch (Exception e)
+        {
+            await UiThreadInvokeHelper.RunOnUiThreadAsync(() =>
+            {
+                if (generation != _logFilesRefreshGeneration) return;
+                _updatingLogSourceOptions = false;
+                _infoService.DeveloperEvent(e: e);
+            });
+        }
+    }
+
+    private void ApplyLogFiles(IReadOnlyList<ConsoleLogFileInfo> files)
+    {
+        string? selectedPath = _currentLogSourcePath ?? SelectedLogSource?.FilePath;
+        _updatingLogSourceOptions = true;
+        _logSourceOptions.Clear();
+        ConsoleLogSourceOption live = CreateLiveOption();
+        _logSourceOptions.Add(live);
+        ConsoleLogSourceOption selected = live;
+        for (var i = 0; i < files.Count; i++)
+        {
+            ConsoleLogFileInfo file = files[i];
+            ConsoleLogSourceOption option = new(file.Path, file.Name);
+            _logSourceOptions.Add(option);
+            if (selectedPath is not null &&
+                string.Equals(file.Path, selectedPath, StringComparison.OrdinalIgnoreCase))
+                selected = option;
+        }
+        SelectedLogSource = selected;
+        _updatingLogSourceOptions = false;
+
+        if (selected.IsLive && _currentLogSourcePath is not null)
+            _ = SwitchLogSourceAsync(null);
     }
 
     partial void OnSelectedLogSourceChanged(ConsoleLogSourceOption value)

@@ -45,7 +45,7 @@ public sealed partial class ShellPage : Page
     private readonly bool _isSegoeFluentIconsInstalled = Utils.IsFontInstalled("Segoe Fluent Icons");
     private const int MaxBackgroundDecodeWidth = 2560;
     private const int MaxBackgroundDecodeHeight = 1440;
-    private static readonly TimeSpan CapsuleIndicatorDuration = TimeSpan.FromMilliseconds(160);
+    private static readonly TimeSpan CapsuleIndicatorDuration = TimeSpan.FromMilliseconds(110);
     private readonly UISettings _uiSettings = new();
     private Visual? _capsuleIndicatorVisual;
     private CubicBezierEasingFunction? _capsuleEasing;
@@ -60,6 +60,8 @@ public sealed partial class ShellPage : Page
     private bool _xamlRootChangedSubscribed;
     private XamlRoot? _subscribedXamlRoot;
     private bool _topBarDensityCompact;
+    private bool _capsuleSyncPending;
+    private bool _pendingCapsuleAnimate;
 
     public ShellPage(ShellViewModel viewModel, ILocalSettingsService localSettingsService, ISidebarService sidebarService)
     {
@@ -522,11 +524,12 @@ public sealed partial class ShellPage : Page
 
     private void OnActualThemeChanged(FrameworkElement sender, object args)
     {
+        UpdateThemeToggleGlyph();
+        RequestCapsuleIndicatorSync(animate: false);
+        if (ThemeSelectorService.IsApplyingRequestedTheme) return;
         TitleBarHelper.UpdateTitleBar(RequestedTheme);
         string? paletteId = _localSettingsService.ReadSettingAsync<string>(KeyValues.ColorPalette).Result;
         ThemePaletteHelper.Apply(RequestedTheme, ThemePaletteCatalog.NormalizeId(paletteId));
-        UpdateThemeToggleGlyph();
-        RequestCapsuleIndicatorSync(animate: false);
     }
 
     private void MainWindow_Activated(object sender, WindowActivatedEventArgs args)
@@ -564,7 +567,16 @@ public sealed partial class ShellPage : Page
     private void RequestCapsuleIndicatorSync(bool animate)
     {
         UpdateNavSelectionVisuals(animate);
-        DispatcherQueue.TryEnqueue(() => UpdateNavSelectionVisuals(animate));
+        _pendingCapsuleAnimate |= animate;
+        if (_capsuleSyncPending) return;
+        _capsuleSyncPending = true;
+        DispatcherQueue.TryEnqueue(() =>
+        {
+            _capsuleSyncPending = false;
+            bool pendingAnimate = _pendingCapsuleAnimate;
+            _pendingCapsuleAnimate = false;
+            UpdateNavSelectionVisuals(pendingAnimate);
+        });
     }
 
     private void CapsuleContentHost_OnSizeChanged(object sender, SizeChangedEventArgs e)
@@ -758,9 +770,11 @@ public sealed partial class ShellPage : Page
         return true;
     }
 
-    private void UpdateNavSelectionVisuals(bool animate)
+    private void UpdateNavSelectionVisuals(bool animate) =>
+        UpdateNavSelectionVisualsForButton(GetSelectedNavButton(), animate);
+
+    private void UpdateNavSelectionVisualsForButton(Button? selectedButton, bool animate)
     {
-        Button? selectedButton = GetSelectedNavButton();
         bool settingsSelected = ReferenceEquals(selectedButton, SettingsNavButton);
         SettingsSelectedBackdrop.Visibility = settingsSelected ? Visibility.Visible : Visibility.Collapsed;
 
@@ -873,18 +887,26 @@ public sealed partial class ShellPage : Page
 
     private void NavButton_OnClick(object sender, RoutedEventArgs e)
     {
-        if (sender is not Button { Tag: string uniqueId }) return;
+        if (sender is not Button { Tag: string uniqueId } targetButton) return;
         if (!_builtInNavItems.TryGetValue(uniqueId, out NavigationViewItem? navItem)) return;
         if (navItem.GetValue(NavigationHelper.NavigateToProperty) is not string pageKey) return;
-        NavigateTopLevel(pageKey);
+
+        UpdateNavSelectionVisualsForButton(targetButton, animate: true);
+        bool navigated = NavigateTopLevel(pageKey);
+        if (!navigated)
+        {
+            Button? selectedButton = GetSelectedNavButton();
+            if (!ReferenceEquals(selectedButton, targetButton))
+                UpdateNavSelectionVisualsForButton(selectedButton, animate: true);
+        }
     }
 
-    private void NavigateTopLevel(string pageKey)
+    private bool NavigateTopLevel(string pageKey)
     {
         if (ViewModel.NavigationService is NavigationService navigationService)
-            navigationService.NavigateTo(pageKey, null, false, string.Empty, new SuppressNavigationTransitionInfo());
-        else
-            ViewModel.NavigationService.NavigateTo(pageKey);
+            return navigationService.NavigateTo(pageKey, null, false, string.Empty,
+                new SuppressNavigationTransitionInfo());
+        return ViewModel.NavigationService.NavigateTo(pageKey);
     }
 
     private KeyboardAccelerator BuildKeyboardAccelerator(VirtualKey key, VirtualKeyModifiers? modifiers = null)

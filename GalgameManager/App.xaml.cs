@@ -152,7 +152,7 @@ public partial class App : Application
         services.AddTransient<AccountPage>();
         services.AddTransient<CategoryViewModel>();
         services.AddTransient<CategoryPage>();
-        services.AddTransient<CharactersViewModel>();
+        services.AddSingleton<CharactersViewModel>();
         services.AddTransient<CharactersPage>();
         services.AddTransient<CategorySettingViewModel>();
         services.AddTransient<CategorySettingPage>();

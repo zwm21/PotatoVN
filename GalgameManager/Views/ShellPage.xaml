@@ -33,7 +33,8 @@
                         </VisualState>
                         <VisualState x:Name="Pressed">
                             <VisualState.Setters>
-                                <Setter Target="RootBorder.Background" Value="{ThemeResource TaiHoverStrongBrush}" />
+                                <Setter Target="RootBorder.Background" Value="{ThemeResource TaiPressedBrush}" />
+                                <Setter Target="ContentPresenter.Opacity" Value="0.65" />
                             </VisualState.Setters>
                         </VisualState>
                         <VisualState x:Name="Disabled">

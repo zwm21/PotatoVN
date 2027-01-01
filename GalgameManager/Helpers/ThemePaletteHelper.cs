@@ -13,6 +13,8 @@ namespace GalgameManager.Helpers;
 public static class ThemePaletteHelper
 {
     private const string DesignTokensFileName = "DesignTokens.xaml";
+    private static string? _lastAppliedPaletteId;
+    private static bool? _lastAppliedIsDark;
 
     private static readonly (string Key, Func<ThemePaletteColors, string> Selector)[] SemanticBrushBindings =
     [
@@ -77,17 +79,29 @@ public static class ThemePaletteHelper
         try
         {
             ThemePaletteDefinition definition = ThemePaletteCatalog.Get(paletteId);
-            ResourceDictionary? tokens = FindDesignTokensDictionary();
-            if (tokens is not null)
+            bool paletteChanged = !string.Equals(_lastAppliedPaletteId, definition.Id, StringComparison.Ordinal);
+            bool isDark = ResolveIsDark(theme);
+            bool darkChanged = _lastAppliedIsDark != isDark;
+            if (!paletteChanged && !darkChanged) return;
+
+            if (paletteChanged)
             {
-                UpdateThemeDictionary(tokens, "Light", definition.Light);
-                UpdateThemeDictionary(tokens, "Dark", definition.Dark);
+                ResourceDictionary? tokens = FindDesignTokensDictionary();
+                if (tokens is not null)
+                {
+                    UpdateThemeDictionary(tokens, "Light", definition.Light);
+                    UpdateThemeDictionary(tokens, "Dark", definition.Dark);
+                    _lastAppliedPaletteId = definition.Id;
+                }
             }
 
-            bool isDark = ResolveIsDark(theme);
-            ThemePaletteColors active = isDark ? definition.Dark : definition.Light;
-            ApplyAccentColors(active);
-            ApplyAccentBrushes(active);
+            if (paletteChanged || darkChanged)
+            {
+                ThemePaletteColors active = isDark ? definition.Dark : definition.Light;
+                ApplyAccentColors(active);
+                ApplyAccentBrushes(active);
+            }
+            _lastAppliedIsDark = isDark;
         }
         catch
         {
@@ -135,7 +149,8 @@ public static class ThemePaletteHelper
     {
         if (dictionary.TryGetValue(key, out object? value) && value is SolidColorBrush brush)
         {
-            brush.Color = color;
+            if (!SameColor(brush.Color, color))
+                brush.Color = color;
             return;
         }
         dictionary[key] = new SolidColorBrush(color);
@@ -161,17 +176,28 @@ public static class ThemePaletteHelper
         {
             Color color = ToColor(selector(colors));
             if (resources.TryGetValue(key, out object? value) && value is SolidColorBrush brush)
-                brush.Color = color;
+            {
+                if (!SameColor(brush.Color, color))
+                    brush.Color = color;
+            }
             else
+            {
                 resources[key] = new SolidColorBrush(color);
+            }
         }
     }
 
     private static void SetAppColor(string key, Color color)
     {
         ResourceDictionary? resources = Application.Current?.Resources;
-        if (resources is not null) resources[key] = color;
+        if (resources is null) return;
+        if (resources.TryGetValue(key, out object? value) && value is Color existing && SameColor(existing, color))
+            return;
+        resources[key] = color;
     }
+
+    private static bool SameColor(Color left, Color right) =>
+        left.A == right.A && left.R == right.R && left.G == right.G && left.B == right.B;
 
     private static Color ToColor(string hex)
     {

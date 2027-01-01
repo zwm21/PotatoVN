@@ -168,7 +168,7 @@ public partial class ConsoleViewModel : ObservableObject, INavigationAware
     {
         // 首次进来或上次离开后又积累了一批日志：全量重建一次，避免只有增量造成空洞。
         RebuildAll();
-        RefreshLogFiles();
+        _ = RefreshLogFilesAsync();
         // 追踪条不能等第一个 250ms 节拍：游戏运行中切进控制台页时，那 250ms 里
         // 用户看到的是「没有追踪条」，会以为追踪断了。首帧立刻刷一次。
         UpdateTrackingBar();
