@@ -120,7 +120,7 @@
             </Grid.RowDefinitions>
 
             <CommandBar Grid.Row="0" Background="Transparent" IsOpen="False" DefaultLabelPosition="Right"
-                        Margin="{StaticResource CommandBarMargin}">
+                        Margin="0,0,16,0">
                 <!-- 搜索 -->
                 <AppBarElementContainer VerticalAlignment="Center" VerticalContentAlignment="Center">
                     <control:InlineSearchAutoSuggestBox

@@ -88,7 +88,7 @@
                            Style="{ThemeResource TitleTextBlockStyle}"
                            MaxWidth="{x:Bind ViewModel.TitleMaxWidth, Mode=OneWay}" />
                 <CommandBar RelativePanel.AlignRightWithPanel="True" Background="Transparent" IsOpen="False"
-                            DefaultLabelPosition="Right" Margin="{StaticResource CommandBarMargin}">
+                            DefaultLabelPosition="Right" Margin="0,0,16,0">
                     <!-- 扫描游戏 -->
                     <AppBarButton Icon="Refresh"
                             x:Uid="GalgameFolderPage_Refresh"
@@ -218,10 +218,11 @@
             </StackPanel>
 
             <Grid Grid.Row="2" Margin="0 20 0 0">
-                <ListView ItemsSource="{x:Bind ViewModel.Galgames}"
+                <ListView Padding="0,0,16,0"
+                          ItemsSource="{x:Bind ViewModel.Galgames}"
                           SelectionMode="Multiple">
                     <ListView.Header>
-                        <StackPanel Margin="0 0 20 0">
+                        <StackPanel Margin="0 0 16 0">
                             <control:SettingExpander x:Uid="GalgameSourcePage_Setting"
                                                      SettingIcon="&#xE713;" IsExpanded="False">
                                 <control:SettingExpander.SettingContent>

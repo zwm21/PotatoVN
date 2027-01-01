@@ -17,7 +17,7 @@
         </Grid.RowDefinitions>
 
         <CommandBar Grid.Row="0" DefaultLabelPosition="Right"
-                    Margin="{StaticResource CommandBarMargin}">
+                    Margin="0,0,16,0">
             <AppBarButton x:Uid="CategorySettingPage_CommandBar_DownloadImg" 
                           Command="{x:Bind ViewModel.DownloadImageCommand}"
                           Visibility="{x:Bind ViewModel.DownloadImgVisibility}">
@@ -33,7 +33,7 @@
         </CommandBar>
 
         <ScrollViewer Grid.Row="1">
-            <StackPanel Spacing="25" Margin="0,24,10,0">
+            <StackPanel Spacing="25" Margin="0,24,16,0">
                 <!-- 分类名 -->
                 <Grid>
                     <Grid.ColumnDefinitions>

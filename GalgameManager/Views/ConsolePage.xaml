@@ -29,7 +29,7 @@
         </Grid.RowDefinitions>
 
         <!-- 第一行：左侧日志源（实时缓冲 + 历史滚动日志文件），右侧全局操作按钮 -->
-        <Grid Grid.Row="0" ColumnSpacing="8">
+        <Grid Grid.Row="0" ColumnSpacing="8" Margin="0,0,16,0">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
@@ -74,7 +74,7 @@
             同一行里 Height 未固定的 TextBox 会被 Grid 单元格拉成两行高，输入框看起来是扁的长方体。
             所以标签用独立的 TextBlock，不用 ComboBox.Header。
         -->
-        <Grid Grid.Row="1" Height="32" ColumnSpacing="8">
+        <Grid Grid.Row="1" Height="32" ColumnSpacing="8" Margin="0,0,16,0">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="Auto" />
@@ -140,6 +140,7 @@
         -->
         <Border
             Grid.Row="2"
+            Margin="0,0,16,0"
             Padding="10,6"
             Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
             BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
@@ -167,6 +168,7 @@
         <ListView
             x:Name="LogList"
             Grid.Row="3"
+            Padding="0,0,16,0"
             ItemsSource="{x:Bind ViewModel.Entries, Mode=OneWay}"
             SelectionMode="Single">
             <!--
@@ -285,7 +287,7 @@
             Visibility="{x:Bind ViewModel.ScrollToBottomVisibility, Mode=OneWay}" />
 
         <!--  底部 Mini CLI  -->
-        <Grid Grid.Row="4" Height="32" ColumnSpacing="8">
+        <Grid Grid.Row="4" Height="32" ColumnSpacing="8" Margin="0,0,16,0">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" />
@@ -315,7 +317,7 @@
         </Grid>
 
         <!-- 状态栏：级别计数 + 可点击级别筛选 + 暂停积压 + 重复折叠开关 -->
-        <StackPanel Grid.Row="5" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+        <StackPanel Grid.Row="5" Margin="0,0,16,0" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
             <ItemsControl ItemsSource="{x:Bind ViewModel.LevelOptions, Mode=OneWay}">
                 <ItemsControl.ItemsPanel>
                     <ItemsPanelTemplate>
@@ -356,7 +358,7 @@
 
         <TextBlock
             Grid.Row="6"
-            Margin="0,0,0,2"
+            Margin="0,0,16,2"
             FontSize="12"
             Foreground="{ThemeResource SystemFillColorCriticalBrush}"
             Text="{x:Bind ViewModel.KeywordErrorText, Mode=OneWay}"

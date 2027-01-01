@@ -15,8 +15,8 @@
         <converter:InverseVisibilityConverter x:Key="InverseVisibilityConverter" />
     </Page.Resources>
 
-    <ScrollViewer HorizontalScrollMode="Disabled" VerticalScrollBarVisibility="Auto" Margin="0 10 25 0">
-        <StackPanel>
+    <ScrollViewer HorizontalScrollMode="Disabled" VerticalScrollBarVisibility="Auto" Margin="0 10 0 0">
+        <StackPanel Margin="0,0,16,0">
             <control:SettingExpander x:Uid="InfoPage_BgTask" SettingIcon="&#xE770;" 
                                      IsExpanded="{x:Bind ViewModel.BgTaskExpanded, Mode=OneWay}">
                 <control:SettingExpander.SettingContent>

@@ -31,7 +31,7 @@
         
         <TextBlock Grid.Row="0" Text="{x:Bind ViewModel.Game.Name.Value, Mode=OneWay}" Style="{ThemeResource TitleTextBlockStyle}"/>
 
-        <CommandBar  Grid.Row="1" Background="Transparent" DefaultLabelPosition="Right"  Margin="0 -40 0 0">
+        <CommandBar  Grid.Row="1" Background="Transparent" DefaultLabelPosition="Right"  Margin="0,-40,16,0">
             <AppBarButton x:Uid="Back" Command="{x:Bind ViewModel.BackCommand}"
                           AllowFocusOnInteraction="True">
                 <AppBarButton.Icon>
@@ -49,6 +49,7 @@
         <ScrollViewer Grid.Row="2" VerticalScrollMode="Auto" HorizontalScrollMode="Disabled"
                       Margin="{ThemeResource MediumTopMargin}">
             <ItemsRepeater ItemsSource="{x:Bind ViewModel.Items}"
+                           Margin="0,0,16,0"
                            Layout="{StaticResource VerticalStackLayout}">
                 <ItemsRepeater.ItemTemplate>
                     <DataTemplate x:DataType="viewModels:PlayTimeViewModelItem">

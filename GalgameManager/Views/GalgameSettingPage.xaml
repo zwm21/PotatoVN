@@ -34,7 +34,7 @@
 
     <Grid RowDefinitions="Auto,*">
         <CommandBar Grid.Row="0" Background="Transparent" IsOpen="False" DefaultLabelPosition="Right"
-                    Margin="{StaticResource CommandBarMargin}">
+                    Margin="0,0,16,0">
             <AppBarButton x:Uid="Back" Command="{x:Bind ViewModel.BackCommand}"
                           AllowFocusOnInteraction="True">
                 <AppBarButton.Icon>
@@ -59,7 +59,7 @@
         </CommandBar>
 
         <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Margin="0 0 0 40">
-            <StackPanel Margin="{StaticResource MediumRightMargin}">
+            <StackPanel Margin="0,0,16,0">
                 <!-- 游戏配置 -->
                 <control:SettingExpander x:Uid="GalgameSettingPage_GameSetting"
                                          SettingIcon="&#xE7FC;" SettingSymbol="ViewAll">

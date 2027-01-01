@@ -26,7 +26,7 @@
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
         
-        <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="12,0,0,12">
+        <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="12,0,16,12">
             <TextBlock x:Uid="ScanResultPage_SourceName" FontWeight="SemiBold" Margin="0,0,5,0"/>
             <TextBlock Text="{x:Bind ViewModel.SourceName, Mode=OneWay}" />
             <TextBlock x:Uid="ScanResultPage_ScanTime" FontWeight="SemiBold" Margin="20,0,5,0"/>
@@ -35,15 +35,15 @@
             <TextBlock Text="{x:Bind ViewModel.SourcePath, Mode=OneWay}" />
         </StackPanel>
 
-        <AutoSuggestBox x:Uid="ScanResultPage_Search" Grid.Row="1" Margin="12,0,12,12"
+        <AutoSuggestBox x:Uid="ScanResultPage_Search" Grid.Row="1" Margin="12,0,16,12"
                         QueryIcon="Find"
                         Text="{x:Bind ViewModel.FilterText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
         
-        <ScrollViewer Grid.Row="2" Margin="12,0,12,12">
-            <ItemsRepeater ItemsSource="{x:Bind ViewModel.DisplayResults, Mode=OneWay}">
+        <ScrollViewer Grid.Row="2" Margin="12,0,0,12">
+            <ItemsRepeater Margin="0,0,16,0" ItemsSource="{x:Bind ViewModel.DisplayResults, Mode=OneWay}">
                 <ItemsRepeater.ItemTemplate>
                     <DataTemplate x:Key="ScanResultItemTemplate" x:DataType="models:PathScanResultItem">
-                        <Border Margin="0 0 10 8"
+                        <Border Margin="0 0 0 8"
                                 CornerRadius="5"
                                 BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
                                 BorderThickness="1"

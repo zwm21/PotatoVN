@@ -101,7 +101,7 @@
 
     <Grid RowDefinitions="Auto, *">
         <CommandBar Grid.Row="0" Background="Transparent" IsOpen="False" DefaultLabelPosition="Right"
-                    Margin="{StaticResource CommandBarMargin}">
+                    Margin="0,0,16,0">
             <AppBarButton x:Uid="MultiStreamPage_Cmd_Search" Icon="Find" >
                 <AppBarButton.Flyout>
                     <Flyout Placement="Bottom">
@@ -137,7 +137,7 @@
             <!-- ↑ Padding与偏移的原因：界面滚动条较为复杂，向左扩大一些控件空间方便ListView的滚动检测 -->
             <ListView.ItemContainerStyle>
                 <Style TargetType="ListViewItem">
-                    <Setter Property="Margin" Value="0 0 20 20"/>
+                    <Setter Property="Margin" Value="0 0 16 20"/>
                 </Style>
             </ListView.ItemContainerStyle>
         </ListView>

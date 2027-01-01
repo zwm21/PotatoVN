@@ -19,9 +19,9 @@
         <converter:ImagePathConverter x:Key="AvatarImageConverter" DecodePixelWidth="96" />
     </Page.Resources>
 
-    <Grid RowDefinitions="Auto,*" Padding="0,0,20,0">
+    <Grid RowDefinitions="Auto,*">
         <!-- 顶部视图切换 -->
-        <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,0,0,8">
+        <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,0,16,8">
             <SelectorBar x:Name="TabSelectorBar" Grid.Column="0"
                          SelectionChanged="TabSelectorBar_SelectionChanged">
                 <SelectorBarItem x:Name="AllCharactersTab" x:Uid="CharactersPage_Tab_All" IsSelected="True" />
@@ -44,7 +44,7 @@
               Visibility="{x:Bind ViewModel.IsCharactersTab, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
             <cmtk:WrapPanel Grid.Row="0" Orientation="Horizontal"
                             HorizontalSpacing="8" VerticalSpacing="8"
-                            Margin="0,4,0,12">
+                            Margin="0,4,16,12">
                 <TextBox Width="240"
                          x:Uid="CharactersPage_SearchPlaceholder"
                          Text="{x:Bind ViewModel.SearchKey, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
@@ -88,7 +88,7 @@
                       Visibility="{x:Bind ViewModel.HasFilteredCharacters, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
                 <GridView.ItemContainerStyle>
                     <Style TargetType="GridViewItem">
-                        <Setter Property="Margin" Value="0,0,10,12" />
+                        <Setter Property="Margin" Value="0,0,16,12" />
                         <Setter Property="Padding" Value="0" />
                         <Setter Property="VerticalContentAlignment" Value="Stretch" />
                     </Style>
@@ -176,7 +176,7 @@
         <!-- 生日视图 -->
         <Grid Grid.Row="1" RowDefinitions="Auto,*"
               Visibility="{x:Bind ViewModel.IsBirthdaysTab, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
-            <SelectorBar x:Name="BirthdayScopeBar" Grid.Row="0" Margin="0,0,0,8"
+            <SelectorBar x:Name="BirthdayScopeBar" Grid.Row="0" Margin="0,0,16,8"
                          SelectionChanged="BirthdayScopeBar_SelectionChanged">
                 <SelectorBarItem x:Name="ScopeAllItem" x:Uid="CharactersPage_BirthdayScope_All" IsSelected="True" />
                 <SelectorBarItem x:Name="ScopeCharactersItem" x:Uid="CharactersPage_BirthdayScope_Characters" />
@@ -184,6 +184,7 @@
             </SelectorBar>
 
             <ListView Grid.Row="1"
+                      Padding="0,0,16,0"
                       ItemsSource="{x:Bind ViewModel.BirthdayMonthGroups, Mode=OneWay}"
                       SelectionMode="None"
                       IsItemClickEnabled="False"

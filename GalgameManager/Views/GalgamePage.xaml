@@ -26,7 +26,7 @@
     <Grid>
         <Grid RowDefinitions="Auto,*">
             <CommandBar Grid.Row="0" Background="Transparent" IsOpen="False" DefaultLabelPosition="Right"
-                        Margin="{StaticResource CommandBarMargin}">
+                        Margin="0,0,16,0">
                 <!-- 开始游戏 -->
                 <AppBarElementContainer
                     Visibility="{x:Bind ViewModel.IsLocalGame,
@@ -400,7 +400,7 @@
             <!-- Layout New -->
             <Grid Grid.Row="1" Visibility="{x:Bind ViewModel.PluginUi, Mode=OneWay,
                     Converter={StaticResource AnyToVisConv}, ConverterParameter=false}">
-                <ScrollViewer IsTabStop="True" Margin="-55 0 -55 0" CornerRadius="8">
+                <ScrollViewer IsTabStop="True" Margin="-20,0,0,0" CornerRadius="8">
                     <Grid RowDefinitions="*,*">
                         <Image Grid.Row="0"
                                Visibility="{x:Bind ViewModel.ShowBackgroundImage, Mode=OneWay}"

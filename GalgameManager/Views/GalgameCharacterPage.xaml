@@ -51,7 +51,7 @@
             </Grid.RowDefinitions>
 
             <CommandBar Grid.Row="0" Background="Transparent" IsOpen="False" DefaultLabelPosition="Right"
-                        Margin="{StaticResource CommandBarMargin}">
+                        Margin="0,0,16,0">
                 <!-- 刷新 -->
                 <AppBarButton Icon="Refresh" x:Uid="GalgameCharacterPage_Refresh"
                               AllowFocusOnInteraction="True"
@@ -110,7 +110,7 @@
             </CommandBar>
 
             <ScrollViewer Grid.Row="1" IsTabStop="True">
-                <StackPanel>
+                <StackPanel Margin="0,0,16,0">
                     <RelativePanel x:Name="InfoPanel">
                         <Grid
                             x:Name="ImageBlock"

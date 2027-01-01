@@ -19,7 +19,7 @@
 
     <Grid Margin="{ThemeResource PageButtonMargin}">
         <ScrollViewer Grid.Row="0" HorizontalScrollMode="Disabled" VerticalScrollBarVisibility="Auto">
-            <StackPanel Margin="0 10 25 0">
+            <StackPanel Margin="0 10 16 0">
                 <!-- Bangumi -->
                 <control:AccountPanel Title="Bangumi"
                                       UserName="{x:Bind ViewModel.BgmName, Mode=OneWay}"

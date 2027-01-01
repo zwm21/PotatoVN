@@ -530,7 +530,7 @@
                     HorizontalScrollMode="Disabled"
                     VerticalScrollBarVisibility="Auto"
                     ViewChanged="MiddleScrollViewer_OnViewChanged">
-                    <StackPanel x:Name="MiddleContentPanel" Padding="0,0,4,0" Spacing="12">
+                    <StackPanel x:Name="MiddleContentPanel" Padding="0,0,16,0" Spacing="12">
 
                         <!-- 概览 -->
                         <Border

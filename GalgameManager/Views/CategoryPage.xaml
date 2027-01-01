@@ -35,7 +35,7 @@
         </Grid.RowDefinitions>
         
         <CommandBar Grid.Row="0" Background="Transparent" IsOpen="False" DefaultLabelPosition="Right"
-                    Margin="{StaticResource CommandBarMargin}">
+                    Margin="0,0,16,0">
             <AppBarButton Icon="Tag" x:Uid="CategoryPage_AddCategory" 
                           Command="{x:Bind ViewModel.AddCategoryCommand}"
                           IsEnabled="{x:Bind ViewModel.CanAddCategory, Mode=OneWay}"/>
@@ -169,7 +169,7 @@
             </NavigationView.MenuItemTemplate>
             
             <ScrollViewer x:Name="CategoryItemsScrollViewer">
-                <ItemsRepeater ItemsSource="{x:Bind ViewModel.Source, Mode=OneWay}">
+                <ItemsRepeater Margin="0,0,16,0" ItemsSource="{x:Bind ViewModel.Source, Mode=OneWay}">
                     <ItemsRepeater.ItemTemplate>
                         <DataTemplate x:DataType="models:Category">
                             <Button
