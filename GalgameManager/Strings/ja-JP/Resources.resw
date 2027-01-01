@@ -6005,4 +6005,31 @@
   <data name="CharactersPage_WatchDialog_Empty.Text" xml:space="preserve">
     <value>一致する誕生日データがありません</value>
   </data>
+  <data name="ChangePlayStatusDialog_Comment.Text" xml:space="preserve">
+    <value>コメント</value>
+  </data>
+  <data name="ChangePlayStatusDialog_CommentBox.PlaceholderText" xml:space="preserve">
+    <value>プレイの感想やコメントを入力…</value>
+  </data>
+  <data name="ChangePlayStatusDialog_Unrated" xml:space="preserve">
+    <value>未評価</value>
+  </data>
+  <data name="ChangePlayStatusDialog_ClearRating" xml:space="preserve">
+    <value>評価をクリア</value>
+  </data>
+  <data name="ChangePlayStatusDialog_CommentCount" xml:space="preserve">
+    <value>{0} 文字</value>
+  </data>
+  <data name="ChangePlayStatusDialog_SyncAndPrivacy.Text" xml:space="preserve">
+    <value>同期とプライバシー</value>
+  </data>
+  <data name="ChangePlayStatusDialog_NotLinked.Text" xml:space="preserve">
+    <value>未連携</value>
+  </data>
+  <data name="ChangePlayStatusDialog_PrivateLabel.Text" xml:space="preserve">
+    <value>非公開コメント</value>
+  </data>
+  <data name="ChangePlayStatusDialog_PrivateDesc.Text" xml:space="preserve">
+    <value>Bangumi同期時に自分のみ公開</value>
+  </data>
 </root>

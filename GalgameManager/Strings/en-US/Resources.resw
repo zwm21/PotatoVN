@@ -6004,4 +6004,31 @@ Error details:
   <data name="CharactersPage_WatchDialog_Empty.Text" xml:space="preserve">
     <value>No matching characters or staff with birthdays</value>
   </data>
+  <data name="ChangePlayStatusDialog_Comment.Text" xml:space="preserve">
+    <value>My review</value>
+  </data>
+  <data name="ChangePlayStatusDialog_CommentBox.PlaceholderText" xml:space="preserve">
+    <value>Write your thoughts or a short review...</value>
+  </data>
+  <data name="ChangePlayStatusDialog_Unrated" xml:space="preserve">
+    <value>Unrated</value>
+  </data>
+  <data name="ChangePlayStatusDialog_ClearRating" xml:space="preserve">
+    <value>Clear rating</value>
+  </data>
+  <data name="ChangePlayStatusDialog_CommentCount" xml:space="preserve">
+    <value>{0} chars</value>
+  </data>
+  <data name="ChangePlayStatusDialog_SyncAndPrivacy.Text" xml:space="preserve">
+    <value>Sync &amp; privacy</value>
+  </data>
+  <data name="ChangePlayStatusDialog_NotLinked.Text" xml:space="preserve">
+    <value>Not linked</value>
+  </data>
+  <data name="ChangePlayStatusDialog_PrivateLabel.Text" xml:space="preserve">
+    <value>Private review</value>
+  </data>
+  <data name="ChangePlayStatusDialog_PrivateDesc.Text" xml:space="preserve">
+    <value>Visible only to you when synced to Bangumi</value>
+  </data>
 </root>

@@ -939,10 +939,10 @@ This is an open source software : https://github.com/GoldenPotato137/GalgameMana
     <value>评分</value>
   </data>
   <data name="ChangePlayStatusDialog_SyncToBgm.Content" xml:space="preserve">
-    <value>同步至bangumi</value>
+    <value>同步至 Bangumi</value>
   </data>
   <data name="ChangePlayStatusDialog_SyncToVNDB.Content" xml:space="preserve">
-    <value>同步至VNDB</value>
+    <value>同步至 VNDB</value>
   </data>
   <data name="ChangePlayStatusDialog_Private.Content" xml:space="preserve">
     <value>私密</value>
@@ -6114,5 +6114,32 @@ This is an open source software : https://github.com/GoldenPotato137/GalgameMana
   </data>
   <data name="CharactersPage_WatchDialog_Empty.Text" xml:space="preserve">
     <value>暂无可匹配的有生日角色或人物</value>
+  </data>
+  <data name="ChangePlayStatusDialog_Comment.Text" xml:space="preserve">
+    <value>我的评价</value>
+  </data>
+  <data name="ChangePlayStatusDialog_CommentBox.PlaceholderText" xml:space="preserve">
+    <value>写点游玩感想或简评…</value>
+  </data>
+  <data name="ChangePlayStatusDialog_Unrated" xml:space="preserve">
+    <value>未评分</value>
+  </data>
+  <data name="ChangePlayStatusDialog_ClearRating" xml:space="preserve">
+    <value>清除评分</value>
+  </data>
+  <data name="ChangePlayStatusDialog_CommentCount" xml:space="preserve">
+    <value>{0} 字</value>
+  </data>
+  <data name="ChangePlayStatusDialog_SyncAndPrivacy.Text" xml:space="preserve">
+    <value>同步与隐私</value>
+  </data>
+  <data name="ChangePlayStatusDialog_NotLinked.Text" xml:space="preserve">
+    <value>未绑定</value>
+  </data>
+  <data name="ChangePlayStatusDialog_PrivateLabel.Text" xml:space="preserve">
+    <value>私密评价</value>
+  </data>
+  <data name="ChangePlayStatusDialog_PrivateDesc.Text" xml:space="preserve">
+    <value>同步至 Bangumi 时仅自己可见</value>
   </data>
 </root>

@@ -1356,10 +1356,27 @@ public partial class HomeViewModel : ObservableObject, INavigationAware
         ChangePlayStatusDialog dialog = new(game);
         await dialog.ShowAsync();
 
-        if (!dialog.Canceled)
+        if (dialog.Canceled) return;
+
+        if (dialog.UploadToBgm)
         {
-            await _galgameService.SaveGalgameAsync(game);
+            _infoService.Info(InfoBarSeverity.Informational,
+                msg: "HomePage_UploadingToBgm".GetLocalized(),
+                displayTimeMs: 1000 * 10);
+            (GalStatusSyncResult, string) result = await _galgameService.UploadPlayStatusAsync(game, RssType.Bangumi);
+            _infoService.Info(result.Item1.ToInfoBarSeverity(), result.Item2);
         }
+
+        if (dialog.UploadToVndb)
+        {
+            _infoService.Info(InfoBarSeverity.Informational,
+                msg: "HomePage_UploadingToVndb".GetLocalized(),
+                displayTimeMs: 1000 * 10);
+            (GalStatusSyncResult, string) result = await _galgameService.UploadPlayStatusAsync(game, RssType.Vndb);
+            _infoService.Info(result.Item1.ToInfoBarSeverity(), result.Item2);
+        }
+
+        await _galgameService.SaveGalgameAsync(game);
     }
 
     public void GalFlyout_Opening(object sender, object e)

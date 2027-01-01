@@ -596,14 +596,30 @@ public partial class LibraryViewModel(
     {
         if (game == null) return;
 
-        ChangePlayStatusDialog dialog = new ChangePlayStatusDialog(game);
+        ChangePlayStatusDialog dialog = new(game);
         await dialog.ShowAsync();
 
-        if (!dialog.Canceled)
-        {
-            await galgameService.SaveGalgameAsync(game);
+        if (dialog.Canceled) return;
 
+        if (dialog.UploadToBgm)
+        {
+            infoService.Info(InfoBarSeverity.Informational,
+                msg: "HomePage_UploadingToBgm".GetLocalized(),
+                displayTimeMs: 1000 * 10);
+            (GalStatusSyncResult, string) result = await galgameService.UploadPlayStatusAsync(game, RssType.Bangumi);
+            infoService.Info(result.Item1.ToInfoBarSeverity(), result.Item2);
         }
+
+        if (dialog.UploadToVndb)
+        {
+            infoService.Info(InfoBarSeverity.Informational,
+                msg: "HomePage_UploadingToVndb".GetLocalized(),
+                displayTimeMs: 1000 * 10);
+            (GalStatusSyncResult, string) result = await galgameService.UploadPlayStatusAsync(game, RssType.Vndb);
+            infoService.Info(result.Item1.ToInfoBarSeverity(), result.Item2);
+        }
+
+        await galgameService.SaveGalgameAsync(game);
     }
 
     public void GalFlyout_Opening(object sender, object e)
