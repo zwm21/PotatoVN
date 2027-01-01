@@ -46,6 +46,7 @@ public partial class AnnualReportSubPageHeatmapViewModel : ObservableObject, INa
     private TextBlock? _tipText;
     private DateTime _selectedDate;
     private ElementTheme _currentTheme = ElementTheme.Light;
+    private bool _themeInitialized;
 
     public AnnualReportSubPageHeatmapViewModel(IGalgameCollectionService gameService)
     {
@@ -57,16 +58,26 @@ public partial class AnnualReportSubPageHeatmapViewModel : ObservableObject, INa
 
     [ObservableProperty] private AnnualReportData _annualReportData = new();
 
-    /// <summary>图例 5 个色块的笔刷，与格子共用同一套色板，随主题切换</summary>
-    [ObservableProperty] private Brush _level0Brush = new SolidColorBrush(Color.FromArgb(255, 0xEB, 0xED, 0xF0));
+    /// <summary>图例与所有格子共用这 5 个固定画刷实例，切换主题时原地更新颜色。</summary>
+    private readonly SolidColorBrush _level0Brush = new(ParseColor(LightPalette[0]));
 
-    [ObservableProperty] private Brush _level1Brush = new SolidColorBrush(Color.FromArgb(255, 0x9B, 0xE9, 0xA8));
+    private readonly SolidColorBrush _level1Brush = new(ParseColor(LightPalette[1]));
 
-    [ObservableProperty] private Brush _level2Brush = new SolidColorBrush(Color.FromArgb(255, 0x40, 0xC4, 0x63));
+    private readonly SolidColorBrush _level2Brush = new(ParseColor(LightPalette[2]));
 
-    [ObservableProperty] private Brush _level3Brush = new SolidColorBrush(Color.FromArgb(255, 0x30, 0xA1, 0x4E));
+    private readonly SolidColorBrush _level3Brush = new(ParseColor(LightPalette[3]));
 
-    [ObservableProperty] private Brush _level4Brush = new SolidColorBrush(Color.FromArgb(255, 0x21, 0x6E, 0x39));
+    private readonly SolidColorBrush _level4Brush = new(ParseColor(LightPalette[4]));
+
+    public Brush Level0Brush => _level0Brush;
+
+    public Brush Level1Brush => _level1Brush;
+
+    public Brush Level2Brush => _level2Brush;
+
+    public Brush Level3Brush => _level3Brush;
+
+    public Brush Level4Brush => _level4Brush;
 
     /// <summary>热力图宿主 Grid，由代码侧填充 7×N 格子与月份标签</summary>
     [ObservableProperty] private Grid? _heatmapHost;
@@ -137,38 +148,59 @@ public partial class AnnualReportSubPageHeatmapViewModel : ObservableObject, INa
     }
 
     /// <summary>
-    /// 解析当前生效的主题。<br/>
-    /// 直接读 <see cref="FrameworkElement.ActualTheme"/> 在元素尚未挂载进可视化树时会得到
-    /// <see cref="ElementTheme.Default"/>（此时会误判成浅色），因此沿可视化树向上回退查找；
-    /// 主题是由 ThemeSelectorService 写在 App.MainWindow.Content 上的，向上走一定能遇到。
-    /// 全部落空时兜底为浅色。
+    /// 解析当前生效的主题。WinUI 3 未挂载元素的 ActualTheme 会直接返回系统/应用默认主题，
+    /// 因此仅当宿主已 Loaded 时才信任宿主 ActualTheme；否则优先读主窗口内容根元素的
+    /// RequestedTheme / ActualTheme，最后兜底浅色。
     /// </summary>
     private ElementTheme ResolveEffectiveTheme()
     {
-        FrameworkElement? element = HeatmapHost;
-        while (element is not null)
-        {
-            if (element.ActualTheme != ElementTheme.Default) return element.ActualTheme;
-            element = VisualTreeHelper.GetParent(element) as FrameworkElement;
-        }
-        return App.MainWindow?.Content is FrameworkElement root && root.ActualTheme != ElementTheme.Default
-            ? root.ActualTheme
-            : ElementTheme.Light;
+        FrameworkElement? root = App.MainWindow?.Content as FrameworkElement;
+        return ResolveTheme(
+            HeatmapHost is { IsLoaded: true },
+            HeatmapHost?.ActualTheme ?? ElementTheme.Default,
+            root?.RequestedTheme,
+            root?.ActualTheme);
     }
 
-    /// <summary>主题变化：同步刷新格子配色与图例笔刷</summary>
+    internal static ElementTheme ResolveTheme(
+        bool isHostLoaded,
+        ElementTheme hostActualTheme,
+        ElementTheme? rootRequestedTheme,
+        ElementTheme? rootActualTheme)
+    {
+        if (isHostLoaded && hostActualTheme != ElementTheme.Default)
+            return hostActualTheme;
+        if (rootRequestedTheme is { } requested && requested != ElementTheme.Default)
+            return requested;
+        if (rootActualTheme is { } actual && actual != ElementTheme.Default)
+            return actual;
+        return ElementTheme.Light;
+    }
+
+    /// <summary>主题变化：只原地更新 5 个共享画刷颜色，不重建格子与事件处理器。</summary>
     private void RefreshTheme()
     {
         if (HeatmapHost is null) return;
-        _currentTheme = ResolveEffectiveTheme();
+        ElementTheme resolved = ResolveEffectiveTheme();
+        if (_themeInitialized && resolved == _currentTheme) return;
+        _currentTheme = resolved;
+        _themeInitialized = true;
         string[] palette = Palette;
-        Level0Brush = new SolidColorBrush(ParseColor(palette[0]));
-        Level1Brush = new SolidColorBrush(ParseColor(palette[1]));
-        Level2Brush = new SolidColorBrush(ParseColor(palette[2]));
-        Level3Brush = new SolidColorBrush(ParseColor(palette[3]));
-        Level4Brush = new SolidColorBrush(ParseColor(palette[4]));
-        RenderCells();
+        _level0Brush.Color = ParseColor(palette[0]);
+        _level1Brush.Color = ParseColor(palette[1]);
+        _level2Brush.Color = ParseColor(palette[2]);
+        _level3Brush.Color = ParseColor(palette[3]);
+        _level4Brush.Color = ParseColor(palette[4]);
     }
+
+    private SolidColorBrush LevelBrush(int level) => level switch
+    {
+        1 => _level1Brush,
+        2 => _level2Brush,
+        3 => _level3Brush,
+        4 => _level4Brush,
+        _ => _level0Brush,
+    };
 
     /// <summary>
     /// 注入浮动提示的容器与文本，由视图在 InitializeComponent 后调用。
@@ -196,8 +228,9 @@ public partial class AnnualReportSubPageHeatmapViewModel : ObservableObject, INa
     private void Rebuild()
     {
         _result = PlayHeatmapStats.Build(_gameService.Galgames, DateTime.Now, SelectedRange?.Year);
-        // 此时页面已挂载进可视化树，才能解析到真实主题
+        // 首次构建时解析主题并初始化共享画刷，RenderCells 直接复用这 5 个画刷实例。
         RefreshTheme();
+        RenderCells();
 
         RangeSummary = "AnnualReportPage_Heatmap_RangeSummary".GetLocalized(
             SelectedRange?.DisplayName ?? RangeLastYearName, FormatDuration(_result.TotalMinutes));
@@ -228,7 +261,6 @@ public partial class AnnualReportSubPageHeatmapViewModel : ObservableObject, INa
         HeatmapHost.RowDefinitions.Clear();
         HeatmapHost.ColumnDefinitions.Clear();
 
-        string[] palette = Palette;
         int columns = _result.ColumnCount;
 
         // 行 0 放月份标签，行 1~7 依次是周日..周六
@@ -270,7 +302,7 @@ public partial class AnnualReportSubPageHeatmapViewModel : ObservableObject, INa
                     Height = CellSize,
                     Margin = new Thickness(CellMargin),
                     CornerRadius = new CornerRadius(2),
-                    Background = new SolidColorBrush(ParseColor(palette[cell.Level])),
+                    Background = LevelBrush(cell.Level),
                     BorderThickness = new Thickness(0)
                 };
                 // 不用原生 ToolTip：它的弹出延迟无法关闭；改用卡片内的浮动提示层，0ms 跟随

@@ -223,7 +223,12 @@ public partial class AnnualReportTasteViewModel : AnnualReportSubPageViewModelBa
             ItemMargin = 4
         };
 
-        bool isDark = WordCloudCanvas.ActualTheme == ElementTheme.Dark;
+        FrameworkElement? root = App.MainWindow?.Content as FrameworkElement;
+        bool isDark = AnnualReportSubPageHeatmapViewModel.ResolveTheme(
+            WordCloudCanvas is { IsLoaded: true },
+            WordCloudCanvas?.ActualTheme ?? ElementTheme.Default,
+            root?.RequestedTheme,
+            root?.ActualTheme) == ElementTheme.Dark;
         Windows.UI.Color defaultColor = GetThemeColor("SystemControlForegroundBaseMediumBrush",
             isDark ? Colors.White : Colors.Black);
         Windows.UI.Color accentColor = GetThemeColor("SystemControlForegroundAccentBrush", defaultColor);
@@ -283,7 +288,7 @@ public partial class AnnualReportTasteViewModel : AnnualReportSubPageViewModelBa
                 IsWordTipOpen = true;
                 _copiedTipCloseTimer?.Start();
             };
-            WordCloudCanvas.Children.Add(wordBorder);
+            WordCloudCanvas?.Children.Add(wordBorder);
         }
     }
 

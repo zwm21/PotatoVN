@@ -4,6 +4,7 @@ using GalgameManager.Helpers;
 using GalgameManager.Models;
 using GalgameManager.Models.Sources;
 using GalgameManager.ViewModels;
+using Microsoft.UI.Xaml;
 using Moq;
 
 namespace GalgameManager.Test.ViewModels;
@@ -133,6 +134,43 @@ public class AnnualReportSubViewModelsTest
             Assert.That(evaluation.Metrics[0].HasDescription, Is.True);
             Assert.That(evaluation.Metrics[1].HasDescription, Is.False);
             Assert.That(evaluation.Metrics[2].HasDescription, Is.False);
+        });
+    }
+
+    [Test]
+    public void HeatmapResolveTheme_UnloadedHostFallsBackToMainWindowTheme()
+    {
+        Assert.Multiple(() =>
+        {
+            // 未挂载时宿主 ActualTheme 可能误报系统深色，应回退主窗口 RequestedTheme
+            Assert.That(AnnualReportSubPageHeatmapViewModel.ResolveTheme(
+                isHostLoaded: false,
+                hostActualTheme: ElementTheme.Dark,
+                rootRequestedTheme: ElementTheme.Light,
+                rootActualTheme: ElementTheme.Dark), Is.EqualTo(ElementTheme.Light));
+            // RequestedTheme 为 Default 时回退主窗口 ActualTheme
+            Assert.That(AnnualReportSubPageHeatmapViewModel.ResolveTheme(
+                isHostLoaded: false,
+                hostActualTheme: ElementTheme.Dark,
+                rootRequestedTheme: ElementTheme.Default,
+                rootActualTheme: ElementTheme.Light), Is.EqualTo(ElementTheme.Light));
+            // 已挂载时直接信任宿主 ActualTheme
+            Assert.That(AnnualReportSubPageHeatmapViewModel.ResolveTheme(
+                isHostLoaded: true,
+                hostActualTheme: ElementTheme.Dark,
+                rootRequestedTheme: ElementTheme.Light,
+                rootActualTheme: ElementTheme.Light), Is.EqualTo(ElementTheme.Dark));
+            // 全部落空时兜底浅色
+            Assert.That(AnnualReportSubPageHeatmapViewModel.ResolveTheme(
+                isHostLoaded: false,
+                hostActualTheme: ElementTheme.Dark,
+                rootRequestedTheme: null,
+                rootActualTheme: null), Is.EqualTo(ElementTheme.Light));
+            Assert.That(AnnualReportSubPageHeatmapViewModel.ResolveTheme(
+                isHostLoaded: false,
+                hostActualTheme: ElementTheme.Dark,
+                rootRequestedTheme: ElementTheme.Default,
+                rootActualTheme: ElementTheme.Default), Is.EqualTo(ElementTheme.Light));
         });
     }
 
