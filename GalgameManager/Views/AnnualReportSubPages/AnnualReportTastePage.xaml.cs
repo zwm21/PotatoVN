@@ -13,6 +13,8 @@ public sealed partial class AnnualReportTastePage : Page
         ViewModel = new AnnualReportTasteViewModel();
         InitializeComponent();
         ViewModel.WordCloudCanvas = CloudCanvas;
+        ViewModel.WordCloudDefaultColorProbe = WordCloudDefaultBrushProbe;
+        ViewModel.WordCloudAccentColorProbe = WordCloudAccentBrushProbe;
     }
 
     protected override void OnNavigatedTo(NavigationEventArgs e)

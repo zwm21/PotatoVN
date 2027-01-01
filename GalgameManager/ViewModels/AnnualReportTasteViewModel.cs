@@ -37,6 +37,11 @@ public partial class AnnualReportTasteViewModel : AnnualReportSubPageViewModelBa
     private Canvas? _subscribedCanvas;
     private bool _dataReady;
 
+    /// <summary>页面注入的 ThemeResource 颜色探针（TaiMutedTextBrush / TaiPrimaryTextBrush）。</summary>
+    internal FrameworkElement? WordCloudDefaultColorProbe { get; set; }
+
+    internal FrameworkElement? WordCloudAccentColorProbe { get; set; }
+
     public override void OnNavigatedTo(object parameter)
     {
         base.OnNavigatedTo(parameter);
@@ -229,9 +234,10 @@ public partial class AnnualReportTasteViewModel : AnnualReportSubPageViewModelBa
             WordCloudCanvas?.ActualTheme ?? ElementTheme.Default,
             root?.RequestedTheme,
             root?.ActualTheme) == ElementTheme.Dark;
-        Windows.UI.Color defaultColor = GetThemeColor("SystemControlForegroundBaseMediumBrush",
-            isDark ? Colors.White : Colors.Black);
-        Windows.UI.Color accentColor = GetThemeColor("SystemControlForegroundAccentBrush", defaultColor);
+        SolidColorBrush? defaultProbeBrush = GetProbeBrush(WordCloudDefaultColorProbe);
+        SolidColorBrush? accentProbeBrush = GetProbeBrush(WordCloudAccentColorProbe);
+        (Windows.UI.Color defaultColor, Windows.UI.Color accentColor) = ResolveWordCloudColors(
+            isDark, defaultProbeBrush?.Color, accentProbeBrush?.Color);
         HashSet<string> accentWords = words.Take(12)
             .Select(word => word.Name)
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
@@ -248,6 +254,10 @@ public partial class AnnualReportTasteViewModel : AnnualReportSubPageViewModelBa
 
         foreach ((LayoutItem item, double fontSize) in generator.Arrange())
         {
+            bool isAccentWord = accentWords.Contains(item.Entry.Word);
+            Microsoft.UI.Xaml.Media.Brush foreground = (isAccentWord ? accentProbeBrush : defaultProbeBrush)
+                               ?? new SolidColorBrush(ToWindowsColor(
+                                   colorizer.GetColor(item) ?? ToDrawingColor(defaultColor)));
             Border wordBorder = new()
             {
                 Background = new SolidColorBrush(Colors.Transparent),
@@ -255,7 +265,7 @@ public partial class AnnualReportTasteViewModel : AnnualReportSubPageViewModelBa
                 {
                     Text = item.Entry.Word,
                     FontSize = fontSize,
-                    Foreground = new SolidColorBrush(ToWindowsColor(colorizer.GetColor(item) ?? ToDrawingColor(defaultColor))),
+                    Foreground = foreground,
                     FontFamily = new Microsoft.UI.Xaml.Media.FontFamily("Microsoft YaHei")
                 }
             };
@@ -292,9 +302,25 @@ public partial class AnnualReportTasteViewModel : AnnualReportSubPageViewModelBa
         }
     }
 
-    private static Windows.UI.Color GetThemeColor(string key, Windows.UI.Color fallback)
+    private static SolidColorBrush? GetProbeBrush(FrameworkElement? probe) =>
+        (probe as Microsoft.UI.Xaml.Shapes.Rectangle)?.Fill as SolidColorBrush;
+
+    /// <summary>
+    /// 解析词云默认色与高亮色：优先使用页面 ThemeResource 探针的真实颜色，
+    /// 探针缺失时按明暗主题回退到 DesignTokens 的对应色值。
+    /// </summary>
+    internal static (Windows.UI.Color Default, Windows.UI.Color Accent) ResolveWordCloudColors(
+        bool isDark,
+        Windows.UI.Color? probeDefault,
+        Windows.UI.Color? probeAccent)
     {
-        return Application.Current?.Resources[key] is SolidColorBrush brush ? brush.Color : fallback;
+        Windows.UI.Color defaultFallback = isDark
+            ? Windows.UI.Color.FromArgb(0xFF, 0xA1, 0xA1, 0xAA)
+            : Windows.UI.Color.FromArgb(0xFF, 0x71, 0x71, 0x7A);
+        Windows.UI.Color accentFallback = isDark
+            ? Windows.UI.Color.FromArgb(0xFF, 0x2D, 0xD4, 0xBF)
+            : Windows.UI.Color.FromArgb(0xFF, 0x0F, 0x76, 0x6E);
+        return (probeDefault ?? defaultFallback, probeAccent ?? accentFallback);
     }
 
     private static Color ToDrawingColor(Windows.UI.Color color)

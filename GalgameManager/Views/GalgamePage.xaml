@@ -14,6 +14,7 @@
     xmlns:core="using:Microsoft.Xaml.Interactions.Core"
     xmlns:behaviors="using:GalgameManager.Behaviors"
     xmlns:sources="using:GalgameManager.Models.Sources"
+    NavigationCacheMode="Enabled"
     mc:Ignorable="d">
 
     <Page.Resources>
@@ -26,6 +27,7 @@
     <Grid>
         <Grid RowDefinitions="Auto,*">
             <CommandBar Grid.Row="0" Background="Transparent" IsOpen="False" DefaultLabelPosition="Right"
+                        IsDynamicOverflowEnabled="False"
                         Margin="0,0,16,0">
                 <!-- 开始游戏 -->
                 <AppBarElementContainer
@@ -400,7 +402,7 @@
             <!-- Layout New -->
             <Grid Grid.Row="1" Visibility="{x:Bind ViewModel.PluginUi, Mode=OneWay,
                     Converter={StaticResource AnyToVisConv}, ConverterParameter=false}">
-                <ScrollViewer IsTabStop="True" Margin="-20,0,0,0" CornerRadius="8">
+                <ScrollViewer x:Name="DetailScrollViewer" IsTabStop="True" Margin="-20,0,0,0" CornerRadius="8">
                     <Grid RowDefinitions="*,*">
                         <Image Grid.Row="0"
                                Visibility="{x:Bind ViewModel.ShowBackgroundImage, Mode=OneWay}"

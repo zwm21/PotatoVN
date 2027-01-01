@@ -94,19 +94,16 @@ public partial class GameHeaderPanel
             UnsubscribeGameEvents();
             if (Game is null) return;
             SubscribeGameEvents(Game);
-            
-            // 加载标题类型设置
-            await UpdateTitles();
-            
-            // 更新UI元素可见性
-            await UpdateRatingVisibility();
-            await UpdatePlayTimeVisibility();
-            
-            // 继续执行现有更新逻辑
-            await UpdateHeaderImgAndCoverImg();
-            await UpdateStaffs();
+
+            // 轻量同步更新先上屏：标题/制作公司无需等待图片与 Staff 异步加载。
             UpdateDevelopers();
             Bindings.Update();
+
+            await UpdateTitles();
+            await UpdateRatingVisibility();
+            await UpdatePlayTimeVisibility();
+            await UpdateHeaderImgAndCoverImg();
+            await UpdateStaffs();
         }
         catch (Exception e)
         {

@@ -21,6 +21,15 @@ public sealed partial class HomeDetailPage : Page
         ViewModel = App.GetService<GalgameViewModel>();
         DataContext = ViewModel;
         InitializeComponent();
+        ViewModel.ScrollToTopRequested = ScrollDetailToTop;
+    }
+
+    private void ScrollDetailToTop()
+    {
+        if (DetailScrollViewer is null) return;
+        DetailScrollViewer.ChangeView(null, 0, null, true);
+        DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low,
+            () => DetailScrollViewer?.ChangeView(null, 0, null, true));
     }
 
     protected override void OnNavigatingFrom(NavigatingCancelEventArgs e)

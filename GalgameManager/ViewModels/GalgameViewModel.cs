@@ -18,6 +18,7 @@ using GalgameManager.Services;
 using GalgameManager.Views.Dialog;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Navigation;
 using System.ComponentModel;
 using GalgameManager.Views.GalgamePagePanel;
 using GalgameManager.WinApp.Base.Contracts.PluginUi;
@@ -25,10 +26,15 @@ using GalgameManager.WinApp.Base.Models;
 
 namespace GalgameManager.ViewModels;
 
-public partial class GalgameViewModel : ObservableObject, INavigationAware
+public partial class GalgameViewModel : ObservableObject, INavigationModeAware
 {
     private static readonly ConcurrentDictionary<Guid, byte> HeaderImageAutoTriedGames = new();
     private static readonly ConcurrentDictionary<Guid, byte> StaffAutoTriedGames = new();
+    private int _insightsVersion;
+    private CancellationTokenSource? _insightsCts;
+
+    /// <summary>由详情页注入：NavigationMode.New 时把详情 ScrollViewer 滚回顶部。</summary>
+    internal Action? ScrollToTopRequested { get; set; }
     private readonly GalgameCollectionService _galgameService;
     private readonly GalgameSourceCollectionService _sourceService;
     private readonly IStaffService _staffService;
@@ -135,7 +141,9 @@ public partial class GalgameViewModel : ObservableObject, INavigationAware
         _bgTaskService = bgTaskService;
     }
 
-    public async void OnNavigatedTo(object parameter)
+    public void OnNavigatedTo(object parameter) => OnNavigatedTo(parameter, NavigationMode.New);
+
+    public async void OnNavigatedTo(object parameter, NavigationMode navigationMode)
     {
         try
         {
@@ -144,6 +152,29 @@ public partial class GalgameViewModel : ObservableObject, INavigationAware
                 _navigationService.NavigateTo(typeof(HomeViewModel).FullName!);
                 return;
             }
+
+            bool gameChanged = !ReferenceEquals(Item, param.Galgame);
+            if (gameChanged)
+            {
+                // 缓存页复用时同步清空上一款游戏的派生内容，避免闪旧数据或旧插件 UI。
+                Insights = null;
+                LeftPanelPluginUis.Clear();
+                RightPanelPluginUis.Clear();
+                PluginUi = null;
+                Plugin = null;
+                _pluginInfo = null;
+            }
+            if (navigationMode == NavigationMode.New)
+                ScrollToTopRequested?.Invoke();
+
+            // 先切核心游戏数据，让封面/标题/简介/游玩状态尽早上屏。
+            Item = param.Galgame;
+            IsLocalGame = Item.IsLocalGame;
+            _galgameService.GalgameMutated -= OnGalgameMutated;
+            _staffService.OnGameStaffChanged -= Update;
+            _galgameService.GalgameMutated += OnGalgameMutated;
+            _staffService.OnGameStaffChanged += Update;
+            Update(Item);
 
             ShowBackgroundImage =
                 await _localSettingsService.ReadSettingAsync<bool>(KeyValues.GalgamePageNewLayout_ShowHeaderImage)
@@ -164,13 +195,6 @@ public partial class GalgameViewModel : ObservableObject, INavigationAware
                 await _localSettingsService.ReadSettingAsync<bool>(KeyValues.GalgamePageNewLayout_ShowInsightsPanel)
                     ? Visibility.Visible
                     : Visibility.Collapsed;
-
-            Item = param.Galgame;
-            IsLocalGame = Item.IsLocalGame;
-            _galgameService.GalgameMutated += OnGalgameMutated;
-            _staffService.OnGameStaffChanged += Update;
-            // 初始化面板
-            Update(Item);
             _ = RefreshInsightsAsync(Item);
 
             Plugin = null;
@@ -241,6 +265,9 @@ public partial class GalgameViewModel : ObservableObject, INavigationAware
     {
         _galgameService.GalgameMutated -= OnGalgameMutated;
         _staffService.OnGameStaffChanged -= Update;
+        _insightsVersion++;
+        _insightsCts?.Cancel();
+        _insightsCts = null;
     }
 
     private async Task LoadPanelPluginUis(Galgame game, IEnumerable<PluginX> plugins)
@@ -319,9 +346,20 @@ public partial class GalgameViewModel : ObservableObject, INavigationAware
             Insights = null;
             return;
         }
+
+        int version = ++_insightsVersion;
+        Insights = null;
+        CancellationTokenSource cancellation = new();
+        CancellationTokenSource? previous = _insightsCts;
+        _insightsCts = cancellation;
+        previous?.Cancel();
         try
         {
-            Insights = null;
+            // 让出首帧，避免详情页进入时同步深拷贝全库 PlayedTime 阻塞渲染。
+            await WaitForLowPriorityFrameAsync();
+            if (version != _insightsVersion || !ReferenceEquals(Item, game) || cancellation.IsCancellationRequested)
+                return;
+
             Dictionary<string, int> gameRecords = game.PlayedTime is null
                 ? []
                 : new Dictionary<string, int>(game.PlayedTime);
@@ -333,18 +371,47 @@ public partial class GalgameViewModel : ObservableObject, INavigationAware
                     : null);
             }
             DateTime today = DateTime.Today;
-            GameInsightsResult result = await Task.Run(() =>
-                GameInsightsHelper.Compute(gameRecords, today, libraryRecords));
+            GameInsightsResult result = await Task.Run(
+                () => GameInsightsHelper.Compute(gameRecords, today, libraryRecords), cancellation.Token);
+            if (version != _insightsVersion) return;
             await UiThreadInvokeHelper.RunOnUiThreadAsync(() =>
             {
-                if (ReferenceEquals(Item, game))
+                if (version == _insightsVersion && ReferenceEquals(Item, game))
                     Insights = result;
             });
+        }
+        catch (OperationCanceledException)
+        {
         }
         catch (Exception e)
         {
             _infoService.DeveloperEvent(e: e);
         }
+        finally
+        {
+            if (ReferenceEquals(_insightsCts, cancellation))
+                _insightsCts = null;
+            cancellation.Dispose();
+        }
+    }
+
+    /// <summary>低优先级排队到下一帧；无 UI 上下文（单元测试）时直接完成。</summary>
+    private static Task WaitForLowPriorityFrameAsync()
+    {
+        Microsoft.UI.Dispatching.DispatcherQueue? queue;
+        try
+        {
+            queue = Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread();
+        }
+        catch (Exception)
+        {
+            return Task.CompletedTask;
+        }
+        if (queue is null) return Task.CompletedTask;
+        TaskCompletionSource<bool> completion = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        bool enqueued = queue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low,
+            () => completion.TrySetResult(true));
+        return enqueued ? completion.Task : Task.CompletedTask;
     }
 
     #region INFOBAR_CTRL

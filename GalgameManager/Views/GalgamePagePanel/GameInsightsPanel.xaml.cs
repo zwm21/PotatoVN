@@ -17,6 +17,7 @@ public partial class GameInsightsPanel
     private int _selectedHeatmapYear = DateTime.Today.Year;
     private bool _isWideLayout;
     private bool _layoutInitialized;
+    private bool _renderPending;
 
     public GameInsightsPanel()
     {
@@ -29,14 +30,35 @@ public partial class GameInsightsPanel
 
     protected override void Update()
     {
-        if (IsLoaded) Render();
+        if (!IsLoaded) return;
+        if (Insights is { HasRecords: true }) ScheduleRender();
+        else Render();
     }
 
     partial void OnInsightsChanged()
     {
         if (Insights is not null)
             _selectedHeatmapYear = Insights.Heatmap.Year;
-        if (IsLoaded) Render();
+        if (!IsLoaded) return;
+        if (Insights is { HasRecords: true }) ScheduleRender();
+        else Render();
+    }
+
+    /// <summary>把较重的图表/热力图绘制延后到低优先级帧，避免阻塞详情页首帧。</summary>
+    private void ScheduleRender()
+    {
+        if (_renderPending) return;
+        _renderPending = true;
+        bool enqueued = DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
+        {
+            _renderPending = false;
+            if (IsLoaded) Render();
+        });
+        if (!enqueued)
+        {
+            _renderPending = false;
+            Render();
+        }
     }
 
     private void Render()

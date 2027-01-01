@@ -23,6 +23,11 @@
     </Page.Resources>
 
     <Grid>
+    <!-- 词云取色探针：0 尺寸且不折叠，保证 ThemeResource 随明暗/配色实时刷新 -->
+    <Rectangle x:Name="WordCloudDefaultBrushProbe" Width="0" Height="0" Opacity="0" IsHitTestVisible="False"
+               Fill="{ThemeResource TaiMutedTextBrush}"/>
+    <Rectangle x:Name="WordCloudAccentBrushProbe" Width="0" Height="0" Opacity="0" IsHitTestVisible="False"
+               Fill="{ThemeResource TaiPrimaryTextBrush}"/>
     <local:AnnualReportStatePanel IsLoading="{x:Bind ViewModel.IsLoading, Mode=OneWay}"
                                   IsEmpty="{x:Bind ViewModel.IsEmpty, Mode=OneWay}">
         <local:AnnualReportStatePanel.Content>

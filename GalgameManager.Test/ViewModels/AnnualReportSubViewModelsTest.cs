@@ -174,6 +174,30 @@ public class AnnualReportSubViewModelsTest
         });
     }
 
+    [Test]
+    public void TasteResolveWordCloudColors_UsesProbeWhenPresent_ElseThemeFallback()
+    {
+        Windows.UI.Color probeDefault = Windows.UI.Color.FromArgb(0xFF, 0x11, 0x22, 0x33);
+        Windows.UI.Color probeAccent = Windows.UI.Color.FromArgb(0xFF, 0x44, 0x55, 0x66);
+
+        (Windows.UI.Color fromProbeDefault, Windows.UI.Color fromProbeAccent) =
+            AnnualReportTasteViewModel.ResolveWordCloudColors(false, probeDefault, probeAccent);
+        (Windows.UI.Color lightDefault, Windows.UI.Color lightAccent) =
+            AnnualReportTasteViewModel.ResolveWordCloudColors(false, null, null);
+        (Windows.UI.Color darkDefault, Windows.UI.Color darkAccent) =
+            AnnualReportTasteViewModel.ResolveWordCloudColors(true, null, null);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(fromProbeDefault, Is.EqualTo(probeDefault));
+            Assert.That(fromProbeAccent, Is.EqualTo(probeAccent));
+            Assert.That(lightDefault, Is.EqualTo(Windows.UI.Color.FromArgb(0xFF, 0x71, 0x71, 0x7A)));
+            Assert.That(lightAccent, Is.EqualTo(Windows.UI.Color.FromArgb(0xFF, 0x0F, 0x76, 0x6E)));
+            Assert.That(darkDefault, Is.EqualTo(Windows.UI.Color.FromArgb(0xFF, 0xA1, 0xA1, 0xAA)));
+            Assert.That(darkAccent, Is.EqualTo(Windows.UI.Color.FromArgb(0xFF, 0x2D, 0xD4, 0xBF)));
+        });
+    }
+
     private static AnnualReportPageContext NewContext(AnnualReportResult result)
     {
         return new AnnualReportPageContext(
