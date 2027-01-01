@@ -5010,7 +5010,7 @@ This is an open source software : https://github.com/GoldenPotato137/GalgameMana
     <value>评价</value>
   </data>
   <data name="AnnualReportPage_YearLabel.Text" xml:space="preserve">
-    <value>统计年份</value>
+    <value>统计范围</value>
   </data>
 
   <data name="AnnualReportPage_TotalPlayTime" xml:space="preserve">
@@ -6033,5 +6033,20 @@ This is an open source software : https://github.com/GoldenPotato137/GalgameMana
   </data>
   <data name="SettingsPage_Overview_Title" xml:space="preserve">
     <value>概览</value>
+  </data>
+  <data name="AnnualReportPage_Range_All" xml:space="preserve">
+    <value>全部</value>
+  </data>
+  <data name="AnnualReportPage_AddedInLastYear" xml:space="preserve">
+    <value>近一年新增</value>
+  </data>
+  <data name="AnnualReportPage_AddedDateQuality_LastYear" xml:space="preserve">
+    <value>有 {0} 部作品的加入日期缺失，未计入近一年新增。</value>
+  </data>
+  <data name="AnnualReportPage_AddedRecorded" xml:space="preserve">
+    <value>已记录加入日期</value>
+  </data>
+  <data name="AnnualReportPage_AddedDateQuality_All" xml:space="preserve">
+    <value>有 {0} 部作品的加入日期缺失，未计入已记录加入。</value>
   </data>
 </root>

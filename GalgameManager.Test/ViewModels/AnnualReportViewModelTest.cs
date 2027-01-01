@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.ComponentModel;
+using System.Diagnostics;
 using GalgameManager.Contracts.Services;
 using GalgameManager.Contracts.ViewModels;
 using GalgameManager.Models;
@@ -139,7 +140,7 @@ public class AnnualReportViewModelTest
     {
         PropertyChangedEventHandler failWhenYearsAreAssigned = (_, e) =>
         {
-            if (e.PropertyName == nameof(AnnualReportViewModel.AvailableYears))
+            if (e.PropertyName == nameof(AnnualReportViewModel.AvailableRanges))
                 throw new InvalidOperationException("Simulated initialization failure.");
         };
         _viewModel.PropertyChanged += failWhenYearsAreAssigned;
@@ -164,13 +165,50 @@ public class AnnualReportViewModelTest
     }
 
     [Test]
-    public void Initialize_WithUnchangedYears_PreservesAvailableYearsInstance()
+    public void Initialize_BuildsRangeOptions_AndPreservesInstanceWhenUnchanged()
     {
         _viewModel.OnNavigatedTo(null!, NavigationMode.New);
-        ObservableCollection<int> availableYears = _viewModel.AvailableYears;
+        ObservableCollection<AnnualReportRangeOption> availableRanges = _viewModel.AvailableRanges;
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(availableRanges[0].Range, Is.EqualTo(AnnualReportRange.LastYear));
+            Assert.That(availableRanges[1].Range, Is.EqualTo(AnnualReportRange.All));
+            Assert.That(availableRanges.Skip(2).Select(option => option.Range.Year),
+                Does.Contain(DateTime.Today.Year));
+            Assert.That(_viewModel.SelectedRange?.Range,
+                Is.EqualTo(AnnualReportRange.ForYear(DateTime.Today.Year)));
+        });
 
         _viewModel.OnNavigatedTo(null!, NavigationMode.New);
 
-        Assert.That(_viewModel.AvailableYears, Is.SameAs(availableYears));
+        Assert.That(_viewModel.AvailableRanges, Is.SameAs(availableRanges));
+    }
+
+    [Test]
+    public async Task ChangeRange_LoadsNewRange_AndKeepsCurrentTab()
+    {
+        _viewModel.OnNavigatedTo(null!, NavigationMode.New);
+        _viewModel.SelectTab((int)AnnualReportPage.Rhythm);
+        AnnualReportRangeOption allOption = _viewModel.AvailableRanges
+            .Single(option => Equals(option.Range, AnnualReportRange.All));
+
+        _viewModel.SelectedRange = allOption;
+        await WaitUntilAsync(() => !_viewModel.IsStatsLoading);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(_viewModel.SelectedRange, Is.SameAs(allOption));
+            Assert.That(_viewModel.SelectedTabIndex, Is.EqualTo((int)AnnualReportPage.Rhythm));
+            Assert.That(_viewModel.IsError, Is.False);
+        });
+    }
+
+    private static async Task WaitUntilAsync(Func<bool> condition, int timeoutMs = 5000)
+    {
+        Stopwatch stopwatch = Stopwatch.StartNew();
+        while (!condition() && stopwatch.ElapsedMilliseconds < timeoutMs)
+            await Task.Delay(10);
+        Assert.That(condition(), Is.True);
     }
 }

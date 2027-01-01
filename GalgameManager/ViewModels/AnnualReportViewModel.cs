@@ -16,6 +16,8 @@ using Microsoft.UI.Xaml.Navigation;
 
 namespace GalgameManager.ViewModels;
 
+public sealed record AnnualReportRangeOption(AnnualReportRange Range, string DisplayName);
+
 public partial class AnnualReportViewModel(
     AnnualReportSnapshotService snapshotService,
     IGalgameCollectionService gameService,
@@ -33,8 +35,8 @@ public partial class AnnualReportViewModel(
     [ObservableProperty] private bool _isStatsLoading;
     [ObservableProperty] private bool _isError;
     [ObservableProperty] private string _errorMessage = string.Empty;
-    [ObservableProperty] private ObservableCollection<int> _availableYears = [];
-    [ObservableProperty] private int _selectedYear = DateTime.Now.Year;
+    [ObservableProperty] private ObservableCollection<AnnualReportRangeOption> _availableRanges = [];
+    [ObservableProperty] private AnnualReportRangeOption? _selectedRange;
     [ObservableProperty] private AnnualReportSelection _selection = new();
     [ObservableProperty] private int _selectedTabIndex = -1;
 
@@ -46,7 +48,7 @@ public partial class AnnualReportViewModel(
     private AnnualReportResult? _result;
     private CancellationTokenSource? _cancellation;
     private int _generation;
-    private int _loadedYear;
+    private AnnualReportRange? _loadedRange;
     private bool _isInitializing;
     private bool _isNavigated;
     private bool _isSyncingTabIndex;
@@ -74,7 +76,7 @@ public partial class AnnualReportViewModel(
         Selection = new AnnualReportSelection();
         _currentPageIndex = -1;
         _previousPageIndex = -1;
-        _loadedYear = 0;
+        _loadedRange = null;
         SetSelectedTabIndex(-1);
         CanGoBackChanged?.Invoke(this, EventArgs.Empty);
         _ = InitializeAsync();
@@ -95,15 +97,15 @@ public partial class AnnualReportViewModel(
         ErrorMessage = string.Empty;
         try
         {
-            List<int> orderedYears = CaptureOrderedYears();
+            List<AnnualReportRangeOption> orderedRanges = CaptureOrderedRanges();
+            AnnualReportRangeOption targetOption = ResolveTargetRangeOption(orderedRanges, SelectedRange?.Range);
 
             _isInitializing = true;
             try
             {
-                if (!AvailableYears.SequenceEqual(orderedYears))
-                    AvailableYears = new ObservableCollection<int>(orderedYears);
-                SelectedYear = AnnualReportAggregator.ResolveYear(_snapshot!);
-                _annualReportData.Year = SelectedYear;
+                UpdateAvailableRanges(orderedRanges);
+                SelectedRange = targetOption;
+                _annualReportData.Year = ResolveDataYear(targetOption.Range, _snapshot!);
             }
             finally
             {
@@ -112,7 +114,7 @@ public partial class AnnualReportViewModel(
 
             Calculating = Visibility.Collapsed;
             NavigateToPage(0);
-            await LoadYearAsync(SelectedYear);
+            await LoadRangeAsync(targetOption.Range);
         }
         catch (Exception e)
         {
@@ -128,18 +130,15 @@ public partial class AnnualReportViewModel(
     {
         try
         {
-            List<int> orderedYears = CaptureOrderedYears();
-            int targetYear = orderedYears.Contains(SelectedYear)
-                ? SelectedYear
-                : AnnualReportAggregator.ResolveYear(_snapshot!);
+            List<AnnualReportRangeOption> orderedRanges = CaptureOrderedRanges();
+            AnnualReportRangeOption targetOption = ResolveTargetRangeOption(orderedRanges, SelectedRange?.Range);
 
             _isInitializing = true;
             try
             {
-                if (!AvailableYears.SequenceEqual(orderedYears))
-                    AvailableYears = new ObservableCollection<int>(orderedYears);
-                SelectedYear = targetYear;
-                _annualReportData.Year = targetYear;
+                UpdateAvailableRanges(orderedRanges);
+                SelectedRange = targetOption;
+                _annualReportData.Year = ResolveDataYear(targetOption.Range, _snapshot!);
             }
             finally
             {
@@ -148,7 +147,8 @@ public partial class AnnualReportViewModel(
 
             if (_currentPageIndex == 0)
                 NavigateToPage(0, force: true);
-            await LoadYearAsync(SelectedYear);
+            _loadedRange = null;
+            await LoadRangeAsync(targetOption.Range);
         }
         catch (Exception e)
         {
@@ -159,20 +159,69 @@ public partial class AnnualReportViewModel(
         }
     }
 
-    private List<int> CaptureOrderedYears()
+    private List<AnnualReportRangeOption> CaptureOrderedRanges()
     {
         _snapshot = snapshotService.Capture();
+        Dictionary<AnnualReportRange, AnnualReportRangeOption> existing = [];
+        foreach (AnnualReportRangeOption option in AvailableRanges)
+            existing.TryAdd(option.Range, option);
+
+        AnnualReportRangeOption GetOrCreate(AnnualReportRange range, string displayName) =>
+            existing.TryGetValue(range, out AnnualReportRangeOption? option)
+                ? option
+                : new AnnualReportRangeOption(range, displayName);
+
+        List<AnnualReportRangeOption> options =
+        [
+            GetOrCreate(AnnualReportRange.LastYear, "AnnualReportPage_Heatmap_RangeLastYear".GetLocalized()),
+            GetOrCreate(AnnualReportRange.All, "AnnualReportPage_Range_All".GetLocalized()),
+        ];
         List<int> yearOptions = AnnualReportAggregator.GetAvailableYears(_snapshot).ToList();
         if (!yearOptions.Contains(_snapshot.Today.Year))
             yearOptions.Add(_snapshot.Today.Year);
-        return yearOptions.OrderByDescending(year => year).ToList();
+        options.AddRange(yearOptions
+            .OrderByDescending(year => year)
+            .Select(year => GetOrCreate(AnnualReportRange.ForYear(year),
+                "AnnualReportPage_Heatmap_RangeYear".GetLocalized(year))));
+        return options;
     }
 
-    partial void OnSelectedYearChanged(int value)
+    private void UpdateAvailableRanges(List<AnnualReportRangeOption> orderedRanges)
     {
-        if (_isInitializing || _snapshot is null || value == _loadedYear)
+        bool unchanged = AvailableRanges.Count == orderedRanges.Count &&
+                         AvailableRanges.Zip(orderedRanges)
+                             .All(pair => Equals(pair.First.Range, pair.Second.Range));
+        if (!unchanged)
+            AvailableRanges = new ObservableCollection<AnnualReportRangeOption>(orderedRanges);
+    }
+
+    private AnnualReportRangeOption ResolveTargetRangeOption(
+        List<AnnualReportRangeOption> orderedRanges,
+        AnnualReportRange? previousRange)
+    {
+        if (previousRange is not null)
+        {
+            AnnualReportRangeOption? existing = orderedRanges.FirstOrDefault(option => Equals(option.Range, previousRange));
+            if (existing is not null) return existing;
+        }
+        AnnualReportRange defaultRange = AnnualReportRange.ForYear(
+            AnnualReportAggregator.ResolveYear(_snapshot!));
+        return orderedRanges.First(option => Equals(option.Range, defaultRange));
+    }
+
+    private static int ResolveDataYear(AnnualReportRange range, AnnualReportSnapshot snapshot) =>
+        range.Kind == AnnualReportRangeKind.Year
+            ? range.Year ?? snapshot.Today.Year
+            : snapshot.Today.Year;
+
+    partial void OnSelectedRangeChanged(AnnualReportRangeOption? value)
+    {
+        if (_isInitializing || _snapshot is null || value is null)
             return;
-        _ = LoadYearAsync(value);
+        _annualReportData.Year = ResolveDataYear(value.Range, _snapshot);
+        if (_loadedRange is not null && Equals(_loadedRange, value.Range))
+            return;
+        _ = LoadRangeAsync(value.Range);
     }
 
     [RelayCommand]
@@ -180,12 +229,15 @@ public partial class AnnualReportViewModel(
     {
         return _snapshot is null || _currentPageIndex < 0
             ? InitializeAsync()
-            : LoadYearAsync(SelectedYear);
+            : LoadRangeAsync(SelectedRange?.Range ??
+                             AnnualReportRange.ForYear(AnnualReportAggregator.ResolveYear(_snapshot)));
     }
 
-    private async Task LoadYearAsync(int year)
+    private async Task LoadRangeAsync(AnnualReportRange range)
     {
         if (_snapshot is null || !_isNavigated)
+            return;
+        if (_loadedRange is not null && Equals(_loadedRange, range))
             return;
 
         CancellationTokenSource cancellation = new();
@@ -200,14 +252,15 @@ public partial class AnnualReportViewModel(
         try
         {
             AnnualReportSnapshot snapshot = _snapshot;
+            _annualReportData.Year = ResolveDataYear(range, snapshot);
             AnnualReportResult result = await Task.Run(
-                () => AnnualReportAggregator.Build(snapshot, year, cancellation.Token),
+                () => AnnualReportAggregator.Build(snapshot, range, cancellation.Token),
                 cancellation.Token);
             if (!_isNavigated || generation != _generation)
                 return;
 
             _result = result;
-            _loadedYear = year;
+            _loadedRange = range;
             IsStatsLoading = false;
             if (_currentPageIndex != 0)
                 NavigateToPage(_currentPageIndex, force: true);

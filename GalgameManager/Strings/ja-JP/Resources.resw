@@ -4358,7 +4358,7 @@
     <value>評価</value>
   </data>
   <data name="AnnualReportPage_YearLabel.Text" xml:space="preserve">
-    <value>集計年</value>
+    <value>集計範囲</value>
   </data>
 
   <data name="AnnualReportPage_TotalPlayTime" xml:space="preserve">
@@ -5923,5 +5923,20 @@
   </data>
   <data name="SettingsPage_Overview_Title" xml:space="preserve">
     <value>概要</value>
+  </data>
+  <data name="AnnualReportPage_Range_All" xml:space="preserve">
+    <value>すべて</value>
+  </data>
+  <data name="AnnualReportPage_AddedInLastYear" xml:space="preserve">
+    <value>直近 1 年で追加</value>
+  </data>
+  <data name="AnnualReportPage_AddedDateQuality_LastYear" xml:space="preserve">
+    <value>{0}本の作品に追加日がなく、直近 1 年の追加に含まれていません。</value>
+  </data>
+  <data name="AnnualReportPage_AddedRecorded" xml:space="preserve">
+    <value>追加日を記録済み</value>
+  </data>
+  <data name="AnnualReportPage_AddedDateQuality_All" xml:space="preserve">
+    <value>{0}本の作品に追加日がなく、記録済みの追加に含まれていません。</value>
   </data>
 </root>

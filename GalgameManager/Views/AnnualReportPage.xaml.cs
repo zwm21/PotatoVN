@@ -75,9 +75,9 @@ public sealed partial class AnnualReportPage : Page
             TabSelectorBar.SelectedItem = target;
     }
 
-    private void YearComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    private void RangeComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (sender is ComboBox { SelectedItem: int year })
-            ViewModel.SelectedYear = year;
+        if (sender is ComboBox { SelectedItem: AnnualReportRangeOption option })
+            ViewModel.SelectedRange = option;
     }
 }

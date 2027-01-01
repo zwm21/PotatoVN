@@ -38,8 +38,20 @@ public partial class AnnualReportCollectionViewModel : AnnualReportSubPageViewMo
             "AnnualReportPage_CurrentLibrary".GetLocalized(),
             collection.CurrentLibraryCount.ToString(),
             "AnnualReportPage_GamesUnit".GetLocalized()));
+        string addedLabelKey = result.Range?.Kind switch
+        {
+            AnnualReportRangeKind.LastYear => "AnnualReportPage_AddedInLastYear",
+            AnnualReportRangeKind.All => "AnnualReportPage_AddedRecorded",
+            _ => "AnnualReportPage_AddedInYear"
+        };
+        string dateQualityKey = result.Range?.Kind switch
+        {
+            AnnualReportRangeKind.LastYear => "AnnualReportPage_AddedDateQuality_LastYear",
+            AnnualReportRangeKind.All => "AnnualReportPage_AddedDateQuality_All",
+            _ => "AnnualReportPage_AddedDateQuality"
+        };
         metrics.Add(new AnnualReportMetricViewModel(
-            "AnnualReportPage_AddedInYear".GetLocalized(),
+            addedLabelKey.GetLocalized(),
             collection.AddedInYearCount.ToString(),
             "AnnualReportPage_GamesUnit".GetLocalized()));
         metrics.Add(new AnnualReportMetricViewModel(
@@ -66,7 +78,7 @@ public partial class AnnualReportCollectionViewModel : AnnualReportSubPageViewMo
 
         Metrics = metrics;
         SourceTypes = sourceTypes;
-        DateQualityText = "AnnualReportPage_AddedDateQuality".GetLocalized(collection.UnknownAddedDateCount);
+        DateQualityText = dateQualityKey.GetLocalized(collection.UnknownAddedDateCount);
         HasDateQualityIssues = collection.UnknownAddedDateCount > 0;
         OnPropertyChanged(nameof(IsEmpty));
     }

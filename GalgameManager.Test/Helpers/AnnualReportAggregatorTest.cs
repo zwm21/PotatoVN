@@ -248,6 +248,89 @@ public class AnnualReportAggregatorTest
         Assert.Throws<OperationCanceledException>(() => AnnualReportAggregator.Build(snapshot, 2026, cancellation.Token));
     }
 
+    [Test]
+    public void Build_LastYearRange_UsesRolling364DayWindow()
+    {
+        AnnualReportSnapshot snapshot = NewSnapshot(NewGame(
+            Guid.NewGuid(),
+            "Game",
+            new ReportPlayDaySnapshot(new DateOnly(2025, 6, 15), 10), // today-365，排除
+            new ReportPlayDaySnapshot(new DateOnly(2025, 6, 16), 20), // today-364，计入
+            new ReportPlayDaySnapshot(new DateOnly(2026, 6, 15), 30)));
+
+        AnnualReportResult result = AnnualReportAggregator.Build(snapshot, AnnualReportRange.LastYear);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.Range, Is.EqualTo(AnnualReportRange.LastYear));
+            Assert.That(result.Year, Is.EqualTo(2026));
+            Assert.That(result.Overview.TotalMinutes, Is.EqualTo(50));
+            Assert.That(result.Overview.ActiveDayCount, Is.EqualTo(2));
+            Assert.That(result.Works.Games.Single().FirstPlayDate, Is.EqualTo(new DateOnly(2025, 6, 16)));
+            Assert.That(result.Works.Games.Single().LastPlayDate, Is.EqualTo(new DateOnly(2026, 6, 15)));
+        });
+    }
+
+    [Test]
+    public void Build_AllRange_AccumulatesAcrossYears_AndCountsActiveMonthsByYearMonth()
+    {
+        AnnualReportSnapshot snapshot = NewSnapshot(NewGame(
+            Guid.NewGuid(),
+            "Game",
+            new ReportPlayDaySnapshot(new DateOnly(2024, 12, 31), 30),
+            new ReportPlayDaySnapshot(new DateOnly(2025, 1, 10), 10),
+            new ReportPlayDaySnapshot(new DateOnly(2026, 1, 10), 20)));
+
+        AnnualReportResult all = AnnualReportAggregator.Build(snapshot, AnnualReportRange.All);
+        AnnualReportResult year = AnnualReportAggregator.Build(snapshot, 2026);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(all.Range, Is.EqualTo(AnnualReportRange.All));
+            Assert.That(all.Year, Is.EqualTo(2026));
+            Assert.That(all.Overview.TotalMinutes, Is.EqualTo(60));
+            Assert.That(all.Overview.ActiveMonthCount, Is.EqualTo(3));
+            Assert.That(year.Range, Is.EqualTo(AnnualReportRange.ForYear(2026)));
+            Assert.That(year.Year, Is.EqualTo(2026));
+            Assert.That(year.Overview.TotalMinutes, Is.EqualTo(20));
+            Assert.That(year.Overview.ActiveMonthCount, Is.EqualTo(1));
+        });
+    }
+
+    [Test]
+    public void Build_AddedCountSemantics_PerRange()
+    {
+        AnnualReportSnapshot snapshot = NewSnapshot(
+            NewGame(Guid.NewGuid(), "Old", new ReportPlayDaySnapshot(new DateOnly(2026, 1, 1), 10)) with
+            {
+                AddedDate = new DateOnly(2024, 12, 31)
+            },
+            NewGame(Guid.NewGuid(), "Boundary", new ReportPlayDaySnapshot(new DateOnly(2026, 1, 1), 10)) with
+            {
+                AddedDate = new DateOnly(2025, 6, 16)
+            },
+            NewGame(Guid.NewGuid(), "Recent", new ReportPlayDaySnapshot(new DateOnly(2026, 1, 1), 10)) with
+            {
+                AddedDate = new DateOnly(2026, 1, 1)
+            },
+            NewGame(Guid.NewGuid(), "Unknown", new ReportPlayDaySnapshot(new DateOnly(2026, 1, 1), 10)) with
+            {
+                AddedDate = null
+            });
+
+        AnnualReportResult year = AnnualReportAggregator.Build(snapshot, 2026);
+        AnnualReportResult lastYear = AnnualReportAggregator.Build(snapshot, AnnualReportRange.LastYear);
+        AnnualReportResult all = AnnualReportAggregator.Build(snapshot, AnnualReportRange.All);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(year.Collection.AddedInYearCount, Is.EqualTo(1));
+            Assert.That(lastYear.Collection.AddedInYearCount, Is.EqualTo(2));
+            Assert.That(all.Collection.AddedInYearCount, Is.EqualTo(3));
+            Assert.That(all.Collection.UnknownAddedDateCount, Is.EqualTo(1));
+        });
+    }
+
     private static AnnualReportSnapshot NewSnapshot(params ReportGameSnapshot[] games)
     {
         return new AnnualReportSnapshot(DateTime.Now, Today, games, EmptyQuality);

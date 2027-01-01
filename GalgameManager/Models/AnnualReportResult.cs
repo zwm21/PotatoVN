@@ -3,6 +3,20 @@ using GalgameManager.Models.Sources;
 
 namespace GalgameManager.Models;
 
+public enum AnnualReportRangeKind
+{
+    Year,
+    LastYear,
+    All
+}
+
+public sealed record AnnualReportRange(AnnualReportRangeKind Kind, int? Year = null)
+{
+    public static AnnualReportRange LastYear { get; } = new(AnnualReportRangeKind.LastYear);
+    public static AnnualReportRange All { get; } = new(AnnualReportRangeKind.All);
+    public static AnnualReportRange ForYear(int year) => new(AnnualReportRangeKind.Year, year);
+}
+
 public sealed record AnnualReportResult(
     int Year,
     DateOnly Today,
@@ -13,7 +27,8 @@ public sealed record AnnualReportResult(
     AnnualReportProduction Production,
     AnnualReportCollection Collection,
     AnnualReportEvaluation Evaluation,
-    ReportDataQuality Quality);
+    ReportDataQuality Quality,
+    AnnualReportRange? Range = null);
 
 public sealed record AnnualReportOverview(
     long TotalMinutes,

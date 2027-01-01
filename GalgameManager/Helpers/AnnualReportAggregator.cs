@@ -38,33 +38,42 @@ public static class AnnualReportAggregator
     public static AnnualReportResult Build(
         AnnualReportSnapshot snapshot,
         int year,
+        CancellationToken cancellationToken = default) =>
+        Build(snapshot, AnnualReportRange.ForYear(year), cancellationToken);
+
+    public static AnnualReportResult Build(
+        AnnualReportSnapshot snapshot,
+        AnnualReportRange range,
         CancellationToken cancellationToken = default)
     {
-        List<YearGame> yearGames = BuildYearGames(snapshot, year, cancellationToken);
+        List<YearGame> yearGames = BuildYearGames(snapshot, range, cancellationToken);
         return new AnnualReportResult(
-            year,
+            range.Year ?? snapshot.Today.Year,
             snapshot.Today,
             BuildOverview(yearGames),
             BuildRhythm(yearGames, cancellationToken),
             BuildWorks(yearGames),
             BuildTaste(yearGames, cancellationToken),
             BuildProduction(yearGames, cancellationToken),
-            BuildCollection(snapshot, year),
+            BuildCollection(snapshot, range),
             BuildEvaluation(yearGames),
-            snapshot.Quality);
+            snapshot.Quality,
+            range);
     }
 
     private static List<YearGame> BuildYearGames(
         AnnualReportSnapshot snapshot,
-        int year,
+        AnnualReportRange range,
         CancellationToken cancellationToken)
     {
+        DateOnly today = snapshot.Today;
+        DateOnly lastYearStart = today.AddDays(-364);
         List<YearGame> result = [];
         foreach (ReportGameSnapshot game in snapshot.Games)
         {
             cancellationToken.ThrowIfCancellationRequested();
             List<ReportPlayDaySnapshot> days = game.PlayDays
-                .Where(day => day.Date.Year == year && day.Minutes > 0)
+                .Where(day => day.Minutes > 0 && IsDayInRange(day.Date, range, today, lastYearStart))
                 .GroupBy(day => day.Date)
                 .Select(group => new ReportPlayDaySnapshot(group.Key, group.Sum(day => day.Minutes)))
                 .OrderBy(day => day.Date)
@@ -78,11 +87,24 @@ public static class AnnualReportAggregator
         return result;
     }
 
+    private static bool IsDayInRange(DateOnly date, AnnualReportRange range, DateOnly today, DateOnly lastYearStart)
+    {
+        return range.Kind switch
+        {
+            AnnualReportRangeKind.Year => date.Year == (range.Year ?? today.Year),
+            AnnualReportRangeKind.LastYear => date >= lastYearStart && date <= today,
+            _ => true
+        };
+    }
+
     private static AnnualReportOverview BuildOverview(List<YearGame> games)
     {
         long totalMinutes = games.Sum(game => game.Minutes);
         HashSet<DateOnly> activeDays = games.SelectMany(game => game.Days).Select(day => day.Date).ToHashSet();
-        HashSet<int> activeMonths = games.SelectMany(game => game.Days).Select(day => day.Date.Month).ToHashSet();
+        HashSet<(int Year, int Month)> activeMonths = games
+            .SelectMany(game => game.Days)
+            .Select(day => (day.Date.Year, day.Date.Month))
+            .ToHashSet();
         YearGame? topGame = games
             .OrderByDescending(game => game.Minutes)
             .ThenBy(game => game.Game.Name, StringComparer.OrdinalIgnoreCase)
@@ -314,7 +336,7 @@ public static class AnnualReportAggregator
             unknownEngineGameCount);
     }
 
-    private static AnnualReportCollection BuildCollection(AnnualReportSnapshot snapshot, int year)
+    private static AnnualReportCollection BuildCollection(AnnualReportSnapshot snapshot, AnnualReportRange range)
     {
         Dictionary<GalgameSourceType, SourceAccumulator> sources = [];
         var multiSourceGameCount = 0;
@@ -346,9 +368,20 @@ public static class AnnualReportAggregator
             .ThenBy(stat => stat.SourceType)
             .ToList();
 
+        DateOnly today = snapshot.Today;
+        DateOnly lastYearStart = today.AddDays(-364);
+        int addedCount = range.Kind switch
+        {
+            AnnualReportRangeKind.Year => snapshot.Games.Count(game =>
+                game.AddedDate?.Year == (range.Year ?? today.Year)),
+            AnnualReportRangeKind.LastYear => snapshot.Games.Count(game =>
+                game.AddedDate is { } added && added >= lastYearStart && added <= today),
+            _ => snapshot.Games.Count(game => game.AddedDate is not null)
+        };
+
         return new AnnualReportCollection(
             snapshot.Games.Count,
-            snapshot.Games.Count(game => game.AddedDate?.Year == year),
+            addedCount,
             snapshot.Games.Count(game => game.AddedDate is null),
             multiSourceGameCount,
             gamesWithoutSourceCount,
