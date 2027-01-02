@@ -6142,4 +6142,70 @@ This is an open source software : https://github.com/GoldenPotato137/GalgameMana
   <data name="ChangePlayStatusDialog_PrivateDesc.Text" xml:space="preserve">
     <value>同步至 Bangumi 时仅自己可见</value>
   </data>
+  <data name="GalgamePage_Tags.Text" xml:space="preserve">
+    <value>标签</value>
+  </data>
+  <data name="GalgamePage_PlayStatus_EditTooltip" xml:space="preserve">
+    <value>点击编辑游玩状态、评分与评价</value>
+  </data>
+  <data name="GalgamePage_PlayStatus_OpenHistoryTooltip" xml:space="preserve">
+    <value>查看每日游玩时长统计（右键切换小时/分钟格式）</value>
+  </data>
+  <data name="PlayedTimePage_PlayCountFormat" xml:space="preserve">
+    <value>游玩 {0} 次</value>
+  </data>
+  <data name="PlayedTimePage_EditButton.Text" xml:space="preserve">
+    <value>编辑记录</value>
+  </data>
+  <data name="PlayedTimePage_Kpi_TotalTime.Text" xml:space="preserve">
+    <value>总游玩时长</value>
+  </data>
+  <data name="PlayedTimePage_Kpi_ActiveDays.Text" xml:space="preserve">
+    <value>活跃天数</value>
+  </data>
+  <data name="PlayedTimePage_Kpi_AverageDay.Text" xml:space="preserve">
+    <value>日均时长</value>
+  </data>
+  <data name="PlayedTimePage_Kpi_PeakDay.Text" xml:space="preserve">
+    <value>单日最高</value>
+  </data>
+  <data name="PlayedTimePage_DaysFormat" xml:space="preserve">
+    <value>{0} 天</value>
+  </data>
+  <data name="PlayedTimePage_DailyRecords_Title.Text" xml:space="preserve">
+    <value>每日游玩记录</value>
+  </data>
+  <data name="PlayedTimePage_Sort_ByDate.Content" xml:space="preserve">
+    <value>按日期</value>
+  </data>
+  <data name="PlayedTimePage_Sort_ByDuration.Content" xml:space="preserve">
+    <value>按时长</value>
+  </data>
+  <data name="PlayedTimePage_Empty_Title.Text" xml:space="preserve">
+    <value>还没有游玩时长记录</value>
+  </data>
+  <data name="PlayedTimePage_Empty_Desc.Text" xml:space="preserve">
+    <value>启动游戏会自动记录每日时长，也可以手动补录历史记录</value>
+  </data>
+  <data name="PlayedTimePage_Empty_AddButton.Text" xml:space="preserve">
+    <value>手动添加记录</value>
+  </data>
+  <data name="EditPlayTimeDialog_TotalSummary" xml:space="preserve">
+    <value>共 {0} 天 · 合计 {1}</value>
+  </data>
+  <data name="EditPlayTimeDialog_DailyRecordsLabel.Text" xml:space="preserve">
+    <value>每日时长（分钟）</value>
+  </data>
+  <data name="EditPlayTimeDialog_AddDate.Text" xml:space="preserve">
+    <value>添加日期</value>
+  </data>
+  <data name="EditPlayTimeDialog_DeleteRowTooltip" xml:space="preserve">
+    <value>删除此日记录</value>
+  </data>
+  <data name="EditPlayTimeDialog_EmptyHint.Text" xml:space="preserve">
+    <value>暂无游玩记录，点击右上角「添加日期」补录</value>
+  </data>
+  <data name="EditPlayTimeDialog_UnitMin.Text" xml:space="preserve">
+    <value>分钟</value>
+  </data>
 </root>

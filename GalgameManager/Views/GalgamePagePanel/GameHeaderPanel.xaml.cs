@@ -281,15 +281,6 @@ public partial class GameHeaderPanel
             new StaffPageNavParameter { Staff = staff });
     }
 
-    private void TitleSizeChanged(object sender, SizeChangedEventArgs e)
-    {
-        var width = Game?.Name.Value?.Length * 40 ?? 0;
-        width = Math.Max(Game?.ChineseName.Value?.Length * 40 ?? 0, width);
-        width = Math.Max(Game?.OriginalName.Value?.Length * 40 ?? 0, width);
-        PrimaryTitleTextBlock.MaxWidth = Math.Max(Math.Min(e.NewSize.Width - 80, width), 50);
-        SecondaryTitleTextBlock.MaxWidth = PrimaryTitleTextBlock.MaxWidth;
-    }
-    
     private async Task UpdateStaffs()
     {
         if (Game is null) return;
@@ -324,6 +315,7 @@ public partial class GameHeaderPanel
             if (tmp.Count == 0) continue;
             _staffListSource.Add(new GameHeaderPanelStaffList(career, tmp));
         }
+        StaffDivider.Visibility = _staffListSource.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
     internal static IReadOnlyList<GameHeaderPanelDeveloperItem> CreateDeveloperItems(
@@ -399,7 +391,10 @@ public partial class GameHeaderPanel
                 .GalgamePageNewLayout_ShowCoverWhenNoBackground)).ToVisibility();
         }
         else
+        {
+            ContentRoot.Margin = new Thickness(0, 8, 0, 0);
             Cover.Visibility = Visibility.Visible;
+        }
         
         if (await _localSettingsService.ReadSettingAsync<bool>(KeyValues.GalgamePageNewLayout_CoverImage) is false)
             Cover.Visibility = Visibility.Collapsed;

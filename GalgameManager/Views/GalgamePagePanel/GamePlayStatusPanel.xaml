@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+<?xml version="1.0" encoding="utf-8"?>
 
 <local:GamePanelBase
     x:Class="GalgameManager.Views.GalgamePagePanel.GamePlayStatusPanel"
@@ -13,71 +13,316 @@
     <UserControl.Resources>
         <converter:DateTimeToStringConverter x:Key="DateTimeToStringConverter" />
         <converter:TimeToDisplayTimeConverter x:Key="TimeToDisplayTimeConverter" />
-        <local:RattingConverter x:Key="RattingConverter"/>
-        <local:CommentVisibilityConverter x:Key="CommentVisibilityConverter"/> 
+        <local:RattingConverter x:Key="RattingConverter" />
+        <local:CommentVisibilityConverter x:Key="CommentVisibilityConverter" />
+
+        <Style x:Key="TaiStatusPillButtonStyle" TargetType="Button">
+            <Setter Property="Height" Value="28" />
+            <Setter Property="Padding" Value="10,0" />
+            <Setter Property="Background" Value="{ThemeResource TaiPrimarySoftBrush}" />
+            <Setter Property="Foreground" Value="{ThemeResource TaiPrimaryTextBrush}" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="CornerRadius" Value="14" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border
+                            x:Name="RootBorder"
+                            Padding="{TemplateBinding Padding}"
+                            Background="{TemplateBinding Background}"
+                            CornerRadius="{TemplateBinding CornerRadius}">
+                            <VisualStateManager.VisualStateGroups>
+                                <VisualStateGroup x:Name="CommonStates">
+                                    <VisualState x:Name="Normal" />
+                                    <VisualState x:Name="PointerOver">
+                                        <VisualState.Setters>
+                                            <Setter Target="RootBorder.Opacity" Value="0.86" />
+                                        </VisualState.Setters>
+                                    </VisualState>
+                                    <VisualState x:Name="Pressed">
+                                        <VisualState.Setters>
+                                            <Setter Target="RootBorder.Opacity" Value="0.74" />
+                                        </VisualState.Setters>
+                                    </VisualState>
+                                </VisualStateGroup>
+                            </VisualStateManager.VisualStateGroups>
+                            <ContentPresenter
+                                HorizontalAlignment="Center"
+                                VerticalAlignment="Center"
+                                Content="{TemplateBinding Content}"
+                                Foreground="{TemplateBinding Foreground}" />
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="TaiInteractiveStatTileStyle" TargetType="Button">
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="VerticalContentAlignment" Value="Stretch" />
+            <Setter Property="Padding" Value="10,8" />
+            <Setter Property="Background" Value="{ThemeResource TaiMutedBrush}" />
+            <Setter Property="BorderBrush" Value="{ThemeResource TaiSubtleBorderBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border
+                            x:Name="RootBorder"
+                            Padding="{TemplateBinding Padding}"
+                            Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}"
+                            CornerRadius="{TemplateBinding CornerRadius}">
+                            <VisualStateManager.VisualStateGroups>
+                                <VisualStateGroup x:Name="CommonStates">
+                                    <VisualState x:Name="Normal" />
+                                    <VisualState x:Name="PointerOver">
+                                        <VisualState.Setters>
+                                            <Setter Target="RootBorder.BorderBrush" Value="{ThemeResource TaiPrimaryBrush}" />
+                                        </VisualState.Setters>
+                                    </VisualState>
+                                    <VisualState x:Name="Pressed">
+                                        <VisualState.Setters>
+                                            <Setter Target="RootBorder.Opacity" Value="0.86" />
+                                        </VisualState.Setters>
+                                    </VisualState>
+                                </VisualStateGroup>
+                            </VisualStateManager.VisualStateGroups>
+                            <ContentPresenter
+                                HorizontalAlignment="Stretch"
+                                VerticalAlignment="Stretch"
+                                Content="{TemplateBinding Content}" />
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
     </UserControl.Resources>
 
-    <StackPanel Spacing="8">
-        <TextBlock
-            Margin="{StaticResource SmallTopBottomMargin}"
-            Style="{ThemeResource SubtitleTextBlockStyle}"
-            x:Uid="GalgamePage_PlayStatusPanel"/>
+    <Border
+        Padding="16,14"
+        Background="{ThemeResource TaiCardBrush}"
+        BorderBrush="{ThemeResource TaiCardBorderBrush}"
+        BorderThickness="1"
+        CornerRadius="10">
+        <StackPanel Spacing="12">
+            <!-- 标题与可点击的游玩状态胶囊 -->
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                    <Border
+                        Width="4"
+                        Height="16"
+                        VerticalAlignment="Center"
+                        Background="{ThemeResource TaiPrimaryBrush}"
+                        CornerRadius="2" />
+                    <TextBlock
+                        x:Uid="GalgamePage_PlayStatusPanel"
+                        VerticalAlignment="Center"
+                        FontSize="{StaticResource TaiFontSizeLg}"
+                        FontWeight="SemiBold"
+                        Foreground="{ThemeResource TaiTextBrush}" />
+                </StackPanel>
 
-        <!-- 第一行游玩信息列表 -->
-        <StackPanel x:Name="InfoStackPanel" Margin="0 0 0 20" Orientation="Vertical" Spacing="8">
-            <!-- 上次游玩时间 -->
-            <StackPanel Orientation="Horizontal" Spacing="20">
-                <TextBlock Style="{ThemeResource BodyStrongTextBlockStyle}"
-                           x:Uid="GalgamePage_LastPlayTime" />
-                <TextBlock Style="{ThemeResource BodyTextBlockStyle}"
-                           Text="{x:Bind Game.LastPlayTime, Mode=OneWay, FallbackValue={},
-                                Converter={StaticResource DateTimeToStringConverter}}" />
-            </StackPanel>
-            <!-- 游戏总时长 -->
-            <StackPanel Orientation="Horizontal" Spacing="20">
-                <TextBlock Style="{ThemeResource BodyStrongTextBlockStyle}"
-                           x:Uid="GalgamePage_TotalPlayTime" />
-                <HyperlinkButton
-                    Content="{x:Bind Game.TotalPlayTime, Mode=OneWay,
-                            FallbackValue={}, Converter={StaticResource TimeToDisplayTimeConverter}}"
-                    Padding="0 0 0 0"
-                    RightTapped="ChangeTimeFormat" Click="ClickTotalPlayTime">
-                </HyperlinkButton>
-            </StackPanel>
-            <!-- 游玩次数 -->
-            <StackPanel Orientation="Horizontal" Spacing="20">
-                <TextBlock Style="{ThemeResource BodyStrongTextBlockStyle}"
-                           x:Uid="GalgamePage_PlayCount" />
-                <TextBlock Style="{ThemeResource BodyTextBlockStyle}"
-                           Text="{x:Bind Game.PlayCount, Mode=OneWay, FallbackValue=0}" />
-            </StackPanel>
-            <!-- 存档位置 -->
-            <StackPanel Orientation="Horizontal" Spacing="20">
-                <TextBlock Style="{ThemeResource BodyStrongTextBlockStyle}"
-                           x:Uid="GalgamePage_SavePosition" />
-                <TextBlock Style="{ThemeResource BodyTextBlockStyle}"
-                           Text="{x:Bind Game.SavePosition, Mode=OneWay, FallbackValue={}}"
-                           TextWrapping="Wrap" />
-            </StackPanel>
+                <Button
+                    x:Name="PlayStatusPillButton"
+                    Grid.Column="1"
+                    Command="{x:Bind EditPlayStatusCommand, Mode=OneWay}"
+                    Style="{StaticResource TaiStatusPillButtonStyle}">
+                    <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+                        <FontIcon
+                            x:Name="PlayStatusGlyph"
+                            FontFamily="{StaticResource SymbolThemeFontFamily}"
+                            FontSize="12"
+                            Glyph="&#xE74C;" />
+                        <TextBlock
+                            x:Name="PlayStatusLabel"
+                            FontSize="{StaticResource TaiFontSizeSm}"
+                            FontWeight="SemiBold" />
+                    </StackPanel>
+                </Button>
+            </Grid>
+
+            <!-- 2×2 核心统计格 -->
+            <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" ColumnSpacing="8" RowSpacing="8">
+                <!-- 总游玩时长（左键进入统计页，右键切换小时/分钟） -->
+                <Button
+                    x:Name="TotalPlayTimeTile"
+                    Grid.Row="0"
+                    Grid.Column="0"
+                    Click="ClickTotalPlayTime"
+                    RightTapped="ChangeTimeFormat"
+                    Style="{StaticResource TaiInteractiveStatTileStyle}">
+                    <StackPanel Spacing="3">
+                        <Grid ColumnDefinitions="*,Auto">
+                            <TextBlock
+                                Grid.Column="0"
+                                x:Uid="GalgamePage_TotalPlayTime"
+                                FontSize="{StaticResource TaiFontSizeXs}"
+                                Foreground="{ThemeResource TaiMutedTextBrush}" />
+                            <FontIcon
+                                Grid.Column="1"
+                                VerticalAlignment="Center"
+                                FontFamily="{StaticResource SymbolThemeFontFamily}"
+                                FontSize="11"
+                                Foreground="{ThemeResource TaiSubtleTextBrush}"
+                                Glyph="&#xE9D2;" />
+                        </Grid>
+                        <TextBlock
+                            FontSize="15"
+                            FontWeight="SemiBold"
+                            Foreground="{ThemeResource TaiPrimaryTextBrush}"
+                            Text="{x:Bind Game.TotalPlayTime, Mode=OneWay, FallbackValue={},
+                                    Converter={StaticResource TimeToDisplayTimeConverter}}"
+                            TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+                </Button>
+
+                <!-- 我的评分（点击编辑游玩状态） -->
+                <Button
+                    x:Name="MyRatingTile"
+                    Grid.Row="0"
+                    Grid.Column="1"
+                    Command="{x:Bind EditPlayStatusCommand, Mode=OneWay}"
+                    Style="{StaticResource TaiInteractiveStatTileStyle}">
+                    <StackPanel Spacing="3">
+                        <Grid ColumnDefinitions="*,Auto">
+                            <TextBlock
+                                Grid.Column="0"
+                                x:Uid="GalgamePage_GamePlayStatusPanel_MyRating"
+                                FontSize="{StaticResource TaiFontSizeXs}"
+                                Foreground="{ThemeResource TaiMutedTextBrush}" />
+                            <FontIcon
+                                Grid.Column="1"
+                                VerticalAlignment="Center"
+                                FontFamily="{StaticResource SymbolThemeFontFamily}"
+                                FontSize="11"
+                                Foreground="{ThemeResource TaiSubtleTextBrush}"
+                                Glyph="&#xE70F;" />
+                        </Grid>
+                        <TextBlock
+                            FontSize="15"
+                            FontWeight="SemiBold"
+                            Foreground="{ThemeResource TaiTextBrush}"
+                            Text="{x:Bind Game.MyRate, Mode=OneWay, FallbackValue=0,
+                                    Converter={StaticResource RattingConverter}}"
+                            TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+                </Button>
+
+                <!-- 上次游玩 -->
+                <Border
+                    Grid.Row="1"
+                    Grid.Column="0"
+                    Padding="10,8"
+                    Background="{ThemeResource TaiMutedBrush}"
+                    BorderBrush="{ThemeResource TaiSubtleBorderBrush}"
+                    BorderThickness="1"
+                    CornerRadius="8">
+                    <StackPanel Spacing="3">
+                        <TextBlock
+                            x:Uid="GalgamePage_LastPlayTime"
+                            FontSize="{StaticResource TaiFontSizeXs}"
+                            Foreground="{ThemeResource TaiMutedTextBrush}" />
+                        <TextBlock
+                            FontSize="13"
+                            FontWeight="SemiBold"
+                            Foreground="{ThemeResource TaiTextBrush}"
+                            Text="{x:Bind Game.LastPlayTime, Mode=OneWay, FallbackValue={},
+                                    Converter={StaticResource DateTimeToStringConverter}}"
+                            TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+                </Border>
+
+                <!-- 游玩次数 -->
+                <Border
+                    Grid.Row="1"
+                    Grid.Column="1"
+                    Padding="10,8"
+                    Background="{ThemeResource TaiMutedBrush}"
+                    BorderBrush="{ThemeResource TaiSubtleBorderBrush}"
+                    BorderThickness="1"
+                    CornerRadius="8">
+                    <StackPanel Spacing="3">
+                        <TextBlock
+                            x:Uid="GalgamePage_PlayCount"
+                            FontSize="{StaticResource TaiFontSizeXs}"
+                            Foreground="{ThemeResource TaiMutedTextBrush}" />
+                        <TextBlock
+                            FontSize="13"
+                            FontWeight="SemiBold"
+                            Foreground="{ThemeResource TaiTextBrush}"
+                            Text="{x:Bind Game.PlayCount, Mode=OneWay, FallbackValue=0}" />
+                    </StackPanel>
+                </Border>
+            </Grid>
+
+            <!-- 存档位置（有值时显示） -->
+            <Border
+                x:Name="SavePositionCard"
+                Padding="10,8"
+                Background="{ThemeResource TaiMutedBrush}"
+                BorderBrush="{ThemeResource TaiSubtleBorderBrush}"
+                BorderThickness="1"
+                CornerRadius="8"
+                Visibility="Collapsed">
+                <StackPanel Spacing="2">
+                    <StackPanel Orientation="Horizontal" Spacing="5">
+                        <FontIcon
+                            VerticalAlignment="Center"
+                            FontFamily="{StaticResource SymbolThemeFontFamily}"
+                            FontSize="11"
+                            Foreground="{ThemeResource TaiMutedTextBrush}"
+                            Glyph="&#xE74E;" />
+                        <TextBlock
+                            x:Uid="GalgamePage_SavePosition"
+                            FontSize="{StaticResource TaiFontSizeXs}"
+                            Foreground="{ThemeResource TaiMutedTextBrush}" />
+                    </StackPanel>
+                    <TextBlock
+                        FontSize="{StaticResource TaiFontSizeBase}"
+                        Foreground="{ThemeResource TaiTextBrush}"
+                        IsTextSelectionEnabled="True"
+                        Text="{x:Bind Game.SavePosition, Mode=OneWay, FallbackValue={}}"
+                        TextWrapping="Wrap" />
+                </StackPanel>
+            </Border>
+
+            <!-- 我的评价 -->
+            <Border
+                Padding="12,10"
+                Background="{ThemeResource TaiMutedBrush}"
+                BorderBrush="{ThemeResource TaiSubtleBorderBrush}"
+                BorderThickness="1"
+                CornerRadius="8"
+                Visibility="{x:Bind Game.Comment, Mode=OneWay, FallbackValue=Collapsed,
+                        Converter={StaticResource CommentVisibilityConverter}}">
+                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                    <Border
+                        Grid.Column="0"
+                        Width="3"
+                        VerticalAlignment="Stretch"
+                        Background="{ThemeResource TaiPrimaryBrush}"
+                        CornerRadius="1.5"
+                        Opacity="0.65" />
+                    <StackPanel Grid.Column="1" Spacing="4">
+                        <TextBlock
+                            x:Uid="GalgamePage_GamePlayStatusPanel_MyComment"
+                            FontSize="{StaticResource TaiFontSizeXs}"
+                            FontWeight="SemiBold"
+                            Foreground="{ThemeResource TaiMutedTextBrush}" />
+                        <TextBlock
+                            FontSize="{StaticResource TaiFontSizeBase}"
+                            Foreground="{ThemeResource TaiTextBrush}"
+                            IsTextSelectionEnabled="True"
+                            LineHeight="19"
+                            Text="{x:Bind Game.Comment, Mode=OneWay, FallbackValue={x:Null}}"
+                            TextWrapping="Wrap" />
+                    </StackPanel>
+                </Grid>
+            </Border>
         </StackPanel>
-        
-        <!-- 我的评分 -->
-        <StackPanel Style="{StaticResource KeyValue}" Margin="0 2 0 0">
-            <TextBlock x:Uid="GalgamePage_GamePlayStatusPanel_MyRating"
-                       Style="{ThemeResource BodyStrongTextBlockStyle}" />
-            <TextBlock Style="{ThemeResource BodyTextBlockStyle}"
-                       Text="{x:Bind Game.MyRate, Mode=OneWay, FallbackValue=0, 
-                       Converter={StaticResource RattingConverter}}" />
-        </StackPanel>
-        
-        <!-- 我的评价 -->
-        <StackPanel Visibility="{x:Bind Game.Comment, FallbackValue=Collapsed, 
-                    Converter={StaticResource CommentVisibilityConverter}}"
-                    Margin="0 0 20 0">
-            <TextBlock x:Uid="GalgamePage_GamePlayStatusPanel_MyComment"
-                       Style="{ThemeResource BodyStrongTextBlockStyle}" />
-            <TextBlock Style="{ThemeResource BodyTextBlockStyle}"
-                       Text="{x:Bind Game.Comment, Mode=OneWay, FallbackValue={x:Null}}" />
-        </StackPanel>
-    </StackPanel>
+    </Border>
 </local:GamePanelBase>

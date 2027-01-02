@@ -1,5 +1,7 @@
 using System.Collections.ObjectModel;
+using System.Globalization;
 using GalgameManager.Helpers;
+using GalgameManager.Helpers.Converter;
 using GalgameManager.Models;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -8,84 +10,121 @@ namespace GalgameManager.Views.Dialog;
 
 public sealed partial class EditPlayTimeDialog : ContentDialog
 {
+    public bool Canceled { get; private set; } = true;
+
     private readonly ObservableCollection<DisplayPlayTime> _playTimes = new();
     private readonly Galgame _galgame;
+    private readonly string _deleteTooltip = "EditPlayTimeDialog_DeleteRowTooltip".GetLocalized();
+    private int _playCount;
 
     public EditPlayTimeDialog(Galgame galgame)
     {
-        _galgame = galgame; // Store the galgame object
-        InitializeComponent();
-        RequestedTheme = App.MainWindow?.Content is Microsoft.UI.Xaml.FrameworkElement element ? element.RequestedTheme : RequestedTheme;
+        _galgame = galgame;
+        _playCount = galgame.PlayCount;
 
+        InitializeComponent();
+        RequestedTheme = App.MainWindow?.Content is FrameworkElement element ? element.RequestedTheme : RequestedTheme;
         XamlRoot = App.MainWindow!.Content.XamlRoot;
         Title = "EditPlayTimeDialog_Title".GetLocalized();
         PrimaryButtonText = "Yes".GetLocalized();
-        SecondaryButtonText = "Cancel".GetLocalized();
+        CloseButtonText = "Cancel".GetLocalized();
 
-        PlayCountNumberBox.Value = _galgame.PlayCount; // Initialize NumberBox
+        GameTitleText.Text = _galgame.Name.Value ?? string.Empty;
+        PlayCountNumberBox.Value = _playCount;
 
-        foreach (var (date, playedTime) in _galgame.PlayedTime)
-        {
-            DisplayPlayTime displayPlayTime = new()
-            {
-                Date = date,
-                PlayedTime = playedTime
-            };
-            _playTimes.Add(displayPlayTime);
-        }
+        List<DisplayPlayTime> initialItems = [];
+        foreach (KeyValuePair<string, int> pair in _galgame.PlayedTime)
+            initialItems.Add(DisplayPlayTime.Create(pair.Key, pair.Value, _deleteTooltip));
+
+        // 按日期倒序排列，最近记录显示在最顶部便于编辑
+        initialItems.Sort((a, b) => b.CompareDateTo(a));
+        foreach (DisplayPlayTime item in initialItems)
+            _playTimes.Add(item);
+
         ListView.ItemsSource = _playTimes;
+        RefreshSummaryAndEmptyState();
 
         PrimaryButtonClick += (_, _) =>
         {
-            // PlayCount is already updated by PlayCountNumberBox_OnValueChanged
+            Canceled = false;
+            _galgame.PlayCount = Math.Max(0, _playCount);
             _galgame.PlayedTime.Clear();
-            var totalTime = 0;
-            
+            int totalTime = 0;
+
             foreach (DisplayPlayTime time in _playTimes)
             {
                 if (time.PlayedTime > 0)
                 {
-                    _galgame.PlayedTime.Add(time.Date, time.PlayedTime);
+                    _galgame.PlayedTime[time.Date] = time.PlayedTime;
                     totalTime += time.PlayedTime;
                 }
             }
-            
+
             _galgame.TotalPlayTime = totalTime;
-            
-            // LastPlayTime 现在是自动计算的，不需要手动设置
         };
     }
 
     private void PlayCountNumberBox_OnValueChanged(NumberBox sender, NumberBoxValueChangedEventArgs args)
     {
-        if (_galgame != null)
-        {
-            // Ensure the value is not NaN, which can happen if the box is cleared. Default to 0.
-            _galgame.PlayCount = (int)(double.IsNaN(args.NewValue) ? 0 : args.NewValue);
-        }
+        _playCount = double.IsNaN(args.NewValue) ? 0 : Math.Max(0, (int)Math.Round(args.NewValue));
+    }
+
+    private void RowDuration_ValueChanged(NumberBox sender, NumberBoxValueChangedEventArgs args)
+    {
+        if (sender.DataContext is DisplayPlayTime item)
+            item.PlayedTime = double.IsNaN(args.NewValue) ? 0 : Math.Max(0, (int)Math.Round(args.NewValue));
+        RefreshSummaryAndEmptyState();
     }
 
     private void DatePickerFlyout_OnDatePicked(DatePickerFlyout sender, DatePickedEventArgs args)
     {
-        if (_playTimes.Any(time => time.Date == sender.Date.ToString("yyyy/M/d"))) return;
-        DisplayPlayTime newTime = new()
+        DateTime pickedDate = sender.Date.Date;
+        string key = pickedDate.ToString("yyyy/M/d", CultureInfo.InvariantCulture);
+
+        DisplayPlayTime? existing = _playTimes.FirstOrDefault(
+            t => string.Equals(t.Date, key, StringComparison.Ordinal) ||
+                 (t.ParsedDate != DateTime.MinValue && t.ParsedDate.Date == pickedDate));
+        if (existing is not null)
         {
-            Date = sender.Date.ToString("yyyy/M/d"),
-            PlayedTime = 0
-        };
-        foreach (DisplayPlayTime time in _playTimes)
-            if (newTime < time)
-            {
-                _playTimes.Insert(_playTimes.IndexOf(time), newTime);
-                return;
-            }
-        _playTimes.Add(newTime);
+            ListView.ScrollIntoView(existing);
+            return;
+        }
+
+        DisplayPlayTime newTime = DisplayPlayTime.Create(key, 0, _deleteTooltip);
+        int insertIndex = 0;
+        while (insertIndex < _playTimes.Count && newTime.CompareDateTo(_playTimes[insertIndex]) < 0)
+            insertIndex++;
+
+        _playTimes.Insert(insertIndex, newTime);
+        ListView.ScrollIntoView(newTime);
+        RefreshSummaryAndEmptyState();
     }
 
-    private void ButtonDelete_OnClick(object sender, RoutedEventArgs e)
+    private void DeleteRowButton_Click(object sender, RoutedEventArgs e)
     {
-        if (ListView.SelectedItem is not DisplayPlayTime time) return;
-        _playTimes.Remove(time);
+        if (sender is Button { Tag: DisplayPlayTime time })
+        {
+            _playTimes.Remove(time);
+            RefreshSummaryAndEmptyState();
+        }
+    }
+
+    private void RefreshSummaryAndEmptyState()
+    {
+        int activeDays = 0;
+        int totalMinutes = 0;
+        foreach (DisplayPlayTime item in _playTimes)
+        {
+            if (item.PlayedTime <= 0) continue;
+            activeDays++;
+            totalMinutes += item.PlayedTime;
+        }
+
+        TotalSummaryText.Text = string.Format(
+            "EditPlayTimeDialog_TotalSummary".GetLocalized(),
+            activeDays,
+            TimeToDisplayTimeConverter.Convert(totalMinutes));
+        EmptyHintText.Visibility = _playTimes.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 }
 
@@ -93,30 +132,45 @@ public class DisplayPlayTime
 {
     public string Date = string.Empty;
     public int PlayedTime;
+    public DateTime ParsedDate { get; private set; }
+    public string DisplayDate { get; private set; } = string.Empty;
+    public string Weekday { get; private set; } = string.Empty;
+    public bool HasWeekday => !string.IsNullOrEmpty(Weekday);
+    public string DeleteTooltip { get; private set; } = string.Empty;
 
-    public static bool operator < (DisplayPlayTime x, DisplayPlayTime y)
+    public double PlayedTimeValue
     {
-        try
-        {
-            var arrX = x.Date.Split('/');
-            var arrY = y.Date.Split('/');
-            
-            // 确保日期数组有足够的元素
-            if (arrX.Length < 3 || arrY.Length < 3)
-                return string.Compare(x.Date, y.Date, StringComparison.Ordinal) < 0;
-                
-            if (int.Parse(arrX[0]) != int.Parse(arrY[0])) return int.Parse(arrX[0]) < int.Parse(arrY[0]);
-            if (int.Parse(arrX[1]) != int.Parse(arrY[1])) return int.Parse(arrX[1]) < int.Parse(arrY[1]);
-            return int.Parse(arrX[2]) < int.Parse(arrY[2]);
-        }
-        catch (Exception)
-        {
-            return string.Compare(x.Date, y.Date, StringComparison.Ordinal) < 0; // 使用字符串比较作为备选方案
-        }
+        get => PlayedTime;
+        set => PlayedTime = double.IsNaN(value) ? 0 : Math.Max(0, (int)Math.Round(value));
     }
 
-    public static bool operator > (DisplayPlayTime x, DisplayPlayTime y)
+    internal static DisplayPlayTime Create(string rawDate, int playedTime, string deleteTooltip)
     {
-        return !(x < y);
+        DateTime parsed = Utils.TryParseDateGuessCulture(rawDate);
+        return new DisplayPlayTime
+        {
+            Date = rawDate,
+            PlayedTime = Math.Max(0, playedTime),
+            ParsedDate = parsed,
+            DisplayDate = parsed != DateTime.MinValue
+                ? parsed.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
+                : rawDate,
+            Weekday = parsed != DateTime.MinValue
+                ? parsed.ToString("ddd", CultureInfo.CurrentCulture)
+                : string.Empty,
+            DeleteTooltip = deleteTooltip,
+        };
     }
+
+    internal int CompareDateTo(DisplayPlayTime other)
+    {
+        int parsedCompare = ParsedDate.CompareTo(other.ParsedDate);
+        return parsedCompare != 0
+            ? parsedCompare
+            : string.Compare(Date, other.Date, StringComparison.Ordinal);
+    }
+
+    public static bool operator <(DisplayPlayTime x, DisplayPlayTime y) => x.CompareDateTo(y) < 0;
+
+    public static bool operator >(DisplayPlayTime x, DisplayPlayTime y) => x.CompareDateTo(y) > 0;
 }

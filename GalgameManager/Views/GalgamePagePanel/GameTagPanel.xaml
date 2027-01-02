@@ -9,30 +9,109 @@
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:cmtk="using:CommunityToolkit.WinUI.Controls"
     mc:Ignorable="d">
-    
-    <StackPanel x:Name="Panel">
-        <TextBlock
-            Margin="{StaticResource SmallTopBottomMargin}"
-            Style="{ThemeResource SubtitleTextBlockStyle}"
-            Text="Tags"/>
-        <ItemsControl
-            ItemsSource="{x:Bind Game.Tags.Value, FallbackValue={}, Mode=OneWay}">
-            <ItemsControl.ItemTemplate>
-                <DataTemplate x:DataType="x:String">
-                    <Button
-                        CornerRadius="10" Padding="0" BorderBrush="{x:Null}"
-                        Margin="5 7 5 7"
-                        BorderThickness="0"
-                        Click="ButtonBase_OnClick">
-                        <TextBlock Padding="5" Text="{x:Bind}" />
-                    </Button>
-                </DataTemplate>
-            </ItemsControl.ItemTemplate>
-            <ItemsControl.ItemsPanel>
-                <ItemsPanelTemplate>
-                    <cmtk:WrapPanel Orientation="Horizontal" />
-                </ItemsPanelTemplate>
-            </ItemsControl.ItemsPanel>
-        </ItemsControl>
-    </StackPanel>
+
+    <UserControl.Resources>
+        <Style x:Key="TaiTagChipButtonStyle" TargetType="Button">
+            <Setter Property="Padding" Value="10,4" />
+            <Setter Property="MinHeight" Value="26" />
+            <Setter Property="Background" Value="{ThemeResource TaiMutedBrush}" />
+            <Setter Property="Foreground" Value="{ThemeResource TaiTextBrush}" />
+            <Setter Property="BorderBrush" Value="{ThemeResource TaiSubtleBorderBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="6" />
+            <Setter Property="FontSize" Value="{StaticResource TaiFontSizeSm}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border
+                            x:Name="RootBorder"
+                            Padding="{TemplateBinding Padding}"
+                            Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}"
+                            CornerRadius="{TemplateBinding CornerRadius}">
+                            <VisualStateManager.VisualStateGroups>
+                                <VisualStateGroup x:Name="CommonStates">
+                                    <VisualState x:Name="Normal" />
+                                    <VisualState x:Name="PointerOver">
+                                        <VisualState.Setters>
+                                            <Setter Target="RootBorder.Background" Value="{ThemeResource TaiPrimarySoftBrush}" />
+                                            <Setter Target="RootBorder.BorderBrush" Value="{ThemeResource TaiPrimaryBrush}" />
+                                            <Setter Target="ContentPresenter.Foreground" Value="{ThemeResource TaiPrimaryTextBrush}" />
+                                        </VisualState.Setters>
+                                    </VisualState>
+                                    <VisualState x:Name="Pressed">
+                                        <VisualState.Setters>
+                                            <Setter Target="RootBorder.Background" Value="{ThemeResource TaiPrimarySoftBrush}" />
+                                            <Setter Target="RootBorder.Opacity" Value="0.82" />
+                                            <Setter Target="ContentPresenter.Foreground" Value="{ThemeResource TaiPrimaryTextBrush}" />
+                                        </VisualState.Setters>
+                                    </VisualState>
+                                </VisualStateGroup>
+                            </VisualStateManager.VisualStateGroups>
+                            <ContentPresenter
+                                x:Name="ContentPresenter"
+                                HorizontalAlignment="Center"
+                                VerticalAlignment="Center"
+                                Content="{TemplateBinding Content}"
+                                Foreground="{TemplateBinding Foreground}" />
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </UserControl.Resources>
+
+    <Border
+        x:Name="Panel"
+        Margin="0,0,0,12"
+        Padding="16,12"
+        Background="{ThemeResource TaiCardBrush}"
+        BorderBrush="{ThemeResource TaiCardBorderBrush}"
+        BorderThickness="1"
+        CornerRadius="10">
+        <StackPanel Spacing="10">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+                <Border
+                    Width="4"
+                    Height="16"
+                    VerticalAlignment="Center"
+                    Background="{ThemeResource TaiPrimaryBrush}"
+                    CornerRadius="2" />
+                <TextBlock
+                    x:Uid="GalgamePage_Tags"
+                    VerticalAlignment="Center"
+                    FontSize="{StaticResource TaiFontSizeLg}"
+                    FontWeight="SemiBold"
+                    Foreground="{ThemeResource TaiTextBrush}" />
+                <Border
+                    Padding="7,1"
+                    VerticalAlignment="Center"
+                    Background="{ThemeResource TaiMutedBrush}"
+                    CornerRadius="6">
+                    <TextBlock
+                        x:Name="TagCountText"
+                        FontSize="{StaticResource TaiFontSizeXs}"
+                        FontWeight="SemiBold"
+                        Foreground="{ThemeResource TaiMutedTextBrush}" />
+                </Border>
+            </StackPanel>
+
+            <ItemsControl ItemsSource="{x:Bind Game.Tags.Value, FallbackValue={}, Mode=OneWay}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="x:String">
+                        <Button
+                            Click="ButtonBase_OnClick"
+                            Content="{x:Bind}"
+                            Style="{StaticResource TaiTagChipButtonStyle}" />
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <cmtk:WrapPanel Orientation="Horizontal" HorizontalSpacing="6" VerticalSpacing="6" />
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+            </ItemsControl>
+        </StackPanel>
+    </Border>
 </local:GamePanelBase>

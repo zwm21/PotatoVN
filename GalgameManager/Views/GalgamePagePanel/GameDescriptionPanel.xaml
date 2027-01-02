@@ -1,28 +1,43 @@
 <?xml version="1.0" encoding="utf-8"?>
+
 <local:GamePanelBase
     x:Class="GalgameManager.Views.GalgamePagePanel.GameDescriptionPanel"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:local="using:GalgameManager.Views.GalgamePagePanel"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
-    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" 
-    xmlns:converters="using:CommunityToolkit.WinUI.Converters" 
-    xmlns:interactivity="using:Microsoft.Xaml.Interactivity" 
-    xmlns:core="using:Microsoft.Xaml.Interactions.Core"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     mc:Ignorable="d">
 
-    <UserControl.Resources>
-        <converters:StringVisibilityConverter x:Key="StringVisibilityConverter" />
-    </UserControl.Resources>
+    <Border
+        Padding="16,14"
+        Background="{ThemeResource TaiCardBrush}"
+        BorderBrush="{ThemeResource TaiCardBorderBrush}"
+        BorderThickness="1"
+        CornerRadius="10">
+        <StackPanel Spacing="10">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+                <Border
+                    Width="4"
+                    Height="16"
+                    VerticalAlignment="Center"
+                    Background="{ThemeResource TaiPrimaryBrush}"
+                    CornerRadius="2" />
+                <TextBlock
+                    x:Uid="GalgamePage_Description"
+                    VerticalAlignment="Center"
+                    FontSize="{StaticResource TaiFontSizeLg}"
+                    FontWeight="SemiBold"
+                    Foreground="{ThemeResource TaiTextBrush}" />
+            </StackPanel>
 
-    <StackPanel>
-        <TextBlock
-            Margin="{StaticResource SmallTopBottomMargin}"
-            Style="{ThemeResource SubtitleTextBlockStyle}"
-            x:Uid="GalgamePage_Description"/>
-        <TextBlock
-            Style="{ThemeResource BodyTextBlockStyle}"
-            Text="{x:Bind Game.Description.Value, Mode=OneWay, FallbackValue={}}"
-            IsTextSelectionEnabled="True"/>
-    </StackPanel>
+            <TextBlock
+                FontSize="13.5"
+                Foreground="{ThemeResource TaiTextBrush}"
+                IsTextSelectionEnabled="True"
+                LineHeight="22"
+                Text="{x:Bind Game.Description.Value, Mode=OneWay, FallbackValue={}}"
+                TextWrapping="Wrap" />
+        </StackPanel>
+    </Border>
 </local:GamePanelBase>

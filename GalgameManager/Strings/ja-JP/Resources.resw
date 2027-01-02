@@ -6032,4 +6032,70 @@
   <data name="ChangePlayStatusDialog_PrivateDesc.Text" xml:space="preserve">
     <value>Bangumi同期時に自分のみ公開</value>
   </data>
+  <data name="GalgamePage_Tags.Text" xml:space="preserve">
+    <value>タグ</value>
+  </data>
+  <data name="GalgamePage_PlayStatus_EditTooltip" xml:space="preserve">
+    <value>クリックしてプレイ状況・評価・コメントを編集</value>
+  </data>
+  <data name="GalgamePage_PlayStatus_OpenHistoryTooltip" xml:space="preserve">
+    <value>日別のプレイ時間統計を表示（右クリックで時間/分を切替）</value>
+  </data>
+  <data name="PlayedTimePage_PlayCountFormat" xml:space="preserve">
+    <value>プレイ {0} 回</value>
+  </data>
+  <data name="PlayedTimePage_EditButton.Text" xml:space="preserve">
+    <value>記録を編集</value>
+  </data>
+  <data name="PlayedTimePage_Kpi_TotalTime.Text" xml:space="preserve">
+    <value>総プレイ時間</value>
+  </data>
+  <data name="PlayedTimePage_Kpi_ActiveDays.Text" xml:space="preserve">
+    <value>プレイ日数</value>
+  </data>
+  <data name="PlayedTimePage_Kpi_AverageDay.Text" xml:space="preserve">
+    <value>1日平均</value>
+  </data>
+  <data name="PlayedTimePage_Kpi_PeakDay.Text" xml:space="preserve">
+    <value>最高記録日</value>
+  </data>
+  <data name="PlayedTimePage_DaysFormat" xml:space="preserve">
+    <value>{0} 日</value>
+  </data>
+  <data name="PlayedTimePage_DailyRecords_Title.Text" xml:space="preserve">
+    <value>日別プレイ記録</value>
+  </data>
+  <data name="PlayedTimePage_Sort_ByDate.Content" xml:space="preserve">
+    <value>日付順</value>
+  </data>
+  <data name="PlayedTimePage_Sort_ByDuration.Content" xml:space="preserve">
+    <value>時間順</value>
+  </data>
+  <data name="PlayedTimePage_Empty_Title.Text" xml:space="preserve">
+    <value>プレイ時間の記録がまだありません</value>
+  </data>
+  <data name="PlayedTimePage_Empty_Desc.Text" xml:space="preserve">
+    <value>ゲームを起動すると自動で記録されます。手動で追加することもできます</value>
+  </data>
+  <data name="PlayedTimePage_Empty_AddButton.Text" xml:space="preserve">
+    <value>記録を追加</value>
+  </data>
+  <data name="EditPlayTimeDialog_TotalSummary" xml:space="preserve">
+    <value>{0} 日 · 合計 {1}</value>
+  </data>
+  <data name="EditPlayTimeDialog_DailyRecordsLabel.Text" xml:space="preserve">
+    <value>日別プレイ時間（分）</value>
+  </data>
+  <data name="EditPlayTimeDialog_AddDate.Text" xml:space="preserve">
+    <value>日付を追加</value>
+  </data>
+  <data name="EditPlayTimeDialog_DeleteRowTooltip" xml:space="preserve">
+    <value>この日の記録を削除</value>
+  </data>
+  <data name="EditPlayTimeDialog_EmptyHint.Text" xml:space="preserve">
+    <value>記録がありません。右上の「日付を追加」から追加できます</value>
+  </data>
+  <data name="EditPlayTimeDialog_UnitMin.Text" xml:space="preserve">
+    <value>分</value>
+  </data>
 </root>

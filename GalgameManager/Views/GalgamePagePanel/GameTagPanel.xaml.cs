@@ -18,8 +18,11 @@ public partial class GameTagPanel
 
     protected override void Update()
     {
+        int count = Game?.Tags.Value?.Count ?? 0;
         if (Panel is not null)
-            Panel.Visibility = Game?.Tags.Value?.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+            Panel.Visibility = count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        if (TagCountText is not null)
+            TagCountText.Text = count.ToString();
     }
 
     private void ButtonBase_OnClick(object sender, RoutedEventArgs e)

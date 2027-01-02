@@ -414,8 +414,8 @@
 
                         <StackPanel Grid.Row="0" Grid.RowSpan="2">
                             <galgamePagePanel:GameHeaderPanel Game="{x:Bind ViewModel.Item, Mode=OneWay}" />
-                            <Grid ColumnDefinitions="2*,1,1*">
-                                <StackPanel Grid.Column="0" Spacing="10" Margin="0 0 30 0">
+                            <Grid ColumnDefinitions="2*,1*" ColumnSpacing="14" Margin="0,14,0,14">
+                                <StackPanel Grid.Column="0" Spacing="12">
                                     <galgamePagePanel:GameDescriptionPanel
                                         Game="{x:Bind ViewModel.Item, Mode=OneWay}" />
                                     <ItemsRepeater ItemsSource="{x:Bind ViewModel.LeftPanelPluginUis}">
@@ -426,12 +426,10 @@
                                         </ItemsRepeater.ItemTemplate>
                                     </ItemsRepeater>
                                 </StackPanel>
-                                <Rectangle Grid.Column="1" Width="1" Margin="0 20"
-                                           Fill="{ThemeResource SystemControlForegroundBaseLowBrush}"
-                                           VerticalAlignment="Stretch" />
-                                <StackPanel Grid.Column="2" Spacing="10" Margin="30 0 30 0">
+                                <StackPanel Grid.Column="1" Spacing="12">
                                     <galgamePagePanel:GamePlayStatusPanel
-                                        Game="{x:Bind ViewModel.Item, Mode=OneWay}" />
+                                        Game="{x:Bind ViewModel.Item, Mode=OneWay}"
+                                        EditPlayStatusCommand="{x:Bind ViewModel.ChangePlayStatusCommand}" />
                                     <ItemsRepeater ItemsSource="{x:Bind ViewModel.RightPanelPluginUis}">
                                         <ItemsRepeater.ItemTemplate>
                                             <DataTemplate x:DataType="UIElement">

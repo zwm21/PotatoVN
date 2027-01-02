@@ -6031,4 +6031,70 @@ Error details:
   <data name="ChangePlayStatusDialog_PrivateDesc.Text" xml:space="preserve">
     <value>Visible only to you when synced to Bangumi</value>
   </data>
+  <data name="GalgamePage_Tags.Text" xml:space="preserve">
+    <value>Tags</value>
+  </data>
+  <data name="GalgamePage_PlayStatus_EditTooltip" xml:space="preserve">
+    <value>Click to edit play status, rating, and review</value>
+  </data>
+  <data name="GalgamePage_PlayStatus_OpenHistoryTooltip" xml:space="preserve">
+    <value>View daily play time breakdown (right-click to toggle hours/minutes)</value>
+  </data>
+  <data name="PlayedTimePage_PlayCountFormat" xml:space="preserve">
+    <value>{0} sessions</value>
+  </data>
+  <data name="PlayedTimePage_EditButton.Text" xml:space="preserve">
+    <value>Edit records</value>
+  </data>
+  <data name="PlayedTimePage_Kpi_TotalTime.Text" xml:space="preserve">
+    <value>Total play time</value>
+  </data>
+  <data name="PlayedTimePage_Kpi_ActiveDays.Text" xml:space="preserve">
+    <value>Active days</value>
+  </data>
+  <data name="PlayedTimePage_Kpi_AverageDay.Text" xml:space="preserve">
+    <value>Daily average</value>
+  </data>
+  <data name="PlayedTimePage_Kpi_PeakDay.Text" xml:space="preserve">
+    <value>Peak day</value>
+  </data>
+  <data name="PlayedTimePage_DaysFormat" xml:space="preserve">
+    <value>{0} days</value>
+  </data>
+  <data name="PlayedTimePage_DailyRecords_Title.Text" xml:space="preserve">
+    <value>Daily play log</value>
+  </data>
+  <data name="PlayedTimePage_Sort_ByDate.Content" xml:space="preserve">
+    <value>By date</value>
+  </data>
+  <data name="PlayedTimePage_Sort_ByDuration.Content" xml:space="preserve">
+    <value>By duration</value>
+  </data>
+  <data name="PlayedTimePage_Empty_Title.Text" xml:space="preserve">
+    <value>No play time records yet</value>
+  </data>
+  <data name="PlayedTimePage_Empty_Desc.Text" xml:space="preserve">
+    <value>Launching the game tracks daily time automatically, or you can add records manually</value>
+  </data>
+  <data name="PlayedTimePage_Empty_AddButton.Text" xml:space="preserve">
+    <value>Add record</value>
+  </data>
+  <data name="EditPlayTimeDialog_TotalSummary" xml:space="preserve">
+    <value>{0} days · Total {1}</value>
+  </data>
+  <data name="EditPlayTimeDialog_DailyRecordsLabel.Text" xml:space="preserve">
+    <value>Daily duration (min)</value>
+  </data>
+  <data name="EditPlayTimeDialog_AddDate.Text" xml:space="preserve">
+    <value>Add date</value>
+  </data>
+  <data name="EditPlayTimeDialog_DeleteRowTooltip" xml:space="preserve">
+    <value>Delete this day's record</value>
+  </data>
+  <data name="EditPlayTimeDialog_EmptyHint.Text" xml:space="preserve">
+    <value>No records yet — click Add date above to add one</value>
+  </data>
+  <data name="EditPlayTimeDialog_UnitMin.Text" xml:space="preserve">
+    <value>min</value>
+  </data>
 </root>
