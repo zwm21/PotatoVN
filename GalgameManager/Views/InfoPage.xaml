@@ -1,96 +1,553 @@
-﻿<Page
+<Page
     x:Class="GalgameManager.Views.InfoPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-    xmlns:control="using:GalgameManager.Views.Control"
     xmlns:viewModels="using:GalgameManager.ViewModels"
     xmlns:converter="using:GalgameManager.Helpers.Converter"
-    xmlns:models="using:GalgameManager.Models"
     mc:Ignorable="d">
 
     <Page.Resources>
-        <converter:InverseVisibilityConverter x:Key="InverseVisibilityConverter" />
+        <converter:BoolToVisibilityConverter x:Key="BoolToVisibilityConverter" />
+
+        <Style x:Key="TaiSectionCardStyle" TargetType="Border">
+            <Setter Property="Background" Value="{ThemeResource TaiCardBrush}" />
+            <Setter Property="BorderBrush" Value="{ThemeResource TaiCardBorderBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="12" />
+            <Setter Property="Padding" Value="16,14" />
+        </Style>
+
+        <Style x:Key="TaiFilterPillStyle" TargetType="ToggleButton">
+            <Setter Property="Height" Value="26" />
+            <Setter Property="Padding" Value="10,0" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="{ThemeResource TaiMutedTextBrush}" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="CornerRadius" Value="6" />
+            <Setter Property="FontSize" Value="{StaticResource TaiFontSizeSm}" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ToggleButton">
+                        <Border
+                            x:Name="RootBorder"
+                            Padding="{TemplateBinding Padding}"
+                            Background="{TemplateBinding Background}"
+                            CornerRadius="{TemplateBinding CornerRadius}">
+                            <VisualStateManager.VisualStateGroups>
+                                <VisualStateGroup x:Name="CommonStates">
+                                    <VisualState x:Name="Normal" />
+                                    <VisualState x:Name="PointerOver">
+                                        <VisualState.Setters>
+                                            <Setter Target="RootBorder.Background" Value="{ThemeResource TaiHoverBrush}" />
+                                            <Setter Target="ContentPresenter.Foreground" Value="{ThemeResource TaiTextBrush}" />
+                                        </VisualState.Setters>
+                                    </VisualState>
+                                    <VisualState x:Name="Pressed">
+                                        <VisualState.Setters>
+                                            <Setter Target="RootBorder.Background" Value="{ThemeResource TaiHoverStrongBrush}" />
+                                        </VisualState.Setters>
+                                    </VisualState>
+                                    <VisualState x:Name="Checked">
+                                        <VisualState.Setters>
+                                            <Setter Target="RootBorder.Background" Value="{ThemeResource TaiPrimaryBrush}" />
+                                            <Setter Target="ContentPresenter.Foreground" Value="{ThemeResource TaiPrimaryForegroundBrush}" />
+                                        </VisualState.Setters>
+                                    </VisualState>
+                                    <VisualState x:Name="CheckedPointerOver">
+                                        <VisualState.Setters>
+                                            <Setter Target="RootBorder.Background" Value="{ThemeResource TaiPrimaryBrush}" />
+                                            <Setter Target="RootBorder.Opacity" Value="0.9" />
+                                            <Setter Target="ContentPresenter.Foreground" Value="{ThemeResource TaiPrimaryForegroundBrush}" />
+                                        </VisualState.Setters>
+                                    </VisualState>
+                                    <VisualState x:Name="CheckedPressed">
+                                        <VisualState.Setters>
+                                            <Setter Target="RootBorder.Background" Value="{ThemeResource TaiPrimaryBrush}" />
+                                            <Setter Target="RootBorder.Opacity" Value="0.82" />
+                                            <Setter Target="ContentPresenter.Foreground" Value="{ThemeResource TaiPrimaryForegroundBrush}" />
+                                        </VisualState.Setters>
+                                    </VisualState>
+                                </VisualStateGroup>
+                            </VisualStateManager.VisualStateGroups>
+                            <ContentPresenter
+                                x:Name="ContentPresenter"
+                                HorizontalAlignment="Center"
+                                VerticalAlignment="Center"
+                                Content="{TemplateBinding Content}"
+                                Foreground="{TemplateBinding Foreground}" />
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="TaiGhostActionButtonStyle" TargetType="Button">
+            <Setter Property="Height" Value="28" />
+            <Setter Property="Padding" Value="10,0" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="{ThemeResource TaiMutedTextBrush}" />
+            <Setter Property="BorderBrush" Value="{ThemeResource TaiSubtleBorderBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="6" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border
+                            x:Name="RootBorder"
+                            Padding="{TemplateBinding Padding}"
+                            Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}"
+                            CornerRadius="{TemplateBinding CornerRadius}">
+                            <VisualStateManager.VisualStateGroups>
+                                <VisualStateGroup x:Name="CommonStates">
+                                    <VisualState x:Name="Normal" />
+                                    <VisualState x:Name="PointerOver">
+                                        <VisualState.Setters>
+                                            <Setter Target="RootBorder.Background" Value="{ThemeResource TaiHoverBrush}" />
+                                            <Setter Target="ContentPresenter.Foreground" Value="{ThemeResource TaiTextBrush}" />
+                                        </VisualState.Setters>
+                                    </VisualState>
+                                    <VisualState x:Name="Pressed">
+                                        <VisualState.Setters>
+                                            <Setter Target="RootBorder.Background" Value="{ThemeResource TaiHoverStrongBrush}" />
+                                        </VisualState.Setters>
+                                    </VisualState>
+                                    <VisualState x:Name="Disabled">
+                                        <VisualState.Setters>
+                                            <Setter Target="RootBorder.Opacity" Value="0.4" />
+                                        </VisualState.Setters>
+                                    </VisualState>
+                                </VisualStateGroup>
+                            </VisualStateManager.VisualStateGroups>
+                            <ContentPresenter
+                                x:Name="ContentPresenter"
+                                HorizontalAlignment="Center"
+                                VerticalAlignment="Center"
+                                Content="{TemplateBinding Content}"
+                                Foreground="{TemplateBinding Foreground}" />
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="TaiCopyIconButtonStyle" TargetType="Button">
+            <Setter Property="Width" Value="28" />
+            <Setter Property="Height" Value="28" />
+            <Setter Property="MinWidth" Value="0" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="{ThemeResource TaiMutedTextBrush}" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="CornerRadius" Value="6" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border
+                            x:Name="RootBorder"
+                            Background="{TemplateBinding Background}"
+                            CornerRadius="{TemplateBinding CornerRadius}">
+                            <VisualStateManager.VisualStateGroups>
+                                <VisualStateGroup x:Name="CommonStates">
+                                    <VisualState x:Name="Normal" />
+                                    <VisualState x:Name="PointerOver">
+                                        <VisualState.Setters>
+                                            <Setter Target="RootBorder.Background" Value="{ThemeResource TaiHoverBrush}" />
+                                            <Setter Target="ContentPresenter.Foreground" Value="{ThemeResource TaiTextBrush}" />
+                                        </VisualState.Setters>
+                                    </VisualState>
+                                    <VisualState x:Name="Pressed">
+                                        <VisualState.Setters>
+                                            <Setter Target="RootBorder.Background" Value="{ThemeResource TaiHoverStrongBrush}" />
+                                        </VisualState.Setters>
+                                    </VisualState>
+                                </VisualStateGroup>
+                            </VisualStateManager.VisualStateGroups>
+                            <ContentPresenter
+                                x:Name="ContentPresenter"
+                                HorizontalAlignment="Center"
+                                VerticalAlignment="Center"
+                                Content="{TemplateBinding Content}"
+                                Foreground="{TemplateBinding Foreground}" />
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
     </Page.Resources>
 
-    <ScrollViewer HorizontalScrollMode="Disabled" VerticalScrollBarVisibility="Auto" Margin="0 10 0 0">
-        <StackPanel Margin="0,0,16,0">
-            <control:SettingExpander x:Uid="InfoPage_BgTask" SettingIcon="&#xE770;" 
-                                     IsExpanded="{x:Bind ViewModel.BgTaskExpanded, Mode=OneWay}">
-                <control:SettingExpander.SettingContent>
-                    <Grid>
-                        <TextBlock x:Uid="InfoPage_NoBgTask" HorizontalAlignment="Center"
-                                   Style="{ThemeResource TitleTextBlockStyle}"
-                                   Margin="0 0 0 6"
-                                   Visibility="{x:Bind ViewModel.NoBgTaskVisibility, Mode=OneWay}" />
+    <ScrollViewer HorizontalScrollMode="Disabled" VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="0,6,16,20" Spacing="14">
 
-                        <ItemsRepeater ItemsSource="{x:Bind ViewModel.BgTasks}"
-                                       Visibility="{x:Bind ViewModel.NoBgTaskVisibility, Mode=OneWay,
-                                       Converter={StaticResource InverseVisibilityConverter}}">
-                            <ItemsRepeater.ItemTemplate>
-                                <DataTemplate x:DataType="viewModels:BgTaskViewModel">
-                                    <control:Panel Margin="{StaticResource SmallBottomMargin}" >
-                                        <Grid>
-                                            <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="*" />
-                                                <ColumnDefinition Width="Auto" />
-                                            </Grid.ColumnDefinitions>
-                                            
-                                            <StackPanel Grid.Column="0">
-                                                <TextBlock Text="{x:Bind Title, Mode=OneWay}"
-                                                           Style="{ThemeResource BodyTextBlockStyle}" />
-                                                <TextBlock Text="{x:Bind Message, Mode=OneWay}"
-                                                           Style="{ThemeResource DescriptionTextStyle}"
-                                                           TextWrapping="Wrap"/>
-                                            </StackPanel>
-                                            
-                                            <Button Grid.Column="1"
-                                                    Command="{x:Bind CancelTaskCommand}"
-                                                    Visibility="{x:Bind CancelButtonVisibility, Mode=OneWay}"
-                                                    IsEnabled="{x:Bind IsCancelEnabled, Mode=OneWay}"
+            <!-- 后台任务卡片 -->
+            <Border Style="{StaticResource TaiSectionCardStyle}">
+                <StackPanel Spacing="12">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                        <StackPanel Grid.Column="0" Spacing="2">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <Border
+                                    Width="4"
+                                    Height="16"
+                                    VerticalAlignment="Center"
+                                    Background="{ThemeResource TaiPrimaryBrush}"
+                                    CornerRadius="2" />
+                                <TextBlock
+                                    x:Uid="InfoPage_BgTask_Title"
+                                    VerticalAlignment="Center"
+                                    FontSize="{StaticResource TaiFontSizeLg}"
+                                    FontWeight="SemiBold"
+                                    Foreground="{ThemeResource TaiTextBrush}" />
+                                <Border
+                                    Padding="7,1"
+                                    VerticalAlignment="Center"
+                                    Background="{ThemeResource TaiMutedBrush}"
+                                    CornerRadius="6">
+                                    <TextBlock
+                                        FontSize="{StaticResource TaiFontSizeXs}"
+                                        FontWeight="SemiBold"
+                                        Foreground="{ThemeResource TaiMutedTextBrush}"
+                                        Text="{x:Bind ViewModel.BgTaskCountText, Mode=OneWay}" />
+                                </Border>
+                            </StackPanel>
+                            <TextBlock
+                                x:Uid="InfoPage_BgTask_Desc"
+                                Margin="12,0,0,0"
+                                FontSize="{StaticResource TaiFontSizeSm}"
+                                Foreground="{ThemeResource TaiMutedTextBrush}" />
+                        </StackPanel>
+                    </Grid>
+
+                    <!-- 无后台任务空态 -->
+                    <Border
+                        Padding="14,14"
+                        Background="{ThemeResource TaiMutedBrush}"
+                        BorderBrush="{ThemeResource TaiSubtleBorderBrush}"
+                        BorderThickness="1"
+                        CornerRadius="8"
+                        Visibility="{x:Bind ViewModel.NoBgTaskVisibility, Mode=OneWay}">
+                        <StackPanel HorizontalAlignment="Center" Orientation="Horizontal" Spacing="8">
+                            <FontIcon
+                                VerticalAlignment="Center"
+                                FontFamily="{StaticResource SymbolThemeFontFamily}"
+                                FontSize="14"
+                                Foreground="{ThemeResource TaiMutedTextBrush}"
+                                Glyph="&#xE73E;" />
+                            <TextBlock
+                                x:Uid="InfoPage_NoBgTask"
+                                VerticalAlignment="Center"
+                                FontSize="{StaticResource TaiFontSizeBase}"
+                                Foreground="{ThemeResource TaiMutedTextBrush}" />
+                        </StackPanel>
+                    </Border>
+
+                    <!-- 运行中任务列表 -->
+                    <ItemsRepeater
+                        ItemsSource="{x:Bind ViewModel.BgTasks}"
+                        Visibility="{x:Bind ViewModel.HasBgTasks, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
+                        <ItemsRepeater.Layout>
+                            <StackLayout Orientation="Vertical" Spacing="8" />
+                        </ItemsRepeater.Layout>
+                        <ItemsRepeater.ItemTemplate>
+                            <DataTemplate x:DataType="viewModels:BgTaskViewModel">
+                                <Border
+                                    Padding="12,10"
+                                    Background="{ThemeResource TaiMutedBrush}"
+                                    BorderBrush="{ThemeResource TaiSubtleBorderBrush}"
+                                    BorderThickness="1"
+                                    CornerRadius="8">
+                                    <StackPanel Spacing="8">
+                                        <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="10">
+                                            <Grid Grid.Column="0" Width="28" Height="28" VerticalAlignment="Center">
+                                                <Border Background="{ThemeResource TaiPrimaryBrush}" CornerRadius="14" Opacity="0.14" />
+                                                <FontIcon
+                                                    HorizontalAlignment="Center"
                                                     VerticalAlignment="Center"
-                                                    Margin="8,0,0,0">
-                                                <StackPanel Orientation="Horizontal" Spacing="4">
-                                                    <FontIcon Glyph="&#xE711;" FontSize="14" />
-                                                    <TextBlock Text="{x:Bind CancelButtonText, Mode=OneWay}" />
+                                                    FontFamily="{StaticResource SymbolThemeFontFamily}"
+                                                    FontSize="13"
+                                                    Foreground="{ThemeResource TaiPrimaryBrush}"
+                                                    Glyph="&#xE770;" />
+                                            </Grid>
+
+                                            <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1">
+                                                <TextBlock
+                                                    FontSize="{StaticResource TaiFontSizeMd}"
+                                                    FontWeight="SemiBold"
+                                                    Foreground="{ThemeResource TaiTextBrush}"
+                                                    Text="{x:Bind Title, Mode=OneWay}"
+                                                    TextTrimming="CharacterEllipsis" />
+                                                <TextBlock
+                                                    FontSize="{StaticResource TaiFontSizeSm}"
+                                                    Foreground="{ThemeResource TaiMutedTextBrush}"
+                                                    Text="{x:Bind StatusMessage, Mode=OneWay}"
+                                                    TextWrapping="Wrap" />
+                                            </StackPanel>
+
+                                            <Border
+                                                Grid.Column="2"
+                                                Padding="8,2"
+                                                VerticalAlignment="Center"
+                                                Background="{ThemeResource TaiPrimarySoftBrush}"
+                                                CornerRadius="6"
+                                                Visibility="{x:Bind HasProgressText, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
+                                                <TextBlock
+                                                    FontSize="{StaticResource TaiFontSizeXs}"
+                                                    FontWeight="SemiBold"
+                                                    Foreground="{ThemeResource TaiPrimaryTextBrush}"
+                                                    Text="{x:Bind ProgressText, Mode=OneWay}" />
+                                            </Border>
+
+                                            <Button
+                                                Grid.Column="3"
+                                                VerticalAlignment="Center"
+                                                Command="{x:Bind CancelTaskCommand}"
+                                                IsEnabled="{x:Bind IsCancelEnabled, Mode=OneWay}"
+                                                Style="{StaticResource TaiGhostActionButtonStyle}"
+                                                Visibility="{x:Bind CancelButtonVisibility, Mode=OneWay}">
+                                                <StackPanel Orientation="Horizontal" Spacing="5">
+                                                    <FontIcon FontFamily="{StaticResource SymbolThemeFontFamily}" FontSize="11" Glyph="&#xE711;" />
+                                                    <TextBlock FontSize="{StaticResource TaiFontSizeSm}" Text="{x:Bind CancelButtonText, Mode=OneWay}" />
                                                 </StackPanel>
                                             </Button>
                                         </Grid>
-                                    </control:Panel>
-                                </DataTemplate>
-                            </ItemsRepeater.ItemTemplate>
-                        </ItemsRepeater>
-                    </Grid>
-                </control:SettingExpander.SettingContent>
-            </control:SettingExpander>
 
-            <control:SettingExpander x:Uid="InfoPage_Info" SettingIcon="&#xE946;" 
-                                     IsExpanded="{x:Bind ViewModel.InfoExpanded, Mode=OneWay}">
-                <control:SettingExpander.SettingContent>
-                    <Grid>
-                        <TextBlock x:Uid="InfoPage_NoInfo" HorizontalAlignment="Center"
-                                   Style="{ThemeResource TitleTextBlockStyle}"
-                                   Margin="0 0 0 6" 
-                                   Visibility="{x:Bind ViewModel.NoInfoVisibility, Mode=OneWay}"/>
-                        
-                        <ItemsRepeater ItemsSource="{x:Bind ViewModel.Infos, Mode=OneWay}"
-                                       Visibility="{x:Bind ViewModel.NoInfoVisibility, Mode=OneWay,
-                                       Converter={StaticResource InverseVisibilityConverter}}">
-                            <ItemsRepeater.ItemTemplate>
-                                <DataTemplate x:DataType="models:Info">
-                                    <InfoBar Severity="{x:Bind Severity}"
-                                             Title="{x:Bind Title}"
-                                             Message="{x:Bind Message}"
-                                             IsOpen="True" IsClosable="False"
-                                             Margin="0 0 0 10 "/>
-                                </DataTemplate>
-                            </ItemsRepeater.ItemTemplate>
-                        </ItemsRepeater>
-                    </Grid>
-                </control:SettingExpander.SettingContent>
+                                        <ProgressBar
+                                            Height="4"
+                                            Foreground="{ThemeResource TaiPrimaryBrush}"
+                                            IsIndeterminate="{x:Bind IsIndeterminate, Mode=OneWay}"
+                                            Maximum="100"
+                                            Minimum="0"
+                                            Value="{x:Bind ProgressPercent, Mode=OneWay}" />
+                                    </StackPanel>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsRepeater.ItemTemplate>
+                    </ItemsRepeater>
+                </StackPanel>
+            </Border>
 
-            </control:SettingExpander>
+            <!-- 运行消息卡片 -->
+            <Border Style="{StaticResource TaiSectionCardStyle}">
+                <StackPanel Spacing="12">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                        <StackPanel Grid.Column="0" Spacing="2">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <Border
+                                    Width="4"
+                                    Height="16"
+                                    VerticalAlignment="Center"
+                                    Background="{ThemeResource TaiPrimaryBrush}"
+                                    CornerRadius="2" />
+                                <TextBlock
+                                    x:Uid="InfoPage_Info_Title"
+                                    VerticalAlignment="Center"
+                                    FontSize="{StaticResource TaiFontSizeLg}"
+                                    FontWeight="SemiBold"
+                                    Foreground="{ThemeResource TaiTextBrush}" />
+                                <Border
+                                    Padding="7,1"
+                                    VerticalAlignment="Center"
+                                    Background="{ThemeResource TaiMutedBrush}"
+                                    CornerRadius="6">
+                                    <TextBlock
+                                        FontSize="{StaticResource TaiFontSizeXs}"
+                                        FontWeight="SemiBold"
+                                        Foreground="{ThemeResource TaiMutedTextBrush}"
+                                        Text="{x:Bind ViewModel.InfoCountText, Mode=OneWay}" />
+                                </Border>
+                            </StackPanel>
+                            <TextBlock
+                                x:Uid="InfoPage_Info_Desc"
+                                Margin="12,0,0,0"
+                                FontSize="{StaticResource TaiFontSizeSm}"
+                                Foreground="{ThemeResource TaiMutedTextBrush}" />
+                        </StackPanel>
+
+                        <StackPanel
+                            Grid.Column="1"
+                            VerticalAlignment="Center"
+                            Orientation="Horizontal"
+                            Spacing="8"
+                            Visibility="{x:Bind ViewModel.HasInfos, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
+                            <Border
+                                Padding="3"
+                                Background="{ThemeResource TaiMutedBrush}"
+                                BorderBrush="{ThemeResource TaiSubtleBorderBrush}"
+                                BorderThickness="1"
+                                CornerRadius="8">
+                                <StackPanel Orientation="Horizontal" Spacing="3">
+                                    <ToggleButton
+                                        x:Uid="InfoPage_Filter_All"
+                                        Command="{x:Bind ViewModel.FilterAllCommand}"
+                                        IsChecked="{x:Bind ViewModel.IsFilterAll, Mode=OneWay}"
+                                        Style="{StaticResource TaiFilterPillStyle}" />
+                                    <ToggleButton
+                                        x:Uid="InfoPage_Filter_Error"
+                                        Command="{x:Bind ViewModel.FilterErrorCommand}"
+                                        IsChecked="{x:Bind ViewModel.IsFilterError, Mode=OneWay}"
+                                        Style="{StaticResource TaiFilterPillStyle}" />
+                                    <ToggleButton
+                                        x:Uid="InfoPage_Filter_Warning"
+                                        Command="{x:Bind ViewModel.FilterWarningCommand}"
+                                        IsChecked="{x:Bind ViewModel.IsFilterWarning, Mode=OneWay}"
+                                        Style="{StaticResource TaiFilterPillStyle}" />
+                                    <ToggleButton
+                                        x:Uid="InfoPage_Filter_Info"
+                                        Command="{x:Bind ViewModel.FilterInfoCommand}"
+                                        IsChecked="{x:Bind ViewModel.IsFilterInfo, Mode=OneWay}"
+                                        Style="{StaticResource TaiFilterPillStyle}" />
+                                </StackPanel>
+                            </Border>
+
+                            <Button
+                                Command="{x:Bind ViewModel.ClearInfosCommand}"
+                                Style="{StaticResource TaiGhostActionButtonStyle}">
+                                <StackPanel Orientation="Horizontal" Spacing="5">
+                                    <FontIcon FontFamily="{StaticResource SymbolThemeFontFamily}" FontSize="11" Glyph="&#xE74D;" />
+                                    <TextBlock x:Uid="InfoPage_ClearAll" FontSize="{StaticResource TaiFontSizeSm}" />
+                                </StackPanel>
+                            </Button>
+                        </StackPanel>
+                    </Grid>
+
+                    <!-- 无消息空态 -->
+                    <Border
+                        Padding="14,18"
+                        Background="{ThemeResource TaiMutedBrush}"
+                        BorderBrush="{ThemeResource TaiSubtleBorderBrush}"
+                        BorderThickness="1"
+                        CornerRadius="8"
+                        Visibility="{x:Bind ViewModel.NoInfoVisibility, Mode=OneWay}">
+                        <StackPanel HorizontalAlignment="Center" Orientation="Horizontal" Spacing="8">
+                            <FontIcon
+                                VerticalAlignment="Center"
+                                FontFamily="{StaticResource SymbolThemeFontFamily}"
+                                FontSize="14"
+                                Foreground="{ThemeResource TaiMutedTextBrush}"
+                                Glyph="&#xE946;" />
+                            <TextBlock
+                                x:Uid="InfoPage_NoInfo"
+                                VerticalAlignment="Center"
+                                FontSize="{StaticResource TaiFontSizeBase}"
+                                Foreground="{ThemeResource TaiMutedTextBrush}" />
+                        </StackPanel>
+                    </Border>
+
+                    <!-- 筛选为空态 -->
+                    <Border
+                        Padding="14,18"
+                        Background="{ThemeResource TaiMutedBrush}"
+                        BorderBrush="{ThemeResource TaiSubtleBorderBrush}"
+                        BorderThickness="1"
+                        CornerRadius="8"
+                        Visibility="{x:Bind ViewModel.ShowEmptyFiltered, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
+                        <TextBlock
+                            x:Uid="InfoPage_NoFilteredInfo"
+                            HorizontalAlignment="Center"
+                            FontSize="{StaticResource TaiFontSizeBase}"
+                            Foreground="{ThemeResource TaiMutedTextBrush}" />
+                    </Border>
+
+                    <!-- 消息列表（与 ToastCard 统一的语义图标徽章） -->
+                    <ItemsRepeater
+                        ItemsSource="{x:Bind ViewModel.FilteredInfos}"
+                        Visibility="{x:Bind ViewModel.HasFilteredInfos, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
+                        <ItemsRepeater.Layout>
+                            <StackLayout Orientation="Vertical" Spacing="8" />
+                        </ItemsRepeater.Layout>
+                        <ItemsRepeater.ItemTemplate>
+                            <DataTemplate x:DataType="viewModels:InfoItemViewModel">
+                                <Border
+                                    Padding="12,10"
+                                    Background="{ThemeResource TaiMutedBrush}"
+                                    BorderBrush="{ThemeResource TaiSubtleBorderBrush}"
+                                    BorderThickness="1"
+                                    CornerRadius="8">
+                                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+                                        <!-- 语义图标徽章 -->
+                                        <Grid Grid.Column="0" Width="28" Height="28" VerticalAlignment="Top">
+                                            <Grid Visibility="{x:Bind IsInfoSeverity, Mode=OneTime, Converter={StaticResource BoolToVisibilityConverter}}">
+                                                <Border Background="{ThemeResource TaiPrimaryBrush}" CornerRadius="14" Opacity="0.14" />
+                                                <FontIcon
+                                                    HorizontalAlignment="Center"
+                                                    VerticalAlignment="Center"
+                                                    FontFamily="{StaticResource SymbolThemeFontFamily}"
+                                                    FontSize="13"
+                                                    Foreground="{ThemeResource TaiPrimaryBrush}"
+                                                    Glyph="&#xE946;" />
+                                            </Grid>
+                                            <Grid Visibility="{x:Bind IsSuccessSeverity, Mode=OneTime, Converter={StaticResource BoolToVisibilityConverter}}">
+                                                <Border Background="{ThemeResource TaiSuccessBrush}" CornerRadius="14" Opacity="0.14" />
+                                                <FontIcon
+                                                    HorizontalAlignment="Center"
+                                                    VerticalAlignment="Center"
+                                                    FontFamily="{StaticResource SymbolThemeFontFamily}"
+                                                    FontSize="13"
+                                                    Foreground="{ThemeResource TaiSuccessBrush}"
+                                                    Glyph="&#xE73E;" />
+                                            </Grid>
+                                            <Grid Visibility="{x:Bind IsWarningSeverity, Mode=OneTime, Converter={StaticResource BoolToVisibilityConverter}}">
+                                                <Border Background="{ThemeResource TaiWarningBrush}" CornerRadius="14" Opacity="0.14" />
+                                                <FontIcon
+                                                    HorizontalAlignment="Center"
+                                                    VerticalAlignment="Center"
+                                                    FontFamily="{StaticResource SymbolThemeFontFamily}"
+                                                    FontSize="13"
+                                                    Foreground="{ThemeResource TaiWarningBrush}"
+                                                    Glyph="&#xE7BA;" />
+                                            </Grid>
+                                            <Grid Visibility="{x:Bind IsErrorSeverity, Mode=OneTime, Converter={StaticResource BoolToVisibilityConverter}}">
+                                                <Border Background="{ThemeResource TaiDestructiveBrush}" CornerRadius="14" Opacity="0.14" />
+                                                <FontIcon
+                                                    HorizontalAlignment="Center"
+                                                    VerticalAlignment="Center"
+                                                    FontFamily="{StaticResource SymbolThemeFontFamily}"
+                                                    FontSize="13"
+                                                    Foreground="{ThemeResource TaiDestructiveBrush}"
+                                                    Glyph="&#xE711;" />
+                                            </Grid>
+                                        </Grid>
+
+                                        <!-- 标题与正文（支持划选复制报错堆栈） -->
+                                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="3">
+                                            <TextBlock
+                                                FontSize="{StaticResource TaiFontSizeMd}"
+                                                FontWeight="SemiBold"
+                                                Foreground="{ThemeResource TaiTextBrush}"
+                                                IsTextSelectionEnabled="True"
+                                                Text="{x:Bind Title}"
+                                                TextWrapping="Wrap"
+                                                Visibility="{x:Bind HasTitle, Mode=OneTime, Converter={StaticResource BoolToVisibilityConverter}}" />
+                                            <TextBlock
+                                                FontSize="{StaticResource TaiFontSizeBase}"
+                                                Foreground="{ThemeResource TaiMutedTextBrush}"
+                                                IsTextSelectionEnabled="True"
+                                                LineHeight="19"
+                                                Text="{x:Bind Message}"
+                                                TextWrapping="Wrap"
+                                                Visibility="{x:Bind HasMessage, Mode=OneTime, Converter={StaticResource BoolToVisibilityConverter}}" />
+                                        </StackPanel>
+
+                                        <!-- 单条复制按钮 -->
+                                        <Button
+                                            Grid.Column="2"
+                                            VerticalAlignment="Top"
+                                            Click="CopyMessageButton_Click"
+                                            Style="{StaticResource TaiCopyIconButtonStyle}"
+                                            Tag="{x:Bind}"
+                                            ToolTipService.ToolTip="{x:Bind CopyTooltip}">
+                                            <FontIcon FontFamily="{StaticResource SymbolThemeFontFamily}" FontSize="13" Glyph="&#xE8C8;" />
+                                        </Button>
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsRepeater.ItemTemplate>
+                    </ItemsRepeater>
+                </StackPanel>
+            </Border>
         </StackPanel>
     </ScrollViewer>
 </Page>

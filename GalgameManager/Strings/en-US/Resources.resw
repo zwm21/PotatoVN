@@ -6097,4 +6097,82 @@ Error details:
   <data name="EditPlayTimeDialog_UnitMin.Text" xml:space="preserve">
     <value>min</value>
   </data>
+  <data name="InfoPage_BgTask_Title.Text" xml:space="preserve">
+    <value>Background tasks</value>
+  </data>
+  <data name="InfoPage_BgTask_Desc.Text" xml:space="preserve">
+    <value>Tasks continue running while minimized to the system tray</value>
+  </data>
+  <data name="InfoPage_Info_Title.Text" xml:space="preserve">
+    <value>Operation messages</value>
+  </data>
+  <data name="InfoPage_Info_Desc.Text" xml:space="preserve">
+    <value>View runtime notifications, warnings, and error details</value>
+  </data>
+  <data name="InfoPage_Filter_All.Content" xml:space="preserve">
+    <value>All</value>
+  </data>
+  <data name="InfoPage_Filter_Error.Content" xml:space="preserve">
+    <value>Errors</value>
+  </data>
+  <data name="InfoPage_Filter_Warning.Content" xml:space="preserve">
+    <value>Warnings</value>
+  </data>
+  <data name="InfoPage_Filter_Info.Content" xml:space="preserve">
+    <value>Info</value>
+  </data>
+  <data name="InfoPage_ClearAll.Text" xml:space="preserve">
+    <value>Clear</value>
+  </data>
+  <data name="InfoPage_NoFilteredInfo.Text" xml:space="preserve">
+    <value>No messages match this filter</value>
+  </data>
+  <data name="InfoPage_CopyMessageTooltip" xml:space="preserve">
+    <value>Copy message</value>
+  </data>
+  <data name="InfoPage_CopiedMessage" xml:space="preserve">
+    <value>Copied to clipboard</value>
+  </data>
+  <data name="AccountPage_Status_Connected" xml:space="preserve">
+    <value>Connected</value>
+  </data>
+  <data name="AccountPage_Status_Disconnected" xml:space="preserve">
+    <value>Not signed in</value>
+  </data>
+  <data name="AccountPage_UserIdLabel.Text" xml:space="preserve">
+    <value>User ID</value>
+  </data>
+  <data name="AccountPage_ExpiresLabel.Text" xml:space="preserve">
+    <value>Authorized until</value>
+  </data>
+  <data name="AccountPage_NextRefreshLabel.Text" xml:space="preserve">
+    <value>Next auto-refresh</value>
+  </data>
+  <data name="AccountPage_RefreshButton.Text" xml:space="preserve">
+    <value>Refresh auth</value>
+  </data>
+  <data name="AccountPage_Bgm_BenefitHint.Text" xml:space="preserve">
+    <value>Sign in to sync play status, ratings, and reviews</value>
+  </data>
+  <data name="AccountPage_Vndb_BenefitHint.Text" xml:space="preserve">
+    <value>Sign in to sync VNDB list status, votes, and notes</value>
+  </data>
+  <data name="AccountPage_SyncAll_Title.Text" xml:space="preserve">
+    <value>Play status sync</value>
+  </data>
+  <data name="AccountPage_SyncAll_Desc.Text" xml:space="preserve">
+    <value>Upload local play status and ratings across your library to connected platforms</value>
+  </data>
+  <data name="AccountPage_SyncAll_Button.Text" xml:space="preserve">
+    <value>Upload all play statuses</value>
+  </data>
+  <data name="BatchChangePlayStatusDialog_SelectedCount" xml:space="preserve">
+    <value>{0} games selected</value>
+  </data>
+  <data name="BatchChangePlayStatusDialog_LinkedCount" xml:space="preserve">
+    <value>{0} / {1} linked</value>
+  </data>
+  <data name="UploadAllPlayStatusDialog_LinkedSummary" xml:space="preserve">
+    <value>{0} / {1} library games linked</value>
+  </data>
 </root>

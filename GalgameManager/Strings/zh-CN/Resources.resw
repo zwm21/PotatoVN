@@ -6208,4 +6208,82 @@ This is an open source software : https://github.com/GoldenPotato137/GalgameMana
   <data name="EditPlayTimeDialog_UnitMin.Text" xml:space="preserve">
     <value>分钟</value>
   </data>
+  <data name="InfoPage_BgTask_Title.Text" xml:space="preserve">
+    <value>后台任务</value>
+  </data>
+  <data name="InfoPage_BgTask_Desc.Text" xml:space="preserve">
+    <value>最小化到系统托盘后仍会继续运行</value>
+  </data>
+  <data name="InfoPage_Info_Title.Text" xml:space="preserve">
+    <value>运行消息</value>
+  </data>
+  <data name="InfoPage_Info_Desc.Text" xml:space="preserve">
+    <value>查看应用运行通知、警告与错误详情</value>
+  </data>
+  <data name="InfoPage_Filter_All.Content" xml:space="preserve">
+    <value>全部</value>
+  </data>
+  <data name="InfoPage_Filter_Error.Content" xml:space="preserve">
+    <value>错误</value>
+  </data>
+  <data name="InfoPage_Filter_Warning.Content" xml:space="preserve">
+    <value>警告</value>
+  </data>
+  <data name="InfoPage_Filter_Info.Content" xml:space="preserve">
+    <value>通知</value>
+  </data>
+  <data name="InfoPage_ClearAll.Text" xml:space="preserve">
+    <value>清空</value>
+  </data>
+  <data name="InfoPage_NoFilteredInfo.Text" xml:space="preserve">
+    <value>当前筛选条件下暂无消息</value>
+  </data>
+  <data name="InfoPage_CopyMessageTooltip" xml:space="preserve">
+    <value>复制消息内容</value>
+  </data>
+  <data name="InfoPage_CopiedMessage" xml:space="preserve">
+    <value>已复制到剪贴板</value>
+  </data>
+  <data name="AccountPage_Status_Connected" xml:space="preserve">
+    <value>已连接</value>
+  </data>
+  <data name="AccountPage_Status_Disconnected" xml:space="preserve">
+    <value>未登录</value>
+  </data>
+  <data name="AccountPage_UserIdLabel.Text" xml:space="preserve">
+    <value>用户 ID</value>
+  </data>
+  <data name="AccountPage_ExpiresLabel.Text" xml:space="preserve">
+    <value>授权有效期</value>
+  </data>
+  <data name="AccountPage_NextRefreshLabel.Text" xml:space="preserve">
+    <value>下次自动刷新</value>
+  </data>
+  <data name="AccountPage_RefreshButton.Text" xml:space="preserve">
+    <value>刷新授权</value>
+  </data>
+  <data name="AccountPage_Bgm_BenefitHint.Text" xml:space="preserve">
+    <value>登录后可双向同步游玩状态、评分与短评</value>
+  </data>
+  <data name="AccountPage_Vndb_BenefitHint.Text" xml:space="preserve">
+    <value>登录后可同步 VNDB 收藏状态、评分与备注</value>
+  </data>
+  <data name="AccountPage_SyncAll_Title.Text" xml:space="preserve">
+    <value>游玩状态云同步</value>
+  </data>
+  <data name="AccountPage_SyncAll_Desc.Text" xml:space="preserve">
+    <value>将本地游戏库中的游玩状态与评分批量上传至已登录平台</value>
+  </data>
+  <data name="AccountPage_SyncAll_Button.Text" xml:space="preserve">
+    <value>上传全部游玩状态</value>
+  </data>
+  <data name="BatchChangePlayStatusDialog_SelectedCount" xml:space="preserve">
+    <value>已选择 {0} 款游戏</value>
+  </data>
+  <data name="BatchChangePlayStatusDialog_LinkedCount" xml:space="preserve">
+    <value>{0} / {1} 已绑定</value>
+  </data>
+  <data name="UploadAllPlayStatusDialog_LinkedSummary" xml:space="preserve">
+    <value>库内 {0} / {1} 款游戏已绑定</value>
+  </data>
 </root>

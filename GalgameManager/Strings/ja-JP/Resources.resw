@@ -6098,4 +6098,82 @@
   <data name="EditPlayTimeDialog_UnitMin.Text" xml:space="preserve">
     <value>分</value>
   </data>
+  <data name="InfoPage_BgTask_Title.Text" xml:space="preserve">
+    <value>バックグラウンドタスク</value>
+  </data>
+  <data name="InfoPage_BgTask_Desc.Text" xml:space="preserve">
+    <value>システムトレイに最小化しても実行を継続します</value>
+  </data>
+  <data name="InfoPage_Info_Title.Text" xml:space="preserve">
+    <value>実行メッセージ</value>
+  </data>
+  <data name="InfoPage_Info_Desc.Text" xml:space="preserve">
+    <value>アプリの通知・警告・エラーの詳細を表示します</value>
+  </data>
+  <data name="InfoPage_Filter_All.Content" xml:space="preserve">
+    <value>すべて</value>
+  </data>
+  <data name="InfoPage_Filter_Error.Content" xml:space="preserve">
+    <value>エラー</value>
+  </data>
+  <data name="InfoPage_Filter_Warning.Content" xml:space="preserve">
+    <value>警告</value>
+  </data>
+  <data name="InfoPage_Filter_Info.Content" xml:space="preserve">
+    <value>通知</value>
+  </data>
+  <data name="InfoPage_ClearAll.Text" xml:space="preserve">
+    <value>クリア</value>
+  </data>
+  <data name="InfoPage_NoFilteredInfo.Text" xml:space="preserve">
+    <value>この条件に一致するメッセージはありません</value>
+  </data>
+  <data name="InfoPage_CopyMessageTooltip" xml:space="preserve">
+    <value>メッセージをコピー</value>
+  </data>
+  <data name="InfoPage_CopiedMessage" xml:space="preserve">
+    <value>クリップボードにコピーしました</value>
+  </data>
+  <data name="AccountPage_Status_Connected" xml:space="preserve">
+    <value>連携済み</value>
+  </data>
+  <data name="AccountPage_Status_Disconnected" xml:space="preserve">
+    <value>未ログイン</value>
+  </data>
+  <data name="AccountPage_UserIdLabel.Text" xml:space="preserve">
+    <value>ユーザーID</value>
+  </data>
+  <data name="AccountPage_ExpiresLabel.Text" xml:space="preserve">
+    <value>認証期限</value>
+  </data>
+  <data name="AccountPage_NextRefreshLabel.Text" xml:space="preserve">
+    <value>次回自動更新</value>
+  </data>
+  <data name="AccountPage_RefreshButton.Text" xml:space="preserve">
+    <value>認証を更新</value>
+  </data>
+  <data name="AccountPage_Bgm_BenefitHint.Text" xml:space="preserve">
+    <value>ログインするとプレイ状況・評価・コメントを同期できます</value>
+  </data>
+  <data name="AccountPage_Vndb_BenefitHint.Text" xml:space="preserve">
+    <value>ログインするとVNDBのリスト状態・評価・メモを同期できます</value>
+  </data>
+  <data name="AccountPage_SyncAll_Title.Text" xml:space="preserve">
+    <value>プレイ状況の一括同期</value>
+  </data>
+  <data name="AccountPage_SyncAll_Desc.Text" xml:space="preserve">
+    <value>ローカルのプレイ状況と評価を連携済みサービスへ一括アップロードします</value>
+  </data>
+  <data name="AccountPage_SyncAll_Button.Text" xml:space="preserve">
+    <value>すべてアップロード</value>
+  </data>
+  <data name="BatchChangePlayStatusDialog_SelectedCount" xml:space="preserve">
+    <value>{0} 本のゲームを選択中</value>
+  </data>
+  <data name="BatchChangePlayStatusDialog_LinkedCount" xml:space="preserve">
+    <value>{0} / {1} 連携済み</value>
+  </data>
+  <data name="UploadAllPlayStatusDialog_LinkedSummary" xml:space="preserve">
+    <value>ライブラリ内 {0} / {1} 本が連携済み</value>
+  </data>
 </root>

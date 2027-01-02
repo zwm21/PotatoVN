@@ -7,20 +7,88 @@
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     mc:Ignorable="d"
+    DefaultButton="Primary"
     Style="{ThemeResource DefaultContentDialogStyle}">
 
-    <Grid>
-        <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="*" />
-        </Grid.RowDefinitions>
+    <StackPanel Width="440" Spacing="12">
+        <TextBlock
+            x:Uid="UploadAllPlayStatusDialog_Description"
+            FontSize="{StaticResource TaiFontSizeBase}"
+            Foreground="{ThemeResource TaiMutedTextBrush}"
+            TextWrapping="Wrap" />
 
-        <TextBlock Grid.Row="0" x:Uid="UploadAllPlayStatusDialog_Description"
-                   Margin="0,0,0,15" TextWrapping="Wrap" />
+        <!-- Bangumi 目标卡 -->
+        <Border
+            Padding="12,10"
+            Background="{ThemeResource TaiCardBrush}"
+            BorderBrush="{ThemeResource TaiCardBorderBrush}"
+            BorderThickness="1"
+            CornerRadius="10">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                <StackPanel Grid.Column="0" Spacing="2">
+                    <CheckBox
+                        x:Name="BangumiCheckBox"
+                        x:Uid="UploadAllPlayStatusDialog_Bangumi"
+                        MinWidth="0"
+                        Checked="TargetCheckBox_Changed"
+                        Unchecked="TargetCheckBox_Changed" />
+                    <TextBlock
+                        x:Name="BangumiLinkedText"
+                        Margin="28,0,0,0"
+                        FontSize="{StaticResource TaiFontSizeXs}"
+                        Foreground="{ThemeResource TaiMutedTextBrush}" />
+                </StackPanel>
 
-        <StackPanel Grid.Row="1" Spacing="10">
-            <CheckBox x:Name="BangumiCheckBox" x:Uid="UploadAllPlayStatusDialog_Bangumi" IsChecked="True" />
-            <CheckBox x:Name="VndbCheckBox" x:Uid="UploadAllPlayStatusDialog_Vndb" IsChecked="True" />
-        </StackPanel>
-    </Grid>
+                <Border
+                    Grid.Column="1"
+                    Padding="8,3"
+                    VerticalAlignment="Center"
+                    Background="{ThemeResource TaiMutedBrush}"
+                    CornerRadius="10">
+                    <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+                        <Ellipse x:Name="BangumiConnectedDot" Width="6" Height="6" VerticalAlignment="Center" Fill="{ThemeResource TaiSuccessBrush}" Visibility="Collapsed" />
+                        <Ellipse x:Name="BangumiDisconnectedDot" Width="6" Height="6" VerticalAlignment="Center" Fill="{ThemeResource TaiSubtleTextBrush}" />
+                        <TextBlock x:Name="BangumiStatusText" FontSize="{StaticResource TaiFontSizeXs}" FontWeight="SemiBold" Foreground="{ThemeResource TaiTextBrush}" />
+                    </StackPanel>
+                </Border>
+            </Grid>
+        </Border>
+
+        <!-- VNDB 目标卡 -->
+        <Border
+            Padding="12,10"
+            Background="{ThemeResource TaiCardBrush}"
+            BorderBrush="{ThemeResource TaiCardBorderBrush}"
+            BorderThickness="1"
+            CornerRadius="10">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                <StackPanel Grid.Column="0" Spacing="2">
+                    <CheckBox
+                        x:Name="VndbCheckBox"
+                        x:Uid="UploadAllPlayStatusDialog_Vndb"
+                        MinWidth="0"
+                        Checked="TargetCheckBox_Changed"
+                        Unchecked="TargetCheckBox_Changed" />
+                    <TextBlock
+                        x:Name="VndbLinkedText"
+                        Margin="28,0,0,0"
+                        FontSize="{StaticResource TaiFontSizeXs}"
+                        Foreground="{ThemeResource TaiMutedTextBrush}" />
+                </StackPanel>
+
+                <Border
+                    Grid.Column="1"
+                    Padding="8,3"
+                    VerticalAlignment="Center"
+                    Background="{ThemeResource TaiMutedBrush}"
+                    CornerRadius="10">
+                    <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+                        <Ellipse x:Name="VndbConnectedDot" Width="6" Height="6" VerticalAlignment="Center" Fill="{ThemeResource TaiSuccessBrush}" Visibility="Collapsed" />
+                        <Ellipse x:Name="VndbDisconnectedDot" Width="6" Height="6" VerticalAlignment="Center" Fill="{ThemeResource TaiSubtleTextBrush}" />
+                        <TextBlock x:Name="VndbStatusText" FontSize="{StaticResource TaiFontSizeXs}" FontWeight="SemiBold" Foreground="{ThemeResource TaiTextBrush}" />
+                    </StackPanel>
+                </Border>
+            </Grid>
+        </Border>
+    </StackPanel>
 </ContentDialog>

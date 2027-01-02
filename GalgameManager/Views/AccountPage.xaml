@@ -1,79 +1,422 @@
-﻿<Page
+<Page
     x:Class="GalgameManager.Views.AccountPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-    xmlns:control="using:GalgameManager.Views.Control"
-    xmlns:viewModels="using:GalgameManager.ViewModels"
+    xmlns:converter="using:GalgameManager.Helpers.Converter"
     mc:Ignorable="d">
-        
+
     <Page.Resources>
-        <x:Double x:Key="ToggleSwitchWidth">20</x:Double>
-        <Style x:Key="AccountStackPanelStyle" TargetType="StackPanel">
-            <Setter Property="Spacing" Value="13" />
-            <Setter Property="Orientation" Value="Vertical" />
+        <converter:BoolToVisibilityConverter x:Key="BoolToVisibilityConverter" />
+        <converter:ImagePathConverter x:Key="AvatarImageConverter" DecodePixelWidth="96" />
+
+        <Style x:Key="TaiAccountCardStyle" TargetType="Border">
+            <Setter Property="Background" Value="{ThemeResource TaiCardBrush}" />
+            <Setter Property="BorderBrush" Value="{ThemeResource TaiCardBorderBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="12" />
+            <Setter Property="Padding" Value="18,16" />
+        </Style>
+
+        <Style x:Key="TaiSecondaryButtonStyle" TargetType="Button">
+            <Setter Property="Height" Value="32" />
+            <Setter Property="Padding" Value="12,0" />
+            <Setter Property="Background" Value="{ThemeResource TaiMutedBrush}" />
+            <Setter Property="Foreground" Value="{ThemeResource TaiTextBrush}" />
+            <Setter Property="BorderBrush" Value="{ThemeResource TaiSubtleBorderBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="7" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border
+                            x:Name="RootBorder"
+                            Padding="{TemplateBinding Padding}"
+                            Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}"
+                            CornerRadius="{TemplateBinding CornerRadius}">
+                            <VisualStateManager.VisualStateGroups>
+                                <VisualStateGroup x:Name="CommonStates">
+                                    <VisualState x:Name="Normal" />
+                                    <VisualState x:Name="PointerOver">
+                                        <VisualState.Setters>
+                                            <Setter Target="RootBorder.Background" Value="{ThemeResource TaiHoverStrongBrush}" />
+                                        </VisualState.Setters>
+                                    </VisualState>
+                                    <VisualState x:Name="Pressed">
+                                        <VisualState.Setters>
+                                            <Setter Target="RootBorder.Background" Value="{ThemeResource TaiPressedBrush}" />
+                                        </VisualState.Setters>
+                                    </VisualState>
+                                </VisualStateGroup>
+                            </VisualStateManager.VisualStateGroups>
+                            <ContentPresenter
+                                HorizontalAlignment="Center"
+                                VerticalAlignment="Center"
+                                Content="{TemplateBinding Content}"
+                                Foreground="{TemplateBinding Foreground}" />
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
         </Style>
     </Page.Resources>
 
-    <Grid Margin="{ThemeResource PageButtonMargin}">
-        <ScrollViewer Grid.Row="0" HorizontalScrollMode="Disabled" VerticalScrollBarVisibility="Auto">
-            <StackPanel Margin="0 10 16 0">
-                <!-- Bangumi -->
-                <control:AccountPanel Title="Bangumi"
-                                      UserName="{x:Bind ViewModel.BgmName, Mode=OneWay}"
-                                      Avatar="{x:Bind ViewModel.BgmAvatar, Mode=OneWay}"
-                                      DefaultAvatar="ms-appx:///Assets/Pictures/bangumi.png"
-                                      Description="{x:Bind ViewModel.BgmDescription, Mode=OneWay}"
-                                      Expand="True">
-                    <StackPanel Style="{StaticResource AccountStackPanelStyle}">
-                        <!-- 账号状态 -->
-                        <control:Panel>
-                            <control:Setting x:Uid="AccountPage_AccountStatus"
-                                             Description="{x:Bind ViewModel.BgmDescription, Mode=OneWay}">
-                                <Button MinWidth="{StaticResource ToggleSwitchWidth}"
-                                        Content="{x:Bind ViewModel.BgmLoginBtnText, Mode=OneWay}"
-                                        Command="{x:Bind ViewModel.BgmLoginBtnCommand, Mode=OneWay}" />
-                            </control:Setting>
-                        </control:Panel>
-                        <!-- 刷新授权 -->
-                        <control:Panel Visibility="{x:Bind ViewModel.IsBgmLogin, Mode=OneWay}">
-                            <control:Setting x:Uid="AccountPage_Bgm_RefreshToken">
-                                <Button MinWidth="{StaticResource ToggleSwitchWidth}" Content="Go"
-                                        Command="{x:Bind ViewModel.BgmRefreshTokenCommand}" />
-                            </control:Setting>
-                        </control:Panel>
+    <ScrollViewer HorizontalScrollMode="Disabled" VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="0,6,16,20" Spacing="14">
+
+            <!-- 平台账号双栏卡片（窄窗自动折叠为单列） -->
+            <Grid
+                x:Name="AccountsGrid"
+                ColumnSpacing="14"
+                RowSpacing="14"
+                SizeChanged="AccountsGrid_SizeChanged">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <!-- Bangumi 账号卡片 -->
+                <Border x:Name="BgmCard" Grid.Row="0" Grid.Column="0" Style="{StaticResource TaiAccountCardStyle}">
+                    <Grid RowDefinitions="Auto,*,Auto" RowSpacing="14">
+                        <!-- 头部：头像 + 名称 + 连接状态徽章 -->
+                        <Grid Grid.Row="0" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+                            <Border
+                                Grid.Column="0"
+                                Width="48"
+                                Height="48"
+                                VerticalAlignment="Center"
+                                Background="{ThemeResource TaiMutedBrush}"
+                                BorderBrush="{ThemeResource TaiCardBorderBrush}"
+                                BorderThickness="1"
+                                CornerRadius="24">
+                                <Rectangle HorizontalAlignment="Stretch" VerticalAlignment="Stretch" RadiusX="23" RadiusY="23">
+                                    <Rectangle.Fill>
+                                        <ImageBrush
+                                            ImageSource="{x:Bind ViewModel.BgmAvatar, Mode=OneWay,
+                                                    Converter={StaticResource AvatarImageConverter},
+                                                    ConverterParameter=ms-appx:///Assets/Pictures/bangumi.png}"
+                                            Stretch="UniformToFill" />
+                                    </Rectangle.Fill>
+                                </Rectangle>
+                            </Border>
+
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                                <TextBlock
+                                    FontSize="16"
+                                    FontWeight="SemiBold"
+                                    Foreground="{ThemeResource TaiTextBrush}"
+                                    Text="Bangumi" />
+                                <TextBlock
+                                    FontSize="{StaticResource TaiFontSizeSm}"
+                                    Foreground="{ThemeResource TaiMutedTextBrush}"
+                                    MaxLines="1"
+                                    Text="{x:Bind ViewModel.BgmName, Mode=OneWay}"
+                                    TextTrimming="CharacterEllipsis"
+                                    Visibility="{x:Bind ViewModel.IsBgmLogin, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
+                            </StackPanel>
+
+                            <Border
+                                Grid.Column="2"
+                                Padding="9,4"
+                                VerticalAlignment="Center"
+                                Background="{ThemeResource TaiMutedBrush}"
+                                BorderBrush="{ThemeResource TaiSubtleBorderBrush}"
+                                BorderThickness="1"
+                                CornerRadius="12">
+                                <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+                                    <Ellipse
+                                        Width="7"
+                                        Height="7"
+                                        VerticalAlignment="Center"
+                                        Fill="{ThemeResource TaiSuccessBrush}"
+                                        Visibility="{x:Bind ViewModel.IsBgmLogin, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
+                                    <Ellipse
+                                        Width="7"
+                                        Height="7"
+                                        VerticalAlignment="Center"
+                                        Fill="{ThemeResource TaiSubtleTextBrush}"
+                                        Visibility="{x:Bind ViewModel.IsBgmNotLogin, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
+                                    <TextBlock
+                                        VerticalAlignment="Center"
+                                        FontSize="{StaticResource TaiFontSizeXs}"
+                                        FontWeight="SemiBold"
+                                        Foreground="{ThemeResource TaiTextBrush}"
+                                        Text="{x:Bind ViewModel.BgmStatusText, Mode=OneWay}" />
+                                </StackPanel>
+                            </Border>
+                        </Grid>
+
+                        <!-- 中部详情区 -->
+                        <Border
+                            Grid.Row="1"
+                            Padding="12,10"
+                            Background="{ThemeResource TaiMutedBrush}"
+                            BorderBrush="{ThemeResource TaiSubtleBorderBrush}"
+                            BorderThickness="1"
+                            CornerRadius="8">
+                            <Grid>
+                                <!-- 已登录详情 -->
+                                <Grid
+                                    ColumnDefinitions="Auto,*"
+                                    ColumnSpacing="14"
+                                    RowDefinitions="Auto,Auto,Auto"
+                                    RowSpacing="6"
+                                    Visibility="{x:Bind ViewModel.IsBgmLogin, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
+                                    <TextBlock Grid.Row="0" Grid.Column="0" x:Uid="AccountPage_UserIdLabel" FontSize="{StaticResource TaiFontSizeSm}" Foreground="{ThemeResource TaiMutedTextBrush}" />
+                                    <TextBlock Grid.Row="0" Grid.Column="1" FontSize="{StaticResource TaiFontSizeSm}" FontWeight="SemiBold" Foreground="{ThemeResource TaiTextBrush}" IsTextSelectionEnabled="True" Text="{x:Bind ViewModel.BgmUserId, Mode=OneWay}" />
+
+                                    <TextBlock Grid.Row="1" Grid.Column="0" x:Uid="AccountPage_ExpiresLabel" FontSize="{StaticResource TaiFontSizeSm}" Foreground="{ThemeResource TaiMutedTextBrush}" />
+                                    <TextBlock Grid.Row="1" Grid.Column="1" FontSize="{StaticResource TaiFontSizeSm}" Foreground="{ThemeResource TaiTextBrush}" Text="{x:Bind ViewModel.BgmExpiresText, Mode=OneWay}" />
+
+                                    <TextBlock Grid.Row="2" Grid.Column="0" x:Uid="AccountPage_NextRefreshLabel" FontSize="{StaticResource TaiFontSizeSm}" Foreground="{ThemeResource TaiMutedTextBrush}" />
+                                    <TextBlock Grid.Row="2" Grid.Column="1" FontSize="{StaticResource TaiFontSizeSm}" Foreground="{ThemeResource TaiTextBrush}" Text="{x:Bind ViewModel.BgmNextRefreshText, Mode=OneWay}" />
+                                </Grid>
+
+                                <!-- 未登录说明 -->
+                                <StackPanel
+                                    Spacing="4"
+                                    VerticalAlignment="Center"
+                                    Visibility="{x:Bind ViewModel.IsBgmNotLogin, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
+                                    <TextBlock
+                                        FontSize="{StaticResource TaiFontSizeBase}"
+                                        FontWeight="SemiBold"
+                                        Foreground="{ThemeResource TaiTextBrush}"
+                                        Text="{x:Bind ViewModel.BgmDescription, Mode=OneWay}"
+                                        TextWrapping="Wrap" />
+                                    <TextBlock
+                                        x:Uid="AccountPage_Bgm_BenefitHint"
+                                        FontSize="{StaticResource TaiFontSizeSm}"
+                                        Foreground="{ThemeResource TaiMutedTextBrush}"
+                                        TextWrapping="Wrap" />
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+
+                        <!-- 底部操作栏 -->
+                        <StackPanel Grid.Row="2" Orientation="Horizontal" Spacing="8">
+                            <Button
+                                Height="32"
+                                Padding="16,0"
+                                Command="{x:Bind ViewModel.BgmLoginBtnCommand, Mode=OneWay}"
+                                CornerRadius="7"
+                                Style="{ThemeResource AccentButtonStyle}"
+                                Visibility="{x:Bind ViewModel.IsBgmNotLogin, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
+                                <TextBlock FontSize="{StaticResource TaiFontSizeBase}" FontWeight="SemiBold" Text="{x:Bind ViewModel.BgmLoginBtnText, Mode=OneWay}" />
+                            </Button>
+
+                            <Button
+                                Command="{x:Bind ViewModel.BgmRefreshTokenCommand}"
+                                Style="{StaticResource TaiSecondaryButtonStyle}"
+                                Visibility="{x:Bind ViewModel.IsBgmLogin, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <FontIcon FontFamily="{StaticResource SymbolThemeFontFamily}" FontSize="12" Glyph="&#xE72C;" />
+                                    <TextBlock x:Uid="AccountPage_RefreshButton" FontSize="{StaticResource TaiFontSizeBase}" />
+                                </StackPanel>
+                            </Button>
+
+                            <Button
+                                Command="{x:Bind ViewModel.BgmLoginBtnCommand, Mode=OneWay}"
+                                Style="{StaticResource TaiSecondaryButtonStyle}"
+                                Visibility="{x:Bind ViewModel.IsBgmLogin, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
+                                <TextBlock FontSize="{StaticResource TaiFontSizeBase}" Text="{x:Bind ViewModel.BgmLoginBtnText, Mode=OneWay}" />
+                            </Button>
+                        </StackPanel>
+                    </Grid>
+                </Border>
+
+                <!-- VNDB 账号卡片 -->
+                <Border x:Name="VndbCard" Grid.Row="0" Grid.Column="1" Style="{StaticResource TaiAccountCardStyle}">
+                    <Grid RowDefinitions="Auto,*,Auto" RowSpacing="14">
+                        <Grid Grid.Row="0" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+                            <Border
+                                Grid.Column="0"
+                                Width="48"
+                                Height="48"
+                                VerticalAlignment="Center"
+                                Background="{ThemeResource TaiMutedBrush}"
+                                BorderBrush="{ThemeResource TaiCardBorderBrush}"
+                                BorderThickness="1"
+                                CornerRadius="24">
+                                <Rectangle HorizontalAlignment="Stretch" VerticalAlignment="Stretch" RadiusX="23" RadiusY="23">
+                                    <Rectangle.Fill>
+                                        <ImageBrush
+                                            ImageSource="ms-appx:///Assets/Pictures/vndb.png"
+                                            Stretch="UniformToFill" />
+                                    </Rectangle.Fill>
+                                </Rectangle>
+                            </Border>
+
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                                <TextBlock
+                                    FontSize="16"
+                                    FontWeight="SemiBold"
+                                    Foreground="{ThemeResource TaiTextBrush}"
+                                    Text="VNDB" />
+                                <TextBlock
+                                    FontSize="{StaticResource TaiFontSizeSm}"
+                                    Foreground="{ThemeResource TaiMutedTextBrush}"
+                                    MaxLines="1"
+                                    Text="{x:Bind ViewModel.VndbUsername, Mode=OneWay}"
+                                    TextTrimming="CharacterEllipsis"
+                                    Visibility="{x:Bind ViewModel.IsVndbLogin, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
+                            </StackPanel>
+
+                            <Border
+                                Grid.Column="2"
+                                Padding="9,4"
+                                VerticalAlignment="Center"
+                                Background="{ThemeResource TaiMutedBrush}"
+                                BorderBrush="{ThemeResource TaiSubtleBorderBrush}"
+                                BorderThickness="1"
+                                CornerRadius="12">
+                                <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+                                    <Ellipse
+                                        Width="7"
+                                        Height="7"
+                                        VerticalAlignment="Center"
+                                        Fill="{ThemeResource TaiSuccessBrush}"
+                                        Visibility="{x:Bind ViewModel.IsVndbLogin, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
+                                    <Ellipse
+                                        Width="7"
+                                        Height="7"
+                                        VerticalAlignment="Center"
+                                        Fill="{ThemeResource TaiSubtleTextBrush}"
+                                        Visibility="{x:Bind ViewModel.IsVndbNotLogin, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
+                                    <TextBlock
+                                        VerticalAlignment="Center"
+                                        FontSize="{StaticResource TaiFontSizeXs}"
+                                        FontWeight="SemiBold"
+                                        Foreground="{ThemeResource TaiTextBrush}"
+                                        Text="{x:Bind ViewModel.VndbStatusText, Mode=OneWay}" />
+                                </StackPanel>
+                            </Border>
+                        </Grid>
+
+                        <Border
+                            Grid.Row="1"
+                            Padding="12,10"
+                            Background="{ThemeResource TaiMutedBrush}"
+                            BorderBrush="{ThemeResource TaiSubtleBorderBrush}"
+                            BorderThickness="1"
+                            CornerRadius="8">
+                            <Grid>
+                                <Grid
+                                    ColumnDefinitions="Auto,*"
+                                    ColumnSpacing="14"
+                                    RowDefinitions="Auto,Auto"
+                                    RowSpacing="6"
+                                    Visibility="{x:Bind ViewModel.IsVndbLogin, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
+                                    <TextBlock Grid.Row="0" Grid.Column="0" x:Uid="AccountPage_UserIdLabel" FontSize="{StaticResource TaiFontSizeSm}" Foreground="{ThemeResource TaiMutedTextBrush}" />
+                                    <TextBlock Grid.Row="0" Grid.Column="1" FontSize="{StaticResource TaiFontSizeSm}" FontWeight="SemiBold" Foreground="{ThemeResource TaiTextBrush}" IsTextSelectionEnabled="True" Text="{x:Bind ViewModel.VndbUserId, Mode=OneWay}" />
+
+                                    <TextBlock Grid.Row="1" Grid.Column="0" x:Uid="AccountPage_VndbTokenPermissions" FontSize="{StaticResource TaiFontSizeSm}" Foreground="{ThemeResource TaiMutedTextBrush}" />
+                                    <TextBlock Grid.Row="1" Grid.Column="1" FontSize="{StaticResource TaiFontSizeSm}" Foreground="{ThemeResource TaiTextBrush}" Text="{x:Bind ViewModel.VndbPermissionsText, Mode=OneWay}" TextWrapping="Wrap" />
+                                </Grid>
+
+                                <StackPanel
+                                    Spacing="4"
+                                    VerticalAlignment="Center"
+                                    Visibility="{x:Bind ViewModel.IsVndbNotLogin, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
+                                    <TextBlock
+                                        FontSize="{StaticResource TaiFontSizeBase}"
+                                        FontWeight="SemiBold"
+                                        Foreground="{ThemeResource TaiTextBrush}"
+                                        Text="{x:Bind ViewModel.VndbDescription, Mode=OneWay}"
+                                        TextWrapping="Wrap" />
+                                    <TextBlock
+                                        x:Uid="AccountPage_Vndb_BenefitHint"
+                                        FontSize="{StaticResource TaiFontSizeSm}"
+                                        Foreground="{ThemeResource TaiMutedTextBrush}"
+                                        TextWrapping="Wrap" />
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+
+                        <StackPanel Grid.Row="2" Orientation="Horizontal" Spacing="8">
+                            <Button
+                                Height="32"
+                                Padding="16,0"
+                                Command="{x:Bind ViewModel.VndbLoginBtnCommand, Mode=OneWay}"
+                                CornerRadius="7"
+                                Style="{ThemeResource AccentButtonStyle}"
+                                Visibility="{x:Bind ViewModel.IsVndbNotLogin, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
+                                <TextBlock FontSize="{StaticResource TaiFontSizeBase}" FontWeight="SemiBold" Text="{x:Bind ViewModel.VndbLoginBtnText, Mode=OneWay}" />
+                            </Button>
+
+                            <Button
+                                Command="{x:Bind ViewModel.VndbLoginBtnCommand, Mode=OneWay}"
+                                Style="{StaticResource TaiSecondaryButtonStyle}"
+                                Visibility="{x:Bind ViewModel.IsVndbLogin, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
+                                <TextBlock FontSize="{StaticResource TaiFontSizeBase}" Text="{x:Bind ViewModel.VndbLoginBtnText, Mode=OneWay}" />
+                            </Button>
+                        </StackPanel>
+                    </Grid>
+                </Border>
+            </Grid>
+
+            <!-- 快捷同步卡片（至少登录一个平台时显示） -->
+            <Border
+                Style="{StaticResource TaiAccountCardStyle}"
+                Visibility="{x:Bind ViewModel.HasAnyLogin, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
+                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14">
+                    <Grid Grid.Column="0" Width="36" Height="36" VerticalAlignment="Center">
+                        <Border Background="{ThemeResource TaiPrimaryBrush}" CornerRadius="18" Opacity="0.14" />
+                        <FontIcon
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Center"
+                            FontFamily="{StaticResource SymbolThemeFontFamily}"
+                            FontSize="16"
+                            Foreground="{ThemeResource TaiPrimaryBrush}"
+                            Glyph="&#xE898;" />
+                    </Grid>
+
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                        <TextBlock
+                            x:Uid="AccountPage_SyncAll_Title"
+                            FontSize="{StaticResource TaiFontSizeMd}"
+                            FontWeight="SemiBold"
+                            Foreground="{ThemeResource TaiTextBrush}" />
+                        <TextBlock
+                            x:Uid="AccountPage_SyncAll_Desc"
+                            FontSize="{StaticResource TaiFontSizeSm}"
+                            Foreground="{ThemeResource TaiMutedTextBrush}"
+                            TextWrapping="Wrap" />
                     </StackPanel>
-                </control:AccountPanel>
-                
-                <!-- Vndb -->
-                <control:AccountPanel Title="Vndb"
-                                      UserName="{x:Bind ViewModel.VndbUsername, Mode=OneWay}"
-                                      DefaultAvatar="ms-appx:///Assets/Pictures/vndb.png"
-                                      Description="{x:Bind ViewModel.VndbDescription, Mode=OneWay}"
-                                      Expand="True">
-                    <StackPanel Style="{StaticResource AccountStackPanelStyle}">
-                        <!-- 账号状态 -->
-                        <control:Panel>
-                            <control:Setting x:Uid="AccountPage_AccountStatus"
-                                             Description="{x:Bind ViewModel.VndbDescription, Mode=OneWay}">
-                                <Button MinWidth="{StaticResource ToggleSwitchWidth}"
-                                        Content="{x:Bind ViewModel.VndbLoginBtnText, Mode=OneWay}"
-                                        Command="{x:Bind ViewModel.VndbLoginBtnCommand, Mode=OneWay}" />
-                            </control:Setting>
-                        </control:Panel>
-                    </StackPanel>
-                </control:AccountPanel>
-                
-                <!-- 插件注入区 -->
-                <ItemsRepeater ItemsSource="{x:Bind ViewModel.PluginUis}">
-                    <ItemsRepeater.ItemTemplate>
-                        <DataTemplate x:DataType="UIElement">
-                            <ContentPresenter Content="{x:Bind}" Margin="0 0 0 5"/>
-                        </DataTemplate>
-                    </ItemsRepeater.ItemTemplate>
-                </ItemsRepeater>
-            </StackPanel>
-        </ScrollViewer>
-    </Grid>
+
+                    <Button
+                        Grid.Column="2"
+                        Height="32"
+                        Padding="14,0"
+                        VerticalAlignment="Center"
+                        Command="{x:Bind ViewModel.UploadAllPlayStatusCommand}"
+                        CornerRadius="7"
+                        Style="{ThemeResource AccentButtonStyle}">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <FontIcon FontFamily="{StaticResource SymbolThemeFontFamily}" FontSize="12" Glyph="&#xE898;" />
+                            <TextBlock x:Uid="AccountPage_SyncAll_Button" FontSize="{StaticResource TaiFontSizeBase}" FontWeight="SemiBold" />
+                        </StackPanel>
+                    </Button>
+                </Grid>
+            </Border>
+
+            <!-- 插件注入区 -->
+            <ItemsRepeater ItemsSource="{x:Bind ViewModel.PluginUis}">
+                <ItemsRepeater.Layout>
+                    <StackLayout Orientation="Vertical" Spacing="10" />
+                </ItemsRepeater.Layout>
+                <ItemsRepeater.ItemTemplate>
+                    <DataTemplate x:DataType="UIElement">
+                        <ContentPresenter Content="{x:Bind}" />
+                    </DataTemplate>
+                </ItemsRepeater.ItemTemplate>
+            </ItemsRepeater>
+        </StackPanel>
+    </ScrollViewer>
 </Page>
