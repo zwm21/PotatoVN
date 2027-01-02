@@ -30,6 +30,119 @@
         <toolkit:BoolToVisibilityConverter x:Key="InverseBoolToVisConverter" TrueValue="Collapsed" FalseValue="Visible" />
         <helpers:SortKeyToBooleanConverter x:Key="EnumToBoolConverter" />
 
+        <Style x:Key="TaiQuickStatusPillStyle" TargetType="ToggleButton">
+            <Setter Property="Height" Value="26" />
+            <Setter Property="Padding" Value="11,0" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="{ThemeResource TaiMutedTextBrush}" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="CornerRadius" Value="6" />
+            <Setter Property="FontSize" Value="{StaticResource TaiFontSizeSm}" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ToggleButton">
+                        <Border
+                            x:Name="RootBorder"
+                            Padding="{TemplateBinding Padding}"
+                            Background="{TemplateBinding Background}"
+                            CornerRadius="{TemplateBinding CornerRadius}">
+                            <VisualStateManager.VisualStateGroups>
+                                <VisualStateGroup x:Name="CommonStates">
+                                    <VisualState x:Name="Normal" />
+                                    <VisualState x:Name="PointerOver">
+                                        <VisualState.Setters>
+                                            <Setter Target="RootBorder.Background" Value="{ThemeResource TaiHoverBrush}" />
+                                            <Setter Target="ContentPresenter.Foreground" Value="{ThemeResource TaiTextBrush}" />
+                                        </VisualState.Setters>
+                                    </VisualState>
+                                    <VisualState x:Name="Pressed">
+                                        <VisualState.Setters>
+                                            <Setter Target="RootBorder.Background" Value="{ThemeResource TaiHoverStrongBrush}" />
+                                        </VisualState.Setters>
+                                    </VisualState>
+                                    <VisualState x:Name="Checked">
+                                        <VisualState.Setters>
+                                            <Setter Target="RootBorder.Background" Value="{ThemeResource TaiPrimaryBrush}" />
+                                            <Setter Target="ContentPresenter.Foreground" Value="{ThemeResource TaiPrimaryForegroundBrush}" />
+                                        </VisualState.Setters>
+                                    </VisualState>
+                                    <VisualState x:Name="CheckedPointerOver">
+                                        <VisualState.Setters>
+                                            <Setter Target="RootBorder.Background" Value="{ThemeResource TaiPrimaryBrush}" />
+                                            <Setter Target="RootBorder.Opacity" Value="0.9" />
+                                            <Setter Target="ContentPresenter.Foreground" Value="{ThemeResource TaiPrimaryForegroundBrush}" />
+                                        </VisualState.Setters>
+                                    </VisualState>
+                                    <VisualState x:Name="CheckedPressed">
+                                        <VisualState.Setters>
+                                            <Setter Target="RootBorder.Background" Value="{ThemeResource TaiPrimaryBrush}" />
+                                            <Setter Target="RootBorder.Opacity" Value="0.82" />
+                                            <Setter Target="ContentPresenter.Foreground" Value="{ThemeResource TaiPrimaryForegroundBrush}" />
+                                        </VisualState.Setters>
+                                    </VisualState>
+                                </VisualStateGroup>
+                            </VisualStateManager.VisualStateGroups>
+                            <ContentPresenter
+                                x:Name="ContentPresenter"
+                                HorizontalAlignment="Center"
+                                VerticalAlignment="Center"
+                                Content="{TemplateBinding Content}"
+                                Foreground="{TemplateBinding Foreground}" />
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="TaiDockActionButtonStyle" TargetType="Button">
+            <Setter Property="Height" Value="30" />
+            <Setter Property="Padding" Value="10,0" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="{ThemeResource TaiTextBrush}" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="CornerRadius" Value="7" />
+            <Setter Property="FontSize" Value="{StaticResource TaiFontSizeSm}" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border
+                            x:Name="RootBorder"
+                            Padding="{TemplateBinding Padding}"
+                            Background="{TemplateBinding Background}"
+                            CornerRadius="{TemplateBinding CornerRadius}">
+                            <VisualStateManager.VisualStateGroups>
+                                <VisualStateGroup x:Name="CommonStates">
+                                    <VisualState x:Name="Normal" />
+                                    <VisualState x:Name="PointerOver">
+                                        <VisualState.Setters>
+                                            <Setter Target="RootBorder.Background" Value="{ThemeResource TaiHoverBrush}" />
+                                        </VisualState.Setters>
+                                    </VisualState>
+                                    <VisualState x:Name="Pressed">
+                                        <VisualState.Setters>
+                                            <Setter Target="RootBorder.Background" Value="{ThemeResource TaiHoverStrongBrush}" />
+                                        </VisualState.Setters>
+                                    </VisualState>
+                                    <VisualState x:Name="Disabled">
+                                        <VisualState.Setters>
+                                            <Setter Target="RootBorder.Opacity" Value="0.38" />
+                                        </VisualState.Setters>
+                                    </VisualState>
+                                </VisualStateGroup>
+                            </VisualStateManager.VisualStateGroups>
+                            <ContentPresenter
+                                HorizontalAlignment="Center"
+                                VerticalAlignment="Center"
+                                Content="{TemplateBinding Content}"
+                                Foreground="{TemplateBinding Foreground}" />
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
         <MenuFlyout x:Name="GalFlyout" Opening="{x:Bind ViewModel.GalFlyout_Opening}">
             <!-- 游玩状态管理 -->
             <MenuFlyoutSubItem x:Uid="LibraryPage_PlayStatusSubMenu">
@@ -115,6 +228,7 @@
           Margin="0 0 0 20">
         <Grid>
             <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="*" />
             </Grid.RowDefinitions>
@@ -494,8 +608,81 @@
                 </CommandBar.SecondaryCommands>
             </CommandBar>
 
+            <!-- 快捷游玩状态筛选胶囊条 -->
+            <Grid
+                Grid.Row="1"
+                Margin="0,2,16,8"
+                ColumnDefinitions="*,Auto"
+                ColumnSpacing="10"
+                Visibility="{x:Bind ViewModel.IsBatchMode, Mode=OneWay, Converter={StaticResource InverseBoolToVisConverter}}">
+                <Border
+                    Grid.Column="0"
+                    Padding="3"
+                    HorizontalAlignment="Left"
+                    Background="{ThemeResource TaiMutedBrush}"
+                    BorderBrush="{ThemeResource TaiSubtleBorderBrush}"
+                    BorderThickness="1"
+                    CornerRadius="8">
+                    <StackPanel Orientation="Horizontal" Spacing="2">
+                        <ToggleButton
+                            x:Uid="HomePage_QuickStatus_All"
+                            Command="{x:Bind ViewModel.SelectQuickPlayStatusCommand}"
+                            CommandParameter="All"
+                            IsChecked="{x:Bind ViewModel.IsQuickStatusAll, Mode=OneWay}"
+                            Style="{StaticResource TaiQuickStatusPillStyle}" />
+                        <ToggleButton
+                            Command="{x:Bind ViewModel.SelectQuickPlayStatusCommand}"
+                            CommandParameter="Playing"
+                            Content="{x:Bind ViewModel.QuickStatusPlayingLabel}"
+                            IsChecked="{x:Bind ViewModel.IsQuickStatusPlaying, Mode=OneWay}"
+                            Style="{StaticResource TaiQuickStatusPillStyle}" />
+                        <ToggleButton
+                            Command="{x:Bind ViewModel.SelectQuickPlayStatusCommand}"
+                            CommandParameter="Played"
+                            Content="{x:Bind ViewModel.QuickStatusPlayedLabel}"
+                            IsChecked="{x:Bind ViewModel.IsQuickStatusPlayed, Mode=OneWay}"
+                            Style="{StaticResource TaiQuickStatusPillStyle}" />
+                        <ToggleButton
+                            Command="{x:Bind ViewModel.SelectQuickPlayStatusCommand}"
+                            CommandParameter="WantToPlay"
+                            Content="{x:Bind ViewModel.QuickStatusWantToPlayLabel}"
+                            IsChecked="{x:Bind ViewModel.IsQuickStatusWantToPlay, Mode=OneWay}"
+                            Style="{StaticResource TaiQuickStatusPillStyle}" />
+                        <ToggleButton
+                            Command="{x:Bind ViewModel.SelectQuickPlayStatusCommand}"
+                            CommandParameter="Shelved"
+                            Content="{x:Bind ViewModel.QuickStatusShelvedLabel}"
+                            IsChecked="{x:Bind ViewModel.IsQuickStatusShelved, Mode=OneWay}"
+                            Style="{StaticResource TaiQuickStatusPillStyle}" />
+                        <ToggleButton
+                            Command="{x:Bind ViewModel.SelectQuickPlayStatusCommand}"
+                            CommandParameter="Abandoned"
+                            Content="{x:Bind ViewModel.QuickStatusAbandonedLabel}"
+                            IsChecked="{x:Bind ViewModel.IsQuickStatusAbandoned, Mode=OneWay}"
+                            Style="{StaticResource TaiQuickStatusPillStyle}" />
+                    </StackPanel>
+                </Border>
+
+                <Button
+                    Grid.Column="1"
+                    Height="28"
+                    Padding="10,0"
+                    VerticalAlignment="Center"
+                    Background="{ThemeResource TaiPrimarySoftBrush}"
+                    BorderThickness="0"
+                    Command="{x:Bind ViewModel.ClearAllFiltersCommand}"
+                    CornerRadius="7"
+                    Foreground="{ThemeResource TaiPrimaryTextBrush}"
+                    Visibility="{x:Bind ViewModel.HasActiveFilters, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
+                    <StackPanel Orientation="Horizontal" Spacing="5">
+                        <FontIcon FontFamily="{StaticResource SymbolThemeFontFamily}" FontSize="11" Glyph="&#xE711;" />
+                        <TextBlock Text="{x:Bind ViewModel.ClearFiltersLabel}" FontSize="{StaticResource TaiFontSizeXs}" FontWeight="SemiBold" />
+                    </StackPanel>
+                </Button>
+            </Grid>
+
             <GridView
-                Grid.Row="1" x:Name="GridView"
+                Grid.Row="2" x:Name="GridView"
                 ItemsSource="{x:Bind ViewModel.Source, Mode=OneWay}"
                 IsItemClickEnabled="{x:Bind ViewModel.IsItemClickEnabled, Mode=OneWay}"
                 SelectionMode="{x:Bind ViewModel.GridSelectionMode, Mode=OneWay}"
@@ -544,12 +731,99 @@
                 </GridView.ItemTemplate>
             </GridView>
 
+            <!-- 悬浮批处理操作条（批量模式时居中浮于底部） -->
+            <Grid
+                Grid.Row="2"
+                Margin="0,0,16,14"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Bottom"
+                Visibility="{x:Bind ViewModel.IsBatchMode, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
+                <!-- 轻量双层投影，避免 ThemeShadow.Receivers 风险 -->
+                <Border Margin="-2,3,-2,-5" Background="#14000000" CornerRadius="14" IsHitTestVisible="False" />
+                <Border Margin="-1,1,-1,-2" Background="#1C000000" CornerRadius="13" IsHitTestVisible="False" />
+                <Border
+                    Padding="10,7"
+                    Background="{ThemeResource TaiCardBrush}"
+                    BorderBrush="{ThemeResource TaiCardBorderBrush}"
+                    BorderThickness="1"
+                    CornerRadius="12">
+                    <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                        <Border
+                            Padding="10,4"
+                            VerticalAlignment="Center"
+                            Background="{ThemeResource TaiPrimarySoftBrush}"
+                            CornerRadius="7">
+                            <TextBlock
+                                FontSize="{StaticResource TaiFontSizeSm}"
+                                FontWeight="SemiBold"
+                                Foreground="{ThemeResource TaiPrimaryTextBrush}"
+                                Text="{x:Bind ViewModel.BatchSelectionSummaryText, Mode=OneWay}" />
+                        </Border>
+
+                        <Button
+                            IsEnabled="{x:Bind ViewModel.HasBatchSelection, Mode=OneWay}"
+                            Style="{StaticResource TaiDockActionButtonStyle}">
+                            <StackPanel Orientation="Horizontal" Spacing="5">
+                                <FontIcon FontFamily="{StaticResource SymbolThemeFontFamily}" FontSize="13" Glyph="&#xE74C;" />
+                                <TextBlock x:Uid="ChangePlayStatusDialog_Status" />
+                            </StackPanel>
+                            <Button.Flyout>
+                                <MenuFlyout Placement="Top">
+                                    <MenuFlyoutItem x:Uid="LibraryPage_PlayStatusPlaying" Command="{x:Bind ViewModel.BatchChangePlayStatusCommand}" CommandParameter="Playing" />
+                                    <MenuFlyoutItem x:Uid="LibraryPage_PlayStatusPlayed" Command="{x:Bind ViewModel.BatchChangePlayStatusCommand}" CommandParameter="Played" />
+                                    <MenuFlyoutItem x:Uid="LibraryPage_PlayStatusWantToPlay" Command="{x:Bind ViewModel.BatchChangePlayStatusCommand}" CommandParameter="WantToPlay" />
+                                    <MenuFlyoutItem x:Uid="LibraryPage_PlayStatusOnHold" Command="{x:Bind ViewModel.BatchChangePlayStatusCommand}" CommandParameter="Shelved" />
+                                    <MenuFlyoutItem x:Uid="LibraryPage_PlayStatusAbandoned" Command="{x:Bind ViewModel.BatchChangePlayStatusCommand}" CommandParameter="Abandoned" />
+                                </MenuFlyout>
+                            </Button.Flyout>
+                        </Button>
+
+                        <Button
+                            Command="{x:Bind ViewModel.BatchDownloadInfoCommand}"
+                            Style="{StaticResource TaiDockActionButtonStyle}">
+                            <StackPanel Orientation="Horizontal" Spacing="5">
+                                <FontIcon FontFamily="{StaticResource SymbolThemeFontFamily}" FontSize="13" Glyph="&#xE896;" />
+                                <TextBlock Text="{x:Bind ViewModel.BatchDownloadLabel}" />
+                            </StackPanel>
+                        </Button>
+
+                        <Button
+                            Command="{x:Bind ViewModel.BatchRemoveCommand}"
+                            Style="{StaticResource TaiDockActionButtonStyle}">
+                            <StackPanel Orientation="Horizontal" Spacing="5">
+                                <FontIcon FontFamily="{StaticResource SymbolThemeFontFamily}" FontSize="13" Foreground="{ThemeResource TaiDestructiveBrush}" Glyph="&#xE74D;" />
+                                <TextBlock Foreground="{ThemeResource TaiDestructiveBrush}" Text="{x:Bind ViewModel.BatchRemoveLabel}" />
+                            </StackPanel>
+                        </Button>
+
+                        <Rectangle Width="1" Height="18" Margin="2,0" Fill="{ThemeResource TaiSubtleBorderBrush}" />
+
+                        <Button Click="BatchSelectAll_Click" Style="{StaticResource TaiDockActionButtonStyle}">
+                            <TextBlock Text="{x:Bind ViewModel.BatchSelectLabel, Mode=OneWay}" />
+                        </Button>
+
+                        <Button
+                            x:Uid="HomePage_BatchDock_Exit"
+                            Width="30"
+                            Padding="0"
+                            Command="{x:Bind ViewModel.ToggleBatchManageStateCommand}"
+                            Style="{StaticResource TaiDockActionButtonStyle}">
+                            <FontIcon FontFamily="{StaticResource SymbolThemeFontFamily}" FontSize="12" Glyph="&#xE711;" />
+                        </Button>
+                    </StackPanel>
+                </Border>
+            </Grid>
+
             <!-- Drag&Drop(用于提示的区域) -->
-            <Border Grid.Row="1" CornerRadius="5"
-                    Background="{ThemeResource AccentAcrylicBackgroundFillColorBaseBrush}"
-                    Visibility="{x:Bind ViewModel.DisplayDragArea, Mode=OneWay}"
-                    Opacity="0.6">
-                <TextBlock x:Uid="HomePage_DragDrop" Style="{ThemeResource TitleTextBlockStyle}"
+            <Border Grid.Row="2" Margin="0,0,16,0" CornerRadius="12"
+                    Background="{ThemeResource TaiPrimarySoftBrush}"
+                    BorderBrush="{ThemeResource TaiPrimaryBrush}"
+                    BorderThickness="2"
+                    Visibility="{x:Bind ViewModel.DisplayDragArea, Mode=OneWay}">
+                <TextBlock x:Uid="HomePage_DragDrop"
+                           FontSize="20"
+                           FontWeight="SemiBold"
+                           Foreground="{ThemeResource TaiPrimaryTextBrush}"
                            HorizontalAlignment="Center" VerticalAlignment="Center" />
             </Border>
         </Grid>

@@ -99,9 +99,27 @@ public partial class HomeViewModel : ObservableObject, INavigationAware
     [NotifyPropertyChangedFor(nameof(HasBatchSelection))]
     [NotifyPropertyChangedFor(nameof(IsAllSelected))]
     [NotifyPropertyChangedFor(nameof(BatchSelectLabel))]
+    [NotifyPropertyChangedFor(nameof(BatchSelectionSummaryText))]
     private int _selectedGalgamesCount;
 
     public bool HasBatchSelection => SelectedGalgamesCount > 0;
+    public string BatchSelectionSummaryText =>
+        string.Format("HomePage_BatchDock_SelectedCount".GetLocalized(), SelectedGalgamesCount);
+
+    [ObservableProperty] private bool _hasActiveFilters;
+    [ObservableProperty] private bool _isQuickStatusAll = true;
+    [ObservableProperty] private bool _isQuickStatusPlaying;
+    [ObservableProperty] private bool _isQuickStatusPlayed;
+    [ObservableProperty] private bool _isQuickStatusWantToPlay;
+    [ObservableProperty] private bool _isQuickStatusShelved;
+    [ObservableProperty] private bool _isQuickStatusAbandoned;
+
+    public string QuickStatusPlayingLabel => PlayType.Playing.GetLocalized();
+    public string QuickStatusPlayedLabel => PlayType.Played.GetLocalized();
+    public string QuickStatusWantToPlayLabel => PlayType.WantToPlay.GetLocalized();
+    public string QuickStatusShelvedLabel => PlayType.Shelved.GetLocalized();
+    public string QuickStatusAbandonedLabel => PlayType.Abandoned.GetLocalized();
+    public string ClearFiltersLabel => "HomePage_ClearFilters/Content".GetLocalized();
 
 
     public HomeViewModel(INavigationService navigationService, IGalgameCollectionService dataCollectionService,
@@ -765,7 +783,75 @@ public partial class HomeViewModel : ObservableObject, INavigationAware
     {
         ObservableCollection<FilterBase> filters = _filterService.GetFilters();
         var hasActiveFilters = filters.Count > 0 && (DisplayVirtualGame || filters.Any(f => !(f is VirtualGameFilter)));
+        HasActiveFilters = hasActiveFilters;
         UiFilter = "HomePage_Filter".GetLocalized() + (hasActiveFilters ? " ●" : string.Empty);
+        SyncQuickPlayStatusFromFilters();
+    }
+
+    private void SyncQuickPlayStatusFromFilters()
+    {
+        IReadOnlyList<Category>? statusCategories = _categoryService.StatusGroup?.Categories;
+        PlayType activeType = PlayType.None;
+        if (statusCategories is { Count: > 0 })
+        {
+            HashSet<Category> playStatusCategories = new(statusCategories);
+            CategoryFilter? activeStatus = _filterService.GetFilters()
+                .FirstOrDefault(f => f is CategoryFilter cf && playStatusCategories.Contains(cf.Category)) as CategoryFilter;
+            if (activeStatus is not null)
+                activeType = activeStatus.Category.Name.CastToPlayTyped();
+        }
+
+        IsQuickStatusAll = activeType == PlayType.None;
+        IsQuickStatusPlaying = activeType == PlayType.Playing;
+        IsQuickStatusPlayed = activeType == PlayType.Played;
+        IsQuickStatusWantToPlay = activeType == PlayType.WantToPlay;
+        IsQuickStatusShelved = activeType == PlayType.Shelved;
+        IsQuickStatusAbandoned = activeType == PlayType.Abandoned;
+    }
+
+    [RelayCommand]
+    private void SelectQuickPlayStatus(string? statusParam)
+    {
+        IReadOnlyList<Category>? statusCategories = _categoryService.StatusGroup?.Categories;
+        if (statusCategories is null) return;
+
+        HashSet<Category> playStatusCategories = new(statusCategories);
+        CategoryFilter? existFilter = _filterService.GetFilters()
+            .FirstOrDefault(f => f is CategoryFilter cf && playStatusCategories.Contains(cf.Category)) as CategoryFilter;
+
+        if (string.IsNullOrEmpty(statusParam) ||
+            string.Equals(statusParam, "All", StringComparison.OrdinalIgnoreCase) ||
+            !Enum.TryParse(statusParam, out PlayType targetType) ||
+            targetType == PlayType.None)
+        {
+            if (existFilter is not null) _filterService.RemoveFilter(existFilter);
+            SelectedPlayStatus = null;
+            SyncQuickPlayStatusFromFilters();
+            return;
+        }
+
+        // 再次点击当前已选状态时，切换回「全部」
+        if (existFilter is not null && existFilter.Category.Name.CastToPlayTyped() == targetType)
+        {
+            _filterService.RemoveFilter(existFilter);
+            SelectedPlayStatus = null;
+            SyncQuickPlayStatusFromFilters();
+            return;
+        }
+
+        Category? targetCategory = statusCategories
+            .FirstOrDefault(c => c.Name.CastToPlayTyped() == targetType);
+        if (targetCategory is null) return;
+
+        if (existFilter is not null) _filterService.RemoveFilter(existFilter);
+        _filterService.AddFilter(new CategoryFilter(targetCategory));
+
+        HomeViewModelFilter? matchingOption = _playStatusFiltersC
+            .FirstOrDefault(s => s.Filter is CategoryFilter cf && cf.Category.Id == targetCategory.Id);
+        if (matchingOption is not null)
+            SelectedPlayStatus = matchingOption;
+
+        SyncQuickPlayStatusFromFilters();
     }
 
     private void HandleCategoryGroupChanged(object recipient, CategoryGroupChangedArg message)

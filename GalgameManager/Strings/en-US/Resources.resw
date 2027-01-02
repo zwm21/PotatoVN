@@ -6193,4 +6193,37 @@ Error details:
   <data name="KeyMappingDialog_GlobalBadge.Text" xml:space="preserve">
     <value>Global</value>
   </data>
+  <data name="GalgameSettingPage_Tab_Basic.Content" xml:space="preserve">
+    <value>Basic info</value>
+  </data>
+  <data name="GalgameSettingPage_Tab_Media.Content" xml:space="preserve">
+    <value>Media &amp; tags</value>
+  </data>
+  <data name="GalgameSettingPage_Tab_Launch.Content" xml:space="preserve">
+    <value>Install &amp; launch</value>
+  </data>
+  <data name="GalgameSettingPage_Section_Identity.Text" xml:space="preserve">
+    <value>Titles &amp; external ID</value>
+  </data>
+  <data name="GalgameSettingPage_Section_Metadata.Text" xml:space="preserve">
+    <value>Metadata &amp; description</value>
+  </data>
+  <data name="GalgameSettingPage_Section_LaunchConfig.Text" xml:space="preserve">
+    <value>Launch &amp; runtime settings</value>
+  </data>
+  <data name="HomePage_QuickStatus_All.Content" xml:space="preserve">
+    <value>All</value>
+  </data>
+  <data name="HomePage_BatchDock_SelectedCount" xml:space="preserve">
+    <value>{0} selected</value>
+  </data>
+  <data name="HomePage_BatchDock_Exit.ToolTipService.ToolTip" xml:space="preserve">
+    <value>Exit batch mode</value>
+  </data>
+  <data name="GalgameSettingPage_FetchById.Text" xml:space="preserve">
+    <value>Fetch by ID</value>
+  </data>
+  <data name="GalgameSettingPage_FetchByName.Text" xml:space="preserve">
+    <value>Fetch by name</value>
+  </data>
 </root>

@@ -6304,4 +6304,37 @@ This is an open source software : https://github.com/GoldenPotato137/GalgameMana
   <data name="KeyMappingDialog_GlobalBadge.Text" xml:space="preserve">
     <value>全局</value>
   </data>
+  <data name="GalgameSettingPage_Tab_Basic.Content" xml:space="preserve">
+    <value>基础信息</value>
+  </data>
+  <data name="GalgameSettingPage_Tab_Media.Content" xml:space="preserve">
+    <value>封面与标签</value>
+  </data>
+  <data name="GalgameSettingPage_Tab_Launch.Content" xml:space="preserve">
+    <value>安装与启动</value>
+  </data>
+  <data name="GalgameSettingPage_Section_Identity.Text" xml:space="preserve">
+    <value>名称与外部标识</value>
+  </data>
+  <data name="GalgameSettingPage_Section_Metadata.Text" xml:space="preserve">
+    <value>元数据与简介</value>
+  </data>
+  <data name="GalgameSettingPage_Section_LaunchConfig.Text" xml:space="preserve">
+    <value>启动与运行配置</value>
+  </data>
+  <data name="HomePage_QuickStatus_All.Content" xml:space="preserve">
+    <value>全部</value>
+  </data>
+  <data name="HomePage_BatchDock_SelectedCount" xml:space="preserve">
+    <value>已选 {0} 款</value>
+  </data>
+  <data name="HomePage_BatchDock_Exit.ToolTipService.ToolTip" xml:space="preserve">
+    <value>退出批量管理</value>
+  </data>
+  <data name="GalgameSettingPage_FetchById.Text" xml:space="preserve">
+    <value>按 ID 搜刮</value>
+  </data>
+  <data name="GalgameSettingPage_FetchByName.Text" xml:space="preserve">
+    <value>按名称搜刮</value>
+  </data>
 </root>

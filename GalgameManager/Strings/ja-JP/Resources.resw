@@ -6194,4 +6194,37 @@
   <data name="KeyMappingDialog_GlobalBadge.Text" xml:space="preserve">
     <value>グローバル</value>
   </data>
+  <data name="GalgameSettingPage_Tab_Basic.Content" xml:space="preserve">
+    <value>基本情報</value>
+  </data>
+  <data name="GalgameSettingPage_Tab_Media.Content" xml:space="preserve">
+    <value>画像とタグ</value>
+  </data>
+  <data name="GalgameSettingPage_Tab_Launch.Content" xml:space="preserve">
+    <value>インストールと起動</value>
+  </data>
+  <data name="GalgameSettingPage_Section_Identity.Text" xml:space="preserve">
+    <value>タイトルと外部ID</value>
+  </data>
+  <data name="GalgameSettingPage_Section_Metadata.Text" xml:space="preserve">
+    <value>メタデータと概要</value>
+  </data>
+  <data name="GalgameSettingPage_Section_LaunchConfig.Text" xml:space="preserve">
+    <value>起動と実行設定</value>
+  </data>
+  <data name="HomePage_QuickStatus_All.Content" xml:space="preserve">
+    <value>すべて</value>
+  </data>
+  <data name="HomePage_BatchDock_SelectedCount" xml:space="preserve">
+    <value>{0} 件選択中</value>
+  </data>
+  <data name="HomePage_BatchDock_Exit.ToolTipService.ToolTip" xml:space="preserve">
+    <value>一括管理を終了</value>
+  </data>
+  <data name="GalgameSettingPage_FetchById.Text" xml:space="preserve">
+    <value>IDで取得</value>
+  </data>
+  <data name="GalgameSettingPage_FetchByName.Text" xml:space="preserve">
+    <value>名前で取得</value>
+  </data>
 </root>
