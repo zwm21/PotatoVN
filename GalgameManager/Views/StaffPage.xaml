@@ -1,4 +1,4 @@
-﻿<Page
+<Page
     x:Class="GalgameManager.Views.StaffPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -24,191 +24,220 @@
         <converter:BoolToVisibilityConverter x:Key="BoolToVisibilityConverter" />
         <converter:DateTimeToDateTimeOffsetConverter x:Key="DateTimeToDateTimeOffsetConverter" />
         <MenuFlyout Placement="Right" x:Key="GameFlyout">
-            <MenuFlyoutItem Icon="Delete" x:Uid="StaffPage_DeleteGame"
-                           Click="DeleteGameFlyout_OnClick" />
+            <MenuFlyoutItem Icon="Delete" x:Uid="StaffPage_DeleteGame" Click="DeleteGameFlyout_OnClick" />
         </MenuFlyout>
         <MenuFlyout x:Name="ReloadOtherWorkCoverFlyout">
-            <MenuFlyoutItem x:Name="AddOtherWorkVirtualGameMenuItem"
-                           Icon="Add" x:Uid="ExternalWork_AddVirtualGame"
-                           Click="AddOtherWorkVirtualGameFlyout_OnClick" />
-            <MenuFlyoutItem Icon="Refresh" x:Uid="StaffPage_ReloadCover"
-                           Click="ReloadOtherWorkCoverFlyout_OnClick" />
+            <MenuFlyoutItem
+                x:Name="AddOtherWorkVirtualGameMenuItem"
+                Icon="Add"
+                x:Uid="ExternalWork_AddVirtualGame"
+                Click="AddOtherWorkVirtualGameFlyout_OnClick" />
+            <MenuFlyoutItem Icon="Refresh" x:Uid="StaffPage_ReloadCover" Click="ReloadOtherWorkCoverFlyout_OnClick" />
         </MenuFlyout>
+
+        <Style x:Key="TaiSectionCardStyle" TargetType="Border">
+            <Setter Property="Background" Value="{ThemeResource TaiCardBrush}" />
+            <Setter Property="BorderBrush" Value="{ThemeResource TaiCardBorderBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="12" />
+            <Setter Property="Padding" Value="16,14" />
+        </Style>
     </Page.Resources>
 
-    <Grid>
-        <Grid>
-            <Grid.RowDefinitions>
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="*" />
-                <RowDefinition Height="Auto" />
-            </Grid.RowDefinitions>
+    <Grid RowDefinitions="Auto,*">
+        <CommandBar
+            Grid.Row="0"
+            Margin="0,0,16,0"
+            Background="Transparent"
+            DefaultLabelPosition="Right"
+            IsOpen="False">
+            <AppBarButton Icon="Add" x:Uid="StaffPage_AddGame" AllowFocusOnInteraction="True" Command="{x:Bind ViewModel.AddGameCommand}" />
+            <AppBarButton
+                Icon="Refresh"
+                x:Uid="StaffPage_Refresh"
+                AllowFocusOnInteraction="True"
+                Command="{x:Bind ViewModel.RefreshStaffCommand}"
+                IsEnabled="{x:Bind ViewModel.CanExecuteRefreshStaff, Mode=OneWay}"
+                Visibility="{x:Bind ViewModel.CanRefreshStaff, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
+            <AppBarButton
+                Icon="Edit"
+                x:Uid="GalgamePage_Edit"
+                AllowFocusOnInteraction="True"
+                Command="{x:Bind ViewModel.EditStaffCommand}"
+                Visibility="{x:Bind ViewModel.IsEditing, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}, ConverterParameter=true}" />
+            <AppBarButton
+                Icon="Save"
+                x:Uid="GalgamePage_Save"
+                AllowFocusOnInteraction="True"
+                Command="{x:Bind ViewModel.SaveStaffCommand}"
+                Visibility="{x:Bind ViewModel.IsEditing, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
+            <AppBarSeparator Visibility="{x:Bind ViewModel.ExternalWebsites.CanOpenInExternalWebsite, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
+            <AppBarButton
+                x:Uid="GalgamePage_OpenInExternalWebsite"
+                Visibility="{x:Bind ViewModel.ExternalWebsites.CanOpenInMultipleWebsites, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
+                <AppBarButton.Icon>
+                    <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE8AD;" />
+                </AppBarButton.Icon>
+                <AppBarButton.Flyout>
+                    <MenuFlyout>
+                        <MenuFlyoutItem x:Uid="GalgamePage_OpenInBgmMenu" Command="{x:Bind ViewModel.OpenInBgmCommand}">
+                            <MenuFlyoutItem.Icon>
+                                <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE8AD;" />
+                            </MenuFlyoutItem.Icon>
+                        </MenuFlyoutItem>
+                        <MenuFlyoutItem x:Uid="GalgamePage_OpenInVndbMenu" Command="{x:Bind ViewModel.OpenInVndbCommand}">
+                            <MenuFlyoutItem.Icon>
+                                <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE8AD;" />
+                            </MenuFlyoutItem.Icon>
+                        </MenuFlyoutItem>
+                    </MenuFlyout>
+                </AppBarButton.Flyout>
+            </AppBarButton>
+            <AppBarButton
+                Command="{x:Bind ViewModel.OpenInBgmCommand}"
+                Label="{x:Bind ViewModel.OpenInBgmLabel}"
+                ToolTipService.ToolTip="{x:Bind ViewModel.OpenInBgmLabel}"
+                Visibility="{x:Bind ViewModel.ExternalWebsites.ShowSingleBgmButton, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
+                <AppBarButton.Icon>
+                    <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE8AD;" />
+                </AppBarButton.Icon>
+            </AppBarButton>
+            <AppBarButton
+                Command="{x:Bind ViewModel.OpenInVndbCommand}"
+                Label="{x:Bind ViewModel.OpenInVndbLabel}"
+                ToolTipService.ToolTip="{x:Bind ViewModel.OpenInVndbLabel}"
+                Visibility="{x:Bind ViewModel.ExternalWebsites.ShowSingleVndbButton, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
+                <AppBarButton.Icon>
+                    <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE8AD;" />
+                </AppBarButton.Icon>
+            </AppBarButton>
+        </CommandBar>
 
-            <CommandBar Grid.Row="0" Background="Transparent" IsOpen="False" DefaultLabelPosition="Right"
-                        Margin="0,0,16,0">
-                <!-- 增加作品 -->
-                <AppBarButton Icon="Add" x:Uid="StaffPage_AddGame"
-                              AllowFocusOnInteraction="True"
-                              Command="{x:Bind ViewModel.AddGameCommand}" />
-                <AppBarButton Icon="Refresh" x:Uid="StaffPage_Refresh"
-                              AllowFocusOnInteraction="True"
-                              Command="{x:Bind ViewModel.RefreshStaffCommand}"
-                              Visibility="{x:Bind ViewModel.CanRefreshStaff, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}"
-                              IsEnabled="{x:Bind ViewModel.CanExecuteRefreshStaff, Mode=OneWay}" />
-                <!-- 编辑 -->
-                <AppBarButton Icon="Edit" x:Uid="GalgamePage_Edit"
-                              AllowFocusOnInteraction="True"
-                              Command="{x:Bind ViewModel.EditStaffCommand}"
-                              Visibility="{x:Bind ViewModel.IsEditing, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}, ConverterParameter=true}" />
-                <!-- 保存 -->
-                <AppBarButton Icon="Save" x:Uid="GalgamePage_Save"
-                              AllowFocusOnInteraction="True"
-                              Command="{x:Bind ViewModel.SaveStaffCommand}"
-                              Visibility="{x:Bind ViewModel.IsEditing, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
-                <AppBarSeparator Visibility="{x:Bind ViewModel.ExternalWebsites.CanOpenInExternalWebsite, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
-                <!-- 在外部网站中打开（双站点） -->
-                <AppBarButton x:Uid="GalgamePage_OpenInExternalWebsite"
-                              Visibility="{x:Bind ViewModel.ExternalWebsites.CanOpenInMultipleWebsites, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
-                    <AppBarButton.Icon>
-                        <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE8AD;" />
-                    </AppBarButton.Icon>
-                    <AppBarButton.Flyout>
-                        <MenuFlyout>
-                            <MenuFlyoutItem x:Uid="GalgamePage_OpenInBgmMenu"
-                                            Command="{x:Bind ViewModel.OpenInBgmCommand}">
-                                <MenuFlyoutItem.Icon>
-                                    <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE8AD;" />
-                                </MenuFlyoutItem.Icon>
-                            </MenuFlyoutItem>
-                            <MenuFlyoutItem x:Uid="GalgamePage_OpenInVndbMenu"
-                                            Command="{x:Bind ViewModel.OpenInVndbCommand}">
-                                <MenuFlyoutItem.Icon>
-                                    <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE8AD;" />
-                                </MenuFlyoutItem.Icon>
-                            </MenuFlyoutItem>
-                        </MenuFlyout>
-                    </AppBarButton.Flyout>
-                </AppBarButton>
-                <!-- 单站点直达 -->
-                <AppBarButton Label="{x:Bind ViewModel.OpenInBgmLabel}"
-                              ToolTipService.ToolTip="{x:Bind ViewModel.OpenInBgmLabel}"
-                              Command="{x:Bind ViewModel.OpenInBgmCommand}"
-                              Visibility="{x:Bind ViewModel.ExternalWebsites.ShowSingleBgmButton, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
-                    <AppBarButton.Icon>
-                        <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE8AD;" />
-                    </AppBarButton.Icon>
-                </AppBarButton>
-                <AppBarButton Label="{x:Bind ViewModel.OpenInVndbLabel}"
-                              ToolTipService.ToolTip="{x:Bind ViewModel.OpenInVndbLabel}"
-                              Command="{x:Bind ViewModel.OpenInVndbCommand}"
-                              Visibility="{x:Bind ViewModel.ExternalWebsites.ShowSingleVndbButton, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
-                    <AppBarButton.Icon>
-                        <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE8AD;" />
-                    </AppBarButton.Icon>
-                </AppBarButton>
-            </CommandBar>
-
-            <ScrollViewer Grid.Row="1" IsTabStop="True">
-                <StackPanel Spacing="20" Margin="0 0 16 0">
-                    <!-- 信息面板 -->
-                    <Grid>
+        <ScrollViewer Grid.Row="1" IsTabStop="True">
+            <StackPanel Margin="0,6,16,24" Spacing="14">
+                <!-- 人物头部信息卡 -->
+                <Border Style="{StaticResource TaiSectionCardStyle}">
+                    <Grid ColumnSpacing="20">
                         <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto"/>
-                            <ColumnDefinition Width="*" MinWidth="300"/>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" MinWidth="260" />
                         </Grid.ColumnDefinitions>
-                        
-                        <Grid Grid.Column="0" CornerRadius="20" Margin="0,0,20,0">
-                            <Button Command="{x:Bind ViewModel.PickImageCommand}"
-                                    IsEnabled="{x:Bind ViewModel.IsEditing, Mode=OneWay}"
-                                    Style="{ThemeResource ButtonRevealStyle}"
-                                    Padding="0"
-                                    HorizontalAlignment="Stretch"
-                                    VerticalAlignment="Stretch">
-                                <Image MaxWidth="250" MaxHeight="250" 
-                                       HorizontalAlignment="Center" 
-                                       VerticalAlignment="Center"
-                                       Source="{x:Bind ViewModel.Staff.ImagePath, Mode=OneWay, FallbackValue={},
-                                                    Converter={StaticResource ImagePathConverter},
-                                                    ConverterParameter=ms-appx:///Assets/Pictures/Akkarin.webp }"
-                                       Stretch="Uniform"/>
+
+                        <Border
+                            Grid.Column="0"
+                            VerticalAlignment="Top"
+                            Background="{ThemeResource TaiMutedBrush}"
+                            BorderBrush="{ThemeResource TaiCardBorderBrush}"
+                            BorderThickness="1"
+                            CornerRadius="12">
+                            <Button
+                                Padding="0"
+                                HorizontalAlignment="Stretch"
+                                VerticalAlignment="Stretch"
+                                Command="{x:Bind ViewModel.PickImageCommand}"
+                                IsEnabled="{x:Bind ViewModel.IsEditing, Mode=OneWay}"
+                                Style="{ThemeResource ButtonRevealStyle}">
+                                <Image
+                                    MaxWidth="220"
+                                    MaxHeight="220"
+                                    HorizontalAlignment="Center"
+                                    VerticalAlignment="Center"
+                                    Source="{x:Bind ViewModel.Staff.ImagePath, Mode=OneWay, FallbackValue={},
+                                            Converter={StaticResource ImagePathConverter},
+                                            ConverterParameter=ms-appx:///Assets/Pictures/Akkarin.webp}"
+                                    Stretch="Uniform" />
                             </Button>
-                        </Grid>
-                        
+                        </Border>
+
                         <StackPanel Grid.Column="1" Spacing="10">
-                            <!-- 姓名与别名 -->
                             <StackPanel Spacing="2">
-                                <TextBlock Style="{ThemeResource TitleTextBlockStyle}"
-                                           Text="{x:Bind ViewModel.Staff.Name, Mode=OneWay, FallbackValue={}}"
-                                           IsTextSelectionEnabled="True"
-                                           Visibility="{x:Bind ViewModel.IsEditing, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}, ConverterParameter=true}" />
-                                <TextBlock Style="{ThemeResource SubtitleTextBlockStyle}"
-                                           Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                           Text="{x:Bind ViewModel.NameSubtitle, Mode=OneWay}"
-                                           TextWrapping="Wrap"
-                                           IsTextSelectionEnabled="True"
-                                           Visibility="{x:Bind ViewModel.HasNameSubtitle, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
-                                <TextBox Text="{x:Bind ViewModel.EditableName, Mode=TwoWay, FallbackValue={}}"
-                                         Visibility="{x:Bind ViewModel.IsEditing, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
-                            </StackPanel>
-                            <!-- 性别 -->
-                            <StackPanel Style="{StaticResource KeyValue}">
-                                <TextBlock x:Uid="StaffPage_Gender" 
-                                           Style="{ThemeResource BodyStrongTextBlockStyle}"/>
                                 <TextBlock
-                                    Text="{x:Bind ViewModel.Staff.Gender,Mode=OneWay, FallbackValue={},
-                                    Converter={StaticResource EnumToStringConverter}}"
+                                    FontSize="24"
+                                    FontWeight="SemiBold"
+                                    Foreground="{ThemeResource TaiTextBrush}"
+                                    IsTextSelectionEnabled="True"
+                                    Text="{x:Bind ViewModel.Staff.Name, Mode=OneWay, FallbackValue={}}"
+                                    TextWrapping="Wrap"
                                     Visibility="{x:Bind ViewModel.IsEditing, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}, ConverterParameter=true}" />
-                                <ComboBox ItemsSource="{x:Bind ViewModel.Genders}"
-                                          SelectedItem="{x:Bind ViewModel.Staff.Gender, Mode=TwoWay}"
-                                          Visibility="{x:Bind ViewModel.IsEditing, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
-                                    <ComboBox.ItemTemplate>
-                                        <DataTemplate x:DataType="models:Gender">
-                                            <TextBlock Text="{Binding Converter={StaticResource EnumToStringConverter}}" />
-                                        </DataTemplate>
-                                    </ComboBox.ItemTemplate>
-                                </ComboBox>
+                                <TextBlock
+                                    FontSize="14"
+                                    Foreground="{ThemeResource TaiMutedTextBrush}"
+                                    IsTextSelectionEnabled="True"
+                                    Text="{x:Bind ViewModel.NameSubtitle, Mode=OneWay}"
+                                    TextWrapping="Wrap"
+                                    Visibility="{x:Bind ViewModel.HasNameSubtitle, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
+                                <TextBox
+                                    Text="{x:Bind ViewModel.EditableName, Mode=TwoWay, FallbackValue={}}"
+                                    Visibility="{x:Bind ViewModel.IsEditing, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
                             </StackPanel>
-                            <!-- 职业 -->
-                            <StackPanel Style="{StaticResource KeyValue}">
-                                <TextBlock x:Uid="StaffPage_Career" 
-                                           Style="{ThemeResource BodyStrongTextBlockStyle}"/>
-                                <TextBlock Text="{x:Bind ViewModel.CareerString, Mode=OneWay}"
-                                          Visibility="{x:Bind ViewModel.IsEditing, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}, ConverterParameter=true}"/>
-                                <ItemsRepeater ItemsSource="{x:Bind ViewModel.Careers}"
-                                              Visibility="{x:Bind ViewModel.IsEditing, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
-                                    <ItemsRepeater.Layout>
-                                        <UniformGridLayout Orientation="Horizontal" MinItemWidth="100" MinRowSpacing="4" MinColumnSpacing="4"/>
-                                    </ItemsRepeater.Layout>
-                                    <ItemsRepeater.ItemTemplate>
-                                        <DataTemplate x:DataType="local:StaffViewModelCareerCheckBox">
-                                            <CheckBox Content="{x:Bind Career, Converter={StaticResource EnumToStringConverter}}"
-                                                      IsChecked="{x:Bind IsChecked, Mode=TwoWay}" />
-                                        </DataTemplate>
-                                    </ItemsRepeater.ItemTemplate>
-                                </ItemsRepeater>
-                            </StackPanel>
-                            <!-- 生日 -->
-                            <StackPanel Style="{StaticResource KeyValue}">
-                                <TextBlock x:Uid="StaffPage_Birthday" 
-                                           Style="{ThemeResource BodyStrongTextBlockStyle}"/>
-                                <TextBlock Style="{ThemeResource BodyTextBlockStyle}"
-                                           Text="{x:Bind ViewModel.Staff.BirthDate, Mode=OneWay, FallbackValue={},
-                                            Converter={StaticResource DateTimeToStringConverter}}"
-                                           Visibility="{x:Bind ViewModel.IsEditing, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}, ConverterParameter=true}" />
-                                <CalendarDatePicker Date="{x:Bind ViewModel.Staff.BirthDate, Mode=TwoWay, Converter={StaticResource DateTimeToDateTimeOffsetConverter}}"
-                                                   Visibility="{x:Bind ViewModel.IsEditing, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
-                            </StackPanel>
-                            <!-- 别名 -->
-                            <StackPanel Spacing="6"
-                                        Visibility="{x:Bind ViewModel.HasAliases, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
+
+                            <Grid ColumnDefinitions="72,*" ColumnSpacing="12">
+                                <TextBlock Grid.Column="0" x:Uid="StaffPage_Gender" VerticalAlignment="Center" FontSize="{StaticResource TaiFontSizeSm}" FontWeight="SemiBold" Foreground="{ThemeResource TaiMutedTextBrush}" />
+                                <Grid Grid.Column="1">
+                                    <TextBlock
+                                        FontSize="{StaticResource TaiFontSizeMd}"
+                                        Foreground="{ThemeResource TaiTextBrush}"
+                                        Text="{x:Bind ViewModel.Staff.Gender, Mode=OneWay, FallbackValue={}, Converter={StaticResource EnumToStringConverter}}"
+                                        Visibility="{x:Bind ViewModel.IsEditing, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}, ConverterParameter=true}" />
+                                    <ComboBox
+                                        ItemsSource="{x:Bind ViewModel.Genders}"
+                                        SelectedItem="{x:Bind ViewModel.Staff.Gender, Mode=TwoWay}"
+                                        Visibility="{x:Bind ViewModel.IsEditing, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
+                                        <ComboBox.ItemTemplate>
+                                            <DataTemplate x:DataType="models:Gender">
+                                                <TextBlock Text="{Binding Converter={StaticResource EnumToStringConverter}}" />
+                                            </DataTemplate>
+                                        </ComboBox.ItemTemplate>
+                                    </ComboBox>
+                                </Grid>
+                            </Grid>
+
+                            <Grid ColumnDefinitions="72,*" ColumnSpacing="12">
+                                <TextBlock Grid.Column="0" x:Uid="StaffPage_Career" VerticalAlignment="Center" FontSize="{StaticResource TaiFontSizeSm}" FontWeight="SemiBold" Foreground="{ThemeResource TaiMutedTextBrush}" />
+                                <Grid Grid.Column="1">
+                                    <TextBlock
+                                        FontSize="{StaticResource TaiFontSizeMd}"
+                                        Foreground="{ThemeResource TaiTextBrush}"
+                                        Text="{x:Bind ViewModel.CareerString, Mode=OneWay}"
+                                        Visibility="{x:Bind ViewModel.IsEditing, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}, ConverterParameter=true}" />
+                                    <ItemsRepeater
+                                        ItemsSource="{x:Bind ViewModel.Careers}"
+                                        Visibility="{x:Bind ViewModel.IsEditing, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
+                                        <ItemsRepeater.Layout>
+                                            <UniformGridLayout MinColumnSpacing="4" MinItemWidth="100" MinRowSpacing="4" Orientation="Horizontal" />
+                                        </ItemsRepeater.Layout>
+                                        <ItemsRepeater.ItemTemplate>
+                                            <DataTemplate x:DataType="local:StaffViewModelCareerCheckBox">
+                                                <CheckBox Content="{x:Bind Career, Converter={StaticResource EnumToStringConverter}}" IsChecked="{x:Bind IsChecked, Mode=TwoWay}" />
+                                            </DataTemplate>
+                                        </ItemsRepeater.ItemTemplate>
+                                    </ItemsRepeater>
+                                </Grid>
+                            </Grid>
+
+                            <Grid ColumnDefinitions="72,*" ColumnSpacing="12">
+                                <TextBlock Grid.Column="0" x:Uid="StaffPage_Birthday" VerticalAlignment="Center" FontSize="{StaticResource TaiFontSizeSm}" FontWeight="SemiBold" Foreground="{ThemeResource TaiMutedTextBrush}" />
+                                <Grid Grid.Column="1">
+                                    <TextBlock
+                                        FontSize="{StaticResource TaiFontSizeMd}"
+                                        Foreground="{ThemeResource TaiTextBrush}"
+                                        Text="{x:Bind ViewModel.Staff.BirthDate, Mode=OneWay, FallbackValue={}, Converter={StaticResource DateTimeToStringConverter}}"
+                                        Visibility="{x:Bind ViewModel.IsEditing, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}, ConverterParameter=true}" />
+                                    <CalendarDatePicker
+                                        Date="{x:Bind ViewModel.Staff.BirthDate, Mode=TwoWay, Converter={StaticResource DateTimeToDateTimeOffsetConverter}}"
+                                        Visibility="{x:Bind ViewModel.IsEditing, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
+                                </Grid>
+                            </Grid>
+
+                            <StackPanel Spacing="6" Visibility="{x:Bind ViewModel.HasAliases, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
                                 <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                                    <TextBlock x:Uid="StaffPage_Aliases"
-                                               Style="{ThemeResource BodyStrongTextBlockStyle}"
-                                               VerticalAlignment="Center" />
-                                    <HyperlinkButton Content="{x:Bind ViewModel.AliasToggleLabel, Mode=OneWay}"
-                                                     Command="{x:Bind ViewModel.ToggleAliasesCommand}"
-                                                     Padding="4,0" FontSize="12"
-                                                     Visibility="{x:Bind ViewModel.HasMoreAliases, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
+                                    <TextBlock x:Uid="StaffPage_Aliases" VerticalAlignment="Center" FontSize="{StaticResource TaiFontSizeSm}" FontWeight="SemiBold" Foreground="{ThemeResource TaiMutedTextBrush}" />
+                                    <HyperlinkButton
+                                        Padding="4,0"
+                                        Command="{x:Bind ViewModel.ToggleAliasesCommand}"
+                                        Content="{x:Bind ViewModel.AliasToggleLabel, Mode=OneWay}"
+                                        FontSize="12"
+                                        Visibility="{x:Bind ViewModel.HasMoreAliases, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
                                 </StackPanel>
                                 <ItemsControl ItemsSource="{x:Bind ViewModel.VisibleAliases, Mode=OneWay}">
                                     <ItemsControl.ItemsPanel>
@@ -218,12 +247,13 @@
                                     </ItemsControl.ItemsPanel>
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate x:DataType="x:String">
-                                            <Border Padding="8,2" CornerRadius="4"
-                                                    Background="{ThemeResource ControlFillColorSecondaryBrush}">
-                                                <TextBlock Text="{x:Bind}"
-                                                           FontSize="12"
-                                                           IsTextSelectionEnabled="True"
-                                                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                            <Border
+                                                Padding="8,2"
+                                                Background="{ThemeResource TaiMutedBrush}"
+                                                BorderBrush="{ThemeResource TaiSubtleBorderBrush}"
+                                                BorderThickness="1"
+                                                CornerRadius="6">
+                                                <TextBlock FontSize="12" Foreground="{ThemeResource TaiMutedTextBrush}" IsTextSelectionEnabled="True" Text="{x:Bind}" />
                                             </Border>
                                         </DataTemplate>
                                     </ItemsControl.ItemTemplate>
@@ -231,262 +261,244 @@
                             </StackPanel>
                         </StackPanel>
                     </Grid>
+                </Border>
 
-                    <StackPanel Spacing="8" Margin="0,12,0,0">
-                        <TextBlock x:Uid="ExternalId_SectionTitle" Style="{ThemeResource SubtitleTextBlockStyle}" />
-                        <TextBlock x:Uid="ExternalId_Help" Style="{ThemeResource CaptionTextBlockStyle}" TextWrapping="Wrap" />
-                        <Grid ColumnDefinitions="120,*" RowDefinitions="Auto,Auto" ColumnSpacing="12" RowSpacing="8">
-                            <TextBlock Grid.Row="0" Grid.Column="0" x:Uid="ExternalId_Bangumi"
-                                       Style="{ThemeResource BodyStrongTextBlockStyle}" VerticalAlignment="Center" />
-                            <TextBlock Grid.Row="0" Grid.Column="1" Text="{x:Bind ViewModel.BangumiId, Mode=OneWay}"
-                                       IsTextSelectionEnabled="True" VerticalAlignment="Center"
-                                       Visibility="{x:Bind ViewModel.IsEditing, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}, ConverterParameter=true}" />
-                            <TextBox Grid.Row="0" Grid.Column="1" Text="{x:Bind ViewModel.EditableBangumiId, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                     Visibility="{x:Bind ViewModel.IsEditing, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
-                            <TextBlock Grid.Row="1" Grid.Column="0" x:Uid="ExternalId_Vndb"
-                                       Style="{ThemeResource BodyStrongTextBlockStyle}" VerticalAlignment="Center" />
-                            <TextBlock Grid.Row="1" Grid.Column="1" Text="{x:Bind ViewModel.VndbId, Mode=OneWay}"
-                                       IsTextSelectionEnabled="True" VerticalAlignment="Center"
-                                       Visibility="{x:Bind ViewModel.IsEditing, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}, ConverterParameter=true}" />
-                            <TextBox Grid.Row="1" Grid.Column="1" Text="{x:Bind ViewModel.EditableVndbId, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                     Visibility="{x:Bind ViewModel.IsEditing, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
-                        </Grid>
-                        <InfoBar Severity="Warning" Message="{x:Bind ViewModel.ExternalIdError, Mode=OneWay}"
-                                 IsOpen="{x:Bind ViewModel.HasExternalIdError, Mode=OneWay}" IsClosable="False"
-                                 Visibility="{x:Bind ViewModel.HasExternalIdError, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
-                    </StackPanel>
+                    <!-- 外部 ID 卡片 -->
+                    <Border Style="{StaticResource TaiSectionCardStyle}">
+                        <StackPanel Spacing="8">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <Border Width="4" Height="16" VerticalAlignment="Center" Background="{ThemeResource TaiPrimaryBrush}" CornerRadius="2" />
+                                <TextBlock x:Uid="ExternalId_SectionTitle" FontSize="{StaticResource TaiFontSizeLg}" FontWeight="SemiBold" Foreground="{ThemeResource TaiTextBrush}" />
+                            </StackPanel>
+                            <TextBlock x:Uid="ExternalId_Help" FontSize="{StaticResource TaiFontSizeXs}" Foreground="{ThemeResource TaiMutedTextBrush}" TextWrapping="Wrap" />
+                            <Grid ColumnDefinitions="120,*" RowDefinitions="Auto,Auto" ColumnSpacing="12" RowSpacing="8">
+                                <TextBlock Grid.Row="0" Grid.Column="0" x:Uid="ExternalId_Bangumi" VerticalAlignment="Center" FontSize="{StaticResource TaiFontSizeSm}" FontWeight="SemiBold" Foreground="{ThemeResource TaiMutedTextBrush}" />
+                                <TextBlock Grid.Row="0" Grid.Column="1" VerticalAlignment="Center" FontSize="{StaticResource TaiFontSizeMd}" Foreground="{ThemeResource TaiTextBrush}" IsTextSelectionEnabled="True" Text="{x:Bind ViewModel.BangumiId, Mode=OneWay}" Visibility="{x:Bind ViewModel.IsEditing, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}, ConverterParameter=true}" />
+                                <TextBox Grid.Row="0" Grid.Column="1" Text="{x:Bind ViewModel.EditableBangumiId, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Visibility="{x:Bind ViewModel.IsEditing, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
+                                <TextBlock Grid.Row="1" Grid.Column="0" x:Uid="ExternalId_Vndb" VerticalAlignment="Center" FontSize="{StaticResource TaiFontSizeSm}" FontWeight="SemiBold" Foreground="{ThemeResource TaiMutedTextBrush}" />
+                                <TextBlock Grid.Row="1" Grid.Column="1" VerticalAlignment="Center" FontSize="{StaticResource TaiFontSizeMd}" Foreground="{ThemeResource TaiTextBrush}" IsTextSelectionEnabled="True" Text="{x:Bind ViewModel.VndbId, Mode=OneWay}" Visibility="{x:Bind ViewModel.IsEditing, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}, ConverterParameter=true}" />
+                                <TextBox Grid.Row="1" Grid.Column="1" Text="{x:Bind ViewModel.EditableVndbId, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Visibility="{x:Bind ViewModel.IsEditing, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
+                            </Grid>
+                            <InfoBar
+                                IsClosable="False"
+                                IsOpen="{x:Bind ViewModel.HasExternalIdError, Mode=OneWay}"
+                                Message="{x:Bind ViewModel.ExternalIdError, Mode=OneWay}"
+                                Severity="Warning"
+                                Visibility="{x:Bind ViewModel.HasExternalIdError, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
+                        </StackPanel>
+                    </Border>
 
-                    <!-- 人物简介 -->
-                    <StackPanel Visibility="{x:Bind ViewModel.Staff.Description, FallbackValue={}, Mode=OneWay,
-                                Converter={StaticResource StringVisibilityConverter} }">
-                        <TextBlock x:Uid="StaffPage_Description"
-                                   Margin="{StaticResource SmallTopBottomMargin}"
-                                   Style="{ThemeResource SubtitleTextBlockStyle}"/>
-                        <TextBlock Text="{x:Bind ViewModel.Staff.Description, Mode=OneWay, FallbackValue={}}"
-                                   TextWrapping="Wrap"
-                                   IsTextSelectionEnabled="True"
-                        Visibility="{x:Bind ViewModel.IsEditing, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}, ConverterParameter=true}"/>
-                        <TextBox Text="{x:Bind ViewModel.Staff.Description, Mode=TwoWay , FallbackValue={}}"
+                    <!-- 人物简介卡片 -->
+                    <Border
+                        Style="{StaticResource TaiSectionCardStyle}"
+                        Visibility="{x:Bind ViewModel.Staff.Description, FallbackValue={}, Mode=OneWay, Converter={StaticResource StringVisibilityConverter}}">
+                        <StackPanel Spacing="10">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <Border Width="4" Height="16" VerticalAlignment="Center" Background="{ThemeResource TaiPrimaryBrush}" CornerRadius="2" />
+                                <TextBlock x:Uid="StaffPage_Description" FontSize="{StaticResource TaiFontSizeLg}" FontWeight="SemiBold" Foreground="{ThemeResource TaiTextBrush}" />
+                            </StackPanel>
+                            <TextBlock
+                                FontSize="13.5"
+                                Foreground="{ThemeResource TaiTextBrush}"
+                                IsTextSelectionEnabled="True"
+                                LineHeight="22"
+                                Text="{x:Bind ViewModel.Staff.Description, Mode=OneWay, FallbackValue={}}"
                                 TextWrapping="Wrap"
+                                Visibility="{x:Bind ViewModel.IsEditing, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}, ConverterParameter=true}" />
+                            <TextBox
                                 AcceptsReturn="True"
-                                Visibility="{x:Bind ViewModel.IsEditing, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}"/>
-                    </StackPanel>
-                    
-                    <!-- 参与作品 -->
-                    <StackPanel Spacing="8"
-                                Visibility="{x:Bind ViewModel.HasLocalWorks, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
-                        <HyperlinkButton x:Uid="StaffPage_Games"
-                                         Margin="{StaticResource SmallTopBottomMargin}"
-                                         Padding="0" FontSize="19" FontWeight="SemiBold"
-                                         Command="{x:Bind ViewModel.NaviToHomeCommand}"/>
-                        <ItemsControl ItemsSource="{x:Bind ViewModel.LocalWorkItems, Mode=OneWay}">
-                            <ItemsControl.ItemsPanel>
-                                <ItemsPanelTemplate>
-                                    <cmtk:WrapPanel Orientation="Horizontal" HorizontalSpacing="10" VerticalSpacing="12" />
-                                </ItemsPanelTemplate>
-                            </ItemsControl.ItemsPanel>
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate x:DataType="local:StaffLocalWorkItem">
-                                    <StackPanel Width="168" Spacing="4">
-                                        <Button Style="{ThemeResource TransparentButtonWithHover}"
-                                                Padding="6"
-                                                CornerRadius="10"
-                                                HorizontalAlignment="Stretch"
-                                                Command="{Binding ElementName=Page, Path=ViewModel.NaviToGameCommand}"
-                                                CommandParameter="{x:Bind StaffGame}"
-                                                RightTapped="GameButton_OnRightTapped"
-                                                ContextFlyout="{StaticResource GameFlyout}">
-                                            <StackPanel HorizontalAlignment="Center" Spacing="5">
-                                                <Rectangle Height="209" Width="150" RadiusX="10" RadiusY="10">
-                                                    <Rectangle.Fill>
-                                                        <ImageBrush ImageSource="{x:Bind Game.ImagePath.Value, Mode=OneWay, Converter={StaticResource CoverImageConverter}}"
-                                                                    Stretch="UniformToFill" />
-                                                    </Rectangle.Fill>
-                                                </Rectangle>
-                                                <TextBlock Text="{x:Bind Game.Name.Value, Mode=OneWay}"
-                                                           MaxWidth="150"
-                                                           MaxLines="2"
-                                                           TextWrapping="Wrap"
-                                                           TextTrimming="CharacterEllipsis"
-                                                           TextAlignment="Center"
-                                                           HorizontalAlignment="Center"
-                                                           ToolTipService.ToolTip="{x:Bind Game.Name.Value, Mode=OneWay}"
-                                                           Style="{ThemeResource BodyTextStyle}" />
-                                            </StackPanel>
-                                        </Button>
-                                        <!-- 职责标签 -->
-                                        <ItemsControl ItemsSource="{x:Bind RoleLabels, Mode=OneTime}"
-                                                      HorizontalAlignment="Center"
-                                                      Visibility="{x:Bind HasRoleLabels, Mode=OneTime, Converter={StaticResource BoolToVisibilityConverter}}">
-                                            <ItemsControl.ItemsPanel>
-                                                <ItemsPanelTemplate>
-                                                    <cmtk:WrapPanel Orientation="Horizontal" HorizontalSpacing="4" VerticalSpacing="4" />
-                                                </ItemsPanelTemplate>
-                                            </ItemsControl.ItemsPanel>
-                                            <ItemsControl.ItemTemplate>
-                                                <DataTemplate x:DataType="x:String">
-                                                    <Border Padding="7,1" CornerRadius="4"
-                                                            Background="{ThemeResource ControlFillColorSecondaryBrush}"
-                                                            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-                                                            BorderThickness="1">
-                                                        <TextBlock Text="{x:Bind}" FontSize="11"
-                                                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                                                    </Border>
-                                                </DataTemplate>
-                                            </ItemsControl.ItemTemplate>
-                                        </ItemsControl>
-                                        <!-- 配音角色 -->
-                                        <ItemsControl ItemsSource="{x:Bind VoicedCharacters, Mode=OneTime}"
-                                                      HorizontalAlignment="Center"
-                                                      Visibility="{x:Bind HasVoicedCharacters, Mode=OneTime, Converter={StaticResource BoolToVisibilityConverter}}">
-                                            <ItemsControl.ItemTemplate>
-                                                <DataTemplate x:DataType="models:GalgameCharacter">
-                                                    <HyperlinkButton Padding="4,1"
-                                                                     HorizontalAlignment="Center"
-                                                                     Command="{Binding ElementName=Page, Path=ViewModel.NaviToCharacterCommand}"
-                                                                     CommandParameter="{x:Bind}"
-                                                                     ToolTipService.ToolTip="{x:Bind Name, Mode=OneWay}">
-                                                        <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
-                                                            <Rectangle Width="20" Height="20" RadiusX="10" RadiusY="10">
-                                                                <Rectangle.Fill>
-                                                                    <ImageBrush ImageSource="{x:Bind PreviewImagePath, Mode=OneWay, Converter={StaticResource AvatarImageConverter}}"
-                                                                                Stretch="UniformToFill"
-                                                                                AlignmentY="Top" />
-                                                                </Rectangle.Fill>
-                                                            </Rectangle>
-                                                            <TextBlock Text="{x:Bind Name, Mode=OneWay}"
-                                                                       FontSize="11"
-                                                                       MaxWidth="124"
-                                                                       TextTrimming="CharacterEllipsis" />
-                                                        </StackPanel>
-                                                    </HyperlinkButton>
-                                                </DataTemplate>
-                                            </ItemsControl.ItemTemplate>
-                                        </ItemsControl>
-                                    </StackPanel>
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
-                    </StackPanel>
+                                Text="{x:Bind ViewModel.Staff.Description, Mode=TwoWay, FallbackValue={}}"
+                                TextWrapping="Wrap"
+                                Visibility="{x:Bind ViewModel.IsEditing, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
+                        </StackPanel>
+                    </Border>
 
-                    <!-- 其他参与作品（跨库/未入库） -->
-                    <StackPanel Spacing="8" Margin="0,0,0,24">
-                        <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center"
-                                    Visibility="{x:Bind ViewModel.IsLoadingOtherWorks, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
-                            <ProgressRing IsActive="True" Width="16" Height="16" />
-                            <TextBlock x:Uid="StaffPage_LoadingWorks"
-                                       Style="{ThemeResource CaptionTextBlockStyle}"
-                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                        </StackPanel>
-                        <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center"
-                                    Visibility="{x:Bind ViewModel.HasOtherWorksLoadFailed, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
-                            <TextBlock x:Uid="StaffPage_LoadWorksFailed"
-                                       Style="{ThemeResource CaptionTextBlockStyle}"
-                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                       VerticalAlignment="Center" />
-                            <HyperlinkButton x:Uid="ExternalWorks_Retry"
-                                             Command="{x:Bind ViewModel.RetryLoadOtherWorksCommand}"
-                                             Padding="4,0"
-                                             VerticalAlignment="Center" />
-                        </StackPanel>
-                        <StackPanel Spacing="8"
-                                    Visibility="{x:Bind ViewModel.HasOtherWorks, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
-                            <TextBlock x:Uid="StaffPage_OtherWorks"
-                                       Margin="{StaticResource SmallTopBottomMargin}"
-                                       Style="{ThemeResource SubtitleTextBlockStyle}" />
-                            <ItemsControl ItemsSource="{x:Bind ViewModel.VisibleOtherWorks, Mode=OneWay}">
+                    <!-- 参与作品卡片 -->
+                    <Border
+                        Style="{StaticResource TaiSectionCardStyle}"
+                        Visibility="{x:Bind ViewModel.HasLocalWorks, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
+                        <StackPanel Spacing="10">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <Border Width="4" Height="16" VerticalAlignment="Center" Background="{ThemeResource TaiPrimaryBrush}" CornerRadius="2" />
+                                <HyperlinkButton
+                                    x:Uid="StaffPage_Games"
+                                    Padding="0"
+                                    Command="{x:Bind ViewModel.NaviToHomeCommand}"
+                                    FontSize="{StaticResource TaiFontSizeLg}"
+                                    FontWeight="SemiBold" />
+                            </StackPanel>
+                            <ItemsControl ItemsSource="{x:Bind ViewModel.LocalWorkItems, Mode=OneWay}">
                                 <ItemsControl.ItemsPanel>
                                     <ItemsPanelTemplate>
-                                        <cmtk:WrapPanel Orientation="Horizontal" HorizontalSpacing="8" VerticalSpacing="8" />
+                                        <cmtk:WrapPanel Orientation="Horizontal" HorizontalSpacing="10" VerticalSpacing="12" />
                                     </ItemsPanelTemplate>
                                 </ItemsControl.ItemsPanel>
                                 <ItemsControl.ItemTemplate>
-                                    <DataTemplate x:DataType="helpers:StaffExternalGameWork">
-                                        <Button Style="{ThemeResource TransparentButtonWithHover}"
-                                                Width="128"
+                                    <DataTemplate x:DataType="local:StaffLocalWorkItem">
+                                        <StackPanel Width="168" Spacing="4">
+                                            <Button
                                                 Padding="6"
-                                                CornerRadius="8"
-                                                Opacity="{x:Bind CardOpacity, Mode=OneWay}"
-                                                Command="{Binding ElementName=Page, Path=ViewModel.OpenOtherWorkCommand}"
-                                                CommandParameter="{x:Bind}"
-                                                RightTapped="OtherWorkButton_OnRightTapped"
-                                                ToolTipService.ToolTip="{x:Bind TooltipText, Mode=OneWay}">
-                                            <StackPanel Spacing="4" HorizontalAlignment="Center">
-                                                <Grid Width="96" Height="132" CornerRadius="8">
-                                                    <Border Tag="Placeholder"
-                                                            CornerRadius="8"
-                                                            Background="{ThemeResource ControlFillColorSecondaryBrush}"
-                                                            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-                                                            BorderThickness="1">
-                                                        <FontIcon FontFamily="Segoe Fluent Icons"
-                                                                  Glyph="&#xEB9F;"
-                                                                  FontSize="22"
-                                                                  Opacity="0.45"
-                                                                  HorizontalAlignment="Center"
-                                                                  VerticalAlignment="Center" />
-                                                    </Border>
-                                                    <Image Source="{x:Bind CoverSource, Mode=OneWay, Converter={StaticResource CoverImageConverter}, ConverterParameter=null_ignoreDefaultPotato}"
-                                                           Stretch="UniformToFill"
-                                                           HorizontalAlignment="Stretch"
-                                                           VerticalAlignment="Stretch"
-                                                           Loaded="CoverImage_Loaded"
-                                                           ImageOpened="CoverImage_ImageOpened"
-                                                           ImageFailed="CoverImage_ImageFailed" />
-                                                    <Border HorizontalAlignment="Right" VerticalAlignment="Bottom"
-                                                            Margin="4" Padding="6,2" CornerRadius="4"
-                                                            Background="#CC141416"
-                                                            BorderBrush="#33FFFFFF"
-                                                            BorderThickness="1"
-                                                            Visibility="{x:Bind IsInLibrary, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
-                                                        <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
-                                                            <Ellipse Width="5" Height="5" Fill="#4ADE80" VerticalAlignment="Center" />
-                                                            <TextBlock x:Uid="GalgamePage_RelationInLibrary" FontSize="10"
-                                                                       Foreground="White" />
-                                                        </StackPanel>
-                                                    </Border>
-                                                    <Border HorizontalAlignment="Right" VerticalAlignment="Bottom"
-                                                            Margin="4" Padding="4,2" CornerRadius="4"
-                                                            Background="#CC141416"
-                                                            BorderBrush="#33FFFFFF"
-                                                            BorderThickness="1"
-                                                            Visibility="{x:Bind IsInLibrary, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}, ConverterParameter=true}">
-                                                        <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE8A7;" FontSize="10" Foreground="White" />
-                                                    </Border>
-                                                </Grid>
-                                                <TextBlock Text="{x:Bind DisplayName, Mode=OneWay}"
-                                                           MaxWidth="112"
-                                                           MaxLines="2"
-                                                           TextWrapping="Wrap"
-                                                           TextTrimming="CharacterEllipsis"
-                                                           TextAlignment="Center"
-                                                           HorizontalAlignment="Center"
-                                                           Style="{ThemeResource CaptionTextBlockStyle}" />
-                                                <TextBlock Text="{x:Bind DetailText, Mode=OneTime}"
-                                                           MaxWidth="112"
-                                                           FontSize="10"
-                                                           TextTrimming="CharacterEllipsis"
-                                                           TextAlignment="Center"
-                                                           HorizontalAlignment="Center"
-                                                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                                            </StackPanel>
-                                        </Button>
+                                                HorizontalAlignment="Stretch"
+                                                Command="{Binding ElementName=Page, Path=ViewModel.NaviToGameCommand}"
+                                                CommandParameter="{x:Bind StaffGame}"
+                                                ContextFlyout="{StaticResource GameFlyout}"
+                                                CornerRadius="10"
+                                                RightTapped="GameButton_OnRightTapped"
+                                                Style="{ThemeResource TransparentButtonWithHover}">
+                                                <StackPanel HorizontalAlignment="Center" Spacing="5">
+                                                    <Rectangle Width="150" Height="209" RadiusX="10" RadiusY="10">
+                                                        <Rectangle.Fill>
+                                                            <ImageBrush ImageSource="{x:Bind Game.ImagePath.Value, Mode=OneWay, Converter={StaticResource CoverImageConverter}}" Stretch="UniformToFill" />
+                                                        </Rectangle.Fill>
+                                                    </Rectangle>
+                                                    <TextBlock
+                                                        MaxWidth="150"
+                                                        HorizontalAlignment="Center"
+                                                        MaxLines="2"
+                                                        Style="{ThemeResource BodyTextStyle}"
+                                                        Text="{x:Bind Game.Name.Value, Mode=OneWay}"
+                                                        TextAlignment="Center"
+                                                        TextTrimming="CharacterEllipsis"
+                                                        TextWrapping="Wrap"
+                                                        ToolTipService.ToolTip="{x:Bind Game.Name.Value, Mode=OneWay}" />
+                                                </StackPanel>
+                                            </Button>
+
+                                            <ItemsControl
+                                                HorizontalAlignment="Center"
+                                                ItemsSource="{x:Bind RoleLabels, Mode=OneTime}"
+                                                Visibility="{x:Bind HasRoleLabels, Mode=OneTime, Converter={StaticResource BoolToVisibilityConverter}}">
+                                                <ItemsControl.ItemsPanel>
+                                                    <ItemsPanelTemplate>
+                                                        <cmtk:WrapPanel Orientation="Horizontal" HorizontalSpacing="4" VerticalSpacing="4" />
+                                                    </ItemsPanelTemplate>
+                                                </ItemsControl.ItemsPanel>
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate x:DataType="x:String">
+                                                        <Border Padding="7,1" Background="{ThemeResource TaiPrimarySoftBrush}" CornerRadius="4">
+                                                            <TextBlock FontSize="11" FontWeight="SemiBold" Foreground="{ThemeResource TaiPrimaryTextBrush}" Text="{x:Bind}" />
+                                                        </Border>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+
+                                            <ItemsControl
+                                                HorizontalAlignment="Center"
+                                                ItemsSource="{x:Bind VoicedCharacters, Mode=OneTime}"
+                                                Visibility="{x:Bind HasVoicedCharacters, Mode=OneTime, Converter={StaticResource BoolToVisibilityConverter}}">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate x:DataType="models:GalgameCharacter">
+                                                        <HyperlinkButton
+                                                            Padding="4,1"
+                                                            HorizontalAlignment="Center"
+                                                            Command="{Binding ElementName=Page, Path=ViewModel.NaviToCharacterCommand}"
+                                                            CommandParameter="{x:Bind}"
+                                                            ToolTipService.ToolTip="{x:Bind Name, Mode=OneWay}">
+                                                            <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+                                                                <Rectangle Width="20" Height="20" RadiusX="10" RadiusY="10">
+                                                                    <Rectangle.Fill>
+                                                                        <ImageBrush AlignmentY="Top" ImageSource="{x:Bind PreviewImagePath, Mode=OneWay, Converter={StaticResource AvatarImageConverter}}" Stretch="UniformToFill" />
+                                                                    </Rectangle.Fill>
+                                                                </Rectangle>
+                                                                <TextBlock MaxWidth="124" FontSize="11" Text="{x:Bind Name, Mode=OneWay}" TextTrimming="CharacterEllipsis" />
+                                                            </StackPanel>
+                                                        </HyperlinkButton>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </StackPanel>
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
-                            <StackPanel Orientation="Horizontal"
-                                        Spacing="8"
-                                        Margin="4,4,0,0"
-                                        Visibility="{x:Bind ViewModel.HasMoreOtherWorks, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
-                                <Button Content="{x:Bind ViewModel.ShowMoreWorksLabel, Mode=OneWay}"
-                                        Command="{x:Bind ViewModel.ShowMoreWorksCommand}" />
-                                <Button x:Uid="StaffPage_ShowAllWorks"
-                                        Command="{x:Bind ViewModel.ShowAllWorksCommand}"
-                                        Visibility="{x:Bind ViewModel.CanShowAllOtherWorks, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
-                            </StackPanel>
                         </StackPanel>
+                    </Border>
+
+                    <!-- 其他参与作品 -->
+                    <StackPanel Spacing="8">
+                        <StackPanel
+                            Orientation="Horizontal"
+                            Spacing="10"
+                            VerticalAlignment="Center"
+                            Visibility="{x:Bind ViewModel.IsLoadingOtherWorks, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
+                            <ProgressRing Width="16" Height="16" IsActive="True" />
+                            <TextBlock x:Uid="StaffPage_LoadingWorks" FontSize="{StaticResource TaiFontSizeXs}" Foreground="{ThemeResource TaiMutedTextBrush}" />
+                        </StackPanel>
+                        <StackPanel
+                            Orientation="Horizontal"
+                            Spacing="8"
+                            VerticalAlignment="Center"
+                            Visibility="{x:Bind ViewModel.HasOtherWorksLoadFailed, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
+                            <TextBlock x:Uid="StaffPage_LoadWorksFailed" VerticalAlignment="Center" FontSize="{StaticResource TaiFontSizeXs}" Foreground="{ThemeResource TaiMutedTextBrush}" />
+                            <HyperlinkButton x:Uid="ExternalWorks_Retry" Padding="4,0" VerticalAlignment="Center" Command="{x:Bind ViewModel.RetryLoadOtherWorksCommand}" />
+                        </StackPanel>
+                        <Border
+                            Style="{StaticResource TaiSectionCardStyle}"
+                            Visibility="{x:Bind ViewModel.HasOtherWorks, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
+                            <StackPanel Spacing="10">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <Border Width="4" Height="16" VerticalAlignment="Center" Background="{ThemeResource TaiPrimaryBrush}" CornerRadius="2" />
+                                    <TextBlock x:Uid="StaffPage_OtherWorks" FontSize="{StaticResource TaiFontSizeLg}" FontWeight="SemiBold" Foreground="{ThemeResource TaiTextBrush}" />
+                                </StackPanel>
+                                <ItemsControl ItemsSource="{x:Bind ViewModel.VisibleOtherWorks, Mode=OneWay}">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <cmtk:WrapPanel Orientation="Horizontal" HorizontalSpacing="8" VerticalSpacing="8" />
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="helpers:StaffExternalGameWork">
+                                            <Button
+                                                Width="128"
+                                                Padding="6"
+                                                Command="{Binding ElementName=Page, Path=ViewModel.OpenOtherWorkCommand}"
+                                                CommandParameter="{x:Bind}"
+                                                CornerRadius="8"
+                                                Opacity="{x:Bind CardOpacity, Mode=OneWay}"
+                                                RightTapped="OtherWorkButton_OnRightTapped"
+                                                Style="{ThemeResource TransparentButtonWithHover}"
+                                                ToolTipService.ToolTip="{x:Bind TooltipText, Mode=OneWay}">
+                                                <StackPanel HorizontalAlignment="Center" Spacing="4">
+                                                    <Grid Width="96" Height="132" CornerRadius="8">
+                                                        <Border Tag="Placeholder" Background="{ThemeResource TaiMutedBrush}" BorderBrush="{ThemeResource TaiCardBorderBrush}" BorderThickness="1" CornerRadius="8">
+                                                            <FontIcon HorizontalAlignment="Center" VerticalAlignment="Center" FontFamily="Segoe Fluent Icons" FontSize="22" Glyph="&#xEB9F;" Opacity="0.45" />
+                                                        </Border>
+                                                        <Image
+                                                            HorizontalAlignment="Stretch"
+                                                            VerticalAlignment="Stretch"
+                                                            ImageFailed="CoverImage_ImageFailed"
+                                                            ImageOpened="CoverImage_ImageOpened"
+                                                            Loaded="CoverImage_Loaded"
+                                                            Source="{x:Bind CoverSource, Mode=OneWay, Converter={StaticResource CoverImageConverter}, ConverterParameter=null_ignoreDefaultPotato}"
+                                                            Stretch="UniformToFill" />
+                                                        <Border Margin="4" Padding="6,2" HorizontalAlignment="Right" VerticalAlignment="Bottom" Background="#CC141416" BorderBrush="#33FFFFFF" BorderThickness="1" CornerRadius="4" Visibility="{x:Bind IsInLibrary, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
+                                                            <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                                                                <Ellipse Width="5" Height="5" VerticalAlignment="Center" Fill="#4ADE80" />
+                                                                <TextBlock x:Uid="GalgamePage_RelationInLibrary" FontSize="10" Foreground="White" />
+                                                            </StackPanel>
+                                                        </Border>
+                                                        <Border Margin="4" Padding="4,2" HorizontalAlignment="Right" VerticalAlignment="Bottom" Background="#CC141416" BorderBrush="#33FFFFFF" BorderThickness="1" CornerRadius="4" Visibility="{x:Bind IsInLibrary, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}, ConverterParameter=true}">
+                                                            <FontIcon FontFamily="Segoe Fluent Icons" FontSize="10" Foreground="White" Glyph="&#xE8A7;" />
+                                                        </Border>
+                                                    </Grid>
+                                                    <TextBlock MaxWidth="112" HorizontalAlignment="Center" MaxLines="2" Style="{ThemeResource CaptionTextBlockStyle}" Text="{x:Bind DisplayName, Mode=OneWay}" TextAlignment="Center" TextTrimming="CharacterEllipsis" TextWrapping="Wrap" />
+                                                    <TextBlock MaxWidth="112" HorizontalAlignment="Center" FontSize="10" Foreground="{ThemeResource TaiMutedTextBrush}" Text="{x:Bind DetailText, Mode=OneTime}" TextAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                                </StackPanel>
+                                            </Button>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <StackPanel
+                                    Margin="4,4,0,0"
+                                    Orientation="Horizontal"
+                                    Spacing="8"
+                                    Visibility="{x:Bind ViewModel.HasMoreOtherWorks, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
+                                    <Button Command="{x:Bind ViewModel.ShowMoreWorksCommand}" Content="{x:Bind ViewModel.ShowMoreWorksLabel, Mode=OneWay}" CornerRadius="7" />
+                                    <Button x:Uid="StaffPage_ShowAllWorks" Command="{x:Bind ViewModel.ShowAllWorksCommand}" CornerRadius="7" Visibility="{x:Bind ViewModel.CanShowAllOtherWorks, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
                     </StackPanel>
                 </StackPanel>
             </ScrollViewer>
         </Grid>
-    </Grid>
 </Page>

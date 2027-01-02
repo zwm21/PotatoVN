@@ -6,68 +6,135 @@
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:windowex="using:WinUIEx"
     mc:Ignorable="d"
-    Width="520"
-    Height="380"
-    MinWidth="460"
-    MinHeight="320">
+    Width="540"
+    Height="420"
+    MinWidth="480"
+    MinHeight="360">
 
-    <Grid Margin="24" RowDefinitions="Auto,*">
-        <StackPanel Grid.Row="0" Spacing="12">
-            <TextBlock x:Name="TitleTextBlock"
-                       Style="{StaticResource TitleTextBlockStyle}"
-                       TextWrapping="Wrap"/>
-            <TextBlock x:Name="DescriptionTextBlock"
-                       Style="{StaticResource DescriptionTextStyle}"
-                       TextWrapping="Wrap"/>
-        </StackPanel>
-
-        <Grid Grid.Row="1" Margin="0,20,0,20">
-            <StackPanel x:Name="ChoicePanel"
-                        Spacing="12"
-                        VerticalAlignment="Center">
-                <TextBlock x:Name="HintTextBlock"
-                           TextWrapping="Wrap"/>
-                <TextBlock x:Name="ErrorTextBlock"
-                           Foreground="{ThemeResource SystemFillColorCriticalBrush}"
-                           TextWrapping="Wrap"
-                           Visibility="Collapsed"/>
-                <Button x:Name="DirectButton"
-                        AutomationProperties.AutomationId="FirstRunDirectButton"
-                        Style="{StaticResource AccentButtonStyle}"
-                        HorizontalAlignment="Stretch"
-                        Click="DirectButton_Click"/>
-                <Button x:Name="ImportButton"
-                        AutomationProperties.AutomationId="FirstRunImportButton"
-                        HorizontalAlignment="Stretch"
-                        Click="ImportButton_Click"/>
-                <Button x:Name="CancelButton"
-                        AutomationProperties.AutomationId="FirstRunCancelButton"
-                        HorizontalAlignment="Right"
-                        Click="CancelButton_Click"/>
-            </StackPanel>
-
-            <StackPanel x:Name="ProgressPanel"
-                        Spacing="16"
-                        HorizontalAlignment="Center"
-                        VerticalAlignment="Center"
-                        Visibility="Collapsed">
-                <ProgressRing x:Name="ProgressRing"
-                              Width="40"
-                              Height="40"
-                              IsActive="True"/>
-                <TextBlock x:Name="ProgressTitleTextBlock"
-                           Style="{StaticResource SubtitleTextBlockStyle}"
-                           TextWrapping="Wrap"
-                           HorizontalAlignment="Center"/>
-                <TextBlock x:Name="StatusTextBlock"
-                           TextWrapping="Wrap"
-                           MaxWidth="380"
-                           HorizontalAlignment="Center"/>
+    <Grid Padding="24" RowDefinitions="Auto,*" RowSpacing="16">
+        <!-- 顶部品牌与标题 -->
+        <Grid Grid.Row="0" ColumnDefinitions="Auto,*" ColumnSpacing="14">
+            <Border
+                Grid.Column="0"
+                Width="44"
+                Height="44"
+                VerticalAlignment="Top"
+                Background="{ThemeResource TaiPrimarySoftBrush}"
+                BorderBrush="{ThemeResource TaiCardBorderBrush}"
+                BorderThickness="1"
+                CornerRadius="12">
+                <Image
+                    Width="28"
+                    Height="28"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Center"
+                    Source="ms-appx:///Assets/WindowIcon.ico" />
+            </Border>
+            <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center">
+                <TextBlock
+                    x:Name="TitleTextBlock"
+                    FontSize="20"
+                    FontWeight="SemiBold"
+                    Foreground="{ThemeResource TaiTextBrush}"
+                    TextWrapping="Wrap" />
+                <TextBlock
+                    x:Name="DescriptionTextBlock"
+                    FontSize="{StaticResource TaiFontSizeBase}"
+                    Foreground="{ThemeResource TaiMutedTextBrush}"
+                    TextWrapping="Wrap" />
             </StackPanel>
         </Grid>
+
+        <!-- 主体卡片 -->
+        <Border
+            Grid.Row="1"
+            Padding="18,16"
+            Background="{ThemeResource TaiCardBrush}"
+            BorderBrush="{ThemeResource TaiCardBorderBrush}"
+            BorderThickness="1"
+            CornerRadius="12">
+            <Grid>
+                <StackPanel
+                    x:Name="ChoicePanel"
+                    VerticalAlignment="Center"
+                    Spacing="12">
+                    <Border
+                        Padding="12,10"
+                        Background="{ThemeResource TaiMutedBrush}"
+                        BorderBrush="{ThemeResource TaiSubtleBorderBrush}"
+                        BorderThickness="1"
+                        CornerRadius="8">
+                        <TextBlock
+                            x:Name="HintTextBlock"
+                            FontSize="{StaticResource TaiFontSizeSm}"
+                            Foreground="{ThemeResource TaiMutedTextBrush}"
+                            TextWrapping="Wrap" />
+                    </Border>
+
+                    <TextBlock
+                        x:Name="ErrorTextBlock"
+                        FontSize="{StaticResource TaiFontSizeSm}"
+                        Foreground="{ThemeResource TaiDestructiveBrush}"
+                        TextWrapping="Wrap"
+                        Visibility="Collapsed" />
+
+                    <Button
+                        x:Name="DirectButton"
+                        Height="38"
+                        HorizontalAlignment="Stretch"
+                        AutomationProperties.AutomationId="FirstRunDirectButton"
+                        Click="DirectButton_Click"
+                        CornerRadius="8"
+                        Style="{ThemeResource AccentButtonStyle}" />
+
+                    <Button
+                        x:Name="ImportButton"
+                        Height="38"
+                        HorizontalAlignment="Stretch"
+                        AutomationProperties.AutomationId="FirstRunImportButton"
+                        Click="ImportButton_Click"
+                        CornerRadius="8" />
+
+                    <Button
+                        x:Name="CancelButton"
+                        HorizontalAlignment="Right"
+                        AutomationProperties.AutomationId="FirstRunCancelButton"
+                        Click="CancelButton_Click"
+                        CornerRadius="7" />
+                </StackPanel>
+
+                <StackPanel
+                    x:Name="ProgressPanel"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Center"
+                    Spacing="14"
+                    Visibility="Collapsed">
+                    <ProgressRing
+                        x:Name="ProgressRing"
+                        Width="38"
+                        Height="38"
+                        IsActive="True" />
+                    <TextBlock
+                        x:Name="ProgressTitleTextBlock"
+                        HorizontalAlignment="Center"
+                        FontSize="16"
+                        FontWeight="SemiBold"
+                        Foreground="{ThemeResource TaiTextBrush}"
+                        TextWrapping="Wrap" />
+                    <TextBlock
+                        x:Name="StatusTextBlock"
+                        MaxWidth="380"
+                        HorizontalAlignment="Center"
+                        FontSize="{StaticResource TaiFontSizeBase}"
+                        Foreground="{ThemeResource TaiMutedTextBrush}"
+                        TextAlignment="Center"
+                        TextWrapping="Wrap" />
+                </StackPanel>
+            </Grid>
+        </Border>
     </Grid>
 
     <Window.SystemBackdrop>
-        <MicaBackdrop/>
+        <MicaBackdrop />
     </Window.SystemBackdrop>
 </windowex:WindowEx>
