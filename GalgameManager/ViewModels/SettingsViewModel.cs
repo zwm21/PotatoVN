@@ -446,81 +446,81 @@ public partial class SettingsViewModel : ObservableObject, INavigationAware
         PaletteOptions = new ObservableCollection<PaletteOption>(
             ThemePaletteCatalog.All.Select(palette => new PaletteOption(palette)));
         _selectedColorPalette = ThemePaletteCatalog.Get(
-            _localSettingsService.ReadSettingAsync<string>(KeyValues.ColorPalette).Result);
+            _localSettingsService.ReadSetting<string>(KeyValues.ColorPalette));
         UpdatePaletteSelection();
-        _language = _localSettingsService.ReadSettingAsync<LanguageEnum>(KeyValues.Language).Result;
-        _backgroundMaterial = _localSettingsService.ReadSettingAsync<BackgroundMaterialEnum>(KeyValues.BackgroundMaterial).Result;
-        _fixHorizontalPicture = _localSettingsService.ReadSettingAsync<bool>(KeyValues.FixHorizontalPicture).Result;
-        _timeAsHour = _localSettingsService.ReadSettingAsync<bool>(KeyValues.TimeAsHour).Result;
-        _transparentNavigationView = _localSettingsService.ReadSettingAsync<bool>(KeyValues.TransparentNavigationView).Result;
-        _showGameNameInControl = _localSettingsService.ReadSettingAsync<bool>(KeyValues.ShowGameNameInControl).Result;
-        _defaultGameName = _localSettingsService.ReadSettingAsync<DisplayName>(KeyValues.DefaultGameName).Result;
-        _glassColor = TransparentGlassHelper.ParseHexColor(_localSettingsService.ReadSettingAsync<string>(KeyValues.GlassColor).Result);
-        _glassAlpha = _localSettingsService.ReadSettingAsync<int>(KeyValues.GlassAlpha).Result;
-        _CustomBackgroundEnabled = _localSettingsService.ReadSettingAsync<bool>(KeyValues.CustomBackgroundEnabled).Result;
-        _useBannerAsBackground = _localSettingsService.ReadSettingAsync<bool>(KeyValues.UseBannerAsBackground).Result;
-        _backgroundStretchMode = _localSettingsService.ReadSettingAsync<BackgroundStretchMode>(KeyValues.BackgroundStretchMode).Result;
+        _language = _localSettingsService.ReadSetting<LanguageEnum>(KeyValues.Language);
+        _backgroundMaterial = _localSettingsService.ReadSetting<BackgroundMaterialEnum>(KeyValues.BackgroundMaterial);
+        _fixHorizontalPicture = _localSettingsService.ReadSetting<bool>(KeyValues.FixHorizontalPicture);
+        _timeAsHour = _localSettingsService.ReadSetting<bool>(KeyValues.TimeAsHour);
+        _transparentNavigationView = _localSettingsService.ReadSetting<bool>(KeyValues.TransparentNavigationView);
+        _showGameNameInControl = _localSettingsService.ReadSetting<bool>(KeyValues.ShowGameNameInControl);
+        _defaultGameName = _localSettingsService.ReadSetting<DisplayName>(KeyValues.DefaultGameName);
+        _glassColor = TransparentGlassHelper.ParseHexColor(_localSettingsService.ReadSetting<string>(KeyValues.GlassColor));
+        _glassAlpha = _localSettingsService.ReadSetting<int>(KeyValues.GlassAlpha);
+        _CustomBackgroundEnabled = _localSettingsService.ReadSetting<bool>(KeyValues.CustomBackgroundEnabled);
+        _useBannerAsBackground = _localSettingsService.ReadSetting<bool>(KeyValues.UseBannerAsBackground);
+        _backgroundStretchMode = _localSettingsService.ReadSetting<BackgroundStretchMode>(KeyValues.BackgroundStretchMode);
 
         //GAME
-        _recordOnlyForeground = _localSettingsService.ReadSettingAsync<bool>(KeyValues.RecordOnlyWhenForeground).Result;
-        _playingWindowMode = _localSettingsService.ReadSettingAsync<WindowMode>(KeyValues.PlayingWindowMode).Result;
-        _minPlayTimeRecordThreshold = _localSettingsService.ReadSettingAsync<int>(KeyValues.MinPlayTimeRecordThreshold).Result;
-        _localEmulatorPath = _localSettingsService.ReadSettingAsync<string>(KeyValues.LocaleEmulatorPath).Result;
-        _magpieTotalSwitch = _localSettingsService.ReadSettingAsync<bool>(KeyValues.MagpieTotalSwitch).Result;
-        _magpiePath = _localSettingsService.ReadSettingAsync<string>(KeyValues.MagpiePath).Result;
-        _alwaysEnableMagpie = _localSettingsService.ReadSettingAsync<bool>(KeyValues.AlwaysEnableMagpie).Result;
-        _alwaysMuteInBackground = _localSettingsService.ReadSettingAsync<bool>(KeyValues.AlwaysMuteInBackground).Result;
-        _gameReMapEnabled = _localSettingsService.ReadSettingAsync<bool>(KeyValues.GameReMapEnabled).Result;
-        _magpieHotkeys = _localSettingsService.ReadSettingAsync<List<int>>(KeyValues.MagpieHotkeys).Result ?? [];
+        _recordOnlyForeground = _localSettingsService.ReadSetting<bool>(KeyValues.RecordOnlyWhenForeground);
+        _playingWindowMode = _localSettingsService.ReadSetting<WindowMode>(KeyValues.PlayingWindowMode);
+        _minPlayTimeRecordThreshold = _localSettingsService.ReadSetting<int>(KeyValues.MinPlayTimeRecordThreshold);
+        _localEmulatorPath = _localSettingsService.ReadSetting<string>(KeyValues.LocaleEmulatorPath);
+        _magpieTotalSwitch = _localSettingsService.ReadSetting<bool>(KeyValues.MagpieTotalSwitch);
+        _magpiePath = _localSettingsService.ReadSetting<string>(KeyValues.MagpiePath);
+        _alwaysEnableMagpie = _localSettingsService.ReadSetting<bool>(KeyValues.AlwaysEnableMagpie);
+        _alwaysMuteInBackground = _localSettingsService.ReadSetting<bool>(KeyValues.AlwaysMuteInBackground);
+        _gameReMapEnabled = _localSettingsService.ReadSetting<bool>(KeyValues.GameReMapEnabled);
+        _magpieHotkeys = _localSettingsService.ReadSetting<List<int>>(KeyValues.MagpieHotkeys) ?? [];
         _magpieHotkeysString = BuildMagpieHotkeysString(_magpieHotkeys);
         _magpieHotkeyKeys = new List<int>(_magpieHotkeys);
         PlayingWindowModes = new[] { WindowMode.Minimize, WindowMode.SystemTray, WindowMode.None };
         //RSS
-        RssType savedRssType = _localSettingsService.ReadSettingAsync<RssType>(KeyValues.RssType).Result;
+        RssType savedRssType = _localSettingsService.ReadSetting<RssType>(KeyValues.RssType);
         _rssType = RssTypes.Contains(savedRssType) ? savedRssType : RssType.Bangumi;
-        _vndbTranslateTags = _localSettingsService.ReadSettingAsync<bool>(KeyValues.VndbTranslateTags).Result;
-        _vndbCensorTags = _localSettingsService.ReadSettingAsync<bool>(KeyValues.VndbCensorTags).Result;
-        _vndbRemoveSpoilerTags = _localSettingsService.ReadSettingAsync<bool>(KeyValues.VndbRemoveSpoilerTags).Result;
+        _vndbTranslateTags = _localSettingsService.ReadSetting<bool>(KeyValues.VndbTranslateTags);
+        _vndbCensorTags = _localSettingsService.ReadSetting<bool>(KeyValues.VndbCensorTags);
+        _vndbRemoveSpoilerTags = _localSettingsService.ReadSetting<bool>(KeyValues.VndbRemoveSpoilerTags);
         //DOWNLOAD_BEHAVIOR
-        _autoCategory = _localSettingsService.ReadSettingAsync<bool>(KeyValues.AutoCategory).Result;
-        _downloadPlayStatusWhenPhrasing = _localSettingsService.ReadSettingAsync<bool>(KeyValues.SyncPlayStatusWhenPhrasing).Result;
-        _usePvnBanner = _localSettingsService.ReadSettingAsync<bool>(KeyValues.UsePvnBanner).Result;
+        _autoCategory = _localSettingsService.ReadSetting<bool>(KeyValues.AutoCategory);
+        _downloadPlayStatusWhenPhrasing = _localSettingsService.ReadSetting<bool>(KeyValues.SyncPlayStatusWhenPhrasing);
+        _usePvnBanner = _localSettingsService.ReadSetting<bool>(KeyValues.UsePvnBanner);
         //LIBRARY
         _galgameCollectionService = ((GalgameCollectionService?)galgameService)!;
-        _searchSubFolder = _localSettingsService.ReadSettingAsync<bool>(KeyValues.SearchChildFolder).Result;
-        _addGameToTop = _localSettingsService.ReadSettingAsync<bool>(KeyValues.AddGameToTop).Result;
+        _searchSubFolder = _localSettingsService.ReadSetting<bool>(KeyValues.SearchChildFolder);
+        _addGameToTop = _localSettingsService.ReadSetting<bool>(KeyValues.AddGameToTop);
         _metaBackup = false;
-        _ignoreFetchResult = _localSettingsService.ReadSettingAsync<bool>(KeyValues.IgnoreFetchResult).Result;
-        _regex = _localSettingsService.ReadSettingAsync<string>(KeyValues.RegexPattern).Result ?? ".+";
-        _regexIndex = _localSettingsService.ReadSettingAsync<int>(KeyValues.RegexIndex).Result;
-        _regexRemoveBorder = _localSettingsService.ReadSettingAsync<bool>(KeyValues.RegexRemoveBorder).Result;
-        _gameFolderMustContain = _localSettingsService.ReadSettingAsync<string>(KeyValues.GameFolderMustContain).Result ?? "";
-        _gameFolderShouldContain = _localSettingsService.ReadSettingAsync<string>(KeyValues.GameFolderShouldContain).Result ?? "";
+        _ignoreFetchResult = _localSettingsService.ReadSetting<bool>(KeyValues.IgnoreFetchResult);
+        _regex = _localSettingsService.ReadSetting<string>(KeyValues.RegexPattern) ?? ".+";
+        _regexIndex = _localSettingsService.ReadSetting<int>(KeyValues.RegexIndex);
+        _regexRemoveBorder = _localSettingsService.ReadSetting<bool>(KeyValues.RegexRemoveBorder);
+        _gameFolderMustContain = _localSettingsService.ReadSetting<string>(KeyValues.GameFolderMustContain) ?? "";
+        _gameFolderShouldContain = _localSettingsService.ReadSetting<string>(KeyValues.GameFolderShouldContain) ?? "";
         //QUICK_START
-        _startPage = _localSettingsService.ReadSettingAsync<PageEnum>(KeyValues.StartPage).Result;
-        _quitStart = _localSettingsService.ReadSettingAsync<bool>(KeyValues.QuitStart).Result;
-        _authenticationType = _localSettingsService.ReadSettingAsync<AuthenticationType>(KeyValues.AuthenticationType).Result;
-        _autoStartWhenLogin = _localSettingsService.ReadSettingAsync<bool>(KeyValues.AutoStartWhenLogin).Result;
-        _minToTrayWhenAutoStart = _localSettingsService.ReadSettingAsync<bool>(KeyValues.MinToTrayWhenAutoStart).Result;
+        _startPage = _localSettingsService.ReadSetting<PageEnum>(KeyValues.StartPage);
+        _quitStart = _localSettingsService.ReadSetting<bool>(KeyValues.QuitStart);
+        _authenticationType = _localSettingsService.ReadSetting<AuthenticationType>(KeyValues.AuthenticationType);
+        _autoStartWhenLogin = _localSettingsService.ReadSetting<bool>(KeyValues.AutoStartWhenLogin);
+        _minToTrayWhenAutoStart = _localSettingsService.ReadSetting<bool>(KeyValues.MinToTrayWhenAutoStart);
         //Notification
-        _notifyWhenGetGalgameInFolder = _localSettingsService.ReadSettingAsync<bool>(KeyValues.NotifyWhenGetGalgameInFolder).Result;
-        _eventWhenGetGalgameInFolderEmpty = _localSettingsService.ReadSettingAsync<bool>(KeyValues.EventGetGalgameInFolderEmpty).Result;
-        _notifyWhenUnpackGame = _localSettingsService.ReadSettingAsync<bool>(KeyValues.NotifyWhenUnpackGame).Result;
-        _notifyPlayTimeSummary = _localSettingsService.ReadSettingAsync<bool>(KeyValues.NotifyPlayTimeSummary).Result;
+        _notifyWhenGetGalgameInFolder = _localSettingsService.ReadSetting<bool>(KeyValues.NotifyWhenGetGalgameInFolder);
+        _eventWhenGetGalgameInFolderEmpty = _localSettingsService.ReadSetting<bool>(KeyValues.EventGetGalgameInFolderEmpty);
+        _notifyWhenUnpackGame = _localSettingsService.ReadSetting<bool>(KeyValues.NotifyWhenUnpackGame);
+        _notifyPlayTimeSummary = _localSettingsService.ReadSetting<bool>(KeyValues.NotifyPlayTimeSummary);
         _breakReminderInterval = Math.Clamp(
-            _localSettingsService.ReadSettingAsync<int>(KeyValues.BreakReminderInterval).Result, 0, 1440);
+            _localSettingsService.ReadSetting<int>(KeyValues.BreakReminderInterval), 0, 1440);
         //Other
-        _memoryImprove = _localSettingsService.ReadSettingAsync<bool>(KeyValues.MemoryImprove).Result;
-        _fingerprintPlanEnabled = _localSettingsService.ReadSettingAsync<bool>(KeyValues.FingerprintPlanEnabled).Result;
+        _memoryImprove = _localSettingsService.ReadSetting<bool>(KeyValues.MemoryImprove);
+        _fingerprintPlanEnabled = _localSettingsService.ReadSetting<bool>(KeyValues.FingerprintPlanEnabled);
         WindowModes = new[] { WindowMode.Normal, WindowMode.Close, WindowMode.SystemTray };
-        _closeMode = _localSettingsService.ReadSettingAsync<WindowMode>(KeyValues.CloseMode).Result;
-        _developmentMode = _localSettingsService.ReadSettingAsync<bool>(KeyValues.DevelopmentMode).Result;
+        _closeMode = _localSettingsService.ReadSetting<WindowMode>(KeyValues.CloseMode);
+        _developmentMode = _localSettingsService.ReadSetting<bool>(KeyValues.DevelopmentMode);
         // 插件页签的「始终显示」不是独立设置项，而是 KeyValues.SidebarButtonVisibility 里
         // builtin:plugin 的覆盖位；这里只回显它是否被强制显示
         _pluginTabAlwaysVisible = _sidebarService.IsForceShown(SidebarButtonIds.Plugin);
         // 控制台页签同理：AutoVisible = false，默认隐藏，只能由这个开关强制显示
         _consoleTabVisible = _sidebarService.IsForceShown(SidebarButtonIds.Console);
-        List<string> extensionsList = _localSettingsService.ReadSettingAsync<List<string>>(KeyValues.CustomTextFileExtensions).Result ?? [];
+        List<string> extensionsList = _localSettingsService.ReadSetting<List<string>>(KeyValues.CustomTextFileExtensions) ?? [];
         _customTextFileExtensionsString = Join(", ", extensionsList);
 
         _ = UpdateAuthenticationTypesAsync();

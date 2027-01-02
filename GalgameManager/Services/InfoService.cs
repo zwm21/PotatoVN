@@ -61,7 +61,7 @@ public class InfoService : IInfoService
     public void DeveloperEvent(InfoBarSeverity infoBarSeverity = InfoBarSeverity.Warning, string? msg = null,
         Exception? e = null)
     {
-        if (_localSettingsService.ReadSettingAsync<bool>(KeyValues.DevelopmentMode).Result != true) return;
+        if (!_localSettingsService.ReadSetting<bool>(KeyValues.DevelopmentMode)) return;
         Event(EventType.NotCriticalUnexpectedError, infoBarSeverity, "UnexpectedEvent".GetLocalized(),
             exception: e, msg: msg);
     }
@@ -69,7 +69,7 @@ public class InfoService : IInfoService
     public void Log(InfoBarSeverity severity = InfoBarSeverity.Warning, string msg = "")
     {
         if (severity <= InfoBarSeverity.Success &&
-            !_localSettingsService.ReadSettingAsync<bool>(KeyValues.DevelopmentMode).Result)
+            !_localSettingsService.ReadSetting<bool>(KeyValues.DevelopmentMode))
             return;
         switch (severity)
         {

@@ -166,10 +166,10 @@ public partial class HomeViewModel : ObservableObject, INavigationAware
             _addGameToTop = await _localSettingsService.ReadSettingAsync<bool>(KeyValues.AddGameToTop);
             if (version != _navigationVersion) return;
 
-            SortKeys primaryKey = (SortKeys)_localSettingsService.ReadSettingAsync<int>(KeyValues.PrimarySortKey).Result;
-            var primaryDescending = _localSettingsService.ReadSettingAsync<bool>(KeyValues.PrimarySortDescending).Result;
-            SortKeys secondaryKey = (SortKeys)_localSettingsService.ReadSettingAsync<int>(KeyValues.SecondarySortKey).Result;
-            var secondaryDescending = _localSettingsService.ReadSettingAsync<bool>(KeyValues.SecondarySortDescending).Result;
+            SortKeys primaryKey = (SortKeys)_localSettingsService.ReadSetting<int>(KeyValues.PrimarySortKey);
+            var primaryDescending = _localSettingsService.ReadSetting<bool>(KeyValues.PrimarySortDescending);
+            SortKeys secondaryKey = (SortKeys)_localSettingsService.ReadSetting<int>(KeyValues.SecondarySortKey);
+            var secondaryDescending = _localSettingsService.ReadSetting<bool>(KeyValues.SecondarySortDescending);
             bool sortChanged = !_sortInitialized || primaryKey != PrimaryKey ||
                                primaryDescending != IsPrimaryDescending ||
                                secondaryKey != SecondaryKey || secondaryDescending != IsSecondaryDescending;
@@ -181,8 +181,9 @@ public partial class HomeViewModel : ObservableObject, INavigationAware
 
             if (primaryKey == SortKeys.Custom)
             {
-                List<string>? customOrderList = _localSettingsService
-                    .ReadSettingAsync<List<string>>(KeyValues.CustomSortOrder, true).Result;
+                List<string>? customOrderList = await _localSettingsService
+                    .ReadSettingAsync<List<string>>(KeyValues.CustomSortOrder, true);
+                if (version != _navigationVersion) return;
                 ApplySortCore(customOrderList, saveSettings: false);
             }
             else if (sortChanged)
@@ -1034,7 +1035,7 @@ public partial class HomeViewModel : ObservableObject, INavigationAware
     private bool _suppressSort;
 
     [RelayCommand]
-    private void SetPrimaryKey(string key)
+    private async Task SetPrimaryKey(string key)
     {
         if (Enum.TryParse(key, out SortKeys sortKey))
         {
@@ -1045,18 +1046,19 @@ public partial class HomeViewModel : ObservableObject, INavigationAware
                 SecondaryKey = SortKeys.Name;
                 IsSecondaryDescending = false;
             }
-            ApplySort();
+            await ApplySortAsync();
         }
     }
 
     [RelayCommand]
-    private void SetSecondaryKey(string key)
+    private Task SetSecondaryKey(string key)
     {
         if (Enum.TryParse(key, out SortKeys sortKey))
         {
             SecondaryKey = sortKey;
-            ApplySort();
+            return ApplySortAsync();
         }
+        return Task.CompletedTask;
     }
 
     /// <summary>
@@ -1151,7 +1153,13 @@ public partial class HomeViewModel : ObservableObject, INavigationAware
     }
 
     [RelayCommand]
-    private void ApplySort(List<string>? customOrder = null) => ApplySortCore(customOrder, saveSettings: true);
+    private async Task ApplySortAsync(List<string>? customOrder = null)
+    {
+        if (_suppressSort) return;
+        if (PrimaryKey == SortKeys.Custom && customOrder is null)
+            customOrder = await _localSettingsService.ReadSettingAsync<List<string>>(KeyValues.CustomSortOrder, true);
+        ApplySortCore(customOrder, saveSettings: true);
+    }
 
     private void ApplySortCore(List<string>? customOrder, bool saveSettings)
     {
@@ -1162,9 +1170,6 @@ public partial class HomeViewModel : ObservableObject, INavigationAware
         // 手动排序：只由主排序键决定，忽略次排序键
         if (PrimaryKey == SortKeys.Custom)
         {
-            // 从菜单切换到手动排序时不会传入顺序，此处从设置中读取已保存的顺序
-            customOrder ??= _localSettingsService
-                .ReadSettingAsync<List<string>>(KeyValues.CustomSortOrder, true).Result;
             using (Source.DeferRefresh())
             {
                 Source.SortDescriptions.Clear();

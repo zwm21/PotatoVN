@@ -150,18 +150,20 @@ public class FakeLocalSettingsService : ILocalSettingsService
     {
     }
 
-    public Task<T?> ReadSettingAsync<T>(string key, bool isLarge = false, List<JsonConverter>? converters = null,
-        bool typeNameHandling = false)
+    public T? ReadSetting<T>(string key, List<JsonConverter>? converters = null, bool typeNameHandling = false)
     {
         string? json;
         lock (_trackingLock)
         {
             _readKeys.Add(key);
-            if (!_settings.TryGetValue(key, out json)) return Task.FromResult<T?>(default);
+            if (!_settings.TryGetValue(key, out json)) return default;
         }
-        return Task.FromResult(JsonConvert.DeserializeObject<T>(json, CreateSerializerSettings(converters,
-            typeNameHandling)));
+        return JsonConvert.DeserializeObject<T>(json, CreateSerializerSettings(converters, typeNameHandling));
     }
+
+    public Task<T?> ReadSettingAsync<T>(string key, bool isLarge = false, List<JsonConverter>? converters = null,
+        bool typeNameHandling = false) =>
+        Task.FromResult(ReadSetting<T>(key, converters, typeNameHandling));
 
     public Task<T?> ReadOldSettingAsync<T>(string key, T template, JsonSerializerSettings? settings = null)
         => Task.FromResult<T?>(default);

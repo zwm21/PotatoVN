@@ -73,8 +73,8 @@ public partial class GalgameCollectionService : IGalgameCollectionService
         _bus = bus;
         _bus.Register<PluginLoadArgs>(this, OnPluginLoaded);
 
-        BgmPhraser bgmPhraser = new(GetBgmData().Result, infoService);
-        VndbPhraser vndbPhraser = new(GetVndbData().Result, infoService);
+        BgmPhraser bgmPhraser = new(GetBgmData(), infoService);
+        VndbPhraser vndbPhraser = new(GetVndbData(), infoService);
         PhraserList[(int)RssType.Bangumi] = bgmPhraser;
         PhraserList[(int)RssType.Vndb] = vndbPhraser;
     }
@@ -125,14 +125,14 @@ public partial class GalgameCollectionService : IGalgameCollectionService
         await ImportAsync();
 
         List<Galgame> galgames = [];
-        await Task.Run(() =>
+        await Task.Run(async () =>
         {
             LocalSettingStatus status =
-                LocalSettingsService.ReadSettingAsync<LocalSettingStatus>(KeyValues.DataStatus, true).Result ?? new();
+                await LocalSettingsService.ReadSettingAsync<LocalSettingStatus>(KeyValues.DataStatus, true) ?? new();
             if (status.GameLiteDbUpgrade)
                 galgames = _dbSet.FindAll().ToList();
             else
-                galgames = LocalSettingsService.ReadSettingAsync<List<Galgame>>(KeyValues.Galgames, true).Result ?? [];
+                galgames = await LocalSettingsService.ReadSettingAsync<List<Galgame>>(KeyValues.Galgames, true) ?? [];
             foreach (Galgame galgame in galgames)
                 ManagedPathHelper.HydrateGalgame(galgame, AppStoragePaths.LocalDataPath);
         }); //用Task.Run运行，防止阻塞UI线程
@@ -283,7 +283,7 @@ public partial class GalgameCollectionService : IGalgameCollectionService
         }
         await SaveGalgameAsync(galgame);
         if (parsed && type.HasFlag(GameParseType.Character) && galgame.Characters.Count > 0 &&
-            LocalSettingsService.ReadSettingAsync<bool>(KeyValues.DownloadCharacters).Result)
+            LocalSettingsService.ReadSetting<bool>(KeyValues.DownloadCharacters))
             AddGameToBgTask<GetGalgameCharactersFromRssTask>();
         if (type.HasFlag(GameParseType.HeaderImage))
             AddGameToBgTask<GetHeaderFromRssTask>();
@@ -357,7 +357,7 @@ public partial class GalgameCollectionService : IGalgameCollectionService
         RssType selectedRss = rssType;
         if (selectedRss == RssType.None)
             selectedRss = galgame.RssType == RssType.None
-                ? LocalSettingsService.ReadSettingAsync<RssType>(KeyValues.RssType).Result
+                ? LocalSettingsService.ReadSetting<RssType>(KeyValues.RssType)
                 : galgame.RssType;
         selectedRss = ResolvePhraserType(selectedRss);
         await ParseAsync(galgame, PhraserList[(int)selectedRss], GameParseType.All);
@@ -1025,38 +1025,33 @@ public partial class GalgameCollectionService : IGalgameCollectionService
     /// <summary>
     /// 从设置中读取bangumi的设置
     /// </summary>
-    private async Task<BgmPhraserData> GetBgmData()
+    private BgmPhraserData GetBgmData() => new()
     {
-        BgmPhraserData data = new()
-        {
-            Token = (await LocalSettingsService.ReadSettingAsync<BgmAccount>(KeyValues.BangumiAccount))?.BangumiAccessToken ?? ""
-        };
-        return data;
-    }
+        Token = LocalSettingsService.ReadSetting<BgmAccount>(KeyValues.BangumiAccount)?.BangumiAccessToken ?? ""
+    };
 
     /// <summary>
     /// 从设置中读取Vndb的设置
     /// </summary>
-    private async Task<VndbPhraserData> GetVndbData()
+    private VndbPhraserData GetVndbData()
     {
-        LanguageEnum language = LocalSettingsService.ReadSettingAsync<LanguageEnum>(KeyValues.Language).Result;
+        LanguageEnum language = LocalSettingsService.ReadSetting<LanguageEnum>(KeyValues.Language);
         var isChineseCulture = language == LanguageEnum.ChineseSimplified ||
                                 (language == LanguageEnum.Auto &&
                                  System.Globalization.CultureInfo.CurrentUICulture.Name.StartsWith("zh"));
 
-        var translateTags = await LocalSettingsService.ReadSettingAsync<bool>(KeyValues.VndbTranslateTags);
-        var censorTags = await LocalSettingsService.ReadSettingAsync<bool>(KeyValues.VndbCensorTags);
-        var removeSpoilerTags = await LocalSettingsService.ReadSettingAsync<bool>(KeyValues.VndbRemoveSpoilerTags);
+        var translateTags = LocalSettingsService.ReadSetting<bool>(KeyValues.VndbTranslateTags);
+        var censorTags = LocalSettingsService.ReadSetting<bool>(KeyValues.VndbCensorTags);
+        var removeSpoilerTags = LocalSettingsService.ReadSetting<bool>(KeyValues.VndbRemoveSpoilerTags);
 
-        VndbPhraserData data = new()
+        return new VndbPhraserData
         {
-            Token = (await LocalSettingsService.ReadSettingAsync<VndbAccount>(KeyValues.VndbAccount))?.Token,
+            Token = LocalSettingsService.ReadSetting<VndbAccount>(KeyValues.VndbAccount)?.Token,
             IsChineseCulture = isChineseCulture,
             TranslateTags = translateTags,
             CensorTags = censorTags,
             RemoveSpoilerTags = removeSpoilerTags
         };
-        return data;
     }
 
     private RssType ResolvePhraserType(RssType candidate)
@@ -1066,25 +1061,26 @@ public partial class GalgameCollectionService : IGalgameCollectionService
         return PhraserList.ContainsKey((int)RssType.Bangumi) ? RssType.Bangumi : RssType.Vndb;
     }
 
-    private async Task OnSettingChanged(string key)
+    private Task OnSettingChanged(string key)
     {
         switch (key)
         {
             case KeyValues.BangumiAccount:
-                PhraserList[(int)RssType.Bangumi].UpdateData(await GetBgmData());
+                PhraserList[(int)RssType.Bangumi].UpdateData(GetBgmData());
                 break;
             case KeyValues.VndbAccount:
-                PhraserList[(int)RssType.Vndb].UpdateData(await GetVndbData());
+                PhraserList[(int)RssType.Vndb].UpdateData(GetVndbData());
                 break;
             case KeyValues.VndbTranslateTags:
             case KeyValues.VndbCensorTags:
             case KeyValues.VndbRemoveSpoilerTags:
-                PhraserList[(int)RssType.Vndb].UpdateData(await GetVndbData());
+                PhraserList[(int)RssType.Vndb].UpdateData(GetVndbData());
                 break;
         }
+        return Task.CompletedTask;
     }
 
-    private async void OnPluginLoaded(object recipient, PluginLoadArgs message)
+    private void OnPluginLoaded(object recipient, PluginLoadArgs message)
     {
         try
         {
@@ -1098,7 +1094,7 @@ public partial class GalgameCollectionService : IGalgameCollectionService
             }
 
             // 插件加载后（可能包含网络代理插件注册了 DefaultProxy），刷新内置 Bangumi 数据源以应用最新代理
-            PhraserList[(int)RssType.Bangumi].UpdateData(await GetBgmData());
+            PhraserList[(int)RssType.Bangumi].UpdateData(GetBgmData());
         }
         catch (Exception e)
         {

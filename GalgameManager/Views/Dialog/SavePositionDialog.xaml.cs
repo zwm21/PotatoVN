@@ -53,14 +53,14 @@ public sealed partial class SavePositionDialog : ContentDialog
         CloseButtonClick += OnCloseButtonClicked;
     }
 
-    private void OnPrimaryButtonClicked(ContentDialog sender, ContentDialogButtonClickEventArgs args)
+    private async void OnPrimaryButtonClicked(ContentDialog sender, ContentDialogButtonClickEventArgs args)
     {
         Result = SavePositionDialogResult.OpenExplorer;
 
         // 打开资源管理器到指定路径
         try
         {
-            Launcher.LaunchUriAsync(new Uri(SelectedPath)).AsTask().Wait();
+            await Launcher.LaunchUriAsync(new Uri(SelectedPath));
         }
         catch
         {

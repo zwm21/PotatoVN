@@ -121,7 +121,7 @@ public class PageService : IPageService
         try
         {
             WindowPlacement? saved = App.GetService<ILocalSettingsService>()
-                .ReadSettingAsync<WindowPlacement?>(KeyValues.WindowPlacement).Result;
+                .ReadSetting<WindowPlacement?>(KeyValues.WindowPlacement);
 
             // 严禁对 DisplayArea.FindAll() 用 LINQ 或 foreach：它返回的是 WinRT 投影的
             // IReadOnlyList<DisplayArea>，而 DisplayArea 所在的 Microsoft.Windows.SDK.NET

@@ -228,7 +228,7 @@ public partial class App : Application
             try
             {
                 localSettingsService = GetService<ILocalSettingsService>();
-                var errMsg = localSettingsService.ReadSettingAsync<string>(KeyValues.LastError).Result ?? string.Empty;
+                var errMsg = localSettingsService.ReadSetting<string>(KeyValues.LastError) ?? string.Empty;
                 errMsg += (errMsg.Length > 0 ? "\n\n" : string.Empty) + e.Message + "\n" + e.Exception;
                 localSettingsService.SaveSettingAsync(KeyValues.LastError, errMsg);
             }
@@ -510,8 +510,7 @@ public partial class App : Application
                     PageService.RestoreWindowPlacementOnce();
                     try
                     {
-                        if (GetService<ILocalSettingsService>().ReadSettingAsync<string>(KeyValues.LastError)
-                                .Result is { } error)
+                        if (GetService<ILocalSettingsService>().ReadSetting<string>(KeyValues.LastError) is { } error)
                         {
                             GetService<IInfoService>().Event(EventType.AppError, InfoBarSeverity.Error,
                                 "App_Error".GetLocalized(), msg: error);

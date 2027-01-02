@@ -121,7 +121,7 @@ public static class MagpieHelper
         if (process.MainWindowHandle == IntPtr.Zero) throw new MagpieNoMainWinException("MainWindowHandle is zero");
         if (!FocusProcessWindow(process)) throw new PvnException("FocusProcessWindow failed");
         List<int> shortcuts = App.GetService<ILocalSettingsService>()
-            .ReadSettingAsync<List<int>>(KeyValues.MagpieHotkeys).Result ?? [];
+            .ReadSetting<List<int>>(KeyValues.MagpieHotkeys) ?? [];
         InputSimulator keyboard = new();
         // Press down all keys in the shortcut
         foreach (var shortcut in shortcuts)

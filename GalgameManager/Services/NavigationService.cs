@@ -65,15 +65,7 @@ public class NavigationService : INavigationService
                 _lastFailedNavigation.Value.clearNavigation);
         };
         localSettingsService.OnSettingChanged += OnSettingChanged;
-        // ReadSettingAsync 在非大值路径必须同步返回；这里额外用 IsCompletedSuccessfully 兜底，避免构造期阻塞死锁。
-        Task<bool> memoryImproveTask = localSettingsService.ReadSettingAsync<bool>(KeyValues.MemoryImprove);
-        if (memoryImproveTask.IsCompletedSuccessfully)
-            _isMemoryImprove = memoryImproveTask.Result;
-        else
-            _ = memoryImproveTask.ContinueWith(task =>
-            {
-                if (task.IsCompletedSuccessfully) _isMemoryImprove = task.Result;
-            }, TaskScheduler.Default);
+        _isMemoryImprove = localSettingsService.ReadSetting<bool>(KeyValues.MemoryImprove);
     }
 
     private void OnSettingChanged(string key, object? value)

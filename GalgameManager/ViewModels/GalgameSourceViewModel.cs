@@ -281,11 +281,11 @@ public partial class GalgameSourceViewModel : ObservableObject, INavigationAware
     {
         try
         {
-            IncludeSubSources = _settingsService.ReadSettingAsync<bool>(KeyValues.GalgameSourcePageShowSubSourceGames).Result;
+            IncludeSubSources = _settingsService.ReadSetting<bool>(KeyValues.GalgameSourcePageShowSubSourceGames);
         
             // 加载排序设置
-            CurrentSortKey = (SortKeys)_settingsService.ReadSettingAsync<int>(KeyValues.LibrarySortKey).Result;
-            SortDescending = _settingsService.ReadSettingAsync<bool>(KeyValues.LibraryGameSortDescending).Result;
+            CurrentSortKey = (SortKeys)_settingsService.ReadSetting<int>(KeyValues.LibrarySortKey);
+            SortDescending = _settingsService.ReadSetting<bool>(KeyValues.LibraryGameSortDescending);
             ApplySorting();
         
             if (parameter is not string url) return;

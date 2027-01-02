@@ -158,7 +158,7 @@ public class SidebarService : ISidebarService
         _infoService = infoService;
         _pluginService = pluginService;
         _visibilityMap = _localSettingsService
-            .ReadSettingAsync<Dictionary<string, bool>>(KeyValues.SidebarButtonVisibility).Result ?? [];
+            .ReadSetting<Dictionary<string, bool>>(KeyValues.SidebarButtonVisibility) ?? [];
         _localSettingsService.OnSettingChanged += OnLocalSettingChanged;
         // 插件集合变化（安装 / 卸载）时重算插件页签的自动显隐。
         // PluginsChanged 可能在后台线程触发（LoadPluginTask），RaiseButtonsChanged 内部会切 UI 线程。

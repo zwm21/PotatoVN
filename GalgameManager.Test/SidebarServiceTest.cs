@@ -14,8 +14,8 @@ public class SidebarServiceTest
     public async Task SaveVisibilityAsync_ShouldKeepSettingsButtonVisible()
     {
         Mock<ILocalSettingsService> settings = new();
-        settings.Setup(x => x.ReadSettingAsync<Dictionary<string, bool>>(KeyValues.SidebarButtonVisibility, false, null, false))
-            .ReturnsAsync(new Dictionary<string, bool> { [SidebarButtonIds.Settings] = false });
+        settings.Setup(x => x.ReadSetting<Dictionary<string, bool>>(KeyValues.SidebarButtonVisibility, null, false))
+            .Returns(new Dictionary<string, bool> { [SidebarButtonIds.Settings] = false });
         settings.Setup(x => x.SaveSettingAsync(KeyValues.SidebarButtonVisibility,
                 It.IsAny<Dictionary<string, bool>>(), false, false, null, false))
             .Returns(Task.CompletedTask);
@@ -35,8 +35,8 @@ public class SidebarServiceTest
         // 但现有覆盖表里的 builtin:plugin = true 必须被保留，
         // 否则设置里开着「始终显示」却在对话框点一次确定就失效了。
         Mock<ILocalSettingsService> settings = new();
-        settings.Setup(x => x.ReadSettingAsync<Dictionary<string, bool>>(KeyValues.SidebarButtonVisibility, false, null, false))
-            .ReturnsAsync(new Dictionary<string, bool> { [SidebarButtonIds.Plugin] = true });
+        settings.Setup(x => x.ReadSetting<Dictionary<string, bool>>(KeyValues.SidebarButtonVisibility, null, false))
+            .Returns(new Dictionary<string, bool> { [SidebarButtonIds.Plugin] = true });
         settings.Setup(x => x.SaveSettingAsync(KeyValues.SidebarButtonVisibility,
                 It.IsAny<Dictionary<string, bool>>(), false, false, null, false))
             .Returns(Task.CompletedTask);
@@ -56,8 +56,8 @@ public class SidebarServiceTest
     public async Task ClearOverrideAsync_ShouldRemoveOverrideAndPersist()
     {
         Mock<ILocalSettingsService> settings = new();
-        settings.Setup(x => x.ReadSettingAsync<Dictionary<string, bool>>(KeyValues.SidebarButtonVisibility, false, null, false))
-            .ReturnsAsync(new Dictionary<string, bool>
+        settings.Setup(x => x.ReadSetting<Dictionary<string, bool>>(KeyValues.SidebarButtonVisibility, null, false))
+            .Returns(new Dictionary<string, bool>
             {
                 [SidebarButtonIds.Plugin] = true,
                 [SidebarButtonIds.Home] = false,
@@ -86,8 +86,8 @@ public class SidebarServiceTest
     public void GetButtons_PluginTab_ShouldFollowPluginCount()
     {
         Mock<ILocalSettingsService> settings = new();
-        settings.Setup(x => x.ReadSettingAsync<Dictionary<string, bool>>(KeyValues.SidebarButtonVisibility, false, null, false))
-            .ReturnsAsync(new Dictionary<string, bool>());
+        settings.Setup(x => x.ReadSetting<Dictionary<string, bool>>(KeyValues.SidebarButtonVisibility, null, false))
+            .Returns(new Dictionary<string, bool>());
         Mock<IPluginService> plugins = new();
         plugins.Setup(x => x.PluginCount).Returns(0);
 
@@ -106,8 +106,8 @@ public class SidebarServiceTest
         // 老用户本地存过 builtin:plugin = false（旧版默认可见时手动隐藏的）。
         // 升级后装了插件，页签必须能出来——AllowOverride = false 下 ForceHide 不压制 autoVisible。
         Mock<ILocalSettingsService> settings = new();
-        settings.Setup(x => x.ReadSettingAsync<Dictionary<string, bool>>(KeyValues.SidebarButtonVisibility, false, null, false))
-            .ReturnsAsync(new Dictionary<string, bool> { [SidebarButtonIds.Plugin] = false });
+        settings.Setup(x => x.ReadSetting<Dictionary<string, bool>>(KeyValues.SidebarButtonVisibility, null, false))
+            .Returns(new Dictionary<string, bool> { [SidebarButtonIds.Plugin] = false });
         Mock<IPluginService> plugins = new();
         plugins.Setup(x => x.PluginCount).Returns(3);
 
@@ -122,8 +122,8 @@ public class SidebarServiceTest
         CreateService(Dictionary<string, bool> existingMap, int pluginCount = 0)
     {
         Mock<ILocalSettingsService> settings = new();
-        settings.Setup(x => x.ReadSettingAsync<Dictionary<string, bool>>(KeyValues.SidebarButtonVisibility, false, null, false))
-            .ReturnsAsync(new Dictionary<string, bool>(existingMap));
+        settings.Setup(x => x.ReadSetting<Dictionary<string, bool>>(KeyValues.SidebarButtonVisibility, null, false))
+            .Returns(new Dictionary<string, bool>(existingMap));
         settings.Setup(x => x.SaveSettingAsync(KeyValues.SidebarButtonVisibility,
                 It.IsAny<Dictionary<string, bool>>(), false, false, null, false))
             .Returns(Task.CompletedTask);
@@ -234,8 +234,8 @@ public class SidebarServiceTest
     public void RegisterPluginButton_ShouldExposePluginButton()
     {
         Mock<ILocalSettingsService> settings = new();
-        settings.Setup(x => x.ReadSettingAsync<Dictionary<string, bool>>(KeyValues.SidebarButtonVisibility, false, null, false))
-            .ReturnsAsync(new Dictionary<string, bool>());
+        settings.Setup(x => x.ReadSetting<Dictionary<string, bool>>(KeyValues.SidebarButtonVisibility, null, false))
+            .Returns(new Dictionary<string, bool>());
 
         SidebarService service = new(settings.Object, Mock.Of<IInfoService>(), Mock.Of<IPluginService>());
         Guid pluginId = Guid.NewGuid();

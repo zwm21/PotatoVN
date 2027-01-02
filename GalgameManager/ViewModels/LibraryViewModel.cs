@@ -94,19 +94,19 @@ public partial class LibraryViewModel(
 
     partial void OnIsNavBarVisibleChanged(bool value)
     {
-        if (settingsService.ReadSettingAsync<bool>(KeyValues.LibraryNavBar).Result != value)
+        if (settingsService.ReadSetting<bool>(KeyValues.LibraryNavBar) != value)
             settingsService.SaveSettingAsync(KeyValues.LibraryNavBar, value);
     }
 
     partial void OnIsStatisticsVisibleChanged(bool value)
     {
-        if (settingsService.ReadSettingAsync<bool>(KeyValues.LibraryStatistics).Result != value)
+        if (settingsService.ReadSetting<bool>(KeyValues.LibraryStatistics) != value)
             settingsService.SaveSettingAsync(KeyValues.LibraryStatistics, value);
     }
 
     partial void OnDisplayPlayTypePolygonChanged(bool value)
     {
-        if (settingsService.ReadSettingAsync<bool>(KeyValues.DisplayPlayTypePolygon).Result != value)
+        if (settingsService.ReadSetting<bool>(KeyValues.DisplayPlayTypePolygon) != value)
             settingsService.SaveSettingAsync(KeyValues.DisplayPlayTypePolygon, value);
     }
 
@@ -148,19 +148,19 @@ public partial class LibraryViewModel(
         var previousFolderSortDescending = FolderSortDescending;
 
         // 加载排序设置
-        CurrentSortKey = (SortKeys)settingsService.ReadSettingAsync<int>(KeyValues.LibrarySortKey).Result;
-        GameSortDescending = settingsService.ReadSettingAsync<bool>(KeyValues.LibraryGameSortDescending).Result;
+        CurrentSortKey = (SortKeys)settingsService.ReadSetting<int>(KeyValues.LibrarySortKey);
+        GameSortDescending = settingsService.ReadSetting<bool>(KeyValues.LibraryGameSortDescending);
 
-        CurrentFolderSortKey = (GalgameSourceSortKeys)settingsService.ReadSettingAsync<int>(KeyValues.LibraryFolderSortKey).Result;
-        FolderSortDescending = settingsService.ReadSettingAsync<bool>(KeyValues.LibraryFolderSortDescending).Result;
+        CurrentFolderSortKey = (GalgameSourceSortKeys)settingsService.ReadSetting<int>(KeyValues.LibraryFolderSortKey);
+        FolderSortDescending = settingsService.ReadSetting<bool>(KeyValues.LibraryFolderSortDescending);
 
         bool sortChanged = previousSortKey != CurrentSortKey || previousGameSortDescending != GameSortDescending ||
                            previousFolderSortKey != CurrentFolderSortKey ||
                            previousFolderSortDescending != FolderSortDescending;
 
-        IsStatisticsVisible = settingsService.ReadSettingAsync<bool>(KeyValues.LibraryStatistics).Result;
-        IsNavBarVisible = settingsService.ReadSettingAsync<bool>(KeyValues.LibraryNavBar).Result;
-        DisplayPlayTypePolygon = settingsService.ReadSettingAsync<bool>(KeyValues.DisplayPlayTypePolygon).Result;
+        IsStatisticsVisible = settingsService.ReadSetting<bool>(KeyValues.LibraryStatistics);
+        IsNavBarVisible = settingsService.ReadSetting<bool>(KeyValues.LibraryNavBar);
+        DisplayPlayTypePolygon = settingsService.ReadSetting<bool>(KeyValues.DisplayPlayTypePolygon);
         // 仅在从子页面返回或无显式目标库（如侧边栏切回）时恢复记忆库，避免覆盖外部直达指定库的参数。
         bool hasExplicitTarget = navigationMode != NavigationMode.Back && parameter is GalgameSourceBase;
         if (!hasExplicitTarget && _beforeNavigateFromSource is not null)

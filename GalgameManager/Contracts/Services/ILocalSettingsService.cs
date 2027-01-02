@@ -30,6 +30,12 @@ public interface ILocalSettingsService
     /// </summary>
     public void InitSettingDatabase();
 
+    /// <summary>
+    /// 同步读取小配置（非大文件）。非 MSIX 模式下直接读取启动时预加载的内存缓存，零磁盘 IO 且无死锁风险；
+    /// 若无相关配置则返回默认值。大文件配置请继续使用 <see cref="ReadSettingAsync{T}"/>（<c>isLarge: true</c>）。
+    /// </summary>
+    T? ReadSetting<T>(string key, List<JsonConverter>? converters = null, bool typeNameHandling = false);
+
     Task<T?> ReadSettingAsync<T>(string key, bool isLarge = false, List<JsonConverter>? converters = null,
         bool typeNameHandling = false);
 

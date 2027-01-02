@@ -1123,13 +1123,13 @@ public partial class ConsoleViewModel : ObservableObject, INavigationAware
         switch (info.ValueKind)
         {
             case ConsoleConfigValueKind.Bool:
-                raw = (_localSettingsService.ReadSettingAsync<bool>(info.Key).Result).ToString();
+                raw = _localSettingsService.ReadSetting<bool>(info.Key).ToString();
                 break;
             case ConsoleConfigValueKind.Int:
-                raw = (_localSettingsService.ReadSettingAsync<int>(info.Key).Result).ToString();
+                raw = _localSettingsService.ReadSetting<int>(info.Key).ToString();
                 break;
             case ConsoleConfigValueKind.String:
-                raw = _localSettingsService.ReadSettingAsync<string>(info.Key).Result;
+                raw = _localSettingsService.ReadSetting<string>(info.Key);
                 break;
         }
         AppendOutput(info.Key + " = " + ConsoleConfigKeys.FormatValue(info.Key, raw));
@@ -1147,7 +1147,7 @@ public partial class ConsoleViewModel : ObservableObject, INavigationAware
     /// </summary>
     private void NotifySummary()
     {
-        bool timeAsHour = _localSettingsService.ReadSettingAsync<bool>(KeyValues.TimeAsHour).Result;
+        bool timeAsHour = _localSettingsService.ReadSetting<bool>(KeyValues.TimeAsHour);
         string title = PlayTimeSummaryHelper.FormatTitle(null, "RecordPlayTimeTask_PlayTimeSummary_Title".GetLocalized());
         string message = PlayTimeSummaryHelper.FormatMessage(0, 0, timeAsHour,
             "RecordPlayTimeTask_PlayTimeSummary_Msg".GetLocalized(), "Minute".GetLocalized());
@@ -1166,7 +1166,7 @@ public partial class ConsoleViewModel : ObservableObject, INavigationAware
     /// </summary>
     private void NotifyBreak()
     {
-        bool timeAsHour = _localSettingsService.ReadSettingAsync<bool>(KeyValues.TimeAsHour).Result;
+        bool timeAsHour = _localSettingsService.ReadSetting<bool>(KeyValues.TimeAsHour);
         string title = PlayTimeSummaryHelper.FormatTitle(null, "RecordPlayTimeTask_BreakReminder_Title".GetLocalized());
         string message = BreakReminderHelper.FormatMessage(0, timeAsHour,
             "RecordPlayTimeTask_BreakReminder_Msg".GetLocalized(), "Minute".GetLocalized());

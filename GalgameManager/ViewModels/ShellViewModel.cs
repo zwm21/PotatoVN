@@ -100,7 +100,7 @@ public partial class ShellViewModel : ObservableObject
         _bgTaskService = bgTaskService;
         _infoService = infoService;
 
-        _isDeveloperMode = localSettingsService.ReadSettingAsync<bool>(KeyValues.DevelopmentMode).Result;
+        _isDeveloperMode = localSettingsService.ReadSetting<bool>(KeyValues.DevelopmentMode);
 
         NavigationService.Navigated += OnNavigated;
         NavigationViewService.CanGoBackChanged += OnCanGoBackChanged;

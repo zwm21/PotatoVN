@@ -231,7 +231,7 @@ public partial class PluginService
 
         public object? ActivationArgs => ActivationService.ActivationArgs;
 
-        public LanguageEnum Language => _settingService.ReadSettingAsync<LanguageEnum>(KeyValues.Language).Result;
+        public LanguageEnum Language => _settingService.ReadSetting<LanguageEnum>(KeyValues.Language);
 
         #endregion
 

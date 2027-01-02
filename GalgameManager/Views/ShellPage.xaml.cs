@@ -154,7 +154,7 @@ public sealed partial class ShellPage : Page
             App.SetWindowMode(WindowMode.Close);
             return;
         }
-        WindowMode closeMode = _localSettingsService.ReadSettingAsync<WindowMode>(KeyValues.CloseMode).Result;
+        WindowMode closeMode = _localSettingsService.ReadSetting<WindowMode>(KeyValues.CloseMode);
         // 必须在 SetWindowMode 之前写盘：WindowMode.Close 分支会触发 OnAppClosing
         // 释放设置数据库，之后再写就落不进盘了。
         _ = App.SaveWindowPlacementAsync();
@@ -310,7 +310,7 @@ public sealed partial class ShellPage : Page
             return;
         }
 
-        var _backgroundStretchMode = _localSettingsService.ReadSettingAsync<BackgroundStretchMode>(KeyValues.BackgroundStretchMode).Result;
+        var _backgroundStretchMode = _localSettingsService.ReadSetting<BackgroundStretchMode>(KeyValues.BackgroundStretchMode);
         var useBanner = await _localSettingsService.ReadSettingAsync<bool>(KeyValues.UseBannerAsBackground);
         var isCustom = await _localSettingsService.ReadSettingAsync<bool>(KeyValues.CustomBackgroundEnabled);
         if (isCustom)
@@ -559,7 +559,7 @@ public sealed partial class ShellPage : Page
         RequestCapsuleIndicatorSync(animate: false);
         if (ThemeSelectorService.IsApplyingRequestedTheme) return;
         TitleBarHelper.UpdateTitleBar(RequestedTheme);
-        string? paletteId = _localSettingsService.ReadSettingAsync<string>(KeyValues.ColorPalette).Result;
+        string? paletteId = _localSettingsService.ReadSetting<string>(KeyValues.ColorPalette);
         ThemePaletteHelper.Apply(RequestedTheme, ThemePaletteCatalog.NormalizeId(paletteId));
     }
 

@@ -339,6 +339,54 @@ public class LocalSettingsReadCacheTest
         }
     }
 
+    [Test]
+    public async Task InitSettingDatabase_PreloadsExistingRowsIntoMemoryForZeroIoSyncReads()
+    {
+        const string persistedBoolKey = "preload_bool";
+        const string persistedListKey = "preload_list";
+        await _service.SaveSettingAsync(persistedBoolKey, true);
+        await _service.SaveSettingAsync(persistedListKey, new List<string> { "alpha", "beta" });
+        _service.DisposeSettingDatabase();
+
+        Mock<IFileService> fileService = new();
+        LocalSettingsService reloaded = new(fileService.Object, Options.Create(new LocalSettingsOptions()),
+            registerLifecycle: false, settingsFolderPath: Path.Combine(_testDir, "Settings"));
+        try
+        {
+            // 未初始化设置库前同步读应安全回退到默认值
+            Assert.That(reloaded.ReadSetting<bool>(persistedBoolKey), Is.False);
+            Assert.That(reloaded.ReadSetting<bool>(KeyValues.FixHorizontalPicture), Is.True);
+
+            reloaded.InitSettingDatabase();
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(reloaded.ReadSetting<bool>(persistedBoolKey), Is.True);
+                Assert.That(reloaded.ReadSetting<List<string>>(persistedListKey), Is.EqualTo(new[] { "alpha", "beta" }));
+                Assert.That(reloaded.ReadSetting<bool>(KeyValues.FixHorizontalPicture), Is.True);
+                Assert.That(reloaded.ReadSetting<string>("preload_missing_key"), Is.Null);
+            });
+        }
+        finally
+        {
+            reloaded.DisposeSettingDatabase();
+        }
+    }
+
+    [Test]
+    public void ReadSetting_DirectSyncApi_HandlesDefaultsMutationsAndRemoves()
+    {
+        const string key = "direct_sync_key";
+        Assert.That(_service.ReadSetting<int>(key), Is.EqualTo(0));
+        Assert.That(_service.ReadSetting<int>(KeyValues.MinPlayTimeRecordThreshold), Is.EqualTo(5));
+
+        _service.SaveSettingAsync(key, 123).GetAwaiter().GetResult();
+        Assert.That(_service.ReadSetting<int>(key), Is.EqualTo(123));
+
+        _service.RemoveSettingAsync(key).GetAwaiter().GetResult();
+        Assert.That(_service.ReadSetting<int>(key), Is.EqualTo(0));
+    }
+
     private static T? ReadSync<T>(LocalSettingsService service, string key)
     {
         Task<T?> task = service.ReadSettingAsync<T>(key);

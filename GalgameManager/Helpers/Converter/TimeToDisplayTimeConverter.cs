@@ -23,7 +23,7 @@ public class TimeToDisplayTimeConverter : IValueConverter
 
     public static string Convert(int value)
     {
-        var timeAsHour = App.GetService<ILocalSettingsService>().ReadSettingAsync<bool>(KeyValues.TimeAsHour).Result;
+        var timeAsHour = App.GetService<ILocalSettingsService>().ReadSetting<bool>(KeyValues.TimeAsHour);
         if (timeAsHour)
             return value > 60 ? $"{value / 60}h{value % 60}m" : $"{value}m";
         return $"{value} {"Minute".GetLocalized()}";

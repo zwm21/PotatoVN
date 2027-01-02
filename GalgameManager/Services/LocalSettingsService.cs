@@ -37,12 +37,12 @@ public class LocalSettingsService : ILocalSettingsService
     private bool _isInitialized;
     private bool _isUpgrade;
 
-    private const int ReadCacheCapacity = 256;
     private const int MaxTypedValuesPerEntry = 16;
     private readonly object _readCacheLock = new();
     private readonly object _settingWriteLock = new();
-    private LruCache<string, CachedSetting> _readCache = new(ReadCacheCapacity);
-    private long _readCacheGeneration;
+    private readonly Dictionary<string, CachedSetting> _settingsCache = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, Dictionary<Type, object?>> _missingDefaultCache = new(StringComparer.Ordinal);
+    private bool _settingCachePreloaded;
 
     public event ILocalSettingsService.Delegate? OnSettingChanged;
     public DirectoryInfo LocalFolder => new(AppStoragePaths.LocalDataPath);
@@ -93,7 +93,7 @@ public class LocalSettingsService : ILocalSettingsService
         }
 
         App.OnAppClosing += OnAppClosing;
-        Upgrade().Wait();
+        Upgrade();
     }
 
     /// <summary>
@@ -161,31 +161,32 @@ public class LocalSettingsService : ILocalSettingsService
     }
 
     /// <summary>
-    /// 更新配置
+    /// 构造期同步升级小配置。此时尚无 <see cref="OnSettingChanged"/> 订阅者，直接同步落盘并更新内存缓存即可，
+    /// 避免在构造函数内对异步方法做 <c>.Wait()</c>。
     /// </summary>
-    private async Task Upgrade()
+    private void Upgrade()
     {
         if (_isUpgrade) return;
         InitSettingDatabase(); //以下为最早会读取配置的地方，在此之前必须初始化SettingDatabase
-        if (await ReadSettingAsync<bool>(KeyValues.SortKeysUpgraded) == false)
+        if (ReadSetting<bool>(KeyValues.SortKeysUpgraded) == false)
         {
-            SortKeys? sortKey1 = await ReadSettingAsync<SortKeys?>("sortKey1");
-            SortKeys? sortKey2 = await ReadSettingAsync<SortKeys?>("sortKey2");
+            SortKeys? sortKey1 = ReadSetting<SortKeys?>("sortKey1");
+            SortKeys? sortKey2 = ReadSetting<SortKeys?>("sortKey2");
             if (sortKey1 != null && sortKey2 != null)
             {
-                await SaveSettingAsync(KeyValues.SortKeys, new []{sortKey1.Value, sortKey2.Value});
-                await SaveSettingAsync(KeyValues.SortKeysAscending, new []{false, false});
+                SaveSmallSettingSync(KeyValues.SortKeys, new[] { sortKey1.Value, sortKey2.Value });
+                SaveSmallSettingSync(KeyValues.SortKeysAscending, new[] { false, false });
             }
-            await SaveSettingAsync(KeyValues.SortKeysUpgraded, true);
+            SaveSmallSettingSync(KeyValues.SortKeysUpgraded, true);
         }
 
-        await UpgradeManagedAccountPaths();
+        UpgradeManagedAccountPaths();
         _isUpgrade = true;
     }
 
-    private async Task UpgradeManagedAccountPaths()
+    private void UpgradeManagedAccountPaths()
     {
-        if (await ReadSettingAsync<bool>(KeyValues.ManagedSettingsPathsUpgraded)) return;
+        if (ReadSetting<bool>(KeyValues.ManagedSettingsPathsUpgraded)) return;
         string dataRoot = AppStoragePaths.LocalDataPath;
         string[] accountKeys = [KeyValues.BangumiAccount, KeyValues.BangumiOAuthState];
         bool success = true;
@@ -206,12 +207,16 @@ public class LocalSettingsService : ILocalSettingsService
                 }
                 else
                 {
-                    SettingItem? item = _settingCollection?.FindById(key);
-                    if (item is null) continue;
-                    string normalized = ManagedPathHelper.NormalizeAccountJson(item.Value, dataRoot);
-                    if (string.Equals(item.Value, normalized, StringComparison.Ordinal)) continue;
-                    item.Value = normalized;
-                    _settingCollection!.Upsert(item);
+                    lock (_settingWriteLock)
+                    {
+                        SettingItem? item = _settingCollection?.FindById(key);
+                        if (item is null) continue;
+                        string normalized = ManagedPathHelper.NormalizeAccountJson(item.Value, dataRoot);
+                        if (string.Equals(item.Value, normalized, StringComparison.Ordinal)) continue;
+                        item.Value = normalized;
+                        _settingCollection!.Upsert(item);
+                        UpdateReadCacheAfterSave(key, normalized, value: (object?)null, cacheTypedValue: false);
+                    }
                 }
             }
             catch (Exception e)
@@ -221,7 +226,27 @@ public class LocalSettingsService : ILocalSettingsService
             }
         }
 
-        if (success) await SaveSettingAsync(KeyValues.ManagedSettingsPathsUpgraded, true);
+        if (success) SaveSmallSettingSync(KeyValues.ManagedSettingsPathsUpgraded, true);
+    }
+
+    private void SaveSmallSettingSync<T>(string key, T value)
+    {
+        object? serializableValue = NormalizeSettingValueForPersistence(key, value);
+        if (RuntimeHelper.IsMSIX)
+        {
+            ApplicationData.Current.LocalSettings.Values[key] =
+                JsonConvert.SerializeObject(serializableValue, _serializerSettings);
+            return;
+        }
+
+        string json = JsonConvert.SerializeObject(serializableValue, _serializerSettings);
+        bool cacheTypedValue = !IsAccountSettingKey(key);
+        lock (_settingWriteLock)
+        {
+            SettingItem settingItem = new() { Key = key, Value = json };
+            _settingCollection?.Upsert(settingItem);
+            UpdateReadCacheAfterSave(key, json, value, cacheTypedValue);
+        }
     }
 
     public void InitDatabase()
@@ -238,7 +263,7 @@ public class LocalSettingsService : ILocalSettingsService
         if (!SettingsFolder.Exists) SettingsFolder.Create();
         _settingDatabase = new(Path.Combine(SettingsFolder.FullName, SettingDatabaseFileName));
         _settingCollection = _settingDatabase.GetCollection<SettingItem>("settings");
-        ResetReadCache();
+        PreloadSettingCache();
     }
 
     internal void DisposeSettingDatabase()
@@ -250,6 +275,69 @@ public class LocalSettingsService : ILocalSettingsService
     }
 
     /// <summary>
+    /// 同步读取小配置（非大文件）。非 MSIX 模式下直接命中启动时预加载的全量内存表，零磁盘 IO。
+    /// </summary>
+    public T? ReadSetting<T>(string key, List<JsonConverter>? converters = null, bool typeNameHandling = false)
+    {
+        JsonSerializerSettings serializerSettings = CreateSerializerSettings(converters, typeNameHandling);
+        if (RuntimeHelper.IsMSIX)
+        {
+            if (ApplicationData.Current.LocalSettings.Values.TryGetValue(key, out object? obj))
+            {
+                if (obj is not string json) return default;
+                return HydrateSettingValue(key, JsonConvert.DeserializeObject<T>(json, serializerSettings));
+            }
+            return TryGetDefaultValue<T>(key);
+        }
+
+        bool cacheableTyped = converters is null && !typeNameHandling && !IsAccountSettingKey(key);
+        CachedSetting? entry;
+        lock (_readCacheLock)
+        {
+            if (!_settingCachePreloaded)
+                return TryGetDefaultValue<T>(key);
+
+            if (_settingsCache.TryGetValue(key, out entry))
+            {
+                if (cacheableTyped &&
+                    entry.TypedValues is not null &&
+                    entry.TypedValues.TryGetValue(typeof(T), out object? cached))
+                {
+                    return cached is null ? default : (T)cached;
+                }
+            }
+            else
+            {
+                if (cacheableTyped &&
+                    _missingDefaultCache.TryGetValue(key, out Dictionary<Type, object?>? defaults) &&
+                    defaults.TryGetValue(typeof(T), out object? cachedDefault))
+                {
+                    return cachedDefault is null ? default : (T)cachedDefault;
+                }
+                entry = null;
+            }
+        }
+
+        if (entry is null)
+        {
+            T? defaultValue = TryGetDefaultValue<T>(key);
+            if (cacheableTyped && IsImmutableSettingType(typeof(T)))
+                TryStoreMissingDefault(key, typeof(T), defaultValue);
+            return defaultValue;
+        }
+
+        T? parsed = JsonConvert.DeserializeObject<T>(entry.Json, serializerSettings);
+        if (cacheableTyped)
+        {
+            if (IsImmutableSettingType(typeof(T)))
+                TryStoreTypedValue(key, entry, typeof(T), parsed);
+            return parsed;
+        }
+
+        return HydrateSettingValue(key, parsed);
+    }
+
+    /// <summary>
     /// 读取配置
     /// </summary>
     /// <param name="key">key</param>
@@ -257,60 +345,42 @@ public class LocalSettingsService : ILocalSettingsService
     /// <param name="converters">额外的Converter列表，会添加在默认列表之后</param>
     /// <param name="typeNameHandling">json配置中是否包含TypeName信息</param>
     /// <returns>若无相关配置，且无默认配置，返回default</returns>
-    public async Task<T?> ReadSettingAsync<T>(string key, bool isLarge = false, List<JsonConverter>? converters = null,
+    public Task<T?> ReadSettingAsync<T>(string key, bool isLarge = false, List<JsonConverter>? converters = null,
         bool typeNameHandling = false)
     {
+        if (!isLarge)
+            return Task.FromResult(ReadSetting<T>(key, converters, typeNameHandling));
+        return ReadLargeSettingAsync<T>(key, converters, typeNameHandling);
+    }
+
+    private async Task<T?> ReadLargeSettingAsync<T>(string key, List<JsonConverter>? converters, bool typeNameHandling)
+    {
         JsonSerializerSettings serializerSettings = CreateSerializerSettings(converters, typeNameHandling);
-        if (RuntimeHelper.IsMSIX && !isLarge)
+        await InitializeAsync();
+        if (_settings.TryGetValue(key, out var obj))
         {
-            if (ApplicationData.Current.LocalSettings.Values.TryGetValue(key, out var obj))
-            {
-                if (obj is not string json) return default;
-                return HydrateSettingValue(key, JsonConvert.DeserializeObject<T>(json, serializerSettings));
-            }
+            if (obj is T value) return HydrateSettingValue(key, value);
+            _settings[key] = JsonConvert.DeserializeObject<T>(obj.ToString()!, serializerSettings)!;
+            obj = _settings[key];
+            return HydrateSettingValue(key, (T?)obj);
         }
-        else if (!RuntimeHelper.IsMSIX && !isLarge)
-        {
-            bool cacheable = converters is null && !typeNameHandling && !IsAccountSettingKey(key) &&
-                             _settingCollection is not null;
-            if (cacheable)
-            {
-                CacheLookupResult lookup = TryReadFromCache<T>(key, out T? cached);
-                if (lookup == CacheLookupResult.Hit) return cached;
-                if (lookup == CacheLookupResult.Missing)
-                {
-                    T? defaultValue = TryGetDefaultValue<T>(key);
-                    if (IsImmutableSettingType(typeof(T)))
-                        TryStoreDefaultValue(key, typeof(T), defaultValue);
-                    return defaultValue;
-                }
-            }
-
-            long generation = Volatile.Read(ref _readCacheGeneration);
-            SettingItem? settingItem = _settingCollection?.FindById(key);
-            if (settingItem != null)
-            {
-                if (cacheable)
-                    return DeserializeAndCache<T>(key, settingItem.Value, generation);
-                return HydrateSettingValue(key,
-                    JsonConvert.DeserializeObject<T>(settingItem.Value, serializerSettings));
-            }
-            if (cacheable)
-                TryStoreMissing(key, generation);
-        }
-        else
-        {
-            await InitializeAsync();
-            if (_settings.TryGetValue(key, out var obj))
-            {
-                if (obj is T value) return HydrateSettingValue(key, value);
-                _settings[key] = JsonConvert.DeserializeObject<T>(obj.ToString()!, serializerSettings)!;
-                obj = _settings[key];
-                return HydrateSettingValue(key, (T?)obj);
-            }
-        }
-
         return TryGetDefaultValue<T>(key);
+    }
+
+    private void PreloadSettingCache()
+    {
+        List<SettingItem> items = _settingCollection?.FindAll().ToList() ?? [];
+        lock (_readCacheLock)
+        {
+            _settingsCache.Clear();
+            _missingDefaultCache.Clear();
+            foreach (SettingItem item in items)
+            {
+                if (string.IsNullOrEmpty(item.Key)) continue;
+                _settingsCache[item.Key] = new CachedSetting { Json = item.Value };
+            }
+            _settingCachePreloaded = _settingCollection is not null;
+        }
     }
 
     private JsonSerializerSettings CreateSerializerSettings(List<JsonConverter>? converters, bool typeNameHandling)
@@ -325,48 +395,29 @@ public class LocalSettingsService : ILocalSettingsService
         return settings;
     }
 
-    private CacheLookupResult TryReadFromCache<T>(string key, out T? value)
-    {
-        value = default;
-        CachedSetting? entry;
-        lock (_readCacheLock)
-        {
-            if (!_readCache.TryGet(key, out entry)) return CacheLookupResult.Miss;
-            Type type = typeof(T);
-            if (entry.TypedValues is not null &&
-                entry.TypedValues.TryGetValue(type, out object? cached))
-            {
-                value = cached is null ? default : (T)cached;
-                return CacheLookupResult.Hit;
-            }
-            if (!entry.Exists) return CacheLookupResult.Missing;
-        }
-
-        string? json = entry.Json;
-        if (json is null) return CacheLookupResult.Miss;
-        T? parsed = JsonConvert.DeserializeObject<T>(json, _serializerSettings);
-        if (IsImmutableSettingType(typeof(T)))
-            TryStoreTypedValue(key, entry, typeof(T), parsed);
-        value = parsed;
-        return CacheLookupResult.Hit;
-    }
-
     private void TryStoreTypedValue(string key, CachedSetting expected, Type type, object? value)
     {
         lock (_readCacheLock)
         {
-            if (!_readCache.TryGetNoTouch(key, out CachedSetting? current) || !ReferenceEquals(current, expected))
+            if (!_settingsCache.TryGetValue(key, out CachedSetting? current) || !ReferenceEquals(current, expected))
                 return;
             StoreTypedValue(current, type, value);
         }
     }
 
-    private void TryStoreDefaultValue(string key, Type type, object? value)
+    private void TryStoreMissingDefault(string key, Type type, object? value)
     {
         lock (_readCacheLock)
         {
-            if (!_readCache.TryGetNoTouch(key, out CachedSetting? current) || current.Exists) return;
-            StoreTypedValue(current, type, value);
+            if (!_settingCachePreloaded || _settingsCache.ContainsKey(key)) return;
+            if (!_missingDefaultCache.TryGetValue(key, out Dictionary<Type, object?>? defaults))
+            {
+                defaults = new Dictionary<Type, object?>();
+                _missingDefaultCache[key] = defaults;
+            }
+            if (defaults.Count >= MaxTypedValuesPerEntry && !defaults.ContainsKey(type))
+                defaults.Clear();
+            defaults[type] = value;
         }
     }
 
@@ -378,43 +429,16 @@ public class LocalSettingsService : ILocalSettingsService
         entry.TypedValues[type] = value;
     }
 
-    private T? DeserializeAndCache<T>(string key, string json, long generation)
-    {
-        T? parsed = JsonConvert.DeserializeObject<T>(json, _serializerSettings);
-        CachedSetting entry = new() { Exists = true, Json = json };
-        if (IsImmutableSettingType(typeof(T)))
-            entry.TypedValues = new Dictionary<Type, object?> { [typeof(T)] = parsed };
-        lock (_readCacheLock)
-        {
-            if (_readCacheGeneration == generation)
-                _readCache.Add(key, entry);
-        }
-        return parsed;
-    }
-
-    private void TryStoreMissing(string key, long generation)
+    private void UpdateReadCacheAfterSave<T>(string key, string json, T value, bool cacheTypedValue)
     {
         lock (_readCacheLock)
         {
-            if (_readCacheGeneration == generation)
-                _readCache.Add(key, new CachedSetting());
-        }
-    }
-
-    private void UpdateReadCacheAfterSave<T>(string key, string json, T value, bool cacheable)
-    {
-        lock (_readCacheLock)
-        {
-            _readCacheGeneration++;
-            if (!cacheable || _settingCollection is null)
-            {
-                _readCache.Remove(key);
-                return;
-            }
-            CachedSetting entry = new() { Exists = true, Json = json };
-            if (IsImmutableSettingType(typeof(T)))
+            _missingDefaultCache.Remove(key);
+            if (!_settingCachePreloaded) return;
+            CachedSetting entry = new() { Json = json };
+            if (cacheTypedValue && IsImmutableSettingType(typeof(T)))
                 entry.TypedValues = new Dictionary<Type, object?> { [typeof(T)] = value };
-            _readCache.Add(key, entry);
+            _settingsCache[key] = entry;
         }
     }
 
@@ -422,8 +446,8 @@ public class LocalSettingsService : ILocalSettingsService
     {
         lock (_readCacheLock)
         {
-            _readCacheGeneration++;
-            _readCache.Remove(key);
+            _settingsCache.Remove(key);
+            _missingDefaultCache.Remove(key);
         }
     }
 
@@ -431,8 +455,9 @@ public class LocalSettingsService : ILocalSettingsService
     {
         lock (_readCacheLock)
         {
-            _readCacheGeneration++;
-            _readCache = new LruCache<string, CachedSetting>(ReadCacheCapacity);
+            _settingsCache.Clear();
+            _missingDefaultCache.Clear();
+            _settingCachePreloaded = false;
         }
     }
 
@@ -747,17 +772,9 @@ public class LocalSettingsService : ILocalSettingsService
         }
     }
 
-    private enum CacheLookupResult
-    {
-        Miss,
-        Hit,
-        Missing,
-    }
-
     private sealed class CachedSetting
     {
-        public bool Exists { get; init; }
-        public string? Json { get; init; }
+        public string Json { get; init; } = string.Empty;
         public Dictionary<Type, object?>? TypedValues { get; set; }
     }
 

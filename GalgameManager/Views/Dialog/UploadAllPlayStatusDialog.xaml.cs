@@ -23,8 +23,8 @@ public sealed partial class UploadAllPlayStatusDialog
         Title = "UploadAllPlayStatusDialog_Title".GetLocalized();
 
         ILocalSettingsService settings = App.GetService<ILocalSettingsService>();
-        BgmAccount? bgmState = settings.ReadSettingAsync<BgmAccount>(KeyValues.BangumiAccount).Result;
-        VndbAccount? vndbAccount = settings.ReadSettingAsync<VndbAccount>(KeyValues.VndbAccount).Result;
+        BgmAccount? bgmState = settings.ReadSetting<BgmAccount>(KeyValues.BangumiAccount);
+        VndbAccount? vndbAccount = settings.ReadSetting<VndbAccount>(KeyValues.VndbAccount);
 
         bool hasBangumi = bgmState is not null;
         bool hasVndb = vndbAccount is not null;
