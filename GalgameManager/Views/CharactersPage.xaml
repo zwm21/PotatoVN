@@ -45,7 +45,7 @@
         <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,0,16,8">
             <SelectorBar x:Name="TabSelectorBar" Grid.Column="0"
                          SelectionChanged="TabSelectorBar_SelectionChanged">
-                <SelectorBarItem x:Name="CountdownTab" x:Uid="CharactersPage_Tab_Countdown" IsSelected="True" />
+                <SelectorBarItem x:Name="CountdownTab" x:Uid="CharactersPage_Tab_Countdown" />
                 <SelectorBarItem x:Name="AllCharactersTab" x:Uid="CharactersPage_Tab_All" />
                 <SelectorBarItem x:Name="BirthdaysTab" x:Uid="CharactersPage_Tab_Birthdays" />
             </SelectorBar>
@@ -543,8 +543,9 @@
         <Grid x:Name="BirthdaysTabRoot" Grid.Row="1" RowDefinitions="Auto,*"
               x:Load="{x:Bind ViewModel.IsBirthdaysTab, Mode=OneWay}">
             <SelectorBar x:Name="BirthdayScopeBar" Grid.Row="0" Margin="0,0,16,8"
+                         Loaded="BirthdayScopeBar_Loaded"
                          SelectionChanged="BirthdayScopeBar_SelectionChanged">
-                <SelectorBarItem x:Name="ScopeAllItem" x:Uid="CharactersPage_BirthdayScope_All" IsSelected="True" />
+                <SelectorBarItem x:Name="ScopeAllItem" x:Uid="CharactersPage_BirthdayScope_All" />
                 <SelectorBarItem x:Name="ScopeCharactersItem" x:Uid="CharactersPage_BirthdayScope_Characters" />
                 <SelectorBarItem x:Name="ScopeStaffItem" x:Uid="CharactersPage_BirthdayScope_Staff" />
             </SelectorBar>
