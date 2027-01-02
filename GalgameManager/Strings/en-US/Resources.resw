@@ -5876,7 +5876,7 @@ Error details:
     <value>Last 14 days</value>
   </data>
   <data name="GameInsights_Heatmap_Title.Text" xml:space="preserve">
-    <value>Yearly heatmap</value>
+    <value>Play heatmap</value>
   </data>
   <data name="GameInsights_Cumulative_Title.Text" xml:space="preserve">
     <value>Yearly cumulative</value>
@@ -6225,5 +6225,32 @@ Error details:
   </data>
   <data name="GalgameSettingPage_FetchByName.Text" xml:space="preserve">
     <value>Fetch by name</value>
+  </data>
+  <data name="GameInsights_Heatmap_RangeLastYear" xml:space="preserve">
+    <value>Last 12 months</value>
+  </data>
+  <data name="GameInsights_Heatmap_RangeAll" xml:space="preserve">
+    <value>All time</value>
+  </data>
+  <data name="GameInsights_Heatmap_GranularityDay" xml:space="preserve">
+    <value>Daily</value>
+  </data>
+  <data name="GameInsights_Heatmap_GranularityWeek" xml:space="preserve">
+    <value>Weekly</value>
+  </data>
+  <data name="GameInsights_Heatmap_GranularityMonth" xml:space="preserve">
+    <value>Monthly</value>
+  </data>
+  <data name="GameInsights_Heatmap_LastYearSummary" xml:space="preserve">
+    <value>Last 12 months: {0} active days, {1} total, longest streak {2} days, peak {3} ({4})</value>
+  </data>
+  <data name="GameInsights_Heatmap_LastYearEmpty" xml:space="preserve">
+    <value>No play records in the last 12 months</value>
+  </data>
+  <data name="GameInsights_Heatmap_AllTimeSummary" xml:space="preserve">
+    <value>All time ({0} · {1}): {2} active days, {3} total, longest streak {4} days, peak {5} ({6})</value>
+  </data>
+  <data name="GameInsights_Heatmap_BucketTooltip" xml:space="preserve">
+    <value>{0} · {1} active days · {2}</value>
   </data>
 </root>

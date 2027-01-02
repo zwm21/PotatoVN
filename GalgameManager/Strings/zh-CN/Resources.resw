@@ -5987,7 +5987,7 @@ This is an open source software : https://github.com/GoldenPotato137/GalgameMana
     <value>近 14 天游玩</value>
   </data>
   <data name="GameInsights_Heatmap_Title.Text" xml:space="preserve">
-    <value>年度每日热力图</value>
+    <value>游玩热力图</value>
   </data>
   <data name="GameInsights_Cumulative_Title.Text" xml:space="preserve">
     <value>年度累计对比</value>
@@ -6336,5 +6336,32 @@ This is an open source software : https://github.com/GoldenPotato137/GalgameMana
   </data>
   <data name="GalgameSettingPage_FetchByName.Text" xml:space="preserve">
     <value>按名称搜刮</value>
+  </data>
+  <data name="GameInsights_Heatmap_RangeLastYear" xml:space="preserve">
+    <value>最近一年</value>
+  </data>
+  <data name="GameInsights_Heatmap_RangeAll" xml:space="preserve">
+    <value>全部</value>
+  </data>
+  <data name="GameInsights_Heatmap_GranularityDay" xml:space="preserve">
+    <value>按日</value>
+  </data>
+  <data name="GameInsights_Heatmap_GranularityWeek" xml:space="preserve">
+    <value>按周压缩</value>
+  </data>
+  <data name="GameInsights_Heatmap_GranularityMonth" xml:space="preserve">
+    <value>按月压缩</value>
+  </data>
+  <data name="GameInsights_Heatmap_LastYearSummary" xml:space="preserve">
+    <value>最近一年游玩 {0} 天，累计 {1}，最长连玩 {2} 天，峰值 {3}（{4}）</value>
+  </data>
+  <data name="GameInsights_Heatmap_LastYearEmpty" xml:space="preserve">
+    <value>最近一年暂无游玩记录</value>
+  </data>
+  <data name="GameInsights_Heatmap_AllTimeSummary" xml:space="preserve">
+    <value>全部（{0} · {1}）游玩 {2} 天，累计 {3}，最长连玩 {4} 天，峰值 {5}（{6}）</value>
+  </data>
+  <data name="GameInsights_Heatmap_BucketTooltip" xml:space="preserve">
+    <value>{0} · 游玩 {1} 天 · {2}</value>
   </data>
 </root>

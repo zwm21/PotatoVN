@@ -248,4 +248,130 @@ public class GameInsightsHelperTest
             Assert.That(result.BusiestDay!.Minutes, Is.EqualTo(50));
         });
     }
+
+    [Test]
+    public void BuildLastYearHeatmap_CoversRolling365DaysAcrossYearBoundary()
+    {
+        DateTime today = new(2026, 3, 31);
+        Dictionary<string, int> records = Records(
+            ("2025-03-31", 999), // 距今天 365 天，窗口外
+            ("2025-04-01", 30),  // 窗口起点（today - 364）
+            ("2026-03-31", 90)); // 窗口终点（today）
+
+        HeatmapYearData heatmap = GameInsightsHelper.BuildLastYearHeatmap(records, today);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(heatmap.RangeMode, Is.EqualTo(HeatmapRangeMode.LastYear));
+            Assert.That(heatmap.Granularity, Is.EqualTo(HeatmapGranularity.Day));
+            Assert.That(heatmap.StartDate, Is.EqualTo(new DateTime(2025, 4, 1)));
+            Assert.That(heatmap.EndDate, Is.EqualTo(new DateTime(2026, 3, 31)));
+            Assert.That(heatmap.Cells, Has.Count.EqualTo(365));
+            Assert.That(heatmap.PlayDays, Is.EqualTo(2));
+            Assert.That(heatmap.TotalMinutes, Is.EqualTo(120));
+            Assert.That(heatmap.PeakDay!.Date, Is.EqualTo(new DateTime(2026, 3, 31)));
+            Assert.That(heatmap.PeakDay.Minutes, Is.EqualTo(90));
+        });
+    }
+
+    [Test]
+    public void BuildAllTimeHeatmap_ShortSpan_StaysDailyAndPadsMonthBoundaries()
+    {
+        DateTime today = new(2026, 12, 1);
+        Dictionary<string, int> records = Records(
+            ("2025-10-05", 45),
+            ("2025-10-06", 75),
+            ("2025-10-20", 30));
+
+        HeatmapYearData heatmap = GameInsightsHelper.BuildAllTimeHeatmap(records, today);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(heatmap.RangeMode, Is.EqualTo(HeatmapRangeMode.AllTime));
+            Assert.That(heatmap.Granularity, Is.EqualTo(HeatmapGranularity.Day));
+            Assert.That(heatmap.StartDate, Is.EqualTo(new DateTime(2025, 10, 1)));
+            Assert.That(heatmap.EndDate, Is.EqualTo(new DateTime(2025, 10, 31)));
+            Assert.That(heatmap.Cells, Has.Count.EqualTo(31));
+            Assert.That(heatmap.PlayDays, Is.EqualTo(3));
+            Assert.That(heatmap.TotalMinutes, Is.EqualTo(150));
+            Assert.That(heatmap.LongestStreakDays, Is.EqualTo(2));
+        });
+    }
+
+    [Test]
+    public void BuildAllTimeHeatmap_MediumMultiYearSpan_CompressesByWeek()
+    {
+        DateTime today = new(2026, 12, 1);
+        Dictionary<string, int> records = Records(
+            ("2024-02-05", 60), // 同周周一
+            ("2024-02-06", 40), // 同周周二
+            ("2026-08-10", 200));
+
+        HeatmapYearData heatmap = GameInsightsHelper.BuildAllTimeHeatmap(records, today);
+        HeatmapCell febWeek = heatmap.Cells.Single(
+            c => c.Date <= new DateTime(2024, 2, 5) && c.EndDate >= new DateTime(2024, 2, 6));
+        HeatmapCell augWeek = heatmap.Cells.Single(
+            c => c.Date <= new DateTime(2026, 8, 10) && c.EndDate >= new DateTime(2026, 8, 10));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(heatmap.RangeMode, Is.EqualTo(HeatmapRangeMode.AllTime));
+            Assert.That(heatmap.Granularity, Is.EqualTo(HeatmapGranularity.Week));
+            Assert.That(heatmap.RowYears, Is.EqualTo(new[] { 2024, 2025, 2026 }));
+            Assert.That(heatmap.PlayDays, Is.EqualTo(3));
+            Assert.That(heatmap.TotalMinutes, Is.EqualTo(300));
+            Assert.That(heatmap.LongestStreakDays, Is.EqualTo(2));
+            Assert.That(heatmap.PeakDay!.Date, Is.EqualTo(new DateTime(2026, 8, 10)));
+            Assert.That(febWeek.Minutes, Is.EqualTo(100));
+            Assert.That(febWeek.ActiveDays, Is.EqualTo(2));
+            Assert.That(febWeek.Level, Is.EqualTo(2));
+            Assert.That(augWeek.Minutes, Is.EqualTo(200));
+            Assert.That(augWeek.ActiveDays, Is.EqualTo(1));
+            Assert.That(augWeek.Level, Is.EqualTo(4));
+        });
+    }
+
+    [Test]
+    public void BuildAllTimeHeatmap_LongMultiYearSpan_CompressesByMonth()
+    {
+        DateTime today = new(2026, 12, 1);
+        Dictionary<string, int> records = Records(
+            ("2019-05-01", 30),
+            ("2019-05-15", 90),
+            ("2026-11-20", 240));
+
+        HeatmapYearData heatmap = GameInsightsHelper.BuildAllTimeHeatmap(records, today);
+        HeatmapCell may2019 = heatmap.Cells.Single(c => c.Date == new DateTime(2019, 5, 1));
+        HeatmapCell nov2026 = heatmap.Cells.Single(c => c.Date == new DateTime(2026, 11, 1));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(heatmap.RangeMode, Is.EqualTo(HeatmapRangeMode.AllTime));
+            Assert.That(heatmap.Granularity, Is.EqualTo(HeatmapGranularity.Month));
+            Assert.That(heatmap.RowYears, Has.Count.EqualTo(8));
+            Assert.That(heatmap.WeekCount, Is.EqualTo(12));
+            Assert.That(heatmap.Cells, Has.Count.EqualTo(8 * 12));
+            Assert.That(heatmap.PlayDays, Is.EqualTo(3));
+            Assert.That(heatmap.TotalMinutes, Is.EqualTo(360));
+            Assert.That(may2019.Minutes, Is.EqualTo(120));
+            Assert.That(may2019.ActiveDays, Is.EqualTo(2));
+            Assert.That(may2019.Level, Is.EqualTo(2));
+            Assert.That(nov2026.Minutes, Is.EqualTo(240));
+            Assert.That(nov2026.ActiveDays, Is.EqualTo(1));
+            Assert.That(nov2026.Level, Is.EqualTo(4));
+        });
+    }
+
+    [Test]
+    public void BuildAllTimeHeatmap_EmptyRecords_ReturnsSafeEmptyResult()
+    {
+        HeatmapYearData heatmap = GameInsightsHelper.BuildAllTimeHeatmap(null, new DateTime(2026, 6, 1));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(heatmap.RangeMode, Is.EqualTo(HeatmapRangeMode.AllTime));
+            Assert.That(heatmap.Cells, Is.Empty);
+            Assert.That(heatmap.PlayDays, Is.EqualTo(0));
+        });
+    }
 }

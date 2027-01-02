@@ -19,14 +19,16 @@
         </Style>
 
         <Style x:Key="GameInsightsYearButtonStyle" TargetType="ToggleButton">
-            <Setter Property="Height" Value="22" />
+            <Setter Property="Height" Value="24" />
             <Setter Property="Foreground" Value="{ThemeResource TaiMutedTextBrush}" />
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="BorderThickness" Value="0" />
-            <Setter Property="Padding" Value="10,0" />
-            <Setter Property="MinWidth" Value="44" />
-            <Setter Property="CornerRadius" Value="11" />
+            <Setter Property="Padding" Value="9,0" />
+            <Setter Property="MinWidth" Value="36" />
+            <Setter Property="CornerRadius" Value="6" />
+            <Setter Property="FontFamily" Value="{ThemeResource ContentControlThemeFontFamily}" />
             <Setter Property="FontSize" Value="{StaticResource TaiFontSizeXs}" />
+            <Setter Property="FontWeight" Value="Normal" />
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="ToggleButton">
@@ -226,13 +228,13 @@
                 </StackPanel>
             </Border>
 
-            <!-- 年度热力图 -->
+            <!-- 游玩热力图 -->
             <Border x:Name="HeatmapCard" Grid.Row="1" Grid.Column="0" Style="{StaticResource GameInsightsCardStyle}">
                 <StackPanel Spacing="8">
                     <Grid ColumnSpacing="8">
                         <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
                         <TextBlock
                             x:Uid="GameInsights_Heatmap_Title"
@@ -240,11 +242,23 @@
                             FontSize="{StaticResource TaiFontSizeLg}"
                             FontWeight="SemiBold"
                             Foreground="{ThemeResource TaiTextBrush}" />
-                        <StackPanel
-                            x:Name="YearButtonsPanel"
+                        <ScrollViewer
                             Grid.Column="1"
-                            Orientation="Horizontal"
-                            Spacing="4" />
+                            HorizontalAlignment="Right"
+                            HorizontalScrollBarVisibility="Auto"
+                            VerticalScrollBarVisibility="Disabled">
+                            <Border
+                                Padding="2"
+                                Background="{ThemeResource TaiMutedBrush}"
+                                BorderBrush="{ThemeResource TaiSubtleBorderBrush}"
+                                BorderThickness="1"
+                                CornerRadius="8">
+                                <StackPanel
+                                    x:Name="YearButtonsPanel"
+                                    Orientation="Horizontal"
+                                    Spacing="2" />
+                            </Border>
+                        </ScrollViewer>
                     </Grid>
                     <ScrollViewer
                         x:Name="HeatmapScrollViewer"
@@ -253,11 +267,42 @@
                         VerticalScrollBarVisibility="Disabled">
                         <Grid x:Name="HeatmapHost" />
                     </ScrollViewer>
-                    <TextBlock
-                        x:Name="HeatmapSummaryText"
-                        FontSize="{StaticResource TaiFontSizeXs}"
-                        Foreground="{ThemeResource TaiMutedTextBrush}"
-                        TextWrapping="Wrap" />
+                    <Grid ColumnSpacing="12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock
+                            x:Name="HeatmapSummaryText"
+                            Grid.Column="0"
+                            VerticalAlignment="Center"
+                            FontSize="{StaticResource TaiFontSizeXs}"
+                            Foreground="{ThemeResource TaiMutedTextBrush}"
+                            TextWrapping="Wrap" />
+                        <StackPanel
+                            Grid.Column="1"
+                            Orientation="Horizontal"
+                            Spacing="3"
+                            VerticalAlignment="Center">
+                            <TextBlock
+                                x:Uid="AnnualReportPage_Heatmap_LegendLess"
+                                Margin="0,0,3,0"
+                                VerticalAlignment="Center"
+                                FontSize="{StaticResource TaiFontSizeXs}"
+                                Foreground="{ThemeResource TaiMutedTextBrush}" />
+                            <Border Width="10" Height="10" CornerRadius="2" Background="{ThemeResource TaiHeat0Brush}" />
+                            <Border Width="10" Height="10" CornerRadius="2" Background="{ThemeResource TaiHeat1Brush}" />
+                            <Border Width="10" Height="10" CornerRadius="2" Background="{ThemeResource TaiHeat2Brush}" />
+                            <Border Width="10" Height="10" CornerRadius="2" Background="{ThemeResource TaiHeat3Brush}" />
+                            <Border Width="10" Height="10" CornerRadius="2" Background="{ThemeResource TaiHeat4Brush}" />
+                            <TextBlock
+                                x:Uid="AnnualReportPage_Heatmap_LegendMore"
+                                Margin="3,0,0,0"
+                                VerticalAlignment="Center"
+                                FontSize="{StaticResource TaiFontSizeXs}"
+                                Foreground="{ThemeResource TaiMutedTextBrush}" />
+                        </StackPanel>
+                    </Grid>
                 </StackPanel>
             </Border>
 

@@ -14,6 +14,7 @@ namespace GalgameManager.Views.GalgamePagePanel;
 public partial class GameInsightsPanel
 {
     private const string Dash = "—";
+    private HeatmapRangeMode _selectedHeatmapMode = HeatmapRangeMode.LastYear;
     private int _selectedHeatmapYear = DateTime.Today.Year;
     private bool _isWideLayout;
     private bool _layoutInitialized;
@@ -38,7 +39,13 @@ public partial class GameInsightsPanel
     partial void OnInsightsChanged()
     {
         if (Insights is not null)
+        {
             _selectedHeatmapYear = Insights.Heatmap.Year;
+            // 近一年有记录优先展示「最近一年」，老游戏自动落到「全部」避免首屏大片空白
+            _selectedHeatmapMode = Insights.LastYearHeatmap.PlayDays > 0 || !Insights.HasRecords
+                ? HeatmapRangeMode.LastYear
+                : HeatmapRangeMode.AllTime;
+        }
         if (!IsLoaded) return;
         if (Insights is { HasRecords: true }) ScheduleRender();
         else Render();
@@ -232,7 +239,47 @@ public partial class GameInsightsPanel
     private void RenderHeatmap()
     {
         if (Insights is null) return;
+        Style pillStyle = (Style)Resources["GameInsightsYearButtonStyle"];
         YearButtonsPanel.Children.Clear();
+
+        ToggleButton lastYearButton = new()
+        {
+            Content = "GameInsights_Heatmap_RangeLastYear".GetLocalized(),
+            IsChecked = _selectedHeatmapMode == HeatmapRangeMode.LastYear,
+            Style = pillStyle,
+        };
+        lastYearButton.Click += (_, _) =>
+        {
+            _selectedHeatmapMode = HeatmapRangeMode.LastYear;
+            RenderHeatmap();
+        };
+        YearButtonsPanel.Children.Add(lastYearButton);
+
+        ToggleButton allTimeButton = new()
+        {
+            Content = "GameInsights_Heatmap_RangeAll".GetLocalized(),
+            IsChecked = _selectedHeatmapMode == HeatmapRangeMode.AllTime,
+            Style = pillStyle,
+        };
+        allTimeButton.Click += (_, _) =>
+        {
+            _selectedHeatmapMode = HeatmapRangeMode.AllTime;
+            RenderHeatmap();
+        };
+        YearButtonsPanel.Children.Add(allTimeButton);
+
+        if (Insights.AvailableYears.Count > 0)
+        {
+            YearButtonsPanel.Children.Add(new Rectangle
+            {
+                Width = 1,
+                Height = 14,
+                Margin = new Thickness(3, 0, 3, 0),
+                VerticalAlignment = VerticalAlignment.Center,
+                Fill = CardBorderBrushProbe.Fill,
+            });
+        }
+
         foreach (int year in Insights.AvailableYears)
         {
             int capturedYear = year;
@@ -240,22 +287,49 @@ public partial class GameInsightsPanel
             {
                 Content = year.ToString(CultureInfo.InvariantCulture),
                 Tag = year,
-                IsChecked = year == _selectedHeatmapYear,
-                Style = (Style)Resources["GameInsightsYearButtonStyle"],
+                IsChecked = _selectedHeatmapMode == HeatmapRangeMode.Year && year == _selectedHeatmapYear,
+                Style = pillStyle,
             };
             button.Click += (_, _) =>
             {
+                _selectedHeatmapMode = HeatmapRangeMode.Year;
                 _selectedHeatmapYear = capturedYear;
                 RenderHeatmap();
             };
             YearButtonsPanel.Children.Add(button);
         }
 
-        HeatmapYearData heatmap = Insights.Heatmap.Year == _selectedHeatmapYear
-            ? Insights.Heatmap
-            : GameInsightsHelper.BuildHeatmap(Game?.PlayedTime, _selectedHeatmapYear);
+        HeatmapYearData heatmap = _selectedHeatmapMode switch
+        {
+            HeatmapRangeMode.LastYear => Insights.LastYearHeatmap,
+            HeatmapRangeMode.AllTime => GameInsightsHelper.BuildAllTimeHeatmap(Game?.PlayedTime, DateTime.Today),
+            _ => Insights.Heatmap.Year == _selectedHeatmapYear
+                ? Insights.Heatmap
+                : GameInsightsHelper.BuildHeatmap(Game?.PlayedTime, _selectedHeatmapYear),
+        };
 
         HeatmapHost.Children.Clear();
+        Grid grid = heatmap.Granularity switch
+        {
+            HeatmapGranularity.Week => BuildWeeklyHeatmapGrid(heatmap),
+            HeatmapGranularity.Month => BuildMonthlyHeatmapGrid(heatmap),
+            _ => BuildDailyHeatmapGrid(heatmap),
+        };
+        HeatmapHost.Children.Add(grid);
+
+        DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
+        {
+            if (HeatmapScrollViewer is null) return;
+            HeatmapScrollViewer.UpdateLayout();
+            if (HeatmapScrollViewer.ScrollableWidth > 0.5)
+                HeatmapScrollViewer.ChangeView(HeatmapScrollViewer.ScrollableWidth, null, null, true);
+        });
+
+        HeatmapSummaryText.Text = FormatHeatmapSummary(heatmap);
+    }
+
+    private Grid BuildDailyHeatmapGrid(HeatmapYearData heatmap)
+    {
         Grid grid = new() { ColumnSpacing = 2, RowSpacing = 2 };
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(26) });
         for (int week = 0; week < heatmap.WeekCount; week++)
@@ -264,20 +338,31 @@ public partial class GameInsightsPanel
         for (int row = 0; row < 7; row++)
             grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 
-        for (int month = 1; month <= 12; month++)
+        bool crossesYears = heatmap.StartDate.Year != heatmap.EndDate.Year;
+        int lastMonthLabelCol = -4;
+        for (int i = 0; i < heatmap.Cells.Count; i++)
         {
-            HeatmapCell? firstCell = heatmap.Cells.FirstOrDefault(cell => cell.Date.Month == month && cell.Date.Day == 1);
-            if (firstCell is null) continue;
+            HeatmapCell cell = heatmap.Cells[i];
+            bool isMonthStart = cell.Date.Day == 1;
+            bool isShortRangeFirst = i == 0 && cell.Date.Day <= 10 && heatmap.WeekCount <= 12;
+            if (!isMonthStart && !isShortRangeFirst) continue;
+            if (cell.WeekColumn - lastMonthLabelCol < 3) continue;
+            lastMonthLabelCol = cell.WeekColumn;
+
+            string text = crossesYears && (cell.Date.Month == 1 || i == 0)
+                ? $"{cell.Date.Year}/{cell.Date.Month}"
+                : CultureInfo.CurrentUICulture.DateTimeFormat.AbbreviatedMonthNames[cell.Date.Month - 1];
             TextBlock monthLabel = new()
             {
-                Text = CultureInfo.CurrentUICulture.DateTimeFormat.AbbreviatedMonthNames[month - 1],
+                Text = text,
                 FontSize = 9,
                 Foreground = MutedTextBrushProbe.Fill,
                 Margin = new Thickness(1, 0, 0, 0),
+                TextWrapping = TextWrapping.NoWrap,
             };
             Grid.SetRow(monthLabel, 0);
-            Grid.SetColumn(monthLabel, 1 + firstCell.WeekColumn);
-            Grid.SetColumnSpan(monthLabel, Math.Min(4, heatmap.WeekCount - firstCell.WeekColumn));
+            Grid.SetColumn(monthLabel, 1 + cell.WeekColumn);
+            Grid.SetColumnSpan(monthLabel, Math.Min(4, Math.Max(1, heatmap.WeekCount - cell.WeekColumn)));
             grid.Children.Add(monthLabel);
         }
 
@@ -310,21 +395,183 @@ public partial class GameInsightsPanel
                 CornerRadius = new CornerRadius(2),
                 Background = HeatBrush(cell.Level),
             };
-            ToolTipService.SetToolTip(box, $"{cell.Date:yyyy-MM-dd} · {FormatMinutes(cell.Minutes)}");
+            InstantTooltipManager.SetText(box, $"{cell.Date:yyyy-MM-dd} · {FormatMinutes(cell.Minutes)}");
             Grid.SetRow(box, 1 + cell.WeekRow);
             Grid.SetColumn(box, 1 + cell.WeekColumn);
             grid.Children.Add(box);
         }
-        HeatmapHost.Children.Add(grid);
-        DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
-        {
-            if (HeatmapScrollViewer is null) return;
-            HeatmapScrollViewer.UpdateLayout();
-            if (HeatmapScrollViewer.ScrollableWidth > 0.5)
-                HeatmapScrollViewer.ChangeView(HeatmapScrollViewer.ScrollableWidth, null, null, true);
-        });
+        return grid;
+    }
 
-        HeatmapSummaryText.Text = heatmap.PlayDays > 0 && heatmap.PeakDay is DailyPlayRecord peak
+    private Grid BuildWeeklyHeatmapGrid(HeatmapYearData heatmap)
+    {
+        int rowCount = heatmap.RowYears.Count;
+        double cellHeight = rowCount <= 3 ? 14 : 12;
+        Grid grid = new() { ColumnSpacing = 2, RowSpacing = 3 };
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(36) });
+        for (int week = 0; week < heatmap.WeekCount; week++)
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(12) });
+        grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        for (int row = 0; row < rowCount; row++)
+            grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+
+        int refYear = rowCount > 0 ? heatmap.RowYears[^1] : DateTime.Today.Year;
+        DateTime refJan1 = new(refYear, 1, 1);
+        int refOffset = ((int)refJan1.DayOfWeek + 6) % 7;
+        for (int month = 1; month <= 12; month++)
+        {
+            int dayIndex = (new DateTime(refYear, month, 1) - refJan1).Days;
+            int col = (refOffset + dayIndex) / 7;
+            if (col >= heatmap.WeekCount) continue;
+            TextBlock monthLabel = new()
+            {
+                Text = CultureInfo.CurrentUICulture.DateTimeFormat.AbbreviatedMonthNames[month - 1],
+                FontSize = 9,
+                Foreground = MutedTextBrushProbe.Fill,
+                Margin = new Thickness(1, 0, 0, 0),
+                TextWrapping = TextWrapping.NoWrap,
+            };
+            Grid.SetRow(monthLabel, 0);
+            Grid.SetColumn(monthLabel, 1 + col);
+            Grid.SetColumnSpan(monthLabel, Math.Min(4, Math.Max(1, heatmap.WeekCount - col)));
+            grid.Children.Add(monthLabel);
+        }
+
+        for (int row = 0; row < rowCount; row++)
+        {
+            TextBlock yearLabel = new()
+            {
+                Text = heatmap.RowYears[row].ToString(CultureInfo.InvariantCulture),
+                FontSize = 10,
+                Foreground = MutedTextBrushProbe.Fill,
+                HorizontalAlignment = HorizontalAlignment.Right,
+                VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(0, 0, 4, 0),
+            };
+            Grid.SetRow(yearLabel, 1 + row);
+            Grid.SetColumn(yearLabel, 0);
+            grid.Children.Add(yearLabel);
+        }
+
+        foreach (HeatmapCell cell in heatmap.Cells)
+        {
+            Border box = new()
+            {
+                Width = 12,
+                Height = cellHeight,
+                CornerRadius = new CornerRadius(2),
+                Background = HeatBrush(cell.Level),
+            };
+            DateTime end = cell.EndDate ?? cell.Date;
+            string rangeText = end.Year == cell.Date.Year
+                ? $"{cell.Date:yyyy-MM-dd} ~ {end:MM-dd}"
+                : $"{cell.Date:yyyy-MM-dd} ~ {end:yyyy-MM-dd}";
+            string tooltip = cell.ActiveDays > 0
+                ? "GameInsights_Heatmap_BucketTooltip".GetLocalized(rangeText, cell.ActiveDays, FormatMinutes(cell.Minutes))
+                : $"{rangeText} · {FormatMinutes(0)}";
+            InstantTooltipManager.SetText(box, tooltip);
+            Grid.SetRow(box, 1 + cell.WeekRow);
+            Grid.SetColumn(box, 1 + cell.WeekColumn);
+            grid.Children.Add(box);
+        }
+
+        return grid;
+    }
+
+    private Grid BuildMonthlyHeatmapGrid(HeatmapYearData heatmap)
+    {
+        int rowCount = heatmap.RowYears.Count;
+        Grid grid = new() { ColumnSpacing = 4, RowSpacing = 3 };
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(36) });
+        for (int month = 0; month < 12; month++)
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(44) });
+        grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        for (int row = 0; row < rowCount; row++)
+            grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+
+        for (int month = 1; month <= 12; month++)
+        {
+            TextBlock monthLabel = new()
+            {
+                Text = CultureInfo.CurrentUICulture.DateTimeFormat.AbbreviatedMonthNames[month - 1],
+                FontSize = 9,
+                Foreground = MutedTextBrushProbe.Fill,
+                HorizontalAlignment = HorizontalAlignment.Center,
+            };
+            Grid.SetRow(monthLabel, 0);
+            Grid.SetColumn(monthLabel, month);
+            grid.Children.Add(monthLabel);
+        }
+
+        for (int row = 0; row < rowCount; row++)
+        {
+            TextBlock yearLabel = new()
+            {
+                Text = heatmap.RowYears[row].ToString(CultureInfo.InvariantCulture),
+                FontSize = 10,
+                Foreground = MutedTextBrushProbe.Fill,
+                HorizontalAlignment = HorizontalAlignment.Right,
+                VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(0, 0, 4, 0),
+            };
+            Grid.SetRow(yearLabel, 1 + row);
+            Grid.SetColumn(yearLabel, 0);
+            grid.Children.Add(yearLabel);
+        }
+
+        foreach (HeatmapCell cell in heatmap.Cells)
+        {
+            Border box = new()
+            {
+                Width = 44,
+                Height = 14,
+                CornerRadius = new CornerRadius(3),
+                Background = HeatBrush(cell.Level),
+            };
+            string monthText = cell.Date.ToString("yyyy-MM", CultureInfo.InvariantCulture);
+            string tooltip = cell.ActiveDays > 0
+                ? "GameInsights_Heatmap_BucketTooltip".GetLocalized(monthText, cell.ActiveDays, FormatMinutes(cell.Minutes))
+                : $"{monthText} · {FormatMinutes(0)}";
+            InstantTooltipManager.SetText(box, tooltip);
+            Grid.SetRow(box, 1 + cell.WeekRow);
+            Grid.SetColumn(box, 1 + cell.WeekColumn);
+            grid.Children.Add(box);
+        }
+
+        return grid;
+    }
+
+    private static string FormatHeatmapSummary(HeatmapYearData heatmap)
+    {
+        if (heatmap.RangeMode == HeatmapRangeMode.LastYear)
+        {
+            return heatmap.PlayDays > 0 && heatmap.PeakDay is DailyPlayRecord lastYearPeak
+                ? "GameInsights_Heatmap_LastYearSummary".GetLocalized(
+                    heatmap.PlayDays, FormatMinutes(heatmap.TotalMinutes),
+                    heatmap.LongestStreakDays, FormatDate(lastYearPeak.Date), FormatMinutes(lastYearPeak.Minutes))
+                : "GameInsights_Heatmap_LastYearEmpty".GetLocalized();
+        }
+
+        if (heatmap.RangeMode == HeatmapRangeMode.AllTime)
+        {
+            if (heatmap.PlayDays <= 0 || heatmap.PeakDay is not DailyPlayRecord allPeak)
+                return "GameInsights_Heatmap_Empty".GetLocalized(heatmap.Year);
+
+            string rangeSpan = heatmap.Granularity == HeatmapGranularity.Day
+                ? $"{FormatDate(heatmap.StartDate)} – {FormatDate(heatmap.EndDate)}"
+                : $"{heatmap.StartDate.Year} – {heatmap.EndDate.Year}";
+            string granularityLabel = heatmap.Granularity switch
+            {
+                HeatmapGranularity.Week => "GameInsights_Heatmap_GranularityWeek".GetLocalized(),
+                HeatmapGranularity.Month => "GameInsights_Heatmap_GranularityMonth".GetLocalized(),
+                _ => "GameInsights_Heatmap_GranularityDay".GetLocalized(),
+            };
+            return "GameInsights_Heatmap_AllTimeSummary".GetLocalized(
+                rangeSpan, granularityLabel, heatmap.PlayDays, FormatMinutes(heatmap.TotalMinutes),
+                heatmap.LongestStreakDays, FormatDate(allPeak.Date), FormatMinutes(allPeak.Minutes));
+        }
+
+        return heatmap.PlayDays > 0 && heatmap.PeakDay is DailyPlayRecord peak
             ? "GameInsights_Heatmap_Summary".GetLocalized(
                 heatmap.Year, heatmap.PlayDays, FormatMinutes(heatmap.TotalMinutes),
                 heatmap.LongestStreakDays, FormatShortDate(peak.Date), FormatMinutes(peak.Minutes))
