@@ -37,6 +37,7 @@ public sealed partial class ChangePlayStatusDialog : ContentDialog
         _galgame = galgame;
 
         InitializeComponent();
+        InstantTooltipManager.Attach(this);
         RequestedTheme = App.MainWindow?.Content is FrameworkElement element ? element.RequestedTheme : RequestedTheme;
         XamlRoot = App.MainWindow!.Content.XamlRoot;
         Title = "ChangePlayStatusDialog_Title".GetLocalized();

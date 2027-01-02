@@ -21,6 +21,7 @@ public sealed partial class ImagePickerDialog : ContentDialog
         ItemHeight = isHeader ? 180 : 209;
 
         InitializeComponent();
+        InstantTooltipManager.Attach(this);
         RequestedTheme = App.MainWindow?.Content is FrameworkElement element ? element.RequestedTheme : RequestedTheme;
         Title = "GalgameSettingPage_PickImage/Content".GetLocalized();
         PrimaryButtonText = "Yes".GetLocalized();

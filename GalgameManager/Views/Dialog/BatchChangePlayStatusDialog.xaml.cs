@@ -25,6 +25,7 @@ public sealed partial class BatchChangePlayStatusDialog : ContentDialog
     public BatchChangePlayStatusDialog(IEnumerable<Galgame> galgames, string title, PlayType defaultPlayType)
     {
         InitializeComponent();
+        InstantTooltipManager.Attach(this);
         RequestedTheme = App.MainWindow?.Content is FrameworkElement element ? element.RequestedTheme : RequestedTheme;
         XamlRoot = App.MainWindow!.Content.XamlRoot;
         PrimaryButtonText = "Yes".GetLocalized();

@@ -197,33 +197,6 @@
                                Opacity="0.7"
                                Margin="6,0,0,0"/>
                     </StackPanel>
-
-                <!--
-                  浮动悬停提示层：覆盖整卡、不拦截命中、默认隐藏。
-                  取代原生 ToolTip（其弹出延迟无法关闭），由 PointerEntered 直接定位，
-                  实现 0ms 零延迟跟随。
-                -->
-                <Canvas Grid.Row="0" Grid.RowSpan="3"
-                        x:Name="TipCanvas"
-                        IsHitTestVisible="False"
-                        HorizontalAlignment="Stretch"
-                        VerticalAlignment="Stretch">
-                    <Border x:Name="TipBorder"
-                            Visibility="Collapsed"
-                            Padding="8,5"
-                            CornerRadius="4"
-                            Translation="0,0,4"
-                            Background="{ThemeResource AcrylicBackgroundFillColorDefaultBrush}"
-                            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-                            BorderThickness="1">
-                        <Border.Shadow>
-                            <ThemeShadow/>
-                        </Border.Shadow>
-                        <TextBlock x:Name="TipText"
-                                   Style="{ThemeResource BodyTextBlockStyle}"
-                                   TextWrapping="NoWrap"/>
-                    </Border>
-                </Canvas>
             </Grid>
         </Border>
 

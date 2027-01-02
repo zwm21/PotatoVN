@@ -23,6 +23,7 @@ public sealed partial class EditPlayTimeDialog : ContentDialog
         _playCount = galgame.PlayCount;
 
         InitializeComponent();
+        InstantTooltipManager.Attach(this);
         RequestedTheme = App.MainWindow?.Content is FrameworkElement element ? element.RequestedTheme : RequestedTheme;
         XamlRoot = App.MainWindow!.Content.XamlRoot;
         Title = "EditPlayTimeDialog_Title".GetLocalized();

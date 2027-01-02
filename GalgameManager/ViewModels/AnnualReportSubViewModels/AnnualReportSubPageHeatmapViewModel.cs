@@ -31,9 +31,6 @@ public partial class AnnualReportSubPageHeatmapViewModel : ObservableObject, INa
     /// <summary>月份标签行高度，星期标签据此下移以与格子行顶部对齐</summary>
     private const double MonthRowHeight = 20;
 
-    /// <summary>浮动提示与格子的垂直间距</summary>
-    private const double TipGap = 4;
-
     /// <summary>热力色板，下标 0 = 无记录，1~4 对应 <see cref="PlayHeatmapStats.GetIntensityLevel"/></summary>
     private static readonly string[] LightPalette = ["#EBEDF0", "#9BE9A8", "#40C463", "#30A14E", "#216E39"];
 
@@ -42,8 +39,6 @@ public partial class AnnualReportSubPageHeatmapViewModel : ObservableObject, INa
     private readonly IGalgameCollectionService _gameService;
     private PlayHeatmapResult _result = null!;
     private Border? _selectedBorder;
-    private Border? _tipBorder;
-    private TextBlock? _tipText;
     private DateTime _selectedDate;
     private ElementTheme _currentTheme = ElementTheme.Light;
     private bool _themeInitialized;
@@ -85,9 +80,6 @@ public partial class AnnualReportSubPageHeatmapViewModel : ObservableObject, INa
     /// <summary>星期标签宿主 Grid，只标周一 / 周三 / 周五</summary>
     [ObservableProperty] private Grid? _weekdayHost;
 
-    /// <summary>浮动提示的定位画布，覆盖整张热力图卡片且不拦截命中</summary>
-    [ObservableProperty] private Canvas? _tipCanvas;
-
     [ObservableProperty] private ObservableCollection<HeatmapRangeOption> _rangeOptions = [];
 
     [ObservableProperty] private HeatmapRangeOption? _selectedRange;
@@ -127,7 +119,7 @@ public partial class AnnualReportSubPageHeatmapViewModel : ObservableObject, INa
 
     public void OnNavigatedFrom()
     {
-        HideTip();
+        InstantTooltipManager.HideFor(HeatmapHost?.XamlRoot);
     }
 
     private static string RangeLastYearName => "AnnualReportPage_Heatmap_RangeLastYear".GetLocalized();
@@ -143,8 +135,6 @@ public partial class AnnualReportSubPageHeatmapViewModel : ObservableObject, INa
         if (value is null) return;
         // 主题切换时重新上色，保证浅色 / 深色各自使用 GitHub 绿色板
         value.ActualThemeChanged += (_, _) => RefreshTheme();
-        // 指针离开热力图区域时收起浮动提示
-        value.PointerExited += (_, _) => HideTip();
     }
 
     /// <summary>
@@ -201,15 +191,6 @@ public partial class AnnualReportSubPageHeatmapViewModel : ObservableObject, INa
         4 => _level4Brush,
         _ => _level0Brush,
     };
-
-    /// <summary>
-    /// 注入浮动提示的容器与文本，由视图在 InitializeComponent 后调用。
-    /// </summary>
-    internal void AttachTip(Border border, TextBlock text)
-    {
-        _tipBorder = border;
-        _tipText = text;
-    }
 
     /// <summary>
     /// 统一时长格式化：不足 1 小时只显示分钟；整小时只显示小时；其余显示「X 小时 Y 分钟」。
@@ -305,8 +286,7 @@ public partial class AnnualReportSubPageHeatmapViewModel : ObservableObject, INa
                     Background = LevelBrush(cell.Level),
                     BorderThickness = new Thickness(0)
                 };
-                // 不用原生 ToolTip：它的弹出延迟无法关闭；改用卡片内的浮动提示层，0ms 跟随
-                border.PointerEntered += (_, _) => ShowTip(border, cell);
+                InstantTooltipManager.SetText(border, FormatToolTip(cell));
                 border.PointerPressed += (_, _) => SelectDate(cell.Date);
                 Grid.SetRow(border, row + 1);
                 Grid.SetColumn(border, col);
@@ -347,38 +327,6 @@ public partial class AnnualReportSubPageHeatmapViewModel : ObservableObject, INa
     {
         if (value is null) return;
         RenderWeekdayLabels();
-    }
-
-    /// <summary>
-    /// 把浮动提示定位到指定格子正上方，并做左右边界防裁切。<br/>
-    /// 提示画布是卡片的直接子元素，用 <see cref="UIElement.TransformToVisual"/> 换算格子
-    /// 相对画布的偏移，横向滚动时偏移会随之更新。
-    /// </summary>
-    private void ShowTip(Border cell, PlayHeatmapCell data)
-    {
-        if (TipCanvas is null || _tipBorder is null || _tipText is null) return;
-
-        _tipText.Text = FormatToolTip(data);
-        _tipBorder.Visibility = Visibility.Visible;
-        // 文本刚赋值，强制一次同步测量拿到真实尺寸，否则定位会按上一帧的宽高计算
-        _tipBorder.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
-        Size tipSize = _tipBorder.DesiredSize;
-
-        GeneralTransform transform = cell.TransformToVisual(TipCanvas);
-        Point cellOrigin = transform.TransformPoint(default);
-
-        double maxLeft = Math.Max(0, TipCanvas.ActualWidth - tipSize.Width);
-        double left = Math.Clamp(cellOrigin.X + cell.Width / 2 - tipSize.Width / 2, 0, maxLeft);
-        // 优先放格子上方；顶部空间不足时贴住画布顶边，避免被裁掉
-        double top = Math.Max(0, cellOrigin.Y - tipSize.Height - TipGap);
-
-        Canvas.SetLeft(_tipBorder, left);
-        Canvas.SetTop(_tipBorder, top);
-    }
-
-    private void HideTip()
-    {
-        if (_tipBorder is not null) _tipBorder.Visibility = Visibility.Collapsed;
     }
 
     private void SelectDate(DateTime date)

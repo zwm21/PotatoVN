@@ -69,6 +69,7 @@ public sealed partial class ShellPage : Page
         _localSettingsService = localSettingsService;
         _sidebarService = sidebarService;
         InitializeComponent();
+        InstantTooltipManager.Attach(this);
         InitializeCapsuleIndicator();
         AutomationProperties.SetAutomationId(this, "AppNavigation");
 
@@ -274,6 +275,7 @@ public sealed partial class ShellPage : Page
 
     private async void OnNavigated(object sender, NavigationEventArgs e)
     {
+        InstantTooltipManager.HideFor(XamlRoot);
         RequestCapsuleIndicatorSync(animate: true);
         var isHome = ViewModel.NavigationService.Frame?.Content is HomeDetailPage;
         if (isHome == _wasHomeDetailPage) return;
@@ -565,6 +567,7 @@ public sealed partial class ShellPage : Page
     {
         if (args.WindowActivationState == WindowActivationState.Deactivated)
         {
+            InstantTooltipManager.HideFor(XamlRoot);
             AppTitleBarText.Opacity = 0.6;
             AppTitleBarIcon.Opacity = 0.6;
         }
