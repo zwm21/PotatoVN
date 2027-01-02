@@ -14,150 +14,237 @@
     <ContentDialog.Resources>
         <converter:InverseBooleanConverter x:Key="InverseBooleanConverter" />
         <converter:BoolToVisibilityConverter x:Key="BoolToVisibilityConverter" />
-        <x:Double x:Key="ContentDialogMinWidth">600</x:Double>
+        <x:Double x:Key="ContentDialogMaxWidth">680</x:Double>
+        <x:Double x:Key="ContentDialogMinWidth">620</x:Double>
+
+        <Style x:Key="TaiDeleteRowButtonStyle" TargetType="Button">
+            <Setter Property="Width" Value="30" />
+            <Setter Property="Height" Value="30" />
+            <Setter Property="MinWidth" Value="0" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="{ThemeResource TaiMutedTextBrush}" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="CornerRadius" Value="6" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="RootBorder" Background="{TemplateBinding Background}" CornerRadius="{TemplateBinding CornerRadius}">
+                            <VisualStateManager.VisualStateGroups>
+                                <VisualStateGroup x:Name="CommonStates">
+                                    <VisualState x:Name="Normal" />
+                                    <VisualState x:Name="PointerOver">
+                                        <VisualState.Setters>
+                                            <Setter Target="RootBorder.Background" Value="{ThemeResource TaiHoverBrush}" />
+                                            <Setter Target="ContentPresenter.Foreground" Value="{ThemeResource TaiDestructiveBrush}" />
+                                        </VisualState.Setters>
+                                    </VisualState>
+                                    <VisualState x:Name="Pressed">
+                                        <VisualState.Setters>
+                                            <Setter Target="RootBorder.Background" Value="{ThemeResource TaiHoverStrongBrush}" />
+                                        </VisualState.Setters>
+                                    </VisualState>
+                                    <VisualState x:Name="Disabled">
+                                        <VisualState.Setters>
+                                            <Setter Target="RootBorder.Opacity" Value="0.3" />
+                                        </VisualState.Setters>
+                                    </VisualState>
+                                </VisualStateGroup>
+                            </VisualStateManager.VisualStateGroups>
+                            <ContentPresenter x:Name="ContentPresenter" HorizontalAlignment="Center" VerticalAlignment="Center" Content="{TemplateBinding Content}" Foreground="{TemplateBinding Foreground}" />
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="TaiSoftAddButtonStyle" TargetType="Button">
+            <Setter Property="Height" Value="34" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="Background" Value="{ThemeResource TaiPrimarySoftBrush}" />
+            <Setter Property="Foreground" Value="{ThemeResource TaiPrimaryTextBrush}" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="RootBorder" Background="{TemplateBinding Background}" CornerRadius="{TemplateBinding CornerRadius}">
+                            <VisualStateManager.VisualStateGroups>
+                                <VisualStateGroup x:Name="CommonStates">
+                                    <VisualState x:Name="Normal" />
+                                    <VisualState x:Name="PointerOver">
+                                        <VisualState.Setters>
+                                            <Setter Target="RootBorder.Opacity" Value="0.86" />
+                                        </VisualState.Setters>
+                                    </VisualState>
+                                    <VisualState x:Name="Pressed">
+                                        <VisualState.Setters>
+                                            <Setter Target="RootBorder.Opacity" Value="0.74" />
+                                        </VisualState.Setters>
+                                    </VisualState>
+                                </VisualStateGroup>
+                            </VisualStateManager.VisualStateGroups>
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" Content="{TemplateBinding Content}" Foreground="{TemplateBinding Foreground}" />
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
     </ContentDialog.Resources>
 
-    <StackPanel Spacing="10">
-        <InfoBar x:Name="KeyMappingActivationInfoBar"
-                 IsOpen="True"
-                 IsClosable="False"
-                 Severity="Warning">
+    <StackPanel Width="580" Spacing="12">
+        <InfoBar
+            x:Name="KeyMappingActivationInfoBar"
+            CornerRadius="10"
+            IsClosable="False"
+            IsOpen="True"
+            Severity="Warning">
             <InfoBar.Content>
-                <StackPanel Orientation="Horizontal"
-                            Spacing="8"
-                            HorizontalAlignment="Left"
-                            Margin="0,8,0,0">
-                    <Button x:Name="EnableGameKeyMappingButton"
-                            x:Uid="KeyMappingDialog_Activation_EnableGame"
-                            Click="EnableGameKeyMappingButton_Click" />
-                    <Button x:Name="EnableGlobalKeyMappingButton"
-                            x:Uid="KeyMappingDialog_Activation_EnableGlobal"
-                            Click="EnableGlobalKeyMappingButton_Click" />
-                    <Button x:Uid="KeyMappingDialog_Activation_EditGlobal"
-                            Click="EditGlobalKeyMappingButton_Click" />
+                <StackPanel
+                    Margin="0,8,0,4"
+                    HorizontalAlignment="Left"
+                    Orientation="Horizontal"
+                    Spacing="8">
+                    <Button
+                        x:Name="EnableGameKeyMappingButton"
+                        x:Uid="KeyMappingDialog_Activation_EnableGame"
+                        Click="EnableGameKeyMappingButton_Click"
+                        CornerRadius="6" />
+                    <Button
+                        x:Name="EnableGlobalKeyMappingButton"
+                        x:Uid="KeyMappingDialog_Activation_EnableGlobal"
+                        Click="EnableGlobalKeyMappingButton_Click"
+                        CornerRadius="6" />
+                    <Button
+                        x:Uid="KeyMappingDialog_Activation_EditGlobal"
+                        Click="EditGlobalKeyMappingButton_Click"
+                        CornerRadius="6" />
                 </StackPanel>
             </InfoBar.Content>
         </InfoBar>
 
-        <!-- 输入模式切换 -->
-        <Border BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="4" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" Padding="2">
-            <Grid>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
-
-                <TextBlock Grid.Column="0"
-                           x:Uid="KeyMappingDialog_InputMode"
-                           VerticalAlignment="Center"                         
-                           Margin="10,0,0,0" />
-
-                <ToggleSwitch Grid.Column="1"
-                             x:Name="InputModeToggle"
-                             x:Uid="KeyMappingDialog_InputModeToggle"
-                             Toggled="InputModeToggle_Toggled"
-                             Margin="0"
-                             IsEnabled="{x:Bind HasMappings, Mode=OneWay}"/>
+        <!-- 输入模式切换卡 -->
+        <Border
+            Padding="12,8"
+            Background="{ThemeResource TaiMutedBrush}"
+            BorderBrush="{ThemeResource TaiSubtleBorderBrush}"
+            BorderThickness="1"
+            CornerRadius="10">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                <TextBlock
+                    Grid.Column="0"
+                    x:Uid="KeyMappingDialog_InputMode"
+                    VerticalAlignment="Center"
+                    FontSize="{StaticResource TaiFontSizeBase}"
+                    FontWeight="SemiBold"
+                    Foreground="{ThemeResource TaiTextBrush}" />
+                <ToggleSwitch
+                    x:Name="InputModeToggle"
+                    Grid.Column="1"
+                    x:Uid="KeyMappingDialog_InputModeToggle"
+                    MinWidth="0"
+                    Margin="0"
+                    IsEnabled="{x:Bind HasMappings, Mode=OneWay}"
+                    Toggled="InputModeToggle_Toggled" />
             </Grid>
         </Border>
 
-        <!-- 表格容器 -->
-        <Border BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="4" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}">
-            <Grid>
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto" />
-                    <RowDefinition Height="*" />
-                </Grid.RowDefinitions>
-
+        <!-- 映射表格卡片 -->
+        <Border
+            Background="{ThemeResource TaiCardBrush}"
+            BorderBrush="{ThemeResource TaiCardBorderBrush}"
+            BorderThickness="1"
+            CornerRadius="10">
+            <Grid RowDefinitions="Auto,*">
                 <!-- 表头 -->
-                <Border Grid.Row="0" Background="{ThemeResource LayerFillColorDefaultBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="0,0,0,1">
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" MinWidth="150" />
-                            <ColumnDefinition Width="150" />
-                            <ColumnDefinition Width="150" />
-                            <ColumnDefinition Width="50" />
-                            <ColumnDefinition Width="50" />
-                        </Grid.ColumnDefinitions>
-
-                        <TextBlock Grid.Column="0" x:Uid="KeyMappingDialog_Header_Description" HorizontalAlignment="Left" VerticalAlignment="Center"
-                                   FontWeight="SemiBold" Margin="10,8" />
-                        <TextBlock Grid.Column="1" x:Uid="KeyMappingDialog_Header_FromKey" HorizontalAlignment="Center" VerticalAlignment="Center"
-                                   FontWeight="SemiBold" />
-                        <TextBlock Grid.Column="2" x:Uid="KeyMappingDialog_Header_ToKey" HorizontalAlignment="Center" VerticalAlignment="Center"
-                                   FontWeight="SemiBold" />
-                        <TextBlock Grid.Column="3" x:Uid="KeyMappingDialog_Header_Enabled" HorizontalAlignment="Center" VerticalAlignment="Center"
-                                   FontWeight="SemiBold" />
-                        <TextBlock Grid.Column="4" x:Uid="KeyMappingDialog_Header_Delete" HorizontalAlignment="Center" VerticalAlignment="Center"
-                                   FontWeight="SemiBold" />
+                <Border
+                    Grid.Row="0"
+                    Padding="10,8"
+                    Background="{ThemeResource TaiMutedBrush}"
+                    BorderBrush="{ThemeResource TaiSubtleBorderBrush}"
+                    BorderThickness="0,0,0,1"
+                    CornerRadius="10,10,0,0">
+                    <Grid ColumnDefinitions="*,146,146,52,40" ColumnSpacing="6">
+                        <TextBlock Grid.Column="0" x:Uid="KeyMappingDialog_Header_Description" VerticalAlignment="Center" FontSize="{StaticResource TaiFontSizeSm}" FontWeight="SemiBold" Foreground="{ThemeResource TaiMutedTextBrush}" />
+                        <TextBlock Grid.Column="1" x:Uid="KeyMappingDialog_Header_FromKey" HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="{StaticResource TaiFontSizeSm}" FontWeight="SemiBold" Foreground="{ThemeResource TaiMutedTextBrush}" />
+                        <TextBlock Grid.Column="2" x:Uid="KeyMappingDialog_Header_ToKey" HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="{StaticResource TaiFontSizeSm}" FontWeight="SemiBold" Foreground="{ThemeResource TaiMutedTextBrush}" />
+                        <TextBlock Grid.Column="3" x:Uid="KeyMappingDialog_Header_Enabled" HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="{StaticResource TaiFontSizeSm}" FontWeight="SemiBold" Foreground="{ThemeResource TaiMutedTextBrush}" />
+                        <TextBlock Grid.Column="4" x:Uid="KeyMappingDialog_Header_Delete" HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="{StaticResource TaiFontSizeSm}" FontWeight="SemiBold" Foreground="{ThemeResource TaiMutedTextBrush}" />
                     </Grid>
                 </Border>
 
                 <!-- 数据行容器 -->
-                <ScrollViewer x:Name="MappingScrollViewer"
-                              Grid.Row="1"
-                              MaxHeight="250"
-                              MinHeight="120"
-                              MinWidth="800"
-                              VerticalScrollBarVisibility="Auto"
-                              HorizontalScrollBarVisibility="Disabled">
+                <ScrollViewer
+                    x:Name="MappingScrollViewer"
+                    Grid.Row="1"
+                    MinHeight="132"
+                    MaxHeight="260"
+                    HorizontalScrollBarVisibility="Disabled"
+                    VerticalScrollBarVisibility="Auto">
                     <ItemsControl ItemsSource="{x:Bind DialogKeyMappings, Mode=OneWay}">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="models:KeyMapping">
-                                <Border BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}" BorderThickness="0,0,0,1" Padding="0">
-                                    <Grid>
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="150" />
-                                            <ColumnDefinition Width="150" />
-                                            <ColumnDefinition Width="150" />
-                                            <ColumnDefinition Width="50" />
-                                            <ColumnDefinition Width="50" />
-                                        </Grid.ColumnDefinitions>
-
-                                        <!-- 说明列 -->
-                                        <Grid Grid.Column="0">
-                                            <!-- 全局快捷键的红色角标 -->
-                                            <Path Data="M 0,0 L 20,0 L 0,20 Z"
-                                                  Fill="#FF0000"
-                                                  HorizontalAlignment="Left"
-                                                  VerticalAlignment="Top"
-                                                  Visibility="{x:Bind IsGlobal, Converter={StaticResource BoolToVisibilityConverter}}"/>
-                                            <control:SearchableTextBox Text="{x:Bind Remark, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                                   IsEnabled="{x:Bind IsGlobal, Converter={StaticResource InverseBooleanConverter}}"
-                                                   VerticalAlignment="Center" MinWidth="120" Margin="5"/>
+                                <Border
+                                    Padding="10,6"
+                                    BorderBrush="{ThemeResource TaiSubtleBorderBrush}"
+                                    BorderThickness="0,0,0,1">
+                                    <Grid ColumnDefinitions="*,146,146,52,40" ColumnSpacing="6">
+                                        <!-- 说明列 + 全局微徽章 -->
+                                        <Grid Grid.Column="0" ColumnDefinitions="Auto,*" ColumnSpacing="6" VerticalAlignment="Center">
+                                            <Border
+                                                Grid.Column="0"
+                                                Padding="5,1"
+                                                VerticalAlignment="Center"
+                                                Background="{ThemeResource TaiPrimarySoftBrush}"
+                                                CornerRadius="4"
+                                                Visibility="{x:Bind IsGlobal, Converter={StaticResource BoolToVisibilityConverter}}">
+                                                <TextBlock
+                                                    x:Uid="KeyMappingDialog_GlobalBadge"
+                                                    FontSize="10"
+                                                    FontWeight="SemiBold"
+                                                    Foreground="{ThemeResource TaiPrimaryTextBrush}" />
+                                            </Border>
+                                            <control:SearchableTextBox
+                                                Grid.Column="1"
+                                                VerticalAlignment="Center"
+                                                IsEnabled="{x:Bind IsGlobal, Converter={StaticResource InverseBooleanConverter}}"
+                                                Text="{x:Bind Remark, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
                                         </Grid>
 
                                         <!-- 设置按键列 -->
-                                        <control:FlexibleHotkeyInputBox Grid.Column="1"
-                                                                       HotkeyKeys="{x:Bind From, Mode=TwoWay}"
-                                                                       IsEnabled="{x:Bind IsGlobal, Converter={StaticResource InverseBooleanConverter}}"
-                                                                       Margin="5"/>
+                                        <control:FlexibleHotkeyInputBox
+                                            Grid.Column="1"
+                                            VerticalAlignment="Center"
+                                            HotkeyKeys="{x:Bind From, Mode=TwoWay}"
+                                            IsEnabled="{x:Bind IsGlobal, Converter={StaticResource InverseBooleanConverter}}" />
 
                                         <!-- 游戏中按键列 -->
-                                        <control:FlexibleHotkeyInputBox Grid.Column="2"
-                                                                       HotkeyKeys="{x:Bind To, Mode=TwoWay}"
-                                                                       IsEnabled="{x:Bind IsGlobal, Converter={StaticResource InverseBooleanConverter}}"
-                                                                       Margin="5"/>
+                                        <control:FlexibleHotkeyInputBox
+                                            Grid.Column="2"
+                                            VerticalAlignment="Center"
+                                            HotkeyKeys="{x:Bind To, Mode=TwoWay}"
+                                            IsEnabled="{x:Bind IsGlobal, Converter={StaticResource InverseBooleanConverter}}" />
 
                                         <!-- 开关列 -->
-                                        <ToggleSwitch Grid.Column="3" IsOn="{x:Bind IsEnabled, Mode=TwoWay}"
-                                                    VerticalAlignment="Center"
-                                                    HorizontalAlignment="Center"
-                                                    Margin="5,2"
-                                                    MinWidth="0"/>
+                                        <ToggleSwitch
+                                            Grid.Column="3"
+                                            MinWidth="0"
+                                            HorizontalAlignment="Center"
+                                            VerticalAlignment="Center"
+                                            IsOn="{x:Bind IsEnabled, Mode=TwoWay}"
+                                            OffContent=""
+                                            OnContent="" />
 
                                         <!-- 删除列 -->
-                                        <Button Grid.Column="4" Click="DeleteButton_Click"
-                                              Tag="{x:Bind}"
-                                              IsEnabled="{x:Bind IsGlobal, Converter={StaticResource InverseBooleanConverter}}"
-                                              ToolTipService.ToolTip="{Binding KeyMappingDialog_Button_Delete_ToolTip, ElementName=dialog}"
-                                              VerticalAlignment="Center"
-                                              Background="Transparent"
-                                              BorderThickness="0"
-                                              HorizontalAlignment="Center"
-                                              Padding="3"
-                                              Width="30" Height="30">
-                                            <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE74D;" FontSize="14"/>
+                                        <Button
+                                            Grid.Column="4"
+                                            HorizontalAlignment="Center"
+                                            VerticalAlignment="Center"
+                                            Click="DeleteButton_Click"
+                                            IsEnabled="{x:Bind IsGlobal, Converter={StaticResource InverseBooleanConverter}}"
+                                            Style="{StaticResource TaiDeleteRowButtonStyle}"
+                                            Tag="{x:Bind}">
+                                            <FontIcon FontFamily="{StaticResource SymbolThemeFontFamily}" FontSize="13" Glyph="&#xE74D;" />
                                         </Button>
                                     </Grid>
                                 </Border>
@@ -168,10 +255,10 @@
             </Grid>
         </Border>
 
-        <Button Click="AddKeyMappingButton_Click" HorizontalAlignment="Stretch" Margin="0,10,0,0">
-            <StackPanel Orientation="Horizontal" Spacing="8">
-                <SymbolIcon Symbol="Add"/>
-                <TextBlock x:Uid="KeyMappingDialog_Button_AddMapping"/>
+        <Button Click="AddKeyMappingButton_Click" Style="{StaticResource TaiSoftAddButtonStyle}">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+                <FontIcon FontFamily="{StaticResource SymbolThemeFontFamily}" FontSize="12" Glyph="&#xE710;" />
+                <TextBlock x:Uid="KeyMappingDialog_Button_AddMapping" FontSize="{StaticResource TaiFontSizeBase}" FontWeight="SemiBold" />
             </StackPanel>
         </Button>
     </StackPanel>

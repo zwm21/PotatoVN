@@ -17,350 +17,437 @@
         <KeyboardAccelerator Modifiers="Control" Key="L" Invoked="CtrlL_OnInvoked" />
     </Page.KeyboardAccelerators>
 
-    <Grid Margin="0,0,0,10" RowSpacing="8">
+    <Page.Resources>
+        <Style x:Key="TaiLevelPillStyle" TargetType="ToggleButton">
+            <Setter Property="Height" Value="24" />
+            <Setter Property="Padding" Value="9,0" />
+            <Setter Property="MinHeight" Value="0" />
+            <Setter Property="Background" Value="{ThemeResource TaiMutedBrush}" />
+            <Setter Property="Foreground" Value="{ThemeResource TaiMutedTextBrush}" />
+            <Setter Property="BorderBrush" Value="{ThemeResource TaiSubtleBorderBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="6" />
+            <Setter Property="FontSize" Value="{StaticResource TaiFontSizeXs}" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ToggleButton">
+                        <Border
+                            x:Name="RootBorder"
+                            Padding="{TemplateBinding Padding}"
+                            Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}"
+                            CornerRadius="{TemplateBinding CornerRadius}">
+                            <VisualStateManager.VisualStateGroups>
+                                <VisualStateGroup x:Name="CommonStates">
+                                    <VisualState x:Name="Normal" />
+                                    <VisualState x:Name="PointerOver">
+                                        <VisualState.Setters>
+                                            <Setter Target="RootBorder.Background" Value="{ThemeResource TaiHoverBrush}" />
+                                            <Setter Target="ContentPresenter.Foreground" Value="{ThemeResource TaiTextBrush}" />
+                                        </VisualState.Setters>
+                                    </VisualState>
+                                    <VisualState x:Name="Pressed">
+                                        <VisualState.Setters>
+                                            <Setter Target="RootBorder.Background" Value="{ThemeResource TaiHoverStrongBrush}" />
+                                        </VisualState.Setters>
+                                    </VisualState>
+                                    <VisualState x:Name="Checked">
+                                        <VisualState.Setters>
+                                            <Setter Target="RootBorder.Background" Value="{ThemeResource TaiPrimaryBrush}" />
+                                            <Setter Target="RootBorder.BorderBrush" Value="{ThemeResource TaiPrimaryBrush}" />
+                                            <Setter Target="ContentPresenter.Foreground" Value="{ThemeResource TaiPrimaryForegroundBrush}" />
+                                        </VisualState.Setters>
+                                    </VisualState>
+                                    <VisualState x:Name="CheckedPointerOver">
+                                        <VisualState.Setters>
+                                            <Setter Target="RootBorder.Background" Value="{ThemeResource TaiPrimaryBrush}" />
+                                            <Setter Target="RootBorder.BorderBrush" Value="{ThemeResource TaiPrimaryBrush}" />
+                                            <Setter Target="RootBorder.Opacity" Value="0.9" />
+                                            <Setter Target="ContentPresenter.Foreground" Value="{ThemeResource TaiPrimaryForegroundBrush}" />
+                                        </VisualState.Setters>
+                                    </VisualState>
+                                    <VisualState x:Name="CheckedPressed">
+                                        <VisualState.Setters>
+                                            <Setter Target="RootBorder.Background" Value="{ThemeResource TaiPrimaryBrush}" />
+                                            <Setter Target="RootBorder.BorderBrush" Value="{ThemeResource TaiPrimaryBrush}" />
+                                            <Setter Target="RootBorder.Opacity" Value="0.82" />
+                                            <Setter Target="ContentPresenter.Foreground" Value="{ThemeResource TaiPrimaryForegroundBrush}" />
+                                        </VisualState.Setters>
+                                    </VisualState>
+                                </VisualStateGroup>
+                            </VisualStateManager.VisualStateGroups>
+                            <ContentPresenter
+                                x:Name="ContentPresenter"
+                                HorizontalAlignment="Center"
+                                VerticalAlignment="Center"
+                                Content="{TemplateBinding Content}"
+                                Foreground="{TemplateBinding Foreground}" />
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Page.Resources>
+
+    <Grid Margin="0,4,16,12" RowSpacing="10">
         <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <!-- 第一行：左侧日志源（实时缓冲 + 历史滚动日志文件），右侧全局操作按钮 -->
-        <Grid Grid.Row="0" ColumnSpacing="8" Margin="0,0,16,0">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="Auto" />
-            </Grid.ColumnDefinitions>
-
-            <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                <TextBlock VerticalAlignment="Center" x:Uid="ConsolePage_LogSource_Label" />
-                <ComboBox
-                    Height="32"
-                    MinWidth="220"
-                    VerticalAlignment="Center"
-                    ItemsSource="{x:Bind ViewModel.LogSourceOptions, Mode=OneWay}"
-                    SelectedItem="{x:Bind ViewModel.SelectedLogSource, Mode=TwoWay}">
-                    <ComboBox.ItemTemplate>
-                        <DataTemplate x:DataType="viewmodels:ConsoleLogSourceOption">
-                            <TextBlock Text="{x:Bind DisplayText}" />
-                        </DataTemplate>
-                    </ComboBox.ItemTemplate>
-                </ComboBox>
-                <Button
-                    Height="32"
-                    VerticalAlignment="Center"
-                    x:Uid="ConsolePage_LogSource_Refresh"
-                    Command="{x:Bind ViewModel.RefreshLogFilesCommand}" />
-            </StackPanel>
-
-            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                <Button Height="32" x:Uid="ConsolePage_CopyDiagnostics" Command="{x:Bind ViewModel.CopyDiagnosticsCommand}" />
-                <Button Height="32" x:Uid="ConsolePage_Export" Command="{x:Bind ViewModel.ExportLogCommand}" />
-                <Button Height="32" x:Uid="ConsolePage_OpenLogDirectory" Command="{x:Bind ViewModel.OpenLogDirectoryCommand}" />
-                <Button Height="32" x:Uid="ConsolePage_Clear" Command="{x:Bind ViewModel.ClearCommand}" />
-                <Button Height="32"
-                        Content="{x:Bind ViewModel.PauseButtonText, Mode=OneWay}"
-                        Command="{x:Bind ViewModel.TogglePauseCommand}" />
-            </StackPanel>
-        </Grid>
-
-        <!--
-            第二行筛选工具栏：最小级别 + 关键词过滤框（占满剩余宽度）+ 正则开关 + 自动滚底。
-            全部控件压在一条 32px 基准线上（显式 Height="32" + VerticalAlignment="Center"）：
-            ComboBox 一旦用 Header 属性，模板会在上方插入一个标题区把整行撑高，
-            同一行里 Height 未固定的 TextBox 会被 Grid 单元格拉成两行高，输入框看起来是扁的长方体。
-            所以标签用独立的 TextBlock，不用 ComboBox.Header。
-        -->
-        <Grid Grid.Row="1" Height="32" ColumnSpacing="8" Margin="0,0,16,0">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="Auto" />
-            </Grid.ColumnDefinitions>
-
-            <TextBlock
-                Grid.Column="0"
-                VerticalAlignment="Center"
-                x:Uid="ConsolePage_MinLevel_Label" />
-
-            <ComboBox
-                Grid.Column="1"
-                Height="32"
-                MinWidth="110"
-                VerticalAlignment="Center"
-                ItemsSource="{x:Bind ViewModel.LevelOptions}"
-                SelectedItem="{x:Bind ViewModel.SelectedLevelOption, Mode=TwoWay}">
-                <!--
-                    用编译期 x:Bind 的 ItemTemplate 而不是 DisplayMemberPath：
-                    DisplayMemberPath 走的是运行期按名字找属性，PublishTrimmed=true 下
-                    这条路径存在被裁剪退化的风险；x:Bind 在编译期就把成员访问钉死。
-                -->
-                <ComboBox.ItemTemplate>
-                    <DataTemplate x:DataType="viewmodels:ConsoleLevelOption">
-                        <TextBlock Text="{x:Bind DisplayText, Mode=OneWay}" />
-                    </DataTemplate>
-                </ComboBox.ItemTemplate>
-            </ComboBox>
-
-            <TextBox
-                x:Name="KeywordBox"
-                Grid.Column="2"
-                Height="32"
-                VerticalAlignment="Center"
-                AcceptsReturn="False"
-                TextWrapping="NoWrap"
-                KeyDown="KeywordBox_OnKeyDown"
-                x:Uid="ConsolePage_Keyword"
-                Text="{x:Bind ViewModel.Keyword, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-
-            <ToggleButton
-                Grid.Column="3"
-                Height="32"
-                VerticalAlignment="Center"
-                x:Uid="ConsolePage_RegexToggle"
-                IsChecked="{x:Bind ViewModel.UseRegex, Mode=TwoWay}" />
-
-            <ToggleButton
-                Grid.Column="4"
-                Height="32"
-                VerticalAlignment="Center"
-                x:Uid="ConsolePage_AutoScroll"
-                IsChecked="{x:Bind ViewModel.AutoScroll, Mode=TwoWay}" />
-        </Grid>
-
-        <!--
-            游戏运行中追踪区：每个正在追踪的游戏独立一行，无活跃任务时整块隐藏。
-            用 ItemsControl 而不是单条 TextBlock——BgTaskService 允许多个
-            RecordPlayTimeTask 并存（去重键只是游戏 UUID），只显示第一个会漏掉另一款。
-        -->
+        <!-- 顶部工具栏卡片：日志源 + 全局操作 + 级别/关键词筛选 -->
         <Border
-            Grid.Row="2"
-            Margin="0,0,16,0"
-            Padding="10,6"
-            Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+            Grid.Row="0"
+            Padding="12,10"
+            Background="{ThemeResource TaiCardBrush}"
+            BorderBrush="{ThemeResource TaiCardBorderBrush}"
             BorderThickness="1"
-            CornerRadius="4"
-            Visibility="{x:Bind ViewModel.TrackingBarVisibility, Mode=OneWay}">
-            <ItemsControl ItemsSource="{x:Bind ViewModel.ActiveTrackings, Mode=OneWay}">
-                <ItemsControl.ItemTemplate>
-                    <DataTemplate x:DataType="viewmodels:ConsoleTrackingItem">
+            CornerRadius="10">
+            <StackPanel Spacing="8">
+                <!-- 第一行：左侧日志源，右侧全局操作按钮 -->
+                <Grid ColumnSpacing="8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+
+                    <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                         <TextBlock
-                            Margin="0,1"
-                            FontFamily="Consolas, Cascadia Mono, Courier New"
-                            FontSize="12"
-                            Text="{x:Bind Text, Mode=OneWay}"
-                            TextTrimming="CharacterEllipsis" />
-                    </DataTemplate>
-                </ItemsControl.ItemTemplate>
-            </ItemsControl>
+                            VerticalAlignment="Center"
+                            FontSize="{StaticResource TaiFontSizeSm}"
+                            FontWeight="SemiBold"
+                            Foreground="{ThemeResource TaiMutedTextBrush}"
+                            x:Uid="ConsolePage_LogSource_Label" />
+                        <ComboBox
+                            Height="32"
+                            MinWidth="220"
+                            VerticalAlignment="Center"
+                            CornerRadius="7"
+                            ItemsSource="{x:Bind ViewModel.LogSourceOptions, Mode=OneWay}"
+                            SelectedItem="{x:Bind ViewModel.SelectedLogSource, Mode=TwoWay}">
+                            <ComboBox.ItemTemplate>
+                                <DataTemplate x:DataType="viewmodels:ConsoleLogSourceOption">
+                                    <TextBlock Text="{x:Bind DisplayText}" />
+                                </DataTemplate>
+                            </ComboBox.ItemTemplate>
+                        </ComboBox>
+                        <Button
+                            Height="32"
+                            VerticalAlignment="Center"
+                            CornerRadius="7"
+                            x:Uid="ConsolePage_LogSource_Refresh"
+                            Command="{x:Bind ViewModel.RefreshLogFilesCommand}" />
+                    </StackPanel>
+
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                        <Button Height="32" CornerRadius="7" x:Uid="ConsolePage_CopyDiagnostics" Command="{x:Bind ViewModel.CopyDiagnosticsCommand}" />
+                        <Button Height="32" CornerRadius="7" x:Uid="ConsolePage_Export" Command="{x:Bind ViewModel.ExportLogCommand}" />
+                        <Button Height="32" CornerRadius="7" x:Uid="ConsolePage_OpenLogDirectory" Command="{x:Bind ViewModel.OpenLogDirectoryCommand}" />
+                        <Button Height="32" CornerRadius="7" x:Uid="ConsolePage_Clear" Command="{x:Bind ViewModel.ClearCommand}" />
+                        <Button
+                            Height="32"
+                            CornerRadius="7"
+                            Content="{x:Bind ViewModel.PauseButtonText, Mode=OneWay}"
+                            Command="{x:Bind ViewModel.TogglePauseCommand}" />
+                    </StackPanel>
+                </Grid>
+
+                <!-- 第二行：最小级别 + 关键词过滤框 + 正则 + 自动滚底 -->
+                <Grid Height="32" ColumnSpacing="8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+
+                    <TextBlock
+                        Grid.Column="0"
+                        VerticalAlignment="Center"
+                        FontSize="{StaticResource TaiFontSizeSm}"
+                        FontWeight="SemiBold"
+                        Foreground="{ThemeResource TaiMutedTextBrush}"
+                        x:Uid="ConsolePage_MinLevel_Label" />
+
+                    <ComboBox
+                        Grid.Column="1"
+                        Height="32"
+                        MinWidth="110"
+                        VerticalAlignment="Center"
+                        CornerRadius="7"
+                        ItemsSource="{x:Bind ViewModel.LevelOptions}"
+                        SelectedItem="{x:Bind ViewModel.SelectedLevelOption, Mode=TwoWay}">
+                        <!-- 编译期 x:Bind 避免 PublishTrimmed=true 下 DisplayMemberPath 反射退化 -->
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate x:DataType="viewmodels:ConsoleLevelOption">
+                                <TextBlock Text="{x:Bind DisplayText, Mode=OneWay}" />
+                            </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
+
+                    <TextBox
+                        x:Name="KeywordBox"
+                        Grid.Column="2"
+                        Height="32"
+                        VerticalAlignment="Center"
+                        AcceptsReturn="False"
+                        CornerRadius="7"
+                        KeyDown="KeywordBox_OnKeyDown"
+                        Text="{x:Bind ViewModel.Keyword, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                        TextWrapping="NoWrap"
+                        x:Uid="ConsolePage_Keyword" />
+
+                    <ToggleButton
+                        Grid.Column="3"
+                        Height="32"
+                        VerticalAlignment="Center"
+                        CornerRadius="7"
+                        IsChecked="{x:Bind ViewModel.UseRegex, Mode=TwoWay}"
+                        x:Uid="ConsolePage_RegexToggle" />
+
+                    <ToggleButton
+                        Grid.Column="4"
+                        Height="32"
+                        VerticalAlignment="Center"
+                        CornerRadius="7"
+                        IsChecked="{x:Bind ViewModel.AutoScroll, Mode=TwoWay}"
+                        x:Uid="ConsolePage_AutoScroll" />
+                </Grid>
+            </StackPanel>
         </Border>
 
-        <!--
-            主日志流。严禁把 ItemsPanel 改成 StackPanel：默认的 ItemsStackPanel 才带虚拟化，
-            2000 条日志全量实例化会把控制台页的加载时间拖到肉眼可见。
-        -->
-        <ListView
-            x:Name="LogList"
-            Grid.Row="3"
-            Padding="0,0,16,0"
-            ItemsSource="{x:Bind ViewModel.Entries, Mode=OneWay}"
-            SelectionMode="Single">
-            <!--
-                显式清空容器过渡动画。WinUI 的 ListView 默认带 ItemContainerTransitions，
-                而 ItemsStackPanel 每次因追加/裁剪重新映射可见窗口时都会在新实例化的容器上
-                重放这段动画——2000 条量级下就是整片可见区域一起闪。
-                控制台是终端式输出，要的是干脆响应，不要淡入淡出。
-            -->
-            <ListView.ItemContainerTransitions>
-                <TransitionCollection />
-            </ListView.ItemContainerTransitions>
-            <ListView.ItemTemplate>
-                <!--
-                    根容器必须是 Grid 而不是水平 StackPanel：StackPanel 在水平方向上
-                    给子元素无限宽度，TextWrapping="Wrap" 等于失效，长日志和异常堆栈
-                    会被右边界直接裁掉而不是换行。三列固定宽度 + 一个 * 列才能既对齐又换行。
-                -->
-                <DataTemplate x:DataType="viewmodels:ConsoleListItem">
-                    <Grid Padding="0,1" ColumnSpacing="6">
-                        <Grid.ContextFlyout>
-                            <MenuFlyout>
-                                <MenuFlyoutItem x:Uid="ConsolePage_CopyMessage"
-                                                Click="CopyMessage_OnClick"
-                                                Tag="{x:Bind}" />
-                                <MenuFlyoutItem x:Uid="ConsolePage_CopyFullEntry"
-                                                Click="CopyFullEntry_OnClick"
-                                                Tag="{x:Bind}" />
-                            </MenuFlyout>
-                        </Grid.ContextFlyout>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="92" />
-                            <ColumnDefinition Width="32" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-
-                        <!--
-                            时间戳用次级前景色而不是级别色：它属于元信息，不该和 INF/WRN/ERR
-                            抢注意力；等宽字体保证多行之间竖向对齐。
-                        -->
-                        <TextBlock
-                            Grid.Column="0"
-                            FontFamily="Consolas, Cascadia Mono, Courier New"
-                            FontSize="12"
-                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                            Text="{x:Bind Timestamp, Mode=OneWay}" />
-                        <TextBlock
-                            Grid.Column="1"
-                            FontFamily="Consolas, Cascadia Mono, Courier New"
-                            FontSize="12"
-                            Foreground="{x:Bind Brush}"
-                            Text="{x:Bind Tag}" />
-                        <Grid Grid.Column="2" ColumnSpacing="4" RowSpacing="2">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" />
-                            </Grid.ColumnDefinitions>
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="Auto" />
-                                <RowDefinition Height="Auto" />
-                            </Grid.RowDefinitions>
+        <!-- 游戏运行中追踪区 -->
+        <Border
+            Grid.Row="1"
+            Padding="12,8"
+            Background="{ThemeResource TaiPrimarySoftBrush}"
+            BorderBrush="{ThemeResource TaiCardBorderBrush}"
+            BorderThickness="1"
+            CornerRadius="8"
+            Visibility="{x:Bind ViewModel.TrackingBarVisibility, Mode=OneWay}">
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                <Ellipse Grid.Column="0" Width="7" Height="7" VerticalAlignment="Center" Fill="{ThemeResource TaiSuccessBrush}" />
+                <ItemsControl Grid.Column="1" ItemsSource="{x:Bind ViewModel.ActiveTrackings, Mode=OneWay}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="viewmodels:ConsoleTrackingItem">
                             <TextBlock
-                                Grid.Row="0"
-                                Grid.Column="0"
+                                Margin="0,1"
                                 FontFamily="Consolas, Cascadia Mono, Courier New"
                                 FontSize="12"
-                                Foreground="{x:Bind Brush}"
-                                IsTextSelectionEnabled="True"
-                                Text="{x:Bind Message}"
-                                TextWrapping="Wrap" />
-                            <TextBlock
-                                Grid.Row="0"
-                                Grid.Column="1"
-                                VerticalAlignment="Top"
-                                FontSize="11"
-                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                Text="{x:Bind CountBadge, Mode=OneWay}"
-                                Visibility="{x:Bind RepeatBadgeVisibility, Mode=OneWay}" />
-                            <StackPanel Grid.Row="1" Grid.ColumnSpan="2" Visibility="{x:Bind ExceptionAreaVisibility}">
-                                <HyperlinkButton
-                                    Padding="0"
-                                    MinHeight="0"
-                                    FontSize="12"
-                                    Content="{x:Bind ExceptionToggleText, Mode=OneWay}"
-                                    Command="{x:Bind ToggleExceptionCommand}" />
-                                <TextBlock
-                                    FontFamily="Consolas, Cascadia Mono, Courier New"
-                                    FontSize="12"
-                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                    IsTextSelectionEnabled="True"
-                                    Text="{x:Bind ExceptionSummary}"
-                                    TextTrimming="CharacterEllipsis"
-                                    TextWrapping="NoWrap"
-                                    Visibility="{x:Bind ExceptionSummaryVisibility, Mode=OneWay}" />
-                                <TextBlock
-                                    FontFamily="Consolas, Cascadia Mono, Courier New"
-                                    FontSize="12"
-                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                    IsTextSelectionEnabled="True"
-                                    Text="{x:Bind ExceptionDetail}"
-                                    TextWrapping="Wrap"
-                                    Visibility="{x:Bind ExceptionDetailVisibility, Mode=OneWay}" />
-                            </StackPanel>
-                        </Grid>
-                    </Grid>
-                </DataTemplate>
-            </ListView.ItemTemplate>
-        </ListView>
+                                Foreground="{ThemeResource TaiPrimaryTextBrush}"
+                                Text="{x:Bind Text, Mode=OneWay}"
+                                TextTrimming="CharacterEllipsis" />
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </Grid>
+        </Border>
 
-        <Button
+        <!-- 主日志流卡片（保持 ListView 默认 ItemsStackPanel 虚拟化与空过渡集合） -->
+        <Border
+            Grid.Row="2"
+            Padding="4"
+            Background="{ThemeResource TaiCardBrush}"
+            BorderBrush="{ThemeResource TaiCardBorderBrush}"
+            BorderThickness="1"
+            CornerRadius="10">
+            <Grid>
+                <ListView
+                    x:Name="LogList"
+                    ItemsSource="{x:Bind ViewModel.Entries, Mode=OneWay}"
+                    SelectionMode="Single">
+                    <ListView.ItemContainerTransitions>
+                        <TransitionCollection />
+                    </ListView.ItemContainerTransitions>
+                    <ListView.ItemTemplate>
+                        <DataTemplate x:DataType="viewmodels:ConsoleListItem">
+                            <Grid Padding="0,1" ColumnSpacing="6">
+                                <Grid.ContextFlyout>
+                                    <MenuFlyout>
+                                        <MenuFlyoutItem x:Uid="ConsolePage_CopyMessage" Click="CopyMessage_OnClick" Tag="{x:Bind}" />
+                                        <MenuFlyoutItem x:Uid="ConsolePage_CopyFullEntry" Click="CopyFullEntry_OnClick" Tag="{x:Bind}" />
+                                    </MenuFlyout>
+                                </Grid.ContextFlyout>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="92" />
+                                    <ColumnDefinition Width="32" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+
+                                <TextBlock
+                                    Grid.Column="0"
+                                    FontFamily="Consolas, Cascadia Mono, Courier New"
+                                    FontSize="12"
+                                    Foreground="{ThemeResource TaiSubtleTextBrush}"
+                                    Text="{x:Bind Timestamp, Mode=OneWay}" />
+                                <TextBlock
+                                    Grid.Column="1"
+                                    FontFamily="Consolas, Cascadia Mono, Courier New"
+                                    FontSize="12"
+                                    FontWeight="SemiBold"
+                                    Foreground="{x:Bind Brush}"
+                                    Text="{x:Bind Tag}" />
+                                <Grid Grid.Column="2" ColumnSpacing="4" RowSpacing="2">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                    </Grid.RowDefinitions>
+                                    <TextBlock
+                                        Grid.Row="0"
+                                        Grid.Column="0"
+                                        FontFamily="Consolas, Cascadia Mono, Courier New"
+                                        FontSize="12"
+                                        Foreground="{x:Bind Brush}"
+                                        IsTextSelectionEnabled="True"
+                                        Text="{x:Bind Message}"
+                                        TextWrapping="Wrap" />
+                                    <TextBlock
+                                        Grid.Row="0"
+                                        Grid.Column="1"
+                                        VerticalAlignment="Top"
+                                        FontSize="11"
+                                        Foreground="{ThemeResource TaiMutedTextBrush}"
+                                        Text="{x:Bind CountBadge, Mode=OneWay}"
+                                        Visibility="{x:Bind RepeatBadgeVisibility, Mode=OneWay}" />
+                                    <StackPanel Grid.Row="1" Grid.ColumnSpan="2" Visibility="{x:Bind ExceptionAreaVisibility}">
+                                        <HyperlinkButton
+                                            MinHeight="0"
+                                            Padding="0"
+                                            Command="{x:Bind ToggleExceptionCommand}"
+                                            Content="{x:Bind ExceptionToggleText, Mode=OneWay}"
+                                            FontSize="12" />
+                                        <TextBlock
+                                            FontFamily="Consolas, Cascadia Mono, Courier New"
+                                            FontSize="12"
+                                            Foreground="{ThemeResource TaiMutedTextBrush}"
+                                            IsTextSelectionEnabled="True"
+                                            Text="{x:Bind ExceptionSummary}"
+                                            TextTrimming="CharacterEllipsis"
+                                            TextWrapping="NoWrap"
+                                            Visibility="{x:Bind ExceptionSummaryVisibility, Mode=OneWay}" />
+                                        <TextBlock
+                                            FontFamily="Consolas, Cascadia Mono, Courier New"
+                                            FontSize="12"
+                                            Foreground="{ThemeResource TaiMutedTextBrush}"
+                                            IsTextSelectionEnabled="True"
+                                            Text="{x:Bind ExceptionDetail}"
+                                            TextWrapping="Wrap"
+                                            Visibility="{x:Bind ExceptionDetailVisibility, Mode=OneWay}" />
+                                    </StackPanel>
+                                </Grid>
+                            </Grid>
+                        </DataTemplate>
+                    </ListView.ItemTemplate>
+                </ListView>
+
+                <Button
+                    Margin="12,0,0,10"
+                    HorizontalAlignment="Left"
+                    VerticalAlignment="Bottom"
+                    Command="{x:Bind ViewModel.ScrollToBottomCommand}"
+                    CornerRadius="7"
+                    Style="{ThemeResource AccentButtonStyle}"
+                    Visibility="{x:Bind ViewModel.ScrollToBottomVisibility, Mode=OneWay}"
+                    x:Uid="ConsolePage_ScrollToBottom" />
+            </Grid>
+        </Border>
+
+        <!-- 底部 Mini CLI + 状态筛选卡片 -->
+        <Border
             Grid.Row="3"
-            HorizontalAlignment="Left"
-            VerticalAlignment="Bottom"
-            Margin="16,0,0,8"
-            x:Uid="ConsolePage_ScrollToBottom"
-            Command="{x:Bind ViewModel.ScrollToBottomCommand}"
-            Visibility="{x:Bind ViewModel.ScrollToBottomVisibility, Mode=OneWay}" />
+            Padding="12,10"
+            Background="{ThemeResource TaiCardBrush}"
+            BorderBrush="{ThemeResource TaiCardBorderBrush}"
+            BorderThickness="1"
+            CornerRadius="10">
+            <StackPanel Spacing="8">
+                <Grid Height="32" ColumnSpacing="8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock
+                        Grid.Column="0"
+                        VerticalAlignment="Center"
+                        FontFamily="Consolas, Cascadia Mono, Courier New"
+                        FontWeight="SemiBold"
+                        Foreground="{ThemeResource TaiPrimaryTextBrush}"
+                        Text="&gt;" />
+                    <TextBox
+                        x:Name="CommandInputBox"
+                        Grid.Column="1"
+                        VerticalAlignment="Center"
+                        AcceptsReturn="False"
+                        CornerRadius="7"
+                        FontFamily="Consolas, Cascadia Mono, Courier New"
+                        KeyDown="CommandInputBox_OnKeyDown"
+                        Text="{x:Bind ViewModel.CommandInput, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                        TextWrapping="NoWrap"
+                        x:Uid="ConsolePage_CommandInput" />
+                    <Button
+                        Grid.Column="2"
+                        Height="32"
+                        Padding="14,0"
+                        VerticalAlignment="Center"
+                        Command="{x:Bind ViewModel.SubmitCommandCommand}"
+                        CornerRadius="7"
+                        Style="{ThemeResource AccentButtonStyle}"
+                        x:Uid="ConsolePage_Run" />
+                </Grid>
 
-        <!--  底部 Mini CLI  -->
-        <Grid Grid.Row="4" Height="32" ColumnSpacing="8" Margin="0,0,16,0">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="Auto" />
-            </Grid.ColumnDefinitions>
-            <TextBlock
-                Grid.Column="0"
-                VerticalAlignment="Center"
-                FontFamily="Consolas, Cascadia Mono, Courier New"
-                Text="&gt;" />
-            <TextBox
-                x:Name="CommandInputBox"
-                Grid.Column="1"
-                VerticalAlignment="Center"
-                AcceptsReturn="False"
-                TextWrapping="NoWrap"
-                FontFamily="Consolas, Cascadia Mono, Courier New"
-                KeyDown="CommandInputBox_OnKeyDown"
-                x:Uid="ConsolePage_CommandInput"
-                Text="{x:Bind ViewModel.CommandInput, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-            <Button
-                Grid.Column="2"
-                Height="32"
-                VerticalAlignment="Center"
-                x:Uid="ConsolePage_Run"
-                Command="{x:Bind ViewModel.SubmitCommandCommand}" />
-        </Grid>
-
-        <!-- 状态栏：级别计数 + 可点击级别筛选 + 暂停积压 + 重复折叠开关 -->
-        <StackPanel Grid.Row="5" Margin="0,0,16,0" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-            <ItemsControl ItemsSource="{x:Bind ViewModel.LevelOptions, Mode=OneWay}">
-                <ItemsControl.ItemsPanel>
-                    <ItemsPanelTemplate>
-                        <StackPanel Orientation="Horizontal" Spacing="4" />
-                    </ItemsPanelTemplate>
-                </ItemsControl.ItemsPanel>
-                <ItemsControl.ItemTemplate>
-                    <DataTemplate x:DataType="viewmodels:ConsoleLevelOption">
-                        <ToggleButton Padding="6,1"
-                                      MinHeight="0"
-                                      FontSize="12"
-                                      IsChecked="{x:Bind IsSelected, Mode=OneWay}"
-                                      Command="{x:Bind SelectCommand}">
-                            <TextBlock Text="{x:Bind DisplayText, Mode=OneWay}" />
-                        </ToggleButton>
-                    </DataTemplate>
-                </ItemsControl.ItemTemplate>
-            </ItemsControl>
-            <TextBlock
-                VerticalAlignment="Center"
-                FontSize="12"
-                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                Text="{x:Bind ViewModel.DisplayedCountText, Mode=OneWay}" />
-            <TextBlock
-                VerticalAlignment="Center"
-                FontSize="12"
-                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                Text="{x:Bind ViewModel.PausedBacklogText, Mode=OneWay}"
-                Visibility="{x:Bind ViewModel.PausedStatusVisibility, Mode=OneWay}" />
-            <ToggleButton
-                VerticalAlignment="Center"
-                Padding="6,1"
-                MinHeight="0"
-                FontSize="12"
-                x:Uid="ConsolePage_CompactToggle"
-                IsChecked="{x:Bind ViewModel.CompactDuplicates, Mode=TwoWay}" />
-        </StackPanel>
+                <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                    <ItemsControl ItemsSource="{x:Bind ViewModel.LevelOptions, Mode=OneWay}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <StackPanel Orientation="Horizontal" Spacing="4" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="viewmodels:ConsoleLevelOption">
+                                <ToggleButton
+                                    Command="{x:Bind SelectCommand}"
+                                    IsChecked="{x:Bind IsSelected, Mode=OneWay}"
+                                    Style="{StaticResource TaiLevelPillStyle}">
+                                    <TextBlock Text="{x:Bind DisplayText, Mode=OneWay}" />
+                                </ToggleButton>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <TextBlock
+                        VerticalAlignment="Center"
+                        FontSize="{StaticResource TaiFontSizeXs}"
+                        Foreground="{ThemeResource TaiMutedTextBrush}"
+                        Text="{x:Bind ViewModel.DisplayedCountText, Mode=OneWay}" />
+                    <TextBlock
+                        VerticalAlignment="Center"
+                        FontSize="{StaticResource TaiFontSizeXs}"
+                        Foreground="{ThemeResource TaiWarningBrush}"
+                        Text="{x:Bind ViewModel.PausedBacklogText, Mode=OneWay}"
+                        Visibility="{x:Bind ViewModel.PausedStatusVisibility, Mode=OneWay}" />
+                    <ToggleButton
+                        VerticalAlignment="Center"
+                        IsChecked="{x:Bind ViewModel.CompactDuplicates, Mode=TwoWay}"
+                        Style="{StaticResource TaiLevelPillStyle}"
+                        x:Uid="ConsolePage_CompactToggle" />
+                </StackPanel>
+            </StackPanel>
+        </Border>
 
         <TextBlock
-            Grid.Row="6"
-            Margin="0,0,16,2"
+            Grid.Row="4"
             FontSize="12"
-            Foreground="{ThemeResource SystemFillColorCriticalBrush}"
+            Foreground="{ThemeResource TaiDestructiveBrush}"
             Text="{x:Bind ViewModel.KeywordErrorText, Mode=OneWay}"
             TextWrapping="Wrap"
             Visibility="{x:Bind ViewModel.KeywordErrorVisibility, Mode=OneWay}" />

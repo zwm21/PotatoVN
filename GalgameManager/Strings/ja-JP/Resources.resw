@@ -6176,4 +6176,22 @@
   <data name="UploadAllPlayStatusDialog_LinkedSummary" xml:space="preserve">
     <value>ライブラリ内 {0} / {1} 本が連携済み</value>
   </data>
+  <data name="SelectGameInfoToFetchDialog_Preset_All.Content" xml:space="preserve">
+    <value>すべて</value>
+  </data>
+  <data name="SelectGameInfoToFetchDialog_Preset_Images.Content" xml:space="preserve">
+    <value>画像のみ</value>
+  </data>
+  <data name="SelectGameInfoToFetchDialog_Preset_Metadata.Content" xml:space="preserve">
+    <value>情報とキャラ</value>
+  </data>
+  <data name="ImagePickerDialog_CountSummary" xml:space="preserve">
+    <value>候補画像 {0} 枚</value>
+  </data>
+  <data name="ImagePickerDialog_SelectedBadge" xml:space="preserve">
+    <value>選択中 #{0}</value>
+  </data>
+  <data name="KeyMappingDialog_GlobalBadge.Text" xml:space="preserve">
+    <value>グローバル</value>
+  </data>
 </root>

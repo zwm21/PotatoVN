@@ -1,40 +1,100 @@
 <?xml version="1.0" encoding="utf-8"?>
+
 <ContentDialog
     x:Class="GalgameManager.Views.Dialog.ImagePickerDialog"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-    mc:Ignorable="d"
-    x:Name="DialogRoot"
     xmlns:local="using:GalgameManager.Views.Dialog"
+    x:Name="DialogRoot"
+    mc:Ignorable="d"
+    DefaultButton="Primary"
     Style="{ThemeResource DefaultContentDialogStyle}">
 
-    <GridView x:Name="ImageGridView"
-              ItemsSource="{x:Bind Images}"
-              SelectionMode="Single"
-              IsItemClickEnabled="True"
-              SelectionChanged="ImageGridView_OnSelectionChanged"
-              ScrollViewer.VerticalScrollBarVisibility="Auto"
-              ScrollViewer.VerticalScrollMode="Auto">
-        <GridView.ItemsPanel>
-            <ItemsPanelTemplate>
-                <ItemsWrapGrid Orientation="Horizontal" 
-                               ItemWidth="{Binding ElementName=DialogRoot, Path=ItemWidth}" 
-                               ItemHeight="{Binding ElementName=DialogRoot, Path=ItemHeight}"/>
-            </ItemsPanelTemplate>
-        </GridView.ItemsPanel>
-        <GridView.ItemTemplate>
-            <DataTemplate x:DataType="local:ImagePickerItem">
-                <Grid CornerRadius="4" 
-                      Background="{ThemeResource CardBackgroundFillColorDefaultBrush}">
-                    <ToolTipService.ToolTip>
-                        <ToolTip Content="{x:Bind Url}"/>
-                    </ToolTipService.ToolTip>
-                    <Image Source="{x:Bind Url}" Stretch="UniformToFill" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                </Grid>
-            </DataTemplate>
-        </GridView.ItemTemplate>
-    </GridView>
-    
+    <Grid RowDefinitions="Auto,*" RowSpacing="10">
+        <!-- 顶部计数与选中状态 -->
+        <Grid Grid.Row="0" ColumnDefinitions="*,Auto" ColumnSpacing="10">
+            <TextBlock
+                x:Name="CountSummaryText"
+                Grid.Column="0"
+                VerticalAlignment="Center"
+                FontSize="{StaticResource TaiFontSizeSm}"
+                Foreground="{ThemeResource TaiMutedTextBrush}" />
+            <Border
+                x:Name="SelectedBadge"
+                Grid.Column="1"
+                Padding="8,2"
+                VerticalAlignment="Center"
+                Background="{ThemeResource TaiPrimarySoftBrush}"
+                CornerRadius="6"
+                Visibility="Collapsed">
+                <TextBlock
+                    x:Name="SelectedBadgeText"
+                    FontSize="{StaticResource TaiFontSizeXs}"
+                    FontWeight="SemiBold"
+                    Foreground="{ThemeResource TaiPrimaryTextBrush}" />
+            </Border>
+        </Grid>
+
+        <!-- 图片候选网格 -->
+        <Border
+            Grid.Row="1"
+            Padding="6"
+            Background="{ThemeResource TaiMutedBrush}"
+            BorderBrush="{ThemeResource TaiSubtleBorderBrush}"
+            BorderThickness="1"
+            CornerRadius="10">
+            <GridView
+                x:Name="ImageGridView"
+                IsItemClickEnabled="True"
+                ItemsSource="{x:Bind Images}"
+                ScrollViewer.VerticalScrollBarVisibility="Auto"
+                ScrollViewer.VerticalScrollMode="Auto"
+                SelectionChanged="ImageGridView_OnSelectionChanged"
+                SelectionMode="Single">
+                <GridView.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <ItemsWrapGrid
+                            ItemHeight="{Binding ElementName=DialogRoot, Path=ItemHeight}"
+                            ItemWidth="{Binding ElementName=DialogRoot, Path=ItemWidth}"
+                            Orientation="Horizontal" />
+                    </ItemsPanelTemplate>
+                </GridView.ItemsPanel>
+                <GridView.ItemTemplate>
+                    <DataTemplate x:DataType="local:ImagePickerItem">
+                        <Border
+                            Background="{ThemeResource TaiCardBrush}"
+                            BorderBrush="{ThemeResource TaiCardBorderBrush}"
+                            BorderThickness="1"
+                            CornerRadius="8">
+                            <ToolTipService.ToolTip>
+                                <ToolTip Content="{x:Bind Url}" />
+                            </ToolTipService.ToolTip>
+                            <Grid>
+                                <Image
+                                    HorizontalAlignment="Center"
+                                    VerticalAlignment="Center"
+                                    Source="{x:Bind Url}"
+                                    Stretch="UniformToFill" />
+                                <Border
+                                    Margin="6"
+                                    Padding="6,1"
+                                    HorizontalAlignment="Left"
+                                    VerticalAlignment="Top"
+                                    Background="#B8141416"
+                                    CornerRadius="4">
+                                    <TextBlock
+                                        FontSize="10"
+                                        FontWeight="SemiBold"
+                                        Foreground="White"
+                                        Text="{x:Bind IndexLabel}" />
+                                </Border>
+                            </Grid>
+                        </Border>
+                    </DataTemplate>
+                </GridView.ItemTemplate>
+            </GridView>
+        </Border>
+    </Grid>
 </ContentDialog>

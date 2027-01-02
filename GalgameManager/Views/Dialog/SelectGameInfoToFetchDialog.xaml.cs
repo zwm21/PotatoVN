@@ -6,41 +6,35 @@ namespace GalgameManager.Views.Dialog;
 
 public sealed partial class SelectGameInfoToFetchDialog
 {
-    /// <summary>
-    /// 是否被取消了
-    /// </summary>
     public bool Canceled = true;
-    
-    /// <summary>
-    /// 选择的搜刮信息类型
-    /// </summary>
     public GameParseType SelectedParseTypes { get; private set; } = GameParseType.All;
-
     public bool IncludingSubSources { get; private set; }
 
-    /// <summary>
-    /// 选择搜刮信息类型对话框
-    /// </summary>
     public SelectGameInfoToFetchDialog(bool showIncludingSubSourcesCheckBox = true)
     {
         InitializeComponent();
         RequestedTheme = App.MainWindow?.Content is FrameworkElement element ? element.RequestedTheme : RequestedTheme;
         XamlRoot = App.MainWindow!.Content!.XamlRoot;
         PrimaryButtonText = "SelectGameInfoToFetchDialog_Fetch".GetLocalized();
-        SecondaryButtonText = "Cancel".GetLocalized();
+        CloseButtonText = "Cancel".GetLocalized();
         Title = "SelectGameInfoToFetchDialog_Title".GetLocalized();
 
+        GameInfoLabel.Text = "SelectGameInfoToFetchDialog_GameInfo/Content".GetLocalized();
+        HeaderImageLabel.Text = "SelectGameInfoToFetchDialog_HeaderImage/Content".GetLocalized();
+        ImageLabel.Text = "SelectGameInfoToFetchDialog_Image/Content".GetLocalized();
+        CharacterLabel.Text = "SelectGameInfoToFetchDialog_Character/Content".GetLocalized();
+        PlayStatusLabel.Text = "SelectGameInfoToFetchDialog_PlayStatus/Content".GetLocalized();
+
         if (!showIncludingSubSourcesCheckBox)
-        {
-            Line.Visibility = Visibility.Collapsed;
-            IncludingSubSourcesCheckBox.Visibility = Visibility.Collapsed;
-        }
-        
+            SubSourcesCard.Visibility = Visibility.Collapsed;
+
+        UpdatePrimaryButtonEnabled();
+
         PrimaryButtonClick += (_, _) =>
         {
             SelectedParseTypes = 0;
             Canceled = false;
-            
+
             if (GameInfoCheckBox.IsChecked == true)
                 SelectedParseTypes |= GameParseType.GameInfo;
             if (HeaderImageCheckBox.IsChecked == true)
@@ -51,8 +45,47 @@ public sealed partial class SelectGameInfoToFetchDialog
                 SelectedParseTypes |= GameParseType.Character;
             if (PlayStatusCheckBox.IsChecked == true)
                 SelectedParseTypes |= GameParseType.PlayStatus;
-            
+
             IncludingSubSources = IncludingSubSourcesCheckBox.IsChecked == true;
         };
+    }
+
+    private void Option_Changed(object sender, RoutedEventArgs e) => UpdatePrimaryButtonEnabled();
+
+    private void PresetAll_Click(object sender, RoutedEventArgs e)
+    {
+        GameInfoCheckBox.IsChecked = true;
+        HeaderImageCheckBox.IsChecked = true;
+        ImageCheckBox.IsChecked = true;
+        CharacterCheckBox.IsChecked = true;
+        PlayStatusCheckBox.IsChecked = true;
+    }
+
+    private void PresetImages_Click(object sender, RoutedEventArgs e)
+    {
+        GameInfoCheckBox.IsChecked = false;
+        HeaderImageCheckBox.IsChecked = true;
+        ImageCheckBox.IsChecked = true;
+        CharacterCheckBox.IsChecked = false;
+        PlayStatusCheckBox.IsChecked = false;
+    }
+
+    private void PresetMetadata_Click(object sender, RoutedEventArgs e)
+    {
+        GameInfoCheckBox.IsChecked = true;
+        HeaderImageCheckBox.IsChecked = false;
+        ImageCheckBox.IsChecked = false;
+        CharacterCheckBox.IsChecked = true;
+        PlayStatusCheckBox.IsChecked = true;
+    }
+
+    private void UpdatePrimaryButtonEnabled()
+    {
+        IsPrimaryButtonEnabled =
+            GameInfoCheckBox.IsChecked == true ||
+            HeaderImageCheckBox.IsChecked == true ||
+            ImageCheckBox.IsChecked == true ||
+            CharacterCheckBox.IsChecked == true ||
+            PlayStatusCheckBox.IsChecked == true;
     }
 }

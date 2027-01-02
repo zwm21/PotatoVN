@@ -6175,4 +6175,22 @@ Error details:
   <data name="UploadAllPlayStatusDialog_LinkedSummary" xml:space="preserve">
     <value>{0} / {1} library games linked</value>
   </data>
+  <data name="SelectGameInfoToFetchDialog_Preset_All.Content" xml:space="preserve">
+    <value>All</value>
+  </data>
+  <data name="SelectGameInfoToFetchDialog_Preset_Images.Content" xml:space="preserve">
+    <value>Images only</value>
+  </data>
+  <data name="SelectGameInfoToFetchDialog_Preset_Metadata.Content" xml:space="preserve">
+    <value>Info &amp; characters</value>
+  </data>
+  <data name="ImagePickerDialog_CountSummary" xml:space="preserve">
+    <value>{0} candidate images</value>
+  </data>
+  <data name="ImagePickerDialog_SelectedBadge" xml:space="preserve">
+    <value>Selected #{0}</value>
+  </data>
+  <data name="KeyMappingDialog_GlobalBadge.Text" xml:space="preserve">
+    <value>Global</value>
+  </data>
 </root>
